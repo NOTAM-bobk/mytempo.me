@@ -12,28 +12,30 @@ export default function AppError({
   reset: () => void;
 }) {
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-6">
       <PageHeading
         title="Something went wrong"
         description="This screen could not load."
       />
-      <section className="rounded-[2rem] border border-outline bg-surface p-6 sm:p-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
-          <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-error-container text-on-error-container">
-            <TriangleAlert aria-hidden="true" className="size-5" />
-          </div>
+      <section className="rounded-2xl border border-outline bg-surface p-5 sm:p-6">
+        <div className="flex items-start gap-3.5">
+          <TriangleAlert
+            aria-hidden="true"
+            className="mt-0.5 size-[18px] shrink-0 text-error"
+            strokeWidth={1.75}
+          />
           <div className="min-w-0">
-            <h2 className="display-title text-[1.55rem] text-on-surface">
-              The page hit an unexpected error.
+            <h2 className="text-lg font-semibold leading-snug text-on-surface">
+              The page hit an unexpected error
             </h2>
-            <p className="mt-2 max-w-xl text-[0.95rem] leading-relaxed text-muted">
-              Try this screen again. If it keeps failing, reload the page or
-              return to the calendar. Nothing in your intervals.icu account was
+            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
+              Try this screen again. If it keeps failing, reload the page or go
+              back to the calendar. Nothing in your intervals.icu account was
               changed.
             </p>
-            <div className="mt-5 flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-wrap gap-2.5">
               <Button onClick={reset}>
-                <RefreshCw aria-hidden="true" className="size-4" />
+                <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.75} />
                 Try again
               </Button>
               <Link
