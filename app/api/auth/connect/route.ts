@@ -7,7 +7,6 @@ import { isSameOriginRequest } from "@/lib/security/same-origin";
 import {
   SESSION_COOKIE_NAME,
   createSessionToken,
-  getSessionSecret,
   sessionCookieOptions,
 } from "@/lib/session";
 import { connectRequestSchema } from "@/lib/validation";
@@ -72,14 +71,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let secret: string;
-  try {
-    secret = getSessionSecret();
-  } catch (error) {
-    const failure = connectFailure(error);
-    return jsonError(failure.status, failure.code, failure.message);
-  }
-
   try {
     await validateAthleteConnection(
       parsed.data.apiKey,
@@ -95,7 +86,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const token = await createSessionToken(parsed.data, secret);
+    const token = await createSessionToken(parsed.data);
     const response = NextResponse.json({ ok: true });
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());
