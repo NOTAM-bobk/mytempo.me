@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import "@fontsource-variable/anybody/wdth.css";
 import "@fontsource-variable/onest/index.css";
+import "uplot/dist/uPlot.min.css";
+import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { AppProviders } from "@/components/providers/app-providers";
 import { getThemeInitScript } from "@/lib/prefs";

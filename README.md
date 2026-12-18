@@ -2,7 +2,7 @@
 
 A mobile-first training dashboard for [intervals.icu](https://intervals.icu). Splitline reads Garmin data through intervals.icu and gives runners, riders, and other endurance athletes a faster place to see their calendar, activities, fitness, wellness, and training tools.
 
-This repository is at **Milestone 1: Calendar and activity list** (M0 foundation plus M1). It is ready to deploy on both Vercel and Cloudflare Workers.
+This repository is at **Milestone 2: Activity detail** (M0 foundation, M1 calendar and activity list, M2 activity detail). It is ready to deploy on both Vercel and Cloudflare Workers.
 
 ## What works
 
@@ -26,13 +26,26 @@ This repository is at **Milestone 1: Calendar and activity list** (M0 foundation
 - **Strava-limited activities:** restricted Strava stubs stay visible but never break counts, sorting, summaries, or cards. They show a Limited data badge and hide missing metrics.
 - Light and dark themes, phone-first layouts, keyboard-accessible controls, focus handling, and reduced-motion support.
 
-Later milestones add activity detail, fitness and wellness charts, planning, tools, and PWA support. See [`docs/PRD-training-dashboard.pdf`](docs/PRD-training-dashboard.pdf). M2 has not been started.
+**Activity detail (M2)**
+
+- **Opening an activity:** tap any row in the activity list, or use View details in a day sheet. The page lives at `/activities/[id]`. Prev/next links jump to the activities just before and after it (within 60 days).
+- **Header:** sport tile, activity name, sport, local date and time, weather temperature when intervals.icu has it, a Share link button (copies the page URL), and an Open in intervals.icu link.
+- **Stat grid:** grouped cards for overview (distance, time, pace/speed, elevation, altitude, calories), heart rate, power, cadence and running dynamics, environment (temperature, wind, cloud cover), and load. Stats with no value are hidden, and empty groups are left out.
+- **Synced stream charts (uPlot):** power, heart rate, pace (runs, walks, swims) or speed (rides), cadence, elevation, and temperature. Charts share one crosshair, tooltip, zoom and time/distance axis toggle. Drag across a chart to zoom, use pinch or Ctrl/⌘ + scroll, and double-click or press Reset to return. Streams are downsampled to about 1,500 points on the server.
+- **Route map (Leaflet + OpenStreetMap):** route polyline with start and finish markers. The crosshair moves a marker along the route as you hover a chart, and selecting an interval highlights that part of the route. Map tiles are loaded from OpenStreetMap with attribution; no other third-party requests are made.
+- **Intervals and laps table:** time, distance, pace or power, and heart rate per interval. Selecting a row highlights the interval on every chart and on the map; select it again or press Clear selection to remove the highlight.
+- **Zone distribution bars:** power, heart rate, and pace zones with time and percent of recorded zone time, plus zone range labels from the intervals.icu thresholds.
+- **Splits:** per kilometre or mile (follows the unit setting) computed from the full-resolution streams, with pace, average heart rate, elevation change, and the fastest full split highlighted. A partial last split is marked.
+- **Missing data:** an activity without streams, intervals, zones, or GPS shows only the sections it has. A Strava-limited stub shows a short notice with an Open in intervals.icu button instead of empty charts.
+
+Later milestones add fitness and wellness charts, planning, tools, and PWA support. See [`docs/PRD-training-dashboard.pdf`](docs/PRD-training-dashboard.pdf).
 
 ## Stack
 
 - Next.js 16 (App Router) with React 19 and TypeScript 5.9
 - Tailwind CSS v4
 - TanStack Query
+- uPlot (stream charts) and Leaflet (route map with OpenStreetMap tiles)
 - zod, date-fns, lucide-react
 - Vitest
 - OpenNext Cloudflare adapter + Wrangler for Cloudflare Workers
@@ -127,8 +140,10 @@ The server-only variable `INTERVALS_API_BASE_URL` can point to a local mock of t
   - `GET /api/intervals/athlete/0` with no query string — athlete profile.
   - `GET /api/intervals/athlete/0/activities?oldest=YYYY-MM-DD&newest=YYYY-MM-DD` and `GET /api/intervals/athlete/0/events?oldest=YYYY-MM-DD&newest=YYYY-MM-DD` — exactly those two query parameters, valid dates from `2000-01-01` to `2100-12-31`, `oldest <= newest`, and a range of at most 14,640 days (366 × 40).
   - `GET /api/intervals/athlete/0/wellness/YYYY-MM-DD` with no query string — one day of wellness.
+  - `GET /api/intervals/activity/{id}` and `GET /api/intervals/activity/{id}/intervals` with no query string — one activity detail and its intervals. IDs are 1–80 letters, digits, underscores, or hyphens.
+  - `GET /api/intervals/activity/{id}/streams?types=a,b` — exactly one `types` parameter with up to 10 unique names from this list: `time`, `distance`, `latlng`, `altitude`, `velocity_smooth`, `watts`, `heartrate`, `cadence`, `temp`, `grade_smooth`.
   - Every other path, method, segment, and query parameter returns 404.
-- **Response cleaning.** `lib/intervals/sanitize.ts` builds fresh objects from allowlists for the athlete, activities, events, and wellness. Upstream fields such as `icu_api_key`, email addresses, `_note`, device names, external IDs, hidden events, raw workout documents, and unrelated wellness fields never reach the browser. Strava stubs are normalized to a safe limited activity.
+- **Response cleaning.** `lib/intervals/sanitize.ts` builds fresh objects from allowlists for the athlete, activities, activity detail, intervals, streams, events, and wellness. Upstream fields such as `icu_api_key`, email addresses, `_note`, device names, external IDs, hidden events, raw workout documents, and unrelated wellness fields never reach the browser. Strava stubs are normalized to a safe limited activity. Activity streams are capped at 200,000 source samples, cut to about 1,500 shared points for charts, and splits are computed on the server from the full-resolution streams. The browser only ever requests the ten allowlisted stream types.
 - **No redirects with credentials.** Upstream requests use `redirect: "manual"` and treat any redirect as an error.
 - **Same-origin checks.** Every state-changing route checks `Origin` against the request host (or `Sec-Fetch-Site: same-origin` when `Origin` is absent). In development only, origins listed in `ALLOWED_DEV_ORIGINS` are also accepted so local preview proxies that rewrite `Host` still work. Production ignores that list.
 - **Rate limits.** Connection attempts are limited per IP (using Cloudflare or Vercel client-IP headers first, so spoofed `X-Forwarded-For` values do not reset the quota), and proxied requests are limited per session. These limits are in memory per server instance, so they are a quota guard rather than a global guarantee. Profile loads retry HTTP 429 responses with capped exponential backoff that honors `Retry-After`.
@@ -146,6 +161,7 @@ Checked against the official OpenAPI document at `https://intervals.icu/api/v1/d
 - **Planned events** come from `GET /athlete/{id}/events` with `oldest` and `newest`. The OpenAPI document names the path `/athlete/{id}/events{format}` (for example `.csv`); M1 calls the plain `/events` path and only reads events. Entries flagged `hide_from_athlete` are dropped. Creating, editing, deleting, and drag-rescheduling events belong to M4.
 - **Wellness path difference from the PRD:** the PRD expected `GET /athlete/{id}/wellness?oldest=&newest=`. The official OpenAPI document instead exposes a single-day record at `GET /athlete/{id}/wellness/{date}` and a range list at `GET /athlete/{id}/wellness{ext}`. M1 uses the single-day path and fetches it lazily when a day sheet opens. A missing record (404) is treated as an empty wellness day.
 - Strava-sourced activities come back as stub objects instead of errors, for example `{ id, icu_athlete_id, start_date_local, source: "STRAVA", _note: "STRAVA activities are not available via the API" }`. Splitline detects these, outputs a limited entry named "Limited activity" with null metrics, and never forwards `_note` or `icu_athlete_id`.
+- **Activity detail and streams (M2):** `GET /activity/{id}` returns one activity; hidden Strava entries come back as `{ id, icu_athlete_id, start_date_local, source, _note }` stubs and stay limited. `GET /activity/{id}/intervals` returns `icu_intervals`. Streams use the extension path `GET /activity/{id}/streams.json?types=...` and return an array of `{ type, data, data2 }`. `latlng` is accepted as `[lat, lng]` pairs in `data` or as latitudes in `data` plus longitudes in `data2`. Zone times arrive as `icu_hr_zone_times` (seconds per zone), `icu_zone_times` (`{ id, secs }`), and `pace_zone_times` (seconds per zone); thresholds come from `icu_hr_zones` (bpm), `icu_power_zones` (percent of FTP, ascending, 999 open top), `pace_zones` (percent of threshold speed, ascending, 999 open top), and `threshold_pace` (m/s). Splits are not on the detail schema, so Splitline computes them from the full-resolution streams.
 - OAuth endpoints are not in the OpenAPI document. OAuth comes before any public launch, per the PRD.
 
 ## Project structure
@@ -155,6 +171,7 @@ app/
   (app)/                 Signed-in shell and pages
     calendar/            Month, week, and agenda calendar with day sheet
     activities/          Searchable, filterable, sortable activity list
+    activities/[id]/     Activity detail page
     fitness/             Staged page
     wellness/            Staged page
     tools/               Staged page
@@ -168,6 +185,7 @@ app/
   globals.css            Design tokens, light/dark theme, motion
 components/
   activities/            Activity list view and rows
+  activity/              Activity detail view, stat grid, charts, map, intervals, zones, splits
   app/                   Shell, page heading, data error, sign-out
   calendar/              Calendar view, week/month/agenda views, day sheet, summaries
   connect/               Connect form with validation and errors
@@ -175,15 +193,16 @@ components/
   providers/             TanStack Query and preferences providers
   settings/              Settings panel
   ui/                    Brand, button, segmented control, sport filter, tiles, skeleton
-hooks/                   Athlete, calendar, wellness, activities, today key, units
+hooks/                   Athlete, calendar, wellness, activities, activity detail, today key, units
 lib/
   activities.ts          Date presets, filtering, sorting, secondary metrics
+  activity-analysis.ts   Activity stat groups, zone distributions, wind and compass labels
   calendar.ts            View windows, grouping, sport filtering, week summaries
   calendar-format.ts     Local date and time labels for calendar UI
   date-keys.ts           Pure YYYY-MM-DD date arithmetic
   sports.ts              Sport grouping and labels
   query-retry.ts         Shared query retry rules
-  intervals/             Types, server client, sanitizers, error mapping, proxy policy
+  intervals/             Types, server client, sanitizers, splits, error mapping, proxy policy
   security/              CSP, same-origin check, rate limiter
   session.ts             AES-GCM cookie encryption and validation
   units.ts               UI-layer metric/imperial formatting
@@ -199,7 +218,7 @@ docs/                    Product requirements PDF
 
 ## Design
 
-Splitline's look comes from track timings and race lanes: deep petrol and chalk surfaces, papaya for action, aqua for data, and citron for highlights. Anybody (display) and Onest (body) are bundled through Fontsource, so no external font requests are made. Glass surfaces are limited to navigation; charts and data sit on solid surfaces. Motion respects `prefers-reduced-motion`.
+Splitline's look comes from track timings and race lanes: deep petrol and chalk surfaces, papaya for action, aqua for data, and citron for highlights. Anybody (display) and Onest (body) are bundled through Fontsource, so no external font requests are made. Glass surfaces are limited to navigation; charts and data sit on solid surfaces. Motion respects `prefers-reduced-motion`. Charts use dedicated light/dark series tokens so lines stay readable on both themes. The only third-party request in the app is the OpenStreetMap tile request on the activity map, allowed by the CSP `img-src` rule.
 
 ## Legal
 
@@ -207,4 +226,4 @@ Splitline is an independent app. It is not affiliated with or endorsed by interv
 
 ## Next milestone
 
-**M2 — Activity detail:** stat grid, synced charts, map, intervals table, zones, and splits. It has not been started. Live Vercel and Cloudflare deployments of M1 still need to be run from the dashboard steps above with your own `SESSION_SECRET`.
+**M3 — Fitness and wellness charts:** the next milestone in the PRD after activity detail. Live Vercel and Cloudflare deployments need to be run from the dashboard steps above with your own `SESSION_SECRET`.

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { LimitedBadge } from "@/components/ui/limited-badge";
 import { SportTile } from "@/components/ui/sport-mark";
@@ -70,7 +71,12 @@ export function ActivityRow({
   }
 
   return (
-    <li className="flex items-start gap-3 px-4 py-4 sm:gap-4 sm:px-5">
+    <li className="group relative flex items-start gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-container/40 sm:gap-4 sm:px-5">
+      <Link
+        href={`/activities/${encodeURIComponent(activity.id)}`}
+        aria-label={`View details for ${activity.name}`}
+        className="absolute inset-0 z-10 rounded-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+      />
       <SportTile group={group} size="md" muted={limited} className="mt-0.5" />
 
       <div className="min-w-0 flex-1">
@@ -97,7 +103,7 @@ export function ActivityRow({
             </p>
           </div>
 
-          <div className="flex shrink-0 items-start gap-0.5">
+          <div className="relative z-20 flex shrink-0 items-start gap-0.5">
             <div className="pt-0.5 text-right">
               <span className="block text-[0.6rem] font-semibold uppercase tracking-[0.12em] text-muted">
                 Load
@@ -126,7 +132,7 @@ export function ActivityRow({
               href={externalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-secondary underline-offset-4 hover:underline"
+              className="relative z-20 inline-flex items-center gap-1 font-semibold text-secondary underline-offset-4 hover:underline"
             >
               Open in intervals.icu
               <ArrowUpRight aria-hidden="true" className="size-3.5" />

@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
+  ChevronRight,
   HeartPulse,
   LoaderCircle,
   RefreshCw,
@@ -220,23 +221,31 @@ function SheetActivityCard({
           Strava does not share the details of this activity with other apps.
           It stays visible here as a limited entry.
         </p>
-      ) : metrics.length > 0 ? (
-        <dl className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {metrics.map((metric) => (
-            <div
-              key={metric.label}
-              className="min-w-0 rounded-xl bg-surface px-3 py-2"
-            >
-              <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-muted">
-                {metric.label}
-              </dt>
-              <dd className="tnum mt-0.5 truncate text-sm font-semibold text-on-surface">
-                {metric.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
+                ) : metrics.length > 0 ? (
+            <dl className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              {metrics.map((metric) => (
+                <div
+                  key={metric.label}
+                  className="min-w-0 rounded-xl bg-surface px-3 py-2"
+                >
+                  <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-muted">
+                    {metric.label}
+                  </dt>
+                  <dd className="tnum mt-0.5 truncate text-sm font-semibold text-on-surface">
+                    {metric.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+
+      <Link
+        href={`/activities/${encodeURIComponent(activity.id)}`}
+        className="mt-3 inline-flex items-center gap-1 rounded-md text-xs font-semibold text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        View details
+        <ChevronRight aria-hidden="true" className="size-3.5" />
+      </Link>
     </article>
   );
 }

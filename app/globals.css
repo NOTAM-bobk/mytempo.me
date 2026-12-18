@@ -48,6 +48,23 @@
   --sport-strength: light-dark(#5c6a00, #e7f36e);
   --sport-walk: light-dark(#6b4bb8, #c4a8ff);
   --sport-other: light-dark(#4d6468, #9bb2b0);
+
+  /* Consistent zone colours Z1 to Z7 across bars and interval badges. */
+  --zone-1: light-dark(#7d8f94, #a7bcc0);
+  --zone-2: light-dark(#1f9d8b, #5fe0cc);
+  --zone-3: light-dark(#2f74bd, #7cb8ff);
+  --zone-4: light-dark(#748f00, #dbe85f);
+  --zone-5: light-dark(#b46a03, #ffc27a);
+  --zone-6: light-dark(#bf3d24, #ff9a70);
+  --zone-7: light-dark(#7c3aad, #c4a8ff);
+
+  /* Stream chart colours. */
+  --chart-power: light-dark(#b84312, #ff9a70);
+  --chart-heartrate: light-dark(#bf2f56, #ff8fa8);
+  --chart-pace: light-dark(#0b6b60, #5fe0cc);
+  --chart-cadence: light-dark(#5b4bc4, #b9a8ff);
+  --chart-elevation: light-dark(#697a00, #dbe85f);
+  --chart-temperature: light-dark(#a8540a, #ffc27a);
 }
 
 :root[data-theme="light"] {
@@ -261,6 +278,42 @@
 
   .sheet-panel {
     animation: sheet-rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .chart-surface .uplot {
+    font-family: var(--font-sans);
+    margin: 0 auto;
+  }
+
+  .chart-surface .uplot .u-legend {
+    display: none;
+  }
+
+  .chart-surface .uplot canvas {
+    touch-action: pan-y;
+  }
+
+  .map-surface .leaflet-container {
+    background: var(--surface-container);
+    font-family: var(--font-sans);
+    height: 100%;
+    width: 100%;
+  }
+
+  .map-surface .leaflet-control-attribution {
+    background: color-mix(in oklab, var(--surface) 86%, transparent);
+    color: var(--muted);
+    font-size: 10px;
+  }
+
+  .map-surface .leaflet-control-attribution a {
+    color: var(--secondary);
+  }
+
+  .map-surface .leaflet-bar a {
+    background: var(--surface);
+    border-bottom-color: var(--outline);
+    color: var(--on-surface);
   }
 }
 

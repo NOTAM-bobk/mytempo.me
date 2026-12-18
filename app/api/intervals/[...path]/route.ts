@@ -4,8 +4,11 @@ import { proxyFailure } from "@/lib/intervals/errors";
 import { resolveProxyTarget } from "@/lib/intervals/proxy-policy";
 import {
   toPublicActivities,
+  toPublicActivityDetail,
+  toPublicActivityStreams,
   toPublicAthlete,
   toPublicEvents,
+  toPublicIntervals,
   toPublicWellness,
 } from "@/lib/intervals/sanitize";
 import { IntervalsRequestError, intervalsGet } from "@/lib/intervals/server";
@@ -93,6 +96,24 @@ export async function GET(request: NextRequest, context: RouteContext) {
           throw new IntervalsRequestError("invalid_response");
         }
         payload = { wellness };
+        break;
+      }
+      case "activity": {
+        const activity = toPublicActivityDetail(raw);
+        if (!activity) throw new IntervalsRequestError("invalid_response");
+        payload = { activity };
+        break;
+      }
+      case "activity_intervals": {
+        const intervals = toPublicIntervals(raw);
+        if (!intervals) throw new IntervalsRequestError("invalid_response");
+        payload = { intervals };
+        break;
+      }
+      case "activity_streams": {
+        const streams = toPublicActivityStreams(raw);
+        if (!streams) throw new IntervalsRequestError("invalid_response");
+        payload = { ...streams };
         break;
       }
     }

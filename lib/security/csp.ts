@@ -24,7 +24,7 @@ export function buildCsp(nonce: string, options: CspOptions): string {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${options.isDev ? " 'unsafe-eval'" : ""}`,
     `style-src ${styleSource}`,
-    "img-src 'self' blob: data:",
+    "img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
     "font-src 'self'",
     `connect-src 'self'${options.isDev ? " ws: wss:" : ""}`,
     "worker-src 'self'",
