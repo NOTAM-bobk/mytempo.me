@@ -112,8 +112,7 @@ export function toPublicActivity(raw: unknown): ActivitySummary | null {
     trainingLoad,
   ].some((value) => value !== null && value > 0);
   const limited =
-    source === "STRAVA" &&
-    (Boolean(note) || (!hasMetrics && (!rawName || !rawType)));
+    source === "STRAVA" && (Boolean(note) || !hasMetrics);
 
   return {
     id,

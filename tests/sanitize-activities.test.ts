@@ -116,6 +116,18 @@ describe("toPublicActivity", () => {
     expect(stub?.name).toBe("Limited activity");
   });
 
+  it("marks a no-note Strava stub with name and type as limited when metrics are missing", () => {
+    const stub = toPublicActivity({
+      id: "strava-3",
+      source: "STRAVA",
+      name: "Lunch Run",
+      type: "Run",
+      start_date_local: "2026-11-21T12:00:00",
+    });
+    expect(stub?.limited).toBe(true);
+    expect(stub?.name).toBe("Lunch Run");
+  });
+
   it("does not mark a Strava-sourced activity as limited when data is present", () => {
     const activity = toPublicActivity({
       id: "strava-full",
@@ -155,7 +167,7 @@ describe("toPublicActivity", () => {
       averageSpeedMps: null,
       averageHeartRate: null,
       averageWatts: null,
-      trainingLoad: null,
+      trainingLoad: 10,
       limited: false,
     });
   });
