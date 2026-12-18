@@ -1,4 +1,3 @@
-import { SESSION_CONFIG_MESSAGE, SessionConfigError } from "@/lib/session";
 import { IntervalsRequestError } from "./server";
 import type { ErrorCode } from "./types";
 
@@ -17,14 +16,6 @@ export type ProxyFailure = {
 };
 
 export function connectFailure(error: unknown): ConnectFailure {
-  if (error instanceof SessionConfigError) {
-    return {
-      status: 503,
-      code: "config_error",
-      message: SESSION_CONFIG_MESSAGE,
-    };
-  }
-
   if (error instanceof IntervalsRequestError) {
     switch (error.kind) {
       case "unauthorized":
@@ -83,14 +74,6 @@ export function connectFailure(error: unknown): ConnectFailure {
 }
 
 export function proxyFailure(error: unknown): ProxyFailure {
-  if (error instanceof SessionConfigError) {
-    return {
-      status: 503,
-      code: "config_error",
-      message: SESSION_CONFIG_MESSAGE,
-    };
-  }
-
   if (error instanceof IntervalsRequestError) {
     switch (error.kind) {
       case "unauthorized":
