@@ -1,0 +1,101 @@
+export type RateLimitResult = {
+  allowed: boolean;
+  limit: number;
+  remaining: number;
+  retryAfterSeconds: number;
+};
+
+/**
+ * Small in-memory sliding-window limiter. In serverless environments each
+ * instance keeps its own window, so this is a quota guard, not a hard global
+ * limit. It still stops a single client from looping requests on one instance.
+ */
+export class SlidingWindowRateLimiter {
+  private readonly buckets = new Map<string, number[]>();
+
+  constructor(
+    private readonly limit: number,
+    private readonly windowMs: number,
+    private readonly maxKeys = 5_000,
+  ) {
+    if (limit < 1 || windowMs < 1) {
+      throw new Error("Rate limiter limit and window must be positive.");
+    }
+  }
+
+  check(key: string, now = Date.now()): RateLimitResult {
+    const cutoff = now - this.windowMs;
+    const previous = this.buckets.get(key) ?? [];
+    const hits = previous.filter((timestamp) => timestamp > cutoff);
+
+    if (hits.length >= this.limit) {
+      this.buckets.delete(key);
+      this.buckets.set(key, hits);
+      const retryMs = (hits[0] ?? now) + this.windowMs - now;
+      return {
+        allowed: false,
+        limit: this.limit,
+        remaining: 0,
+        retryAfterSeconds: Math.max(1, Math.ceil(retryMs / 1_000)),
+      };
+    }
+
+    hits.push(now);
+    this.buckets.delete(key);
+    this.buckets.set(key, hits);
+    this.evictIfNeeded(now);
+
+    return {
+      allowed: true,
+      limit: this.limit,
+      remaining: Math.max(0, this.limit - hits.length),
+      retryAfterSeconds: 0,
+    };
+  }
+
+  get size(): number {
+    return this.buckets.size;
+  }
+
+  private evictIfNeeded(now: number): void {
+    if (this.buckets.size <= this.maxKeys) return;
+
+    const cutoff = now - this.windowMs;
+    for (const [key, hits] of this.buckets) {
+      const newest = hits[hits.length - 1];
+      if (newest === undefined || newest <= cutoff) {
+        this.buckets.delete(key);
+      }
+    }
+
+    while (this.buckets.size > this.maxKeys) {
+      const oldest = this.buckets.keys().next().value;
+      if (oldest === undefined) break;
+      this.buckets.delete(oldest);
+    }
+  }
+}
+
+/** Each session can make 120 proxied requests per minute. */
+export const proxyRateLimiter = new SlidingWindowRateLimiter(120, 60_000);
+
+/** Connection attempts are limited per client IP. */
+export const connectRateLimiter = new SlidingWindowRateLimiter(
+  10,
+  10 * 60_000,
+);
+
+function firstHeaderValue(value: string | null): string | null {
+  if (!value) return null;
+  const first = value.split(",")[0]?.trim();
+  return first || null;
+}
+
+export function getClientIp(request: Request): string {
+  return (
+    firstHeaderValue(request.headers.get("x-forwarded-for")) ??
+    firstHeaderValue(request.headers.get("cf-connecting-ip")) ??
+    firstHeaderValue(request.headers.get("x-real-ip")) ??
+    "unknown"
+  );
+}
