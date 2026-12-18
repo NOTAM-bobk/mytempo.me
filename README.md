@@ -2,7 +2,7 @@
 
 A mobile-first training dashboard for [intervals.icu](https://intervals.icu). Splitline reads Garmin data through intervals.icu and gives runners, riders, and other endurance athletes a faster place to see their calendar, activities, fitness, wellness, and training tools.
 
-This repository is at **Milestone 4: Planning** (M0 foundation, M1 calendar and activity list, M2 activity detail, M3 fitness and wellness, and M4 planning). It is ready to deploy on both Vercel and Cloudflare Workers.
+This repository is at **Milestone 5: Tools and polish** (M0 foundation, M1 calendar and activity list, M2 activity detail, M3 fitness and wellness, M4 planning, and M5 tools, PWA, accessibility, and performance). It is ready to deploy on both Vercel and Cloudflare Workers.
 
 ## What works
 
@@ -53,7 +53,21 @@ This repository is at **Milestone 4: Planning** (M0 foundation, M1 calendar and 
 - **Locked and read-only items:** events with `athlete_cannot_edit` from intervals.icu open in the day sheet without edit or drag controls. Unsupported event categories (such as `GOAL` and `TARGET`) stay visible but read-only.
 - **Safe writes:** all edits go through Splitline's same-origin proxy with an encrypted session, rate limits, strict schemas, and a 16 KB body limit. Responses are sanitized with the same allowlist as reads.
 
-Projected fitness from planned workouts (P1) is not built yet. Later milestones add tools and PWA support. See [`docs/PRD-training-dashboard.pdf`](docs/PRD-training-dashboard.pdf). M4 is complete; M5 has not been started.
+**Tools and polish (M5)**
+
+- **Zones viewer:** read-only training zones from your intervals.icu sport settings, grouped by sport. Each card shows FTP, LTHR, max heart rate, and threshold pace when present, then heart-rate, power, and pace zone rows with bpm, watts, or pace ranges. Power zones use FTP percentages; pace zones use threshold speed and show swim zones per 100 m or 100 yd. Open-ended top zones and missing thresholds are handled cleanly.
+- **Curve explorer:** power curves from rides and pace curves from runs for 42 days, 90 days, 6 months, 1 year, or all time. Turn on **Compare previous period** to overlay the equal-length period directly before the selected range (not available for all time). Power curves use a log time axis; pace curves use distance with a reversed pace axis so faster efforts sit higher. A key-efforts table shows standard durations or distances with the change versus the comparison period.
+- **Race predictor:** Riegel race-time estimates for 5K, 10K, half marathon, and marathon from a recent best effort in your pace curve (42 days, 90 days, 6 months, or 1 year). Pick any standard-distance base effort (1 km, 1 mile, 5K, 10K, 15 km, 10 mile, or half marathon); the default prefers 5K, then 10K, then half marathon. The target that matches the base effort is marked **Recent best** instead of predicted.
+- **Installable PWA:** a web app manifest, 192 px and 512 px icons, a maskable icon, and an Apple touch icon. In production only, a service worker caches the offline page, icons, manifest, and `/_next/static/` assets. Navigations are network-first and fall back to a branded offline page; API responses, HTML, and RSC payloads are never cached. The app stays online-first and does not store workouts on the device, so an offline launch shows the offline page rather than cached training data.
+- **Accessibility and performance:** a missing faint-text color token was added and contrast-checked for both themes; charts include screen-reader summaries and keyboard-accessible controls; chart animations are off; the service worker and offline page use no inline scripts or styles so the nonce-based CSP stays strict. M5 adds no runtime dependencies, and the tools views load through the existing route-split page.
+
+**M5 notes and limits**
+
+- The PWA is intentionally online-first. It caches the offline page and static assets only; it does not cache the app shell, HTML, RSC payloads, or API responses. An offline launch shows the offline page.
+- Curve comparison uses the equal-length period directly before the selected preset (42 days, 90 days, 6 months, or 1 year). Custom two-date-period selection is not part of M5.
+- A live mobile Lighthouse run and live Cloudflare DNS/proxy/SSL verification still need to be done against the deployed production URL, as listed in the deployment steps below.
+
+Projected fitness from planned workouts (P1) is not built yet. See [`docs/PRD-training-dashboard.pdf`](docs/PRD-training-dashboard.pdf). M5 scope is complete; M6 has not been started.
 
 ## Stack
 
@@ -105,8 +119,18 @@ Notes:
 
 - `SESSION_SECRET` is read at request time. You do not need it in the build step for this app.
 - For preview deployments, add `SESSION_SECRET` in the Worker's **Preview settings** as well.
-- Custom domain: **Settings** → **Domains & Routes** → **Add** → **Custom domain**. Use SSL/TLS mode **Full (strict)**. DNS-only is fine until you need Cloudflare's proxy features.
 - Cloudflare's current docs recommend `vinext` for new Cloudflare-only Next.js apps. This project uses OpenNext so one standard Next.js build can deploy to both Vercel and Cloudflare without changing the app.
+
+#### Custom domain, DNS, and proxy
+
+1. Add your domain to Cloudflare and point your registrar at the Cloudflare nameservers. Wait until the zone is **Active**.
+2. Open the `splitline` Worker, then **Settings** → **Domains & Routes** → **Add** → **Custom domain**. Enter a hostname such as `splitline.example.com`. Cloudflare creates the proxied DNS record and the edge certificate for you.
+3. In **SSL/TLS** → **Overview**, set the encryption mode to **Full (strict)**. Turn on **Always Use HTTPS** and **Automatic HTTPS Rewrites** under **SSL/TLS** → **Edge Certificates**.
+4. Keep the DNS record **Proxied** (orange cloud) so Cloudflare serves the certificate and proxy features. Custom domains require the hostname's zone to be active on Cloudflare. If your DNS is managed outside Cloudflare, move the zone to Cloudflare or use the Worker's `https://splitline.<your-subdomain>.workers.dev` URL directly; a DNS-only `CNAME` to `workers.dev` for a custom hostname will not get a valid certificate for that hostname.
+5. Optional: add a redirect rule from `www` to the apex or custom hostname, and keep `workers.dev` disabled under **Settings** → **Domains & Routes** if you want the custom domain to be the only entry point.
+6. Verification checklist: confirm the custom domain is **Active** with a valid edge certificate; **SSL/TLS** is **Full (strict)**; `https://<your-domain>/manifest.webmanifest`, `/sw.js`, and `/offline.html` return 200; the app installs from the browser menu; and going offline shows the branded offline page.
+
+For Vercel, add the same hostname under **Project** → **Settings** → **Domains** and follow the DNS record Vercel shows.
 
 ### Optional local check of the Cloudflare build
 
@@ -159,18 +183,21 @@ The server-only variable `INTERVALS_API_BASE_URL` can point to a local mock of t
   - `GET /api/intervals/athlete/0/wellness/YYYY-MM-DD` with no query string — one day of wellness.
   - `GET /api/intervals/athlete/0/wellness?oldest=YYYY-MM-DD&newest=YYYY-MM-DD` — wellness records for a validated date range, with the same date rules as activities and events. The upstream `fields` list is fixed server-side so comments, menstrual phase, blood glucose, and other unrelated sensitive fields are never requested.
   - `GET /api/intervals/athlete/0/activity-zones?oldest=YYYY-MM-DD&newest=YYYY-MM-DD` — per-activity zone summaries for the fitness zone distribution. The upstream `fields` list is fixed server-side; clients cannot ask for other fields.
+  - `GET /api/intervals/athlete/0/sport-settings` with no query string — sport settings and training zones for the zones viewer.
+  - `GET /api/intervals/athlete/0/curves/power?curves=...` and `GET /api/intervals/athlete/0/curves/pace?curves=...` — one or two curve specs, each `all` or `r.YYYY-MM-DD.YYYY-MM-DD` with valid dates from `2000-01-01` to `2100-12-31`, `oldest <= newest`, and at most 14,640 days. Specs must be unique and no other query parameters are allowed. The upstream `type` is fixed to `Ride` for power and `Run` for pace.
   - `GET /api/intervals/athlete/0/activities-around/{id}` with no query string — neighbouring activities for previous/next links. The upstream `activity_id` and `limit=30` are fixed server-side.
   - `GET /api/intervals/activity/{id}`, `GET /api/intervals/activity/{id}/intervals`, and `GET /api/intervals/activity/{id}/streams` with no query string. The activity id must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`. Streams always request one fixed server-side type list (`time, watts, heartrate, velocity_smooth, cadence, distance, altitude, fixed_altitude, temp, latlng`); clients cannot ask for other streams or widen the request.
   - `POST /api/intervals/athlete/0/events` with no query string and a JSON body — create an event. The upstream `upsertOnUid=false` flag is fixed server-side so a client cannot upsert by uid.
   - `PUT /api/intervals/athlete/0/events/{id}` with no query string and a JSON body — update an event (full edit) or move it (date-only reschedule). The event id must be a positive safe integer; the upstream path uses the session athlete and that numeric id.
   - `DELETE /api/intervals/athlete/0/events/{id}` with no query string — delete one event.
   - Every other path, segment, and query parameter returns 404. Read routes only accept GET; event write routes only accept POST (collection), PUT (one event), or DELETE (one event). Write bodies must be `application/json`, at most 16 KB, and match a strict schema; unknown fields are rejected.
-- **Response cleaning.** `lib/intervals/sanitize.ts` builds fresh objects from allowlists for the athlete, activities, events, wellness, wellness ranges, activity detail, intervals, streams, and activity zone summaries. Activity detail fields are allowlisted; `icu_api_key`, email addresses, `_note`, external IDs, source IDs, hidden events, raw workout documents, raw weather objects, and unrelated wellness fields never reach the browser. Activity summaries include only `pairedEventId` and `compliance` from intervals.icu pairing data. Event summaries include a boolean `canEdit` derived from `athlete_cannot_edit`. Create and update responses pass through the same event allowlist. The device name is included only in a non-limited activity detail header. Strava stubs are normalized to a safe limited activity, and detail endpoints for a limited entry are not called. Wellness ranges are sorted by date, duplicate days keep the last record, and empty records are dropped. Zone summaries contain only id, date, type, and allowlisted zone sets; entries without zone data are dropped.
+- **Response cleaning.** `lib/intervals/sanitize.ts` builds fresh objects from allowlists for the athlete, activities, events, wellness, wellness ranges, activity detail, intervals, streams, activity zone summaries, sport settings, and athlete curves. Activity detail fields are allowlisted; `icu_api_key`, email addresses, `_note`, external IDs, source IDs, hidden events, raw workout documents, raw weather objects, and unrelated wellness fields never reach the browser. Activity summaries include only `pairedEventId` and `compliance` from intervals.icu pairing data. Event summaries include a boolean `canEdit` derived from `athlete_cannot_edit`. Create and update responses pass through the same event allowlist. The device name is included only in a non-limited activity detail header. Strava stubs are normalized to a safe limited activity, and detail endpoints for a limited entry are not called. Wellness ranges are sorted by date, duplicate days keep the last record, and empty records are dropped. Zone summaries contain only id, date, type, and allowlisted zone sets; entries without zone data are dropped. Sport settings contain only sport types, thresholds, and zone bounds/names; groups without zones are dropped and raw extras such as athlete ids, custom fields, and API keys are removed. Curves contain only the curve id, window metadata, and aligned points with an optional activity id; the upstream activities map, filters, models, ranks, and extras are dropped, non-positive points are removed, points are sorted, and each curve is capped at 1,000 points and 12 curves.
 - **Stream cleaning.** Streams are aligned on a monotonic time axis, leading or non-monotonic samples are dropped, heart-rate dropout zeros become gaps, `fixed_altitude` is preferred when present, and the series are evenly downsampled to at most 1,500 points for charting. Only allowlisted stream types leave the server.
 - **No redirects with credentials.** Upstream requests use `redirect: "manual"` and treat any redirect as an error.
 - **Same-origin checks.** Every state-changing route checks `Origin` against the request host (or `Sec-Fetch-Site: same-origin` when `Origin` is absent). In development only, origins listed in `ALLOWED_DEV_ORIGINS` are also accepted so local preview proxies that rewrite `Host` still work. Production ignores that list.
 - **Rate limits.** Connection attempts are limited per IP (using Cloudflare or Vercel client-IP headers first, so spoofed `X-Forwarded-For` values do not reset the quota), proxied requests are limited to 120 per session per minute, and event writes are limited to 30 per session per minute. These limits are in memory per server instance, so they are a quota guard rather than a global guarantee. Profile loads retry HTTP 429 responses with capped exponential backoff that honors `Retry-After`.
 - **Headers and CSP.** Pages get a per-request nonce-based Content Security Policy from `proxy.ts`. `img-src` allows OpenStreetMap tile images from `https://tile.openstreetmap.org`; scripts and styles remain nonce-based. Responses also carry `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, and HSTS in production.
+- **Service worker and offline page.** The service worker is registered only in production. It precaches the offline page, offline stylesheet, manifest, and icons, and caches only `/_next/static/`, icons, manifest, and offline assets at runtime. Navigations are network-first with an offline fallback; `/api/` requests, HTML, and RSC payloads are never cached. `/sw.js` is served with `Cache-Control: no-cache, no-store, must-revalidate` and `Service-Worker-Allowed: /`. The offline page uses an external stylesheet and no inline script or style, so the nonce-based CSP stays strict.
 - **No logs of credentials or health data.**
 
 ## API notes from the official intervals.icu docs
@@ -189,6 +216,9 @@ Checked against the official OpenAPI document at `https://intervals.icu/api/v1/d
 - **Zone distribution:** the `activity-zones` proxy calls `GET /athlete/{id}/activities` with a fixed `fields` list (zone bounds, zone times, FTP, threshold pace, and gap settings). The browser sums zone time by zone number across the selected range; range labels come from the most recent activity with bounds for that zone. Swim pace zones stay in their own group and are shown per 100 m or 100 yd; other pace zones use per km or per mile. Strava stubs and activities without zone data are skipped.
 - **Activity detail and streams:** `GET /activity/{id}` supplies the header, summary stats, weather, and zone arrays. The streams endpoint is exposed as `GET /activity/{id}/streams{ext}`; M2 requests `streams.json` with the fixed `types` list above. Intervals come from `GET /activity/{id}/intervals`.
 - **Activities around:** the OpenAPI document exposes `GET /athlete/{id}/activities-around` with `activity_id` and `limit` query parameters. M2 calls that route and fixes both parameters on the server.
+- **Sport settings and zones viewer:** `GET /athlete/{id}/sport-settings` returns an array of sport settings. `hr_zones` are bpm upper bounds and are inclusive, so Splitline derives each lower bound as the previous upper bound plus one. `power_zones` are percentages of FTP and `pace_zones` are percentages of threshold speed; `999` marks the open top zone. `threshold_pace` is in m/s; the zones viewer formats pace with the athlete's app unit preference. Groups without any zones are dropped.
+- **Curves:** `GET /athlete/{id}/power-curves.json?type=Ride&curves=...` and `GET /athlete/{id}/pace-curves.json?type=Run&curves=...` return `{ list, activities }`. Each list entry has `id`, `label`, dates, `days`, `moving_time`, `training_load`, and aligned arrays: `secs` and `values` (watts) for power, or `distance` (metres) and `values` (seconds) for pace. A period with no activities is absent from `list`. Curve specs are `all` or `r.YYYY-MM-DD.YYYY-MM-DD`; Splitline expands each preset to an explicit range and requests the equal-length previous period as a second spec for comparison. Pace curves use elapsed time and are not grade-adjusted.
+- **Race predictor:** estimates use the Riegel formula `T2 = T1 × (D2 / D1)^1.06`. Standard-distance anchors (1 km, 1 mile, 5K, 10K, 15 km, 10 mile, half marathon) use the nearest pace-curve grid point within 1.5% of the target distance, and the actual distance is kept in the calculation. Targets are 5K, 10K, half marathon, and marathon; the target that matches the anchor distance is labelled Recent best.
 - **Zones:** heart-rate zones come from `icu_hr_zones` and `icu_hr_zone_times`. Power zones use `icu_zone_times` (`Z1` onward; `SS` is ignored) and `icu_power_zones` percentages applied to `icu_ftp`. Pace zones use `pace_zones` percentages applied to `threshold_pace`, with `pace_zone_times`, preferring `gap_zone_times` when `use_gap_zone_times` is true. A zone set whose bounds and times do not line up is dropped instead of padded. Splits are calculated in the browser from the distance, time, heart-rate, and altitude streams.
 - Strava-sourced activities come back as stub objects instead of errors, for example `{ id, icu_athlete_id, start_date_local, source: "STRAVA", _note: "STRAVA activities are not available via the API" }`. Splitline detects these, outputs a limited entry named "Limited activity" with null metrics, and never forwards `_note` or `icu_athlete_id`. Limited entries open to a private-activity panel on the detail page and skip stream, interval, and zone requests.
 - OAuth endpoints are not in the OpenAPI document. OAuth comes before any public launch, per the PRD.
@@ -203,26 +233,28 @@ app/
     activities/[id]/     Activity detail: stats, charts, map, intervals, zones, splits
     fitness/             Fitness dashboard: form cards, performance management, volume, zones
     wellness/            Wellness trends: daily values and 7-day rolling averages
-    tools/               Staged page
+    tools/               Zones viewer, curve explorer, and race predictor
     settings/            Account, preferences, unit preview, sign out
   api/
     auth/connect/        Validate credentials and set encrypted cookie
     auth/disconnect/     Clear the session cookie
     intervals/[...path]/ Allowlisted proxy to intervals.icu
   privacy/               Short privacy note
-  layout.tsx             Fonts, metadata, theme script, providers
+  layout.tsx             Fonts, metadata, icons, theme script, providers
+  manifest.ts            Web app manifest for installable PWA
   globals.css            Design tokens, light/dark theme, motion
 components/
   activities/            Activity list, rows, detail view, charts, map, intervals, zones, splits
   fitness/               Fitness and wellness views, summary charts, tooltips, empty states
-  app/                   Shell, page heading, data error, sign-out
+  tools/                 Tools switcher, zones viewer, curve explorer, curve chart, race predictor
+  app/                   Shell, page heading, data error, sign-out, service worker registration
   calendar/              Calendar views, day sheet, event editor, compliance badge, drag helpers
   connect/               Connect form with validation and errors
   marketing/             Landing page and example week board
   providers/             TanStack Query and preferences providers
   settings/              Settings panel
   ui/                    Brand, button, segmented control, sport filter, tiles, skeleton
-hooks/                   Athlete, calendar, planning mutations, wellness, activities, fitness data, today key, units
+hooks/                   Athlete, calendar, planning mutations, wellness, activities, fitness data, tools data, today key, units
 lib/
   activities.ts          Date presets, filtering, sorting, secondary metrics
   activity-analysis.ts   Stream helpers, distance axis, interval mapping, splits, route points
@@ -233,6 +265,7 @@ lib/
   planning.ts            Event schemas and payloads, form mapping, reschedule, compliance
   fitness.ts             Fitness ranges, PMC series, form labels, volume buckets, zone aggregation
   wellness.ts            Wellness metrics, 7-day rolling trends, unit conversion
+  tools.ts               Curve periods, chart data, benchmarks, zone rows, Riegel race predictor
   date-keys.ts           Pure YYYY-MM-DD date arithmetic
   sports.ts              Sport grouping and labels
   query-retry.ts         Shared query retry rules
@@ -243,8 +276,13 @@ lib/
   prefs.ts               Preferences schema, defaults, theme script
   validation.ts          Shared connect form schemas
 tests/                   Unit tests for calendar, activities, fitness, wellness, sanitizers, security, units, session, API logic
+public/
+  sw.js                  Production service worker (offline page and static asset cache)
+  offline.html           Offline fallback page
+  offline.css            Offline page styles (external for strict CSP)
+  icons/                 PWA and Apple touch icons
 proxy.ts                 Per-request CSP nonce
-next.config.ts           Security headers
+next.config.ts           Security headers and service worker cache headers
 open-next.config.ts      Cloudflare OpenNext config
 wrangler.jsonc           Cloudflare Worker config (name: splitline)
 docs/                    Product requirements PDF
@@ -252,7 +290,7 @@ docs/                    Product requirements PDF
 
 ## Design
 
-Splitline's look comes from track timings and race lanes: deep petrol and chalk surfaces, papaya for action, aqua for data, and citron for highlights. Anybody (display) and Onest (body) are bundled through Fontsource, so no external font requests are made. Glass surfaces are limited to navigation; charts and data sit on solid surfaces. Motion respects `prefers-reduced-motion`. Activity charts use uPlot; fitness, volume, and wellness summary charts use Recharts. Both use dedicated light/dark series tokens so lines and bars stay readable on both themes. The only third-party request in the app is the OpenStreetMap tile request on the activity map, allowed by the CSP `img-src` rule.
+Splitline's look comes from track timings and race lanes: deep petrol and chalk surfaces, papaya for action, aqua for data, and citron for highlights. Anybody (display) and Onest (body) are bundled through Fontsource, so no external font requests are made. Glass surfaces are limited to navigation; charts and data sit on solid surfaces. Motion respects `prefers-reduced-motion`. Activity charts use uPlot; fitness, volume, wellness, and curve charts use Recharts. Both use dedicated light/dark series tokens so lines and bars stay readable on both themes. The only third-party request in the app is the OpenStreetMap tile request on the activity map, allowed by the CSP `img-src` rule.
 
 ## Legal
 
@@ -260,4 +298,4 @@ Splitline is an independent app. It is not affiliated with or endorsed by interv
 
 ## Next milestone
 
-**M4 — Planning:** complete. M5 has not been started. Live Vercel and Cloudflare deployments of M4 still need to be run from the dashboard steps above; set `SESSION_SECRET` if you want your own cookie key.
+**M5 — Tools and polish:** scope complete. M6 has not been started. Live Vercel and Cloudflare deployments of M5 still need to be run from the dashboard steps above, including the Cloudflare custom domain, DNS, SSL/proxy, and PWA checks; set `SESSION_SECRET` if you want your own cookie key. A live mobile Lighthouse run against the deployed production URL is also still needed.
