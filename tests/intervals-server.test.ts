@@ -9,6 +9,7 @@ import {
   intervalsGet,
   validateAthleteConnection,
 } from "@/lib/intervals/server";
+import { SessionConfigError } from "@/lib/session";
 
 const API_KEY = "test-api-key-123456";
 const BASE = "https://intervals.test/api/v1";
@@ -54,6 +55,31 @@ describe("intervals.icu server client", () => {
     expect(init.redirect).toBe("manual");
     expect(init.cache).toBe("no-store");
     expect(init.method).toBe("GET");
+  });
+
+  it("appends validated query parameters and encodes them", async () => {
+    vi.stubEnv("INTERVALS_API_BASE_URL", BASE);
+    const fetchImpl = vi.fn(async () => jsonResponse([]));
+
+    await intervalsGet("/athlete/i12345/activities", API_KEY, {
+      fetchImpl,
+      query: { oldest: "2026-09-01", newest: "2026-09-30" },
+    });
+    const [url] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(
+      `${BASE}/athlete/i12345/activities?oldest=2026-09-01&newest=2026-09-30`,
+    );
+
+    const encodedFetch = vi.fn(async () => jsonResponse([]));
+    await intervalsGet("/athlete/i12345/events", API_KEY, {
+      fetchImpl: encodedFetch,
+      query: { oldest: "2026-09-01", q: "a b&c" },
+    });
+    const [encodedUrl] = encodedFetch.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(encodedUrl).toBe(`${BASE}/athlete/i12345/events?oldest=2026-09-01&q=a+b%26c`);
   });
 
   it.each([
@@ -180,6 +206,10 @@ describe("error mapping", () => {
       status: 429,
       code: "rate_limited",
     });
+    expect(connectFailure(new SessionConfigError())).toMatchObject({
+      status: 503,
+      code: "config_error",
+    });
     expect(connectFailure(new Error("boom"))).toMatchObject({
       status: 500,
       code: "internal_error",
@@ -199,6 +229,10 @@ describe("error mapping", () => {
     expect(proxyFailure(new IntervalsRequestError("rate_limited"))).toMatchObject({
       status: 429,
       code: "rate_limited",
+    });
+    expect(proxyFailure(new SessionConfigError())).toMatchObject({
+      status: 503,
+      code: "config_error",
     });
   });
 });

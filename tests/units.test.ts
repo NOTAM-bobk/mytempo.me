@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDistance,
+  formatDistanceShort,
   formatDuration,
+  formatDurationShort,
   formatElevation,
   formatPace,
   formatSpeed,
@@ -64,6 +66,30 @@ describe("distance and elevation", () => {
     expect(formatElevation(1_250, "metric")).toBe("1,250 m");
     expect(formatElevation(1_000, "imperial")).toBe("3,281 ft");
     expect(formatElevation(null, "metric")).toBe("—");
+  });
+});
+
+describe("compact formatting for chips and summaries", () => {
+  it("formats short distances with one decimal and trailing zeros trimmed", () => {
+    expect(formatDistanceShort(10_000, "metric")).toBe("10 km");
+    expect(formatDistanceShort(5_240, "metric")).toBe("5.2 km");
+    expect(formatDistanceShort(400, "metric")).toBe("400 m");
+    expect(formatDistanceShort(10_000, "imperial")).toBe("6.2 mi");
+    expect(formatDistanceShort(1_000, "imperial")).toBe("0.6 mi");
+    expect(formatDistanceShort(120_000, "metric")).toBe("120 km");
+    expect(formatDistanceShort(null, "metric")).toBe("—");
+    expect(formatDistanceShort(-1, "metric")).toBe("—");
+  });
+
+  it("formats human durations for a week or a single session", () => {
+    expect(formatDurationShort(0)).toBe("0m");
+    expect(formatDurationShort(45)).toBe("45s");
+    expect(formatDurationShort(60)).toBe("1m");
+    expect(formatDurationShort(3_600)).toBe("1h");
+    expect(formatDurationShort(3_660)).toBe("1h 1m");
+    expect(formatDurationShort(15_000)).toBe("4h 10m");
+    expect(formatDurationShort(null)).toBe("—");
+    expect(formatDurationShort(-1)).toBe("—");
   });
 });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 
 function request(headers: Record<string, string>): Request {
@@ -9,6 +9,10 @@ function request(headers: Record<string, string>): Request {
 }
 
 describe("isSameOriginRequest", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("accepts an Origin that matches the Host header", () => {
     expect(
       isSameOriginRequest(
@@ -110,6 +114,63 @@ describe("isSameOriginRequest", () => {
       ),
     ).toBe(false);
     expect(isSameOriginRequest(request({ host: "app.example" }))).toBe(false);
+  });
+
+  it("accepts an allowlisted dev preview origin when the proxy rewrites Host", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv(
+      "ALLOWED_DEV_ORIGINS",
+      "pv-demo.freebuff.site, https://second-preview.example",
+    );
+    const previewRequest = request({
+      origin: "https://pv-demo.freebuff.site",
+      host: "10.0.0.5:3000",
+      "x-forwarded-host": "10.0.0.5:3000",
+      "x-forwarded-proto": "https",
+    });
+
+    expect(isSameOriginRequest(previewRequest)).toBe(true);
+    expect(
+      isSameOriginRequest(
+        request({
+          origin: "https://second-preview.example",
+          host: "10.0.0.5:3000",
+          "x-forwarded-host": "10.0.0.5:3000",
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isSameOriginRequest(
+        request({
+          origin: "https://evil.example",
+          host: "10.0.0.5:3000",
+          "x-forwarded-host": "10.0.0.5:3000",
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isSameOriginRequest(
+        request({
+          origin: "https://pv-demo.freebuff.site.evil.example",
+          host: "10.0.0.5:3000",
+          "x-forwarded-host": "10.0.0.5:3000",
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("ignores the dev origin list outside development", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("ALLOWED_DEV_ORIGINS", "pv-demo.freebuff.site");
+    expect(
+      isSameOriginRequest(
+        request({
+          origin: "https://pv-demo.freebuff.site",
+          host: "10.0.0.5:3000",
+          "x-forwarded-host": "10.0.0.5:3000",
+        }),
+      ),
+    ).toBe(false);
   });
 
   it("rejects requests when no host header is present", () => {
