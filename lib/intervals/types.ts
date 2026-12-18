@@ -209,6 +209,57 @@ export type WellnessDay = {
   readiness: number | null;
 };
 
+/**
+ * One zone row from the athlete's intervals.icu sport settings. Heart-rate
+ * bounds are bpm; power bounds are percent of FTP; pace bounds are percent
+ * of threshold speed. Null means open-ended.
+ */
+export type TrainingZone = {
+  zone: number;
+  name: string | null;
+  lower: number | null;
+  upper: number | null;
+};
+
+/** Allowlisted sport settings and training zones for the zones viewer. */
+export type SportZoneGroup = {
+  id: string;
+  label: string;
+  types: string[];
+  other: boolean;
+  ftpWatts: number | null;
+  indoorFtpWatts: number | null;
+  lthr: number | null;
+  maxHeartRate: number | null;
+  thresholdPaceMps: number | null;
+  heartRateZones: TrainingZone[];
+  powerZones: TrainingZone[];
+  paceZones: TrainingZone[];
+};
+
+export type CurveKind = "power" | "pace";
+
+/** One allowlisted point on an athlete power or pace curve. */
+export type CurvePoint = {
+  /** Seconds for power curves; metres for pace curves. */
+  x: number;
+  /** Watts for power curves; seconds for pace curves. */
+  y: number;
+  activityId: string | null;
+};
+
+/** Allowlisted athlete curve returned by intervals.icu. */
+export type AthleteCurve = {
+  id: string;
+  label: string;
+  startDateLocal: string | null;
+  endDateLocal: string | null;
+  days: number | null;
+  movingTimeSeconds: number | null;
+  trainingLoad: number | null;
+  points: CurvePoint[];
+};
+
 export type ErrorCode =
   | "validation_error"
   | "invalid_key"
@@ -223,6 +274,7 @@ export type ErrorCode =
   | "not_found"
   | "reauth_required"
   | "internal_error";
+
 
 export type ApiErrorBody = {
   error: {

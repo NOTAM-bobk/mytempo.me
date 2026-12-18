@@ -16,12 +16,18 @@ export type ProxyResource =
   | "activityIntervals"
   | "activityStreams"
   | "activitiesAround"
-  | "activityZones";
+  | "activityZones"
+  | "sportSettings"
+  | "athleteCurves";
+
+export type ProxyCurveKind = "power" | "pace";
 
 export type ProxyTarget = {
   resource: ProxyResource;
   upstreamPath: string;
   query?: Record<string, string>;
+  /** Set only for athlete curve requests. */
+  curveKind?: ProxyCurveKind;
 };
 
 export type EventMutationMethod = "POST" | "PUT" | "DELETE";
@@ -36,6 +42,9 @@ export type EventMutationTarget = {
 
 /** Range requests are capped to protect upstream quota and response size. */
 const MAX_RANGE_DAYS = 366 * 40;
+
+/** At most two curves per request: the main period and one comparison. */
+export const MAX_CURVE_SPECS = 2;
 
 /** Streams requested for activity detail. Fixed server-side so clients cannot widen it. */
 export const REQUESTED_ACTIVITY_STREAM_TYPES = [
@@ -138,6 +147,40 @@ function isEventId(value: string | undefined): value is string {
 }
 
 /**
+ * Curve specs follow the intervals.icu format: `all` or a date range
+ * `r.YYYY-MM-DD.YYYY-MM-DD`. Presets are expanded to explicit ranges by the
+ * app so only these two forms can reach upstream.
+ */
+export function isCurveSpec(value: string): boolean {
+  if (value === "all") return true;
+  const match = /^r\.(\d{4}-\d{2}-\d{2})\.(\d{4}-\d{2}-\d{2})$/.exec(value);
+  if (!match) return false;
+  const oldest = match[1];
+  const newest = match[2];
+  if (!isAllowedDate(oldest ?? null) || !isAllowedDate(newest ?? null)) {
+    return false;
+  }
+  if (oldest! > newest!) return false;
+  return diffDays(newest!, oldest!) <= MAX_RANGE_DAYS;
+}
+
+function parseCurveSpecs(
+  params: URLSearchParams | undefined,
+): string[] | null {
+  if (!params) return null;
+  const keys = [...params.keys()];
+  if (keys.length !== 1 || keys[0] !== "curves") return null;
+  if (params.getAll("curves").length !== 1) return null;
+  const raw = params.get("curves");
+  if (!raw) return null;
+  const specs = raw.split(",");
+  if (specs.length < 1 || specs.length > MAX_CURVE_SPECS) return null;
+  if (new Set(specs).size !== specs.length) return null;
+  if (!specs.every(isCurveSpec)) return null;
+  return specs;
+}
+
+/**
  * Write routes are separate from the read allowlist. Only calendar events can
  * be created, updated, or deleted, always for the athlete in the session.
  * Clients cannot pass query parameters on writes.
@@ -191,7 +234,7 @@ export function resolveEventMutationTarget(
 
 /**
  * The browser may only call the routes listed here. Later milestones add
- * more calendar, activity, wellness and curve routes behind this function.
+ * more routes behind this function.
  */
 export function resolveProxyTarget(
   method: string,
@@ -279,6 +322,42 @@ export function resolveProxyTarget(
       query: {
         ...query,
         fields: ACTIVITY_ZONE_FIELDS.join(","),
+      },
+    };
+  }
+
+  // M5: sport settings and training zones for the athlete.
+  if (
+    segments.length === 3 &&
+    segments[0] === "athlete" &&
+    segments[1] === "0" &&
+    segments[2] === "sport-settings" &&
+    !hasQuery(searchParams)
+  ) {
+    return {
+      resource: "sportSettings",
+      upstreamPath: `/athlete/${session.athleteId}/sport-settings`,
+    };
+  }
+
+  // M5: athlete power or pace curves for one or two validated periods.
+  if (
+    segments.length === 4 &&
+    segments[0] === "athlete" &&
+    segments[1] === "0" &&
+    segments[2] === "curves" &&
+    (segments[3] === "power" || segments[3] === "pace")
+  ) {
+    const curveKind = segments[3];
+    const specs = parseCurveSpecs(searchParams);
+    if (!specs) return null;
+    return {
+      resource: "athleteCurves",
+      curveKind,
+      upstreamPath: `/athlete/${session.athleteId}/${curveKind}-curves.json`,
+      query: {
+        type: curveKind === "power" ? "Ride" : "Run",
+        curves: specs.join(","),
       },
     };
   }
