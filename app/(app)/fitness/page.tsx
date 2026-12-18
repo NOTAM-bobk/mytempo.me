@@ -9,16 +9,16 @@ export const metadata: Metadata = {
 
 export default function FitnessPage() {
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-6">
       <PageHeading
         title="Fitness"
         description="See fitness, fatigue, and form move over time."
       />
       <EmptyStage
         icon={Activity}
-        badge="In progress"
-        title="Fitness and form are next."
-        body="The performance management chart, fitness, fatigue and form cards, weekly volume, and zone distribution will live here. Values come straight from intervals.icu."
+        label="Not built yet"
+        title="Fitness and form are next"
+        body="The fitness chart, form cards, weekly volume, and zone distribution will live here. Values come straight from intervals.icu."
       />
     </div>
   );
