@@ -13,27 +13,29 @@ export default function RootError({
 }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="mx-auto flex w-full max-w-3xl items-center px-4 py-5 sm:px-6">
-        <Brand href="/" size={34} />
+      <header className="mx-auto flex w-full max-w-2xl items-center px-5 py-4 sm:px-6">
+        <Brand href="/" size={30} />
       </header>
       <main
         id="main"
-        className="mx-auto flex w-full max-w-3xl flex-1 items-start px-4 pt-8 sm:px-6 sm:pt-14"
+        className="mx-auto flex w-full max-w-2xl flex-1 items-start px-5 pt-8 sm:px-6 sm:pt-12"
       >
-        <section className="w-full rounded-[2rem] border border-outline bg-surface p-6 shadow-lift sm:p-8">
-          <div className="grid size-12 place-items-center rounded-2xl bg-error-container text-on-error-container">
-            <TriangleAlert aria-hidden="true" className="size-5" />
-          </div>
-          <h1 className="display-title mt-5 text-[2rem] text-on-surface">
-            This page hit a snag.
+        <section className="w-full rounded-2xl border border-outline bg-surface p-5 sm:p-6">
+          <TriangleAlert
+            aria-hidden="true"
+            className="size-5 text-error"
+            strokeWidth={1.75}
+          />
+          <h1 className="mt-3 text-2xl font-semibold tracking-[-0.02em] text-on-surface">
+            This page hit a snag
           </h1>
-          <p className="mt-2 max-w-lg text-[0.95rem] leading-relaxed text-muted">
+          <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-muted">
             Try loading the page again. If the problem stays, go back to the
             start. Nothing in your intervals.icu account was changed.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-5 flex flex-wrap gap-2.5">
             <Button onClick={reset}>
-              <RefreshCw aria-hidden="true" className="size-4" />
+              <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.75} />
               Try again
             </Button>
             <Link
