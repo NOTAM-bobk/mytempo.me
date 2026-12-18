@@ -19,6 +19,24 @@ export const metadata: Metadata = {
     "A fast, phone-first training dashboard for intervals.icu. See your calendar, activities, fitness, and wellness in one place.",
   applicationName: "Splitline",
   robots: { index: false, follow: false },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [
+      {
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Splitline",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {

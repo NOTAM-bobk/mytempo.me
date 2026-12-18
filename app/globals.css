@@ -12,6 +12,7 @@
   --surface-high: light-dark(#dde8e4, #1a353d);
   --on-surface: light-dark(#0b1f24, #eaf3f0);
   --muted: light-dark(#4d6468, #9bb2b0);
+  --faint: light-dark(#52696d, #93aaa8);
 
   --primary: light-dark(#b84212, #ff9a70);
   --primary-hover: light-dark(#9f3710, #ffab87);
@@ -137,6 +138,7 @@
   --color-surface-high: var(--surface-high);
   --color-on-surface: var(--on-surface);
   --color-muted: var(--muted);
+  --color-faint: var(--faint);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-on-primary: var(--on-primary);
