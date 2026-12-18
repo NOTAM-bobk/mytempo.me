@@ -77,11 +77,15 @@ export default function PrivacyPage() {
               How data moves
             </h2>
             <p className="mt-3 text-[0.95rem] leading-relaxed text-muted">
-              Your browser calls only Splitline&apos;s own API routes. The
-              server decrypts your session cookie, adds your key to an allowed
-              request to intervals.icu, and returns a cleaned response. Fields
-              such as the raw API key and email address are removed before
-              anything reaches the browser.
+              Your browser calls only Splitline&apos;s own API routes for
+              training data. The server decrypts your session cookie, adds your
+              key to an allowed request to intervals.icu, and returns a cleaned
+              response. Fields such as the raw API key and email address are
+              removed before anything reaches the browser. When you open an
+              activity route map, the map loads tile images from
+              OpenStreetMap&apos;s tile server; those requests include your IP
+              address and the map area being viewed, but no API key or account
+              data.
             </p>
           </section>
 

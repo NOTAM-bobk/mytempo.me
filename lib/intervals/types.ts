@@ -50,6 +50,134 @@ export type CalendarEventSummary = {
   plannedLoad: number | null;
 };
 
+export type ActivityInterval = {
+  id: string | null;
+  type: string | null;
+  label: string | null;
+  startIndex: number | null;
+  endIndex: number | null;
+  startTimeSeconds: number | null;
+  endTimeSeconds: number | null;
+  movingTimeSeconds: number | null;
+  elapsedTimeSeconds: number | null;
+  distanceMeters: number | null;
+  averageSpeedMps: number | null;
+  averageWatts: number | null;
+  weightedAverageWatts: number | null;
+  averageHeartRate: number | null;
+  maxHeartRate: number | null;
+  averageCadence: number | null;
+};
+
+export type ActivityZoneKind = "heartRate" | "power" | "pace";
+
+export type ActivityZoneBucket = {
+  zone: number;
+  seconds: number;
+  /** bpm for heart rate, watts for power, m/s for pace. Null when open-ended. */
+  lower: number | null;
+  /** bpm for heart rate, watts for power, m/s for pace. Null when open-ended. */
+  upper: number | null;
+};
+
+export type ActivityZoneSet = {
+  kind: ActivityZoneKind;
+  totalSeconds: number;
+  buckets: ActivityZoneBucket[];
+  /** Set for pace zones: whether grade-adjusted or raw pace was used. */
+  basis?: "pace" | "gap";
+};
+
+/**
+ * Safe, allowlisted activity detail for the activity page. Every metric is
+ * optional because intervals.icu omits fields that a device did not record.
+ */
+export type ActivityDetail = {
+  id: string;
+  name: string;
+  description: string | null;
+  startDateLocal: string | null;
+  startDate: string | null;
+  type: string | null;
+  subType: string | null;
+  trainer: boolean;
+  commute: boolean;
+  race: boolean;
+  limited: boolean;
+  deviceName: string | null;
+
+  distanceMeters: number | null;
+  movingTimeSeconds: number | null;
+  elapsedTimeSeconds: number | null;
+  elevationGainMeters: number | null;
+  elevationLossMeters: number | null;
+  averageSpeedMps: number | null;
+  maxSpeedMps: number | null;
+  averageHeartRate: number | null;
+  maxHeartRate: number | null;
+  averageCadence: number | null;
+  maxCadence: number | null;
+  calories: number | null;
+  averageTempC: number | null;
+
+  hasWeather: boolean;
+  averageWeatherTempC: number | null;
+  averageFeelsLikeC: number | null;
+  averageWindSpeedMps: number | null;
+  averageWindGustMps: number | null;
+  prevailingWindDeg: number | null;
+  averageClouds: number | null;
+  headwindPercent: number | null;
+  tailwindPercent: number | null;
+  maxRain: number | null;
+  maxSnow: number | null;
+
+  averageWatts: number | null;
+  weightedAverageWatts: number | null;
+  maxWatts: number | null;
+  trainingLoad: number | null;
+  /** intervals.icu intensity as a percentage of threshold (for example 86.9). */
+  intensityPercent: number | null;
+  variabilityIndex: number | null;
+  ftpWatts: number | null;
+  joules: number | null;
+  weightKg: number | null;
+
+  decouplingPercent: number | null;
+  efficiencyFactor: number | null;
+  trimp: number | null;
+  strainScore: number | null;
+  powerLoad: number | null;
+  hrLoad: number | null;
+  paceLoad: number | null;
+
+  stanceTimeMs: number | null;
+  verticalOscillationMm: number | null;
+  verticalRatio: number | null;
+  strideLengthMeters: number | null;
+  stanceBalancePercent: number | null;
+  legSpringStiffness: number | null;
+  impactLoadingRate: number | null;
+
+  zoneSets: ActivityZoneSet[];
+};
+
+/** Downsampled, index-aligned activity streams used by charts, map, and splits. */
+export type ActivityStreams = {
+  /** Number of samples before downsampling. */
+  originalLength: number;
+  time: number[];
+  distance: (number | null)[];
+  watts: (number | null)[];
+  heartrate: (number | null)[];
+  speed: (number | null)[];
+  cadence: (number | null)[];
+  altitude: (number | null)[];
+  temp: (number | null)[];
+  latitude: (number | null)[];
+  longitude: (number | null)[];
+};
+
 export type WellnessDay = {
   date: string;
   restingHeartRate: number | null;
@@ -60,171 +188,6 @@ export type WellnessDay = {
   ctl: number | null;
   atl: number | null;
   readiness: number | null;
-};
-
-/**
- * Streams the proxy may request for the activity detail screen. Kept in a
- * fixed order so time, distance and GPS stay aligned across sampling.
- */
-export const ACTIVITY_STREAM_TYPES = [
-  "time",
-  "distance",
-  "latlng",
-  "altitude",
-  "velocity_smooth",
-  "watts",
-  "heartrate",
-  "cadence",
-  "temp",
-  "grade_smooth",
-] as const;
-
-export type ActivityStreamType = (typeof ACTIVITY_STREAM_TYPES)[number];
-
-/**
- * Safe, allowlisted activity detail for the activity page. Every field is
- * optional/nullable and metric (metres, seconds, m/s, °C). Raw intervals.icu
- * activity objects are never forwarded.
- */
-export type ActivityDetail = {
-  id: string;
-  name: string;
-  type: string | null;
-  startDateLocal: string | null;
-  startDate: string | null;
-  limited: boolean;
-
-  // Overview
-  distanceMeters: number | null;
-  movingTimeSeconds: number | null;
-  elapsedTimeSeconds: number | null;
-  averageSpeedMps: number | null;
-  maxSpeedMps: number | null;
-  elevationGainMeters: number | null;
-  elevationLossMeters: number | null;
-  calories: number | null;
-  averageAltitudeMeters: number | null;
-  minAltitudeMeters: number | null;
-  maxAltitudeMeters: number | null;
-
-  // Heart rate
-  averageHeartRate: number | null;
-  maxHeartRate: number | null;
-  restingHeartRate: number | null;
-  lthr: number | null;
-  decouplingPercent: number | null;
-
-  // Power
-  averageWatts: number | null;
-  normalizedPowerWatts: number | null;
-  intensityPercent: number | null;
-  variabilityIndex: number | null;
-  ftpWatts: number | null;
-  workKj: number | null;
-  wattsPerKg: number | null;
-  efficiencyFactor: number | null;
-
-  // Cadence and running dynamics
-  averageCadence: number | null;
-  averageStrideMeters: number | null;
-  groundContactTimeMs: number | null;
-  verticalOscillationMm: number | null;
-  verticalRatioPercent: number | null;
-  stanceTimeBalancePercent: number | null;
-  lrBalancePercent: number | null;
-
-  // Environment
-  averageTempC: number | null;
-  minTempC: number | null;
-  maxTempC: number | null;
-  averageWeatherTempC: number | null;
-  averageFeelsLikeC: number | null;
-  averageWindSpeedMps: number | null;
-  averageWindGustMps: number | null;
-  prevailingWindDeg: number | null;
-  headwindPercent: number | null;
-  tailwindPercent: number | null;
-  averageCloudsPercent: number | null;
-
-  // Load and effect
-  trainingLoad: number | null;
-  perceivedExertion: number | null;
-  feel: number | null;
-  compliance: number | null;
-  polarizationIndex: number | null;
-  strainScore: number | null;
-  trimp: number | null;
-  weightKg: number | null;
-
-  // Zones (raw API zone times and boundaries)
-  hrZoneTimes: number[] | null;
-  powerZoneTimes: { id: string; secs: number }[] | null;
-  paceZoneTimes: number[] | null;
-  hrZones: number[] | null;
-  powerZones: number[] | null;
-  paceZones: number[] | null;
-  thresholdPaceMps: number | null;
-  useGapZoneTimes: boolean;
-
-  // Streams that can be requested for this activity.
-  availableStreams: ActivityStreamType[];
-};
-
-export type ActivityInterval = {
-  id: string;
-  type: string | null;
-  label: string | null;
-  startIndex: number | null;
-  endIndex: number | null;
-  startTimeSeconds: number | null;
-  movingTimeSeconds: number | null;
-  elapsedTimeSeconds: number | null;
-  distanceMeters: number | null;
-  averageWatts: number | null;
-  weightedAverageWatts: number | null;
-  maxWatts: number | null;
-  averageHeartRate: number | null;
-  maxHeartRate: number | null;
-  averageSpeedMps: number | null;
-  averageCadence: number | null;
-  gapMps: number | null;
-  elevationGainMeters: number | null;
-  zone: number | null;
-};
-
-export type SanitizedActivityStream = {
-  type: ActivityStreamType;
-  data: (number | null)[];
-  /** Longitudes when type is latlng; data holds latitudes. */
-  data2?: (number | null)[];
-};
-
-export type ActivitySplit = {
-  number: number;
-  startMeters: number;
-  endMeters: number;
-  distanceMeters: number;
-  durationSeconds: number;
-  /** Seconds for one full split unit (km or mile); partial splits scale up. */
-  paceSecondsPerUnit: number;
-  elevationChangeMeters: number | null;
-  averageHeartRate: number | null;
-  partial: boolean;
-};
-
-export type ActivitySplits = {
-  unitMeters: number;
-  splits: ActivitySplit[];
-  fastestSplitIndex: number | null;
-};
-
-export type ActivityStreamsResponse = {
-  streams: SanitizedActivityStream[];
-  /** Original sample index for each returned point (shared by all streams). */
-  indices: number[];
-  /** Sample count of the upstream streams before downsampling. */
-  length: number;
-  splits: { km: ActivitySplits | null; mile: ActivitySplits | null };
 };
 
 export type ErrorCode =

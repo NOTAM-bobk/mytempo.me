@@ -98,22 +98,29 @@ export async function GET(request: NextRequest, context: RouteContext) {
         payload = { wellness };
         break;
       }
-      case "activity": {
-        const activity = toPublicActivityDetail(raw);
+      case "activitiesAround": {
+        const activities = toPublicActivities(raw);
+        if (!activities) throw new IntervalsRequestError("invalid_response");
+        payload = { activities };
+        break;
+      }
+      case "activityDetail": {
+        // The route id was already validated by the proxy policy.
+        const activity = toPublicActivityDetail(raw, path[1]);
         if (!activity) throw new IntervalsRequestError("invalid_response");
         payload = { activity };
         break;
       }
-      case "activity_intervals": {
+      case "activityIntervals": {
         const intervals = toPublicIntervals(raw);
         if (!intervals) throw new IntervalsRequestError("invalid_response");
         payload = { intervals };
         break;
       }
-      case "activity_streams": {
+      case "activityStreams": {
         const streams = toPublicActivityStreams(raw);
         if (!streams) throw new IntervalsRequestError("invalid_response");
-        payload = { ...streams };
+        payload = { streams };
         break;
       }
     }

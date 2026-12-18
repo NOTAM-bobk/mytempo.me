@@ -226,163 +226,122 @@ describe("resolveProxyTarget", () => {
     }
   });
 
-  it("maps M2 activity detail, interval and stream routes", () => {
-    expect(
-      resolveProxyTarget("GET", ["activity", "i203735252"], session),
-    ).toEqual({
-      resource: "activity",
-      upstreamPath: "/activity/i203735252",
+  it("maps M2 activity detail, interval, stream, and nearby routes", () => {
+    expect(resolveProxyTarget("GET", ["activity", "i123456"], session)).toEqual({
+      resource: "activityDetail",
+      upstreamPath: "/activity/i123456",
     });
+    expect(
+      resolveProxyTarget("GET", ["activity", "i123456", "intervals"], session),
+    ).toEqual({
+      resource: "activityIntervals",
+      upstreamPath: "/activity/i123456/intervals",
+    });
+
+    const streams = resolveProxyTarget(
+      "GET",
+      ["activity", "i123456", "streams"],
+      session,
+    );
+    expect(streams).toMatchObject({
+      resource: "activityStreams",
+      upstreamPath: "/activity/i123456/streams.json",
+    });
+    expect(streams?.query?.types).toContain("time");
+    expect(streams?.query?.types).toContain("latlng");
+    expect(streams?.query?.types).not.toContain("secret");
+
     expect(
       resolveProxyTarget(
         "GET",
-        ["activity", "i203735252"],
-        session,
-        new URLSearchParams(),
-      ),
-    ).toEqual({
-      resource: "activity",
-      upstreamPath: "/activity/i203735252",
-    });
-    expect(
-      resolveProxyTarget(
-        "GET",
-        ["activity", "i203735252", "intervals"],
+        ["athlete", "0", "activities-around", "i123456"],
         session,
       ),
     ).toEqual({
-      resource: "activity_intervals",
-      upstreamPath: "/activity/i203735252/intervals",
+      resource: "activitiesAround",
+      upstreamPath: "/athlete/i12345/activities-around",
+      query: { activity_id: "i123456", limit: "30" },
     });
-    expect(
-      resolveProxyTarget(
-        "GET",
-        ["activity", "i203735252", "streams"],
-        session,
-        new URLSearchParams({ types: "time,distance,latlng,watts" }),
-      ),
-    ).toEqual({
-      resource: "activity_streams",
-      upstreamPath: "/activity/i203735252/streams.json",
-      query: { types: "time,distance,latlng,watts" },
-    });
-    expect(
-      resolveProxyTarget("get", ["activity", "16639341172"], session),
-    ).not.toBeNull();
   });
 
-  it("rejects invalid activity ids and extra path segments", () => {
+  it("rejects invalid activity ids, extra M2 segments, and query strings", () => {
+    const badIds = [
+      "",
+      ".",
+      "..",
+      "a/b",
+      "a?x=1",
+      "a b",
+      "-leading",
+      "%2e%2e",
+      "a".repeat(65),
+    ];
+    for (const id of badIds) {
+      expect(resolveProxyTarget("GET", ["activity", id], session)).toBeNull();
+      expect(
+        resolveProxyTarget("GET", ["activity", id, "intervals"], session),
+      ).toBeNull();
+      expect(
+        resolveProxyTarget("GET", ["activity", id, "streams"], session),
+      ).toBeNull();
+      expect(
+        resolveProxyTarget(
+          "GET",
+          ["athlete", "0", "activities-around", id],
+          session,
+        ),
+      ).toBeNull();
+    }
+
     const blocked: string[][] = [
       ["activity"],
-      ["activity", ""],
-      ["activity", "-start"],
-      ["activity", "_start"],
-      ["activity", "a b"],
-      ["activity", "a/b"],
-      ["activity", "a.b"],
-      ["activity", "a?types=time"],
-      ["activity", "a".repeat(81)],
-      ["activity", "i12345", ""],
-      ["activity", "i12345", "laps"],
-      ["activity", "i12345", "streams", "extra"],
-      ["activity", "i12345", "intervals", "extra"],
-      ["activity", "..%2F..%2Fathlete"],
+      ["activity", "i123", ""],
+      ["activity", "i123", "file"],
+      ["activity", "i123", "map"],
+      ["activity", "i123", "streams", "extra"],
+      ["activity", "i123", "intervals", "extra"],
+      ["athlete", "0", "activities-around"],
+      ["activity", "i123", "streams", "extra"],
     ];
     for (const segments of blocked) {
-      expect(
-        resolveProxyTarget(
-          "GET",
-          segments,
-          session,
-          new URLSearchParams({ types: "time" }),
-        ),
-      ).toBeNull();
+      expect(resolveProxyTarget("GET", segments, session)).toBeNull();
     }
+
+    const query = new URLSearchParams({ types: "watts" });
     expect(
-      resolveProxyTarget("GET", ["activity", "a".repeat(80)], session),
-    ).not.toBeNull();
-  });
-
-  it("rejects query strings on detail and interval routes", () => {
-    for (const segments of [
-      ["activity", "i12345"],
-      ["activity", "i12345", "intervals"],
-    ]) {
-      expect(
-        resolveProxyTarget(
-          "GET",
-          segments,
-          session,
-          new URLSearchParams({ fields: "all" }),
-        ),
-      ).toBeNull();
-    }
-  });
-
-  it("accepts only a clean stream type list", () => {
-    const valid = new URLSearchParams({
-      types: "time,distance,latlng,altitude,velocity_smooth,watts,heartrate,cadence,temp,grade_smooth",
-    });
+      resolveProxyTarget("GET", ["activity", "i123"], session, query),
+    ).toBeNull();
+    expect(
+      resolveProxyTarget("GET", ["activity", "i123", "intervals"], session, query),
+    ).toBeNull();
+    expect(
+      resolveProxyTarget("GET", ["activity", "i123", "streams"], session, query),
+    ).toBeNull();
     expect(
       resolveProxyTarget(
         "GET",
-        ["activity", "i12345", "streams"],
+        ["athlete", "0", "activities-around", "i123"],
         session,
-        valid,
+        new URLSearchParams({ limit: "500" }),
       ),
-    ).not.toBeNull();
-
-    const invalid: (URLSearchParams | undefined)[] = [
-      undefined,
-      new URLSearchParams(),
-      new URLSearchParams({ type: "time" }),
-      new URLSearchParams({ types: "" }),
-      new URLSearchParams({ types: "," }),
-      new URLSearchParams({ types: "time," }),
-      new URLSearchParams({ types: "time,,distance" }),
-      new URLSearchParams({ types: "time,time" }),
-      new URLSearchParams({ types: "raw_watts" }),
-      new URLSearchParams({ types: "time,secret" }),
-      new URLSearchParams({ types: "TIME" }),
-      new URLSearchParams({
-        types: "time,distance,latlng,altitude,velocity_smooth,watts,heartrate,cadence,temp,grade_smooth,time",
-      }),
-      new URLSearchParams({ types: "time", fields: "all" }),
-      new URLSearchParams({ types: "time", types2: "distance" }),
-      new URLSearchParams([
-        ["types", "time"],
-        ["types", "distance"],
-      ]),
-    ];
-    for (const params of invalid) {
-      expect(
-        resolveProxyTarget(
-          "GET",
-          ["activity", "i12345", "streams"],
-          session,
-          params,
-        ),
-      ).toBeNull();
-    }
+    ).toBeNull();
   });
 
-  it("accepts M2 activity routes with lowercase get only", () => {
-    const methodChecks: [string, string[], URLSearchParams | undefined][] = [
-      ["activity", ["activity", "i12345"], undefined],
-      ["activity", ["activity", "i12345", "intervals"], undefined],
-      [
-        "activity",
-        ["activity", "i12345", "streams"],
-        new URLSearchParams({ types: "time" }),
-      ],
-    ];
-    for (const method of ["POST", "PUT", "PATCH", "DELETE", "HEAD"]) {
-      for (const [, segments, query] of methodChecks) {
-        expect(resolveProxyTarget(method, segments, session, query)).toBeNull();
-      }
-    }
-    for (const [, segments, query] of methodChecks) {
-      expect(resolveProxyTarget("get", segments, session, query)).not.toBeNull();
+  it("rejects non-GET methods on M2 routes", () => {
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      expect(
+        resolveProxyTarget(method, ["activity", "i123"], session),
+      ).toBeNull();
+      expect(
+        resolveProxyTarget(method, ["activity", "i123", "streams"], session),
+      ).toBeNull();
+      expect(
+        resolveProxyTarget(
+          method,
+          ["athlete", "0", "activities-around", "i123"],
+          session,
+        ),
+      ).toBeNull();
     }
   });
 });

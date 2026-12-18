@@ -1,44 +1,45 @@
+import { isValidActivityId } from "@/lib/activity-id";
 import {
   diffDays,
   isValidDateKey,
   MAX_DATE_KEY,
   MIN_DATE_KEY,
 } from "@/lib/date-keys";
-import {
-  ACTIVITY_STREAM_TYPES,
-  type ActivityStreamType,
-} from "@/lib/intervals/types";
 
 export type ProxyResource =
   | "athlete"
   | "activities"
   | "events"
   | "wellness"
-  | "activity"
-  | "activity_intervals"
-  | "activity_streams";
+  | "activityDetail"
+  | "activityIntervals"
+  | "activityStreams"
+  | "activitiesAround";
 
 export type ProxyTarget = {
   resource: ProxyResource;
   upstreamPath: string;
-  query?: { oldest: string; newest: string } | { types: string };
+  query?: Record<string, string>;
 };
 
 /** Range requests are capped to protect upstream quota and response size. */
 const MAX_RANGE_DAYS = 366 * 40;
 
-const ACTIVITY_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
+/** Streams requested for activity detail. Fixed server-side so clients cannot widen it. */
+export const REQUESTED_ACTIVITY_STREAM_TYPES = [
+  "time",
+  "watts",
+  "heartrate",
+  "velocity_smooth",
+  "cadence",
+  "distance",
+  "altitude",
+  "fixed_altitude",
+  "temp",
+  "latlng",
+] as const;
 
-const ALLOWED_STREAM_TYPES: ReadonlySet<string> = new Set(ACTIVITY_STREAM_TYPES);
-
-/** Activity IDs are short opaque strings such as i203735252. */
-export function isValidActivityId(value: unknown): value is string {
-  return typeof value === "string" && ACTIVITY_ID_PATTERN.test(value);
-}
-
-export function isAllowedStreamType(value: unknown): value is ActivityStreamType {
-  return typeof value === "string" && ALLOWED_STREAM_TYPES.has(value);
-}
+const AROUND_LIMIT = "30";
 
 function isAllowedDate(value: string | null): value is string {
   return (
@@ -78,31 +79,6 @@ function parseRange(
   if (diffDays(newest, oldest) > MAX_RANGE_DAYS) return null;
 
   return { oldest, newest };
-}
-
-/**
- * Streams requests take exactly one `types` parameter with a comma-separated
- * list of allowlisted stream names, without duplicates.
- */
-function parseStreamTypes(
-  params: URLSearchParams | undefined,
-): { types: string } | null {
-  if (!params) return null;
-  const keys = [...new Set([...params.keys()])];
-  if (keys.length !== 1 || keys[0] !== "types") return null;
-  const values = params.getAll("types");
-  if (values.length !== 1) return null;
-  const raw = values[0] ?? "";
-  const types = raw.split(",").map((part) => part.trim());
-  if (types.length === 0 || types.length > ACTIVITY_STREAM_TYPES.length) {
-    return null;
-  }
-  const seen = new Set<string>();
-  for (const type of types) {
-    if (!isAllowedStreamType(type) || seen.has(type)) return null;
-    seen.add(type);
-  }
-  return { types: types.join(",") };
 }
 
 /**
@@ -161,33 +137,47 @@ export function resolveProxyTarget(
     };
   }
 
-  // M2: one activity, its intervals, and its streams.
+  // M2: neighbouring activities for previous/next navigation.
+  if (
+    segments.length === 4 &&
+    segments[0] === "athlete" &&
+    segments[1] === "0" &&
+    segments[2] === "activities-around" &&
+    isValidActivityId(segments[3]) &&
+    !hasQuery(searchParams)
+  ) {
+    const activityId = segments[3];
+    return {
+      resource: "activitiesAround",
+      upstreamPath: `/athlete/${session.athleteId}/activities-around`,
+      query: { activity_id: activityId, limit: AROUND_LIMIT },
+    };
+  }
+
+  // M2: activity detail, intervals, and streams for one validated activity id.
   if (segments[0] === "activity" && isValidActivityId(segments[1])) {
-    const activityId = encodeURIComponent(segments[1]);
+    const activityId = segments[1];
+    if (hasQuery(searchParams)) return null;
 
     if (segments.length === 2) {
-      if (hasQuery(searchParams)) return null;
       return {
-        resource: "activity",
+        resource: "activityDetail",
         upstreamPath: `/activity/${activityId}`,
       };
     }
-
     if (segments.length === 3 && segments[2] === "intervals") {
-      if (hasQuery(searchParams)) return null;
       return {
-        resource: "activity_intervals",
+        resource: "activityIntervals",
         upstreamPath: `/activity/${activityId}/intervals`,
       };
     }
-
     if (segments.length === 3 && segments[2] === "streams") {
-      const query = parseStreamTypes(searchParams);
-      if (!query) return null;
       return {
-        resource: "activity_streams",
+        resource: "activityStreams",
         upstreamPath: `/activity/${activityId}/streams.json`,
-        query,
+        query: {
+          types: REQUESTED_ACTIVITY_STREAM_TYPES.join(","),
+        },
       };
     }
   }

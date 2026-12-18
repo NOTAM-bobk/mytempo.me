@@ -49,22 +49,31 @@
   --sport-walk: light-dark(#6b4bb8, #c4a8ff);
   --sport-other: light-dark(#4d6468, #9bb2b0);
 
-  /* Consistent zone colours Z1 to Z7 across bars and interval badges. */
-  --zone-1: light-dark(#7d8f94, #a7bcc0);
-  --zone-2: light-dark(#1f9d8b, #5fe0cc);
-  --zone-3: light-dark(#2f74bd, #7cb8ff);
-  --zone-4: light-dark(#748f00, #dbe85f);
-  --zone-5: light-dark(#b46a03, #ffc27a);
-  --zone-6: light-dark(#bf3d24, #ff9a70);
-  --zone-7: light-dark(#7c3aad, #c4a8ff);
+  /* Activity detail charts, route map, and training zones. Plain values so
+     canvas and Leaflet can read them through getComputedStyle. */
+  --chart-power: #b84312;
+  --chart-hr: #c22f4a;
+  --chart-pace: #0b6b60;
+  --chart-cadence: #576700;
+  --chart-elevation: #6b4bb8;
+  --chart-temp: #1d5fbf;
+  --chart-axis: #4d6468;
+  --chart-grid: rgba(11, 31, 36, 0.1);
+  --chart-cursor: #0b1f24;
+  --chart-highlight: rgba(184, 66, 18, 0.14);
+  --chart-highlight-strong: rgba(184, 66, 18, 0.55);
+  --chart-route: #0b6b60;
+  --chart-route-highlight: #b84212;
+  --chart-start: #0b6b60;
+  --chart-finish: #b84212;
 
-  /* Stream chart colours. */
-  --chart-power: light-dark(#b84312, #ff9a70);
-  --chart-heartrate: light-dark(#bf2f56, #ff8fa8);
-  --chart-pace: light-dark(#0b6b60, #5fe0cc);
-  --chart-cadence: light-dark(#5b4bc4, #b9a8ff);
-  --chart-elevation: light-dark(#697a00, #dbe85f);
-  --chart-temperature: light-dark(#a8540a, #ffc27a);
+  --zone-1: #6b8f8c;
+  --zone-2: #2bb8a6;
+  --zone-3: #7fae35;
+  --zone-4: #c9a21f;
+  --zone-5: #e07a24;
+  --zone-6: #d24d2a;
+  --zone-7: #a8324a;
 }
 
 :root[data-theme="light"] {
@@ -73,6 +82,30 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+
+  --chart-power: #ff9a70;
+  --chart-hr: #ff7a8a;
+  --chart-pace: #5fe0cc;
+  --chart-cadence: #c7d94a;
+  --chart-elevation: #c4a8ff;
+  --chart-temp: #7cb8ff;
+  --chart-axis: #9bb2b0;
+  --chart-grid: rgba(214, 235, 231, 0.1);
+  --chart-cursor: #eaf3f0;
+  --chart-highlight: rgba(255, 154, 112, 0.18);
+  --chart-highlight-strong: rgba(255, 154, 112, 0.7);
+  --chart-route: #5fe0cc;
+  --chart-route-highlight: #ff9a70;
+  --chart-start: #5fe0cc;
+  --chart-finish: #ff9a70;
+
+  --zone-1: #7fa6a2;
+  --zone-2: #5fe0cc;
+  --zone-3: #b8e06a;
+  --zone-4: #f0d264;
+  --zone-5: #ffab6b;
+  --zone-6: #ff7a5c;
+  --zone-7: #ff6b8a;
 }
 
 @theme inline {
@@ -280,40 +313,159 @@
     animation: sheet-rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  .chart-surface .uplot {
-    font-family: var(--font-sans);
-    margin: 0 auto;
-  }
-
-  .chart-surface .uplot .u-legend {
-    display: none;
-  }
-
-  .chart-surface .uplot canvas {
+  .activity-chart .u-over {
     touch-action: pan-y;
   }
 
-  .map-surface .leaflet-container {
-    background: var(--surface-container);
-    font-family: var(--font-sans);
-    height: 100%;
-    width: 100%;
+  .activity-chart .u-cursor-x {
+    border-right: 1px dashed var(--chart-cursor) !important;
   }
 
-  .map-surface .leaflet-control-attribution {
-    background: color-mix(in oklab, var(--surface) 86%, transparent);
+  .activity-chart .u-cursor-y {
+    border-bottom: 1px dashed var(--chart-grid) !important;
+  }
+
+  .activity-chart .u-cursor-pt {
+    border-color: var(--surface) !important;
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--chart-cursor) 30%, transparent);
+  }
+
+  .activity-chart .u-select {
+    background: color-mix(in oklab, var(--primary) 16%, transparent) !important;
+  }
+
+  .chart-dot[data-series="power"] {
+    background: var(--chart-power);
+  }
+  .chart-dot[data-series="heartrate"] {
+    background: var(--chart-hr);
+  }
+  .chart-dot[data-series="speed"] {
+    background: var(--chart-pace);
+  }
+  .chart-dot[data-series="cadence"] {
+    background: var(--chart-cadence);
+  }
+  .chart-dot[data-series="elevation"] {
+    background: var(--chart-elevation);
+  }
+  .chart-dot[data-series="temp"] {
+    background: var(--chart-temp);
+  }
+
+  .zone-bg-1 {
+    background-color: var(--zone-1);
+  }
+  .zone-bg-2 {
+    background-color: var(--zone-2);
+  }
+  .zone-bg-3 {
+    background-color: var(--zone-3);
+  }
+  .zone-bg-4 {
+    background-color: var(--zone-4);
+  }
+  .zone-bg-5 {
+    background-color: var(--zone-5);
+  }
+  .zone-bg-6 {
+    background-color: var(--zone-6);
+  }
+  .zone-bg-7 {
+    background-color: var(--zone-7);
+  }
+
+  .zone-fill-1 {
+    fill: var(--zone-1);
+  }
+  .zone-fill-2 {
+    fill: var(--zone-2);
+  }
+  .zone-fill-3 {
+    fill: var(--zone-3);
+  }
+  .zone-fill-4 {
+    fill: var(--zone-4);
+  }
+  .zone-fill-5 {
+    fill: var(--zone-5);
+  }
+  .zone-fill-6 {
+    fill: var(--zone-6);
+  }
+  .zone-fill-7 {
+    fill: var(--zone-7);
+  }
+
+  .activity-map .leaflet-container {
+    background: var(--surface-container);
+    font-family: var(--font-sans);
+  }
+
+  :root[data-theme="dark"] .activity-map .leaflet-tile-pane {
+    filter: brightness(0.72) saturate(0.75) contrast(1.08);
+  }
+
+  .activity-map .leaflet-control-attribution {
+    background: color-mix(in oklab, var(--surface) 88%, transparent);
     color: var(--muted);
     font-size: 10px;
   }
 
-  .map-surface .leaflet-control-attribution a {
+  .activity-map .leaflet-control-attribution a {
     color: var(--secondary);
   }
 
-  .map-surface .leaflet-bar a {
+  .activity-map .leaflet-bar a {
     background: var(--surface);
-    border-bottom-color: var(--outline);
     color: var(--on-surface);
+    border-bottom-color: var(--outline);
+  }
+
+  .activity-map .leaflet-bar a:hover {
+    background: var(--surface-container);
+  }
+
+  .activity-route {
+    stroke: var(--chart-route);
+  }
+
+  .activity-route-highlight {
+    stroke: var(--chart-route-highlight);
+  }
+
+  .activity-map-cursor {
+    fill: var(--primary);
+    stroke: var(--surface);
+    stroke-width: 3;
+  }
+
+  .activity-map-pin-wrap {
+    background: transparent;
+    border: 0;
+  }
+
+  .activity-map-pin {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border: 2px solid var(--surface);
+    border-radius: 999px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+    color: var(--on-lane);
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .activity-map-pin-start {
+    background: var(--chart-start);
+  }
+
+  .activity-map-pin-finish {
+    background: var(--chart-finish);
   }
 }
 

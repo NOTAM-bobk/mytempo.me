@@ -1,15 +1,13 @@
-import { computeSplits } from "./splits";
-import {
-  ACTIVITY_STREAM_TYPES,
-  type ActivityDetail,
-  type ActivityInterval,
-  type ActivityStreamsResponse,
-  type ActivityStreamType,
-  type ActivitySummary,
-  type AthleteProfile,
-  type CalendarEventSummary,
-  type SanitizedActivityStream,
-  type WellnessDay,
+import type {
+  ActivityDetail,
+  ActivityInterval,
+  ActivityStreams,
+  ActivitySummary,
+  ActivityZoneBucket,
+  ActivityZoneSet,
+  AthleteProfile,
+  CalendarEventSummary,
+  WellnessDay,
 } from "./types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -215,274 +213,441 @@ export function toPublicWellness(raw: unknown): WellnessDay | null {
   };
 }
 
-const MAX_ZONES = 12;
-const MAX_STREAM_POINTS = 1500;
-const MAX_SOURCE_SAMPLES = 200_000;
+/** Largest number of stream samples sent to the browser. */
+export const MAX_STREAM_POINTS = 1500;
 
-function asNonNegativeArray(
-  value: unknown,
-  maxLength = MAX_ZONES,
-): number[] | null {
-  if (!Array.isArray(value) || value.length === 0) return null;
-  if (value.length > maxLength) return null;
-  const out: number[] = [];
-  for (const item of value) {
-    const number = asNumber(item);
-    if (number === null) return null;
-    out.push(number);
-  }
-  return out;
+function asIndex(value: unknown): number | null {
+  const number = asNumber(value);
+  if (number === null || number < 0) return null;
+  return Math.min(Math.floor(number), 10_000_000);
 }
 
-function asNumberArray(value: unknown, maxLength = MAX_ZONES): number[] | null {
-  if (!Array.isArray(value) || value.length === 0 || value.length > maxLength) {
-    return null;
-  }
-  const out: number[] = [];
+function numberList(value: unknown): number[] | null {
+  if (!Array.isArray(value)) return null;
+  const numbers: number[] = [];
   for (const item of value) {
-    const number = asNumber(item);
-    if (number === null) return null;
-    out.push(number);
+    if (typeof item !== "number" || !Number.isFinite(item)) return null;
+    numbers.push(item);
   }
-  return out;
+  return numbers;
 }
 
-function asZoneTimeArray(value: unknown): { id: string; secs: number }[] | null {
-  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ZONES) {
+function isAscendingPositive(values: readonly number[]): boolean {
+  return values.every(
+    (value, index) => value > 0 && (index === 0 || value > (values[index - 1] ?? 0)),
+  );
+}
+
+function buildHeartRateZoneSet(raw: Record<string, unknown>): ActivityZoneSet | null {
+  const bounds = numberList(raw.icu_hr_zones);
+  const times = numberList(raw.icu_hr_zone_times);
+  if (
+    !bounds ||
+    !times ||
+    bounds.length === 0 ||
+    bounds.length !== times.length ||
+    !isAscendingPositive(bounds)
+  ) {
     return null;
   }
-  const out: { id: string; secs: number }[] = [];
+
+  const clean = times.map((seconds) => Math.max(0, seconds));
+  const totalSeconds = clean.reduce((sum, seconds) => sum + seconds, 0);
+  if (totalSeconds <= 0) return null;
+
+  const buckets: ActivityZoneBucket[] = bounds.map((upper, index) => ({
+    zone: index + 1,
+    seconds: clean[index] ?? 0,
+    lower: index === 0 ? null : (bounds[index - 1] ?? 0) + 1,
+    upper,
+  }));
+  return { kind: "heartRate", totalSeconds, buckets };
+}
+
+function parsePowerZoneTimes(value: unknown): Map<number, number> | null {
+  if (!Array.isArray(value)) return null;
+  const map = new Map<number, number>();
   for (const item of value) {
     if (!isRecord(item)) continue;
-    const id = clip(asText(item.id), 8);
-    const secs = asNonNegative(item.secs);
-    if (!id || secs === null) continue;
-    out.push({ id, secs });
+    const id = asText(item.id)?.toUpperCase();
+    const match = id ? /^Z0*([1-9]\d*)$/.exec(id) : null;
+    if (!match) continue;
+    const zone = Number(match[1]);
+    if (!Number.isFinite(zone) || zone < 1 || zone > 12) continue;
+    const seconds = asNonNegative(item.secs);
+    if (seconds === null) continue;
+    map.set(zone, (map.get(zone) ?? 0) + seconds);
   }
-  return out.length > 0 ? out : null;
+  return map.size > 0 ? map : null;
 }
 
-function toAvailableStreams(value: unknown): ActivityStreamType[] {
-  if (!Array.isArray(value)) return [...ACTIVITY_STREAM_TYPES];
-  const present = new Set<string>();
-  for (const item of value) {
-    if (typeof item === "string") present.add(item.trim().toLowerCase());
+function buildPowerZoneSet(raw: Record<string, unknown>): ActivityZoneSet | null {
+  const zoneTimes = parsePowerZoneTimes(raw.icu_zone_times);
+  if (!zoneTimes) return null;
+
+  const zones = [...zoneTimes.keys()].sort((a, b) => a - b);
+  const totalSeconds = zones.reduce(
+    (sum, zone) => sum + Math.max(0, zoneTimes.get(zone) ?? 0),
+    0,
+  );
+  if (totalSeconds <= 0) return null;
+
+  // icu_power_zones holds percentage-of-FTP upper bounds. Convert them to
+  // watts only when the activity recorded the FTP and has an entry per zone.
+  // An open top (999%) or missing FTP simply leaves the range label blank.
+  const ftp = asPositive(raw.icu_ftp);
+  const percents = numberList(raw.icu_power_zones);
+  const maxZone = Math.max(...zones);
+  let uppers: (number | null)[] | null = null;
+  if (ftp !== null && percents && percents.length >= maxZone) {
+    const converted = zones.map((zone) => {
+      const percent = percents[zone - 1];
+      if (percent === undefined || percent <= 0 || percent >= 999) return null;
+      return Math.round((ftp * percent) / 100);
+    });
+    if (converted.some((value) => value !== null)) uppers = converted;
   }
-  const result: ActivityStreamType[] = [];
-  for (const type of ACTIVITY_STREAM_TYPES) {
-    if (present.has(type)) {
-      result.push(type);
-      continue;
-    }
-    // Compute-on-demand variants intervals.icu can provide for stored streams.
-    if (
-      type === "watts" &&
-      (present.has("raw_watts") || present.has("fixed_watts"))
-    ) {
-      result.push(type);
-    } else if (
-      type === "heartrate" &&
-      (present.has("raw_heartrate") || present.has("fixed_heartrate"))
-    ) {
-      result.push(type);
-    } else if (type === "altitude" && present.has("fixed_altitude")) {
-      result.push(type);
-    }
+
+  const buckets: ActivityZoneBucket[] = zones.map((zone, index) => ({
+    zone,
+    seconds: Math.max(0, zoneTimes.get(zone) ?? 0),
+    lower: uppers ? (index === 0 ? null : (uppers[index - 1] ?? null)) : null,
+    upper: uppers ? (uppers[index] ?? null) : null,
+  }));
+  return { kind: "power", totalSeconds, buckets };
+}
+
+function buildPaceZoneSet(raw: Record<string, unknown>): ActivityZoneSet | null {
+  const threshold = asPositive(raw.threshold_pace);
+  const percents = numberList(raw.pace_zones);
+  if (
+    !threshold ||
+    !percents ||
+    percents.length === 0 ||
+    !isAscendingPositive(percents)
+  ) {
+    return null;
   }
-  return result;
+
+  const paceTimes = numberList(raw.pace_zone_times);
+  const gapTimes = numberList(raw.gap_zone_times);
+  const paceValid = Boolean(paceTimes && paceTimes.length === percents.length);
+  const gapValid = Boolean(gapTimes && gapTimes.length === percents.length);
+  let times: number[] | null = null;
+  let basis: "pace" | "gap" = "pace";
+  if (raw.use_gap_zone_times === true && gapValid) {
+    times = gapTimes;
+    basis = "gap";
+  } else if (paceValid) {
+    times = paceTimes;
+  } else if (gapValid) {
+    times = gapTimes;
+    basis = "gap";
+  }
+  if (!times) return null;
+
+  const clean = times.map((seconds) => Math.max(0, seconds));
+  const totalSeconds = clean.reduce((sum, seconds) => sum + seconds, 0);
+  if (totalSeconds <= 0) return null;
+
+  const speeds = percents.map((percent) =>
+    percent >= 999 ? null : (threshold * percent) / 100,
+  );
+  const buckets: ActivityZoneBucket[] = percents.map((_, index) => ({
+    zone: index + 1,
+    seconds: clean[index] ?? 0,
+    lower: index === 0 ? null : (speeds[index - 1] ?? null),
+    upper: speeds[index] ?? null,
+  }));
+  return { kind: "pace", totalSeconds, buckets, basis };
+}
+
+function buildActivityZoneSets(raw: Record<string, unknown>): ActivityZoneSet[] {
+  const sets: ActivityZoneSet[] = [];
+  const heartRate = buildHeartRateZoneSet(raw);
+  if (heartRate) sets.push(heartRate);
+  const power = buildPowerZoneSet(raw);
+  if (power) sets.push(power);
+  const pace = buildPaceZoneSet(raw);
+  if (pace) sets.push(pace);
+  return sets;
 }
 
 /**
- * Build an allowlisted activity detail. Hidden or Strava-sourced stubs become
- * a limited entry with no metrics, matching the activity list behaviour.
+ * Build an allowlisted activity detail record. Strava stubs stay a limited
+ * entry instead of failing, and every upstream extra (API keys, external
+ * ids, source ids, weather raw objects) is dropped.
  */
-export function toPublicActivityDetail(raw: unknown): ActivityDetail | null {
+export function toPublicActivityDetail(
+  raw: unknown,
+  fallbackId?: string | null,
+): ActivityDetail | null {
   if (!isRecord(raw)) return null;
-  const id = asId(raw.id);
+  const id = asId(raw.id) ?? asId(fallbackId);
   if (!id) return null;
 
-  const startDateLocal = clip(asText(raw.start_date_local), 40);
-  const startDate = clip(asText(raw.start_date), 40);
-  const rawName = clip(asText(raw.name), 160);
-  const rawType = clip(asText(raw.type), 60);
   const source = asText(raw.source)?.toUpperCase() ?? null;
   const note = asText(raw._note);
 
-  const distanceMeters =
-    asPositive(raw.distance) ?? asPositive(raw.icu_distance);
+  const distanceMeters = asPositive(raw.distance) ?? asPositive(raw.icu_distance);
   const movingTimeSeconds = asNonNegative(raw.moving_time);
   const elapsedTimeSeconds = asNonNegative(raw.elapsed_time);
+  const elevationGainMeters = asNonNegative(raw.total_elevation_gain);
+  const elevationLossMeters = asNonNegative(raw.total_elevation_loss);
   const averageSpeedMps = asPositive(raw.average_speed);
   const maxSpeedMps = asPositive(raw.max_speed);
   const averageHeartRate = asPositive(raw.average_heartrate);
+  const maxHeartRate = asPositive(raw.max_heartrate);
+  const averageCadence = asNonNegative(raw.average_cadence);
+  const maxCadence = asPositive(raw.max_cadence);
+  const calories = asPositive(raw.calories);
   const averageWatts = asPositive(raw.icu_average_watts);
+  const trainingLoad = asNonNegative(raw.icu_training_load);
+
   const hasMetrics = [
     distanceMeters,
     movingTimeSeconds,
+    elapsedTimeSeconds,
+    elevationGainMeters,
     averageSpeedMps,
     averageHeartRate,
+    maxHeartRate,
     averageWatts,
-    asPositive(raw.icu_training_load),
-    asPositive(raw.calories),
-    asPositive(raw.max_heartrate),
+    trainingLoad,
+    calories,
   ].some((value) => value !== null && value > 0);
-  const limited =
-    source === "STRAVA" &&
-    (Boolean(note) || !hasMetrics || (!rawName && !rawType));
+  const limited = source === "STRAVA" && (Boolean(note) || !hasMetrics);
 
-  if (limited) {
-    return {
-      id,
-      name: rawName ?? "Limited activity",
-      type: rawType,
-      startDateLocal,
-      startDate,
-      limited: true,
-      distanceMeters: null,
-      movingTimeSeconds: null,
-      elapsedTimeSeconds: null,
-      averageSpeedMps: null,
-      maxSpeedMps: null,
-      elevationGainMeters: null,
-      elevationLossMeters: null,
-      calories: null,
-      averageAltitudeMeters: null,
-      minAltitudeMeters: null,
-      maxAltitudeMeters: null,
-      averageHeartRate: null,
-      maxHeartRate: null,
-      restingHeartRate: null,
-      lthr: null,
-      decouplingPercent: null,
-      averageWatts: null,
-      normalizedPowerWatts: null,
-      intensityPercent: null,
-      variabilityIndex: null,
-      ftpWatts: null,
-      workKj: null,
-      wattsPerKg: null,
-      efficiencyFactor: null,
-      averageCadence: null,
-      averageStrideMeters: null,
-      groundContactTimeMs: null,
-      verticalOscillationMm: null,
-      verticalRatioPercent: null,
-      stanceTimeBalancePercent: null,
-      lrBalancePercent: null,
-      averageTempC: null,
-      minTempC: null,
-      maxTempC: null,
-      averageWeatherTempC: null,
-      averageFeelsLikeC: null,
-      averageWindSpeedMps: null,
-      averageWindGustMps: null,
-      prevailingWindDeg: null,
-      headwindPercent: null,
-      tailwindPercent: null,
-      averageCloudsPercent: null,
-      trainingLoad: null,
-      perceivedExertion: null,
-      feel: null,
-      compliance: null,
-      polarizationIndex: null,
-      strainScore: null,
-      trimp: null,
-      weightKg: null,
-      hrZoneTimes: null,
-      powerZoneTimes: null,
-      paceZoneTimes: null,
-      hrZones: null,
-      powerZones: null,
-      paceZones: null,
-      thresholdPaceMps: null,
-      useGapZoneTimes: false,
-      availableStreams: [],
-    };
-  }
-
-  const weightKg = asPositive(raw.icu_weight);
-  const joules = asNonNegative(raw.icu_joules);
-  const workKj = joules === null ? null : joules / 1000;
-  const wattsPerKg =
-    averageWatts !== null && weightKg !== null ? averageWatts / weightKg : null;
-  const averageStrideMeters =
-    asPositive(raw.average_stride) ?? asPositive(raw.average_step_length);
+  const strideMeters =
+    asPositive(raw.average_stride) ??
+    (() => {
+      const stepMillimeters = asPositive(raw.average_step_length);
+      return stepMillimeters !== null ? stepMillimeters / 1000 : null;
+    })();
 
   return {
     id,
-    name: rawName ?? "Untitled activity",
-    type: rawType,
-    startDateLocal,
-    startDate,
-    limited: false,
+    name:
+      clip(asText(raw.name), 160) ??
+      (limited ? "Limited activity" : "Untitled activity"),
+    description: limited ? null : clip(asText(raw.description), 2000),
+    startDateLocal: clip(asText(raw.start_date_local), 40),
+    startDate: clip(asText(raw.start_date), 40),
+    type: clip(asText(raw.type), 60),
+    subType: clip(asText(raw.sub_type), 40),
+    trainer: raw.trainer === true,
+    commute: raw.commute === true,
+    race: raw.race === true,
+    limited,
+    deviceName: limited ? null : clip(asText(raw.device_name), 80),
 
     distanceMeters,
     movingTimeSeconds,
     elapsedTimeSeconds,
+    elevationGainMeters,
+    elevationLossMeters,
     averageSpeedMps,
     maxSpeedMps,
-    elevationGainMeters: asNonNegative(raw.total_elevation_gain),
-    elevationLossMeters: asNonNegative(raw.total_elevation_loss),
-    calories: asPositive(raw.calories),
-    averageAltitudeMeters: asNumber(raw.average_altitude),
-    minAltitudeMeters: asNumber(raw.min_altitude),
-    maxAltitudeMeters: asNumber(raw.max_altitude),
-
     averageHeartRate,
-    maxHeartRate: asPositive(raw.max_heartrate),
-    restingHeartRate: asPositive(raw.icu_resting_hr),
-    lthr: asPositive(raw.lthr),
-    decouplingPercent: asNumber(raw.decoupling),
+    maxHeartRate,
+    averageCadence,
+    maxCadence,
+    calories,
+    averageTempC: asNumber(raw.average_temp),
+
+    hasWeather: raw.has_weather === true,
+    averageWeatherTempC: asNumber(raw.average_weather_temp),
+    averageFeelsLikeC: asNumber(raw.average_feels_like),
+    averageWindSpeedMps: asNumber(raw.average_wind_speed),
+    averageWindGustMps: asNumber(raw.average_wind_gust),
+    prevailingWindDeg: asNumber(raw.prevailing_wind_deg),
+    averageClouds: asNonNegative(raw.average_clouds),
+    headwindPercent: asNumber(raw.headwind_percent),
+    tailwindPercent: asNumber(raw.tailwind_percent),
+    maxRain: asNonNegative(raw.max_rain),
+    maxSnow: asNonNegative(raw.max_snow),
 
     averageWatts,
-    normalizedPowerWatts: asPositive(raw.icu_weighted_avg_watts),
+    weightedAverageWatts: asPositive(raw.icu_weighted_avg_watts),
+    maxWatts: asPositive(raw.max_watts) ?? asPositive(raw.icu_max_watts),
+    trainingLoad,
     intensityPercent: asPositive(raw.icu_intensity),
     variabilityIndex: asPositive(raw.icu_variability_index),
     ftpWatts: asPositive(raw.icu_ftp),
-    workKj,
-    wattsPerKg,
+    joules: asNonNegative(raw.icu_joules),
+    weightKg: asPositive(raw.icu_weight),
+
+    decouplingPercent: asNumber(raw.decoupling),
     efficiencyFactor: asPositive(raw.icu_efficiency_factor),
+    trimp: asNonNegative(raw.trimp),
+    strainScore: asNonNegative(raw.strain_score),
+    powerLoad: asNonNegative(raw.power_load),
+    hrLoad: asNonNegative(raw.hr_load),
+    paceLoad: asNonNegative(raw.pace_load),
 
-    averageCadence: asPositive(raw.average_cadence),
-    averageStrideMeters,
-    groundContactTimeMs: asPositive(raw.average_stance_time),
+    stanceTimeMs: asPositive(raw.average_stance_time),
     verticalOscillationMm: asPositive(raw.average_vertical_oscillation),
-    verticalRatioPercent: asPositive(raw.average_vertical_ratio),
-    stanceTimeBalancePercent: asNumber(raw.average_stance_time_balance),
-    lrBalancePercent: asNumber(raw.avg_lr_balance),
+    verticalRatio: asPositive(raw.average_vertical_ratio),
+    strideLengthMeters: strideMeters,
+    stanceBalancePercent: asPositive(raw.average_stance_time_balance),
+    legSpringStiffness: asPositive(raw.average_leg_spring_stiffness),
+    impactLoadingRate: asPositive(raw.average_impact_loading_rate),
 
-    averageTempC: asNumber(raw.average_temp),
-    minTempC: asNumber(raw.min_temp),
-    maxTempC: asNumber(raw.max_temp),
-    averageWeatherTempC: asNumber(raw.average_weather_temp),
-    averageFeelsLikeC: asNumber(raw.average_feels_like),
-    averageWindSpeedMps: asPositive(raw.average_wind_speed),
-    averageWindGustMps: asPositive(raw.average_wind_gust),
-    prevailingWindDeg: asNumber(raw.prevailing_wind_deg),
-    headwindPercent: asNonNegative(raw.headwind_percent),
-    tailwindPercent: asNonNegative(raw.tailwind_percent),
-    averageCloudsPercent: asNonNegative(raw.average_clouds),
+    zoneSets: limited ? [] : buildActivityZoneSets(raw),
+  };
+}
 
-    trainingLoad: asNonNegative(raw.icu_training_load),
-    perceivedExertion:
-      asNonNegative(raw.perceived_exertion) ?? asNonNegative(raw.icu_rpe),
-    feel: asNumber(raw.feel),
-    compliance: asNumber(raw.compliance),
-    polarizationIndex: asPositive(raw.polarization_index),
-    strainScore: asPositive(raw.strain_score),
-    trimp: asPositive(raw.trimp),
-    weightKg,
+function emptyStreams(): ActivityStreams {
+  return {
+    originalLength: 0,
+    time: [],
+    distance: [],
+    watts: [],
+    heartrate: [],
+    speed: [],
+    cadence: [],
+    altitude: [],
+    temp: [],
+    latitude: [],
+    longitude: [],
+  };
+}
 
-    hrZoneTimes: asNonNegativeArray(raw.icu_hr_zone_times),
-    powerZoneTimes: asZoneTimeArray(raw.icu_zone_times),
-    paceZoneTimes: asNonNegativeArray(raw.pace_zone_times),
-    hrZones: asNumberArray(raw.icu_hr_zones),
-    powerZones: asNumberArray(raw.icu_power_zones),
-    paceZones: asNumberArray(raw.pace_zones),
-    thresholdPaceMps: asPositive(raw.threshold_pace),
-    useGapZoneTimes: asBoolean(raw.use_gap_zone_times) === true,
+function sampleIndices(length: number, maxPoints: number): number[] {
+  if (length <= maxPoints) {
+    return Array.from({ length }, (_, index) => index);
+  }
+  const indices = new Array<number>(maxPoints);
+  for (let index = 0; index < maxPoints; index += 1) {
+    indices[index] = Math.round((index * (length - 1)) / (maxPoints - 1));
+  }
+  return indices;
+}
 
-    availableStreams: toAvailableStreams(raw.stream_types),
+/**
+ * Build aligned, downsampled streams. Unknown stream types are ignored,
+ * leading/non-monotonic time samples are dropped, heart-rate dropout zeros
+ * become gaps, and only the allowlisted stream types leave the server.
+ * Returns null when the upstream payload is not an array.
+ */
+export function toPublicActivityStreams(raw: unknown): ActivityStreams | null {
+  if (!Array.isArray(raw)) return null;
+
+  type RawStream = { data: unknown[]; data2: unknown[] | null };
+  const streams = new Map<string, RawStream>();
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const type = asText(item.type)?.toLowerCase();
+    if (!type || !Array.isArray(item.data)) continue;
+    if (streams.has(type)) continue;
+    streams.set(type, {
+      data: item.data,
+      data2: Array.isArray(item.data2) ? item.data2 : null,
+    });
+  }
+
+  const timeStream = streams.get("time");
+  if (!timeStream) return emptyStreams();
+
+  const times: number[] = [];
+  const keep: number[] = [];
+  let lastTime = -Infinity;
+  for (let index = 0; index < timeStream.data.length; index += 1) {
+    const value = asNonNegative(timeStream.data[index]);
+    if (value === null) continue;
+    if (times.length > 0 && value <= lastTime) continue;
+    times.push(value);
+    keep.push(index);
+    lastTime = value;
+    if (times.length >= 500_000) break;
+  }
+  if (times.length === 0) return emptyStreams();
+
+  const distanceStream = streams.get("distance");
+  const wattsStream = streams.get("watts");
+  const heartRateStream = streams.get("heartrate");
+  const speedStream = streams.get("velocity_smooth") ?? streams.get("speed");
+  const cadenceStream = streams.get("cadence");
+  const tempStream = streams.get("temp");
+  const altitudeStream = streams.get("altitude");
+  const fixedAltitudeStream = streams.get("fixed_altitude");
+  const latlngStream = streams.get("latlng");
+
+  const full: Omit<ActivityStreams, "originalLength"> = {
+    time: times,
+    distance: [],
+    watts: [],
+    heartrate: [],
+    speed: [],
+    cadence: [],
+    altitude: [],
+    temp: [],
+    latitude: [],
+    longitude: [],
+  };
+
+  const fixedAltitude = keep.map((rawIndex) =>
+    asNumber(fixedAltitudeStream?.data[rawIndex]),
+  );
+  const rawAltitude = keep.map((rawIndex) =>
+    asNumber(altitudeStream?.data[rawIndex]),
+  );
+  const hasFixedAltitude = fixedAltitude.some((value) => value !== null);
+
+  for (let sample = 0; sample < keep.length; sample += 1) {
+    const rawIndex = keep[sample]!;
+    full.distance.push(asNonNegative(distanceStream?.data[rawIndex]));
+    full.watts.push(asNonNegative(wattsStream?.data[rawIndex]));
+    // intervals.icu writes 0 for a heart-rate sensor dropout.
+    full.heartrate.push(asPositive(heartRateStream?.data[rawIndex]));
+    full.speed.push(asNonNegative(speedStream?.data[rawIndex]));
+    full.cadence.push(asNonNegative(cadenceStream?.data[rawIndex]));
+    full.temp.push(asNumber(tempStream?.data[rawIndex]));
+    full.altitude.push(
+      hasFixedAltitude
+        ? (fixedAltitude[sample] ?? rawAltitude[sample] ?? null)
+        : (rawAltitude[sample] ?? null),
+    );
+
+    const cell = latlngStream?.data[rawIndex];
+    let latValue: unknown = cell;
+    let lngValue: unknown = latlngStream?.data2?.[rawIndex];
+    if (Array.isArray(cell) && cell.length >= 2) {
+      latValue = cell[0];
+      lngValue = cell[1];
+    }
+    const lat = asNumber(latValue);
+    const lng = asNumber(lngValue);
+    const validLatLng =
+      lat !== null &&
+      lng !== null &&
+      lat >= -90 &&
+      lat <= 90 &&
+      lng >= -180 &&
+      lng <= 180;
+    full.latitude.push(validLatLng ? lat : null);
+    full.longitude.push(validLatLng ? lng : null);
+  }
+
+  const originalLength = times.length;
+  const indices = sampleIndices(originalLength, MAX_STREAM_POINTS);
+  const pick = (values: (number | null)[]): (number | null)[] =>
+    indices.map((index) => values[index] ?? null);
+  const pickNumbers = (values: number[]): number[] =>
+    indices.map((index) => values[index] ?? 0);
+
+  return {
+    originalLength,
+    time: pickNumbers(full.time),
+    distance: pick(full.distance),
+    watts: pick(full.watts),
+    heartrate: pick(full.heartrate),
+    speed: pick(full.speed),
+    cadence: pick(full.cadence),
+    altitude: pick(full.altitude),
+    temp: pick(full.temp),
+    latitude: pick(full.latitude),
+    longitude: pick(full.longitude),
   };
 }
 
@@ -490,244 +655,40 @@ export function toPublicActivityDetail(raw: unknown): ActivityDetail | null {
 export function toPublicIntervals(raw: unknown): ActivityInterval[] | null {
   if (!isRecord(raw)) return null;
   const list = raw.icu_intervals;
-  if (list === null || list === undefined) return [];
+  if (list === undefined || list === null) return [];
   if (!Array.isArray(list)) return null;
 
   const intervals: ActivityInterval[] = [];
-  list.slice(0, 500).forEach((item, index) => {
-    if (!isRecord(item)) return;
-    intervals.push({
-      id: asId(item.id) ?? String(index + 1),
-      type: clip(asText(item.type), 30),
+  for (const item of list.slice(0, 200)) {
+    if (!isRecord(item)) continue;
+    const interval: ActivityInterval = {
+      id: asId(item.id),
+      type: clip(asText(item.type)?.toUpperCase() ?? null, 30),
       label: clip(asText(item.label), 80),
-      startIndex: asNonNegative(item.start_index),
-      endIndex: asNonNegative(item.end_index),
+      startIndex: asIndex(item.start_index),
+      endIndex: asIndex(item.end_index),
       startTimeSeconds: asNonNegative(item.start_time),
+      endTimeSeconds: asNonNegative(item.end_time),
       movingTimeSeconds: asNonNegative(item.moving_time),
       elapsedTimeSeconds: asNonNegative(item.elapsed_time),
       distanceMeters: asNonNegative(item.distance),
+      averageSpeedMps: asPositive(item.average_speed),
       averageWatts: asPositive(item.average_watts),
       weightedAverageWatts: asPositive(item.weighted_average_watts),
-      maxWatts: asPositive(item.max_watts),
       averageHeartRate: asPositive(item.average_heartrate),
       maxHeartRate: asPositive(item.max_heartrate),
-      averageSpeedMps: asPositive(item.average_speed),
-      averageCadence: asPositive(item.average_cadence),
-      gapMps: asPositive(item.gap),
-      elevationGainMeters: asNonNegative(item.total_elevation_gain),
-      zone: asNumber(item.zone),
-    });
-  });
-  return intervals;
-}
-
-type NormalizedStream = {
-  values?: (number | null)[];
-  latitudes?: (number | null)[];
-  longitudes?: (number | null)[];
-};
-
-function asStreamNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function normalizeActivityStream(
-  type: ActivityStreamType,
-  data: unknown,
-  data2: unknown,
-): NormalizedStream | null {
-  if (!Array.isArray(data)) return null;
-  const limit = Math.min(data.length, MAX_SOURCE_SAMPLES);
-
-  if (type === "latlng") {
-    let any = false;
-    // shape 1: data = [[lat, lng], ...]
-    const firstValue = data.find((item) => item !== null && item !== undefined);
-    if (Array.isArray(firstValue)) {
-      const latitudes = new Array<number | null>(limit).fill(null);
-      const longitudes = new Array<number | null>(limit).fill(null);
-      for (let index = 0; index < limit; index += 1) {
-        const pair = data[index];
-        if (!Array.isArray(pair)) continue;
-        const lat = asStreamNumber(pair[0]);
-        const lng = asStreamNumber(pair[1]);
-        if (
-          lat !== null &&
-          lng !== null &&
-          lat >= -90 &&
-          lat <= 90 &&
-          lng >= -180 &&
-          lng <= 180
-        ) {
-          latitudes[index] = lat;
-          longitudes[index] = lng;
-          any = true;
-        }
-      }
-      return any ? { latitudes, longitudes } : null;
-    }
-    // shape 2: data = latitudes, data2 = longitudes
-    if (Array.isArray(data2)) {
-      const count = Math.min(limit, data2.length);
-      const latitudes = new Array<number | null>(count).fill(null);
-      const longitudes = new Array<number | null>(count).fill(null);
-      for (let index = 0; index < count; index += 1) {
-        const lat = asStreamNumber(data[index]);
-        const lng = asStreamNumber(data2[index]);
-        if (
-          lat !== null &&
-          lng !== null &&
-          lat >= -90 &&
-          lat <= 90 &&
-          lng >= -180 &&
-          lng <= 180
-        ) {
-          latitudes[index] = lat;
-          longitudes[index] = lng;
-          any = true;
-        }
-      }
-      return any ? { latitudes, longitudes } : null;
-    }
-    return null;
-  }
-
-  const values = new Array<number | null>(limit).fill(null);
-  let any = false;
-  for (let index = 0; index < limit; index += 1) {
-    const value = asStreamNumber(data[index]);
-    if (value !== null) any = true;
-    values[index] = value;
-  }
-  return any ? { values } : null;
-}
-
-function collectRawStreamEntries(raw: unknown): unknown[] | null {
-  if (Array.isArray(raw)) return raw;
-  if (!isRecord(raw)) return null;
-  if (Array.isArray(raw.streams)) return raw.streams;
-  // Tolerate an object keyed by stream type.
-  const entries: unknown[] = [];
-  for (const [type, value] of Object.entries(raw)) {
-    if (isRecord(value)) {
-      entries.push({ type, data: value.data, data2: value.data2 });
-    }
-  }
-  return entries;
-}
-
-/**
- * Build allowlisted, downsampled streams (~1500 points) plus per-km and
- * per-mile splits computed from the full-resolution streams first.
- */
-export function toPublicActivityStreams(
-  raw: unknown,
-): ActivityStreamsResponse | null {
-  const entries = collectRawStreamEntries(raw);
-  if (!entries) return null;
-
-  const collected = new Map<ActivityStreamType, NormalizedStream>();
-  for (const entry of entries) {
-    if (!isRecord(entry)) continue;
-    const rawType = asText(entry.type)?.toLowerCase() ?? null;
-    if (!rawType) continue;
-    if (!(ACTIVITY_STREAM_TYPES as readonly string[]).includes(rawType)) {
-      continue;
-    }
-    const type = rawType as ActivityStreamType;
-    if (collected.has(type)) continue;
-    const normalized = normalizeActivityStream(type, entry.data, entry.data2);
-    if (normalized) collected.set(type, normalized);
-  }
-
-  let length = 0;
-  for (const stream of collected.values()) {
-    const streamLength =
-      stream.latitudes?.length ?? stream.values?.length ?? 0;
-    if (streamLength > length) length = streamLength;
-  }
-
-  if (length === 0) {
-    return {
-      streams: [],
-      indices: [],
-      length: 0,
-      splits: { km: null, mile: null },
+      averageCadence: asNonNegative(item.average_cadence),
     };
+    const useful =
+      interval.startIndex !== null ||
+      interval.endIndex !== null ||
+      interval.movingTimeSeconds !== null ||
+      interval.elapsedTimeSeconds !== null ||
+      interval.distanceMeters !== null ||
+      interval.averageSpeedMps !== null ||
+      interval.averageWatts !== null ||
+      interval.averageHeartRate !== null;
+    if (useful) intervals.push(interval);
   }
-
-  const aligned = new Map<ActivityStreamType, (number | null)[]>();
-  for (const [type, stream] of collected) {
-    if (type === "latlng" || !stream.values) continue;
-    const values = new Array<number | null>(length).fill(null);
-    for (let index = 0; index < stream.values.length; index += 1) {
-      values[index] = stream.values[index] ?? null;
-    }
-    aligned.set(type, values);
-  }
-
-  const latStream = collected.get("latlng");
-  let alignedLat: (number | null)[] | null = null;
-  let alignedLng: (number | null)[] | null = null;
-  if (latStream?.latitudes && latStream.longitudes) {
-    alignedLat = new Array<number | null>(length).fill(null);
-    alignedLng = new Array<number | null>(length).fill(null);
-    const count = Math.min(
-      latStream.latitudes.length,
-      latStream.longitudes.length,
-    );
-    for (let index = 0; index < count; index += 1) {
-      alignedLat[index] = latStream.latitudes[index] ?? null;
-      alignedLng[index] = latStream.longitudes[index] ?? null;
-    }
-  }
-
-  const splitInput = {
-    time: aligned.get("time") ?? null,
-    distance: aligned.get("distance") ?? null,
-    altitude: aligned.get("altitude") ?? null,
-    heartrate: aligned.get("heartrate") ?? null,
-  };
-  const splits = {
-    km: computeSplits(splitInput, 1000),
-    mile: computeSplits(splitInput, 1609.344),
-  };
-
-  const indices: number[] = [];
-  if (length <= MAX_STREAM_POINTS) {
-    for (let index = 0; index < length; index += 1) indices.push(index);
-  } else {
-    const step = (length - 1) / (MAX_STREAM_POINTS - 1);
-    for (let index = 0; index < MAX_STREAM_POINTS; index += 1) {
-      let sample = Math.round(index * step);
-      if (sample >= length) sample = length - 1;
-      const previous = indices[indices.length - 1];
-      if (previous !== undefined && sample <= previous) {
-        sample = Math.min(length - 1, previous + 1);
-      }
-      if (previous !== undefined && sample <= previous) continue;
-      indices.push(sample);
-    }
-  }
-
-  const streams: SanitizedActivityStream[] = [];
-  for (const type of ACTIVITY_STREAM_TYPES) {
-    if (type === "latlng") {
-      if (!alignedLat || !alignedLng) continue;
-      const data = indices.map((index) => alignedLat![index] ?? null);
-      const data2 = indices.map((index) => alignedLng![index] ?? null);
-      if (data.some((value) => value !== null)) {
-        streams.push({ type, data, data2 });
-      }
-      continue;
-    }
-    const values = aligned.get(type);
-    if (!values) continue;
-    const data = indices.map((index) => values[index] ?? null);
-    if (data.some((value) => value !== null)) {
-      streams.push({ type, data });
-    }
-  }
-
-  return { streams, indices, length, splits };
+  return intervals;
 }

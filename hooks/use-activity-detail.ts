@@ -1,101 +1,117 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { apiJson } from "@/lib/api-client";
-import {
-  ACTIVITY_STREAM_TYPES,
-  type ActivityDetail,
-  type ActivityInterval,
-  type ActivityStreamsResponse,
+import { ApiClientError, apiJson } from "@/lib/api-client";
+import type {
+  ActivityDetail,
+  ActivityInterval,
+  ActivityStreams,
+  ActivitySummary,
 } from "@/lib/intervals/types";
 import { apiRetryDelay, shouldRetryApiQuery } from "@/lib/query-retry";
 
-const FINISHED_ACTIVITY_STALE_MS = 30 * 60 * 1_000;
+const DETAIL_STALE_MS = 30 * 60 * 1_000;
+const AROUND_STALE_MS = 5 * 60 * 1_000;
 
-export function activityDetailQueryKey(activityId: string) {
-  return ["activity", activityId] as const;
+export function activityDetailQueryKey(id: string) {
+  return ["activity", id, "detail"] as const;
 }
 
-export function activityIntervalsQueryKey(activityId: string) {
-  return ["activity", activityId, "intervals"] as const;
+export function activityIntervalsQueryKey(id: string) {
+  return ["activity", id, "intervals"] as const;
 }
 
-export function activityStreamsQueryKey(activityId: string) {
-  return ["activity", activityId, "streams"] as const;
+export function activityStreamsQueryKey(id: string) {
+  return ["activity", id, "streams"] as const;
 }
 
-async function fetchActivityDetail(activityId: string): Promise<ActivityDetail> {
+export function activitiesAroundQueryKey(id: string) {
+  return ["activity", id, "around"] as const;
+}
+
+export async function fetchActivityDetail(id: string): Promise<ActivityDetail> {
   const data = await apiJson<{ activity: ActivityDetail }>(
-    `/api/intervals/activity/${encodeURIComponent(activityId)}`,
+    `/api/intervals/activity/${encodeURIComponent(id)}`,
   );
   return data.activity;
 }
 
-/** Finished activity details change rarely, so keep them cached longer. */
-export function useActivityDetail(activityId: string | null) {
-  return useQuery<ActivityDetail, Error>({
-    queryKey: activityDetailQueryKey(activityId ?? "idle"),
-    queryFn: () => {
-      if (!activityId) throw new Error("No activity selected.");
-      return fetchActivityDetail(activityId);
-    },
-    enabled: Boolean(activityId),
-    staleTime: FINISHED_ACTIVITY_STALE_MS,
-    retry: shouldRetryApiQuery,
-    retryDelay: apiRetryDelay,
-  });
-}
-
-async function fetchActivityIntervals(
-  activityId: string,
+export async function fetchActivityIntervals(
+  id: string,
 ): Promise<ActivityInterval[]> {
-  const data = await apiJson<{ intervals: ActivityInterval[] }>(
-    `/api/intervals/activity/${encodeURIComponent(activityId)}/intervals`,
-  );
-  return data.intervals;
+  try {
+    const data = await apiJson<{ intervals: ActivityInterval[] }>(
+      `/api/intervals/activity/${encodeURIComponent(id)}/intervals`,
+    );
+    return data.intervals;
+  } catch (error) {
+    // Activities without laps can return 404 from the intervals endpoint.
+    if (error instanceof ApiClientError && error.status === 404) return [];
+    throw error;
+  }
 }
 
-export function useActivityIntervals(
-  activityId: string | null,
-  enabled: boolean,
-) {
-  return useQuery<ActivityInterval[], Error>({
-    queryKey: activityIntervalsQueryKey(activityId ?? "idle"),
-    queryFn: () => {
-      if (!activityId) throw new Error("No activity selected.");
-      return fetchActivityIntervals(activityId);
-    },
-    enabled: Boolean(activityId) && enabled,
-    staleTime: FINISHED_ACTIVITY_STALE_MS,
+export async function fetchActivityStreams(
+  id: string,
+): Promise<ActivityStreams | null> {
+  try {
+    const data = await apiJson<{ streams: ActivityStreams | null }>(
+      `/api/intervals/activity/${encodeURIComponent(id)}/streams`,
+    );
+    return data.streams;
+  } catch (error) {
+    // Manual activities and some imports have no stream data.
+    if (error instanceof ApiClientError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export async function fetchActivitiesAround(
+  id: string,
+): Promise<ActivitySummary[]> {
+  const data = await apiJson<{ activities: ActivitySummary[] }>(
+    `/api/intervals/athlete/0/activities-around/${encodeURIComponent(id)}`,
+  );
+  return data.activities;
+}
+
+export function useActivityDetail(id: string) {
+  return useQuery<ActivityDetail, Error>({
+    queryKey: activityDetailQueryKey(id),
+    queryFn: () => fetchActivityDetail(id),
+    staleTime: DETAIL_STALE_MS,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,
   });
 }
 
-async function fetchActivityStreams(
-  activityId: string,
-): Promise<ActivityStreamsResponse> {
-  const types = ACTIVITY_STREAM_TYPES.join(",");
-  return apiJson<ActivityStreamsResponse>(
-    `/api/intervals/activity/${encodeURIComponent(
-      activityId,
-    )}/streams?types=${encodeURIComponent(types)}`,
-  );
+export function useActivityIntervals(id: string, enabled: boolean) {
+  return useQuery<ActivityInterval[], Error>({
+    queryKey: activityIntervalsQueryKey(id),
+    queryFn: () => fetchActivityIntervals(id),
+    enabled,
+    staleTime: DETAIL_STALE_MS,
+    retry: shouldRetryApiQuery,
+    retryDelay: apiRetryDelay,
+  });
 }
 
-/** Streams load only when the activity page opens and the detail is ready. */
-export function useActivityStreams(
-  activityId: string | null,
-  enabled: boolean,
-) {
-  return useQuery<ActivityStreamsResponse, Error>({
-    queryKey: activityStreamsQueryKey(activityId ?? "idle"),
-    queryFn: () => {
-      if (!activityId) throw new Error("No activity selected.");
-      return fetchActivityStreams(activityId);
-    },
-    enabled: Boolean(activityId) && enabled,
-    staleTime: FINISHED_ACTIVITY_STALE_MS,
+export function useActivityStreams(id: string, enabled: boolean) {
+  return useQuery<ActivityStreams | null, Error>({
+    queryKey: activityStreamsQueryKey(id),
+    queryFn: () => fetchActivityStreams(id),
+    enabled,
+    staleTime: DETAIL_STALE_MS,
+    retry: shouldRetryApiQuery,
+    retryDelay: apiRetryDelay,
+  });
+}
+
+export function useActivitiesAround(id: string) {
+  return useQuery<ActivitySummary[], Error>({
+    queryKey: activitiesAroundQueryKey(id),
+    queryFn: () => fetchActivitiesAround(id),
+    staleTime: AROUND_STALE_MS,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,
   });
