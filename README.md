@@ -2,7 +2,7 @@
 
 A mobile-first training dashboard for [intervals.icu](https://intervals.icu). Splitline reads Garmin data through intervals.icu and gives runners, riders, and other endurance athletes a faster place to see their calendar, activities, fitness, wellness, and training tools.
 
-This repository is at **Milestone 0: Foundation**. It is ready to deploy on both Vercel and Cloudflare Workers.
+This repository is at **Milestone 0: Foundation**. It is ready to deploy on both Vercel and Cloudflare Workers. No hosting secrets or environment variables are required.
 
 ## What works in M0
 
@@ -29,40 +29,44 @@ No database. No analytics or third-party trackers.
 
 ## Deploy from the dashboard (no CLI needed)
 
-You need one secret in both hosts:
-
-- `SESSION_SECRET`: a random value of at least 32 characters. Create one in a password manager and keep it private.
+No secrets are required. The session cookie is encrypted with a key built into
+the app. You can optionally set `SESSION_SECRET` (32+ characters) in either
+host to encrypt cookies with your own key instead.
 
 ### Vercel
 
 1. Open [vercel.com/new](https://vercel.com/new) and sign in with GitHub.
 2. Find the `training-dashboard` repository and select **Import**. If it is missing, grant Vercel access to the repository in GitHub.
 3. Keep the detected settings: Framework Preset **Next.js**, Root Directory `./`, Build Command `npm run build`, Install Command `npm install`.
-4. Open **Environment Variables** and add `SESSION_SECRET` with your secret value for **Production**, **Preview**, and **Development**.
-5. Select **Deploy**. Every later push to `main` deploys automatically.
+4. Select **Deploy**. Every later push to `main` deploys automatically.
 
-No `vercel.json` is needed. Leave optional environment variables unset in production.
+No `vercel.json` or environment variables are needed.
 
 ### Cloudflare Workers
 
-The app deploys to Cloudflare Workers through the OpenNext adapter. The Worker name in `wrangler.jsonc` is `splitline`; the Worker in the Cloudflare dashboard must use the same name.
+The app deploys to Cloudflare Workers through the OpenNext adapter. The Worker name in `wrangler.jsonc` is `training-dashboard`; the Worker in the Cloudflare dashboard must use the same name.
 
-1. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages) in the Cloudflare dashboard.
-2. Select **Create application** and choose the Git import option. Authorize the **Cloudflare Workers & Pages** GitHub app for the `training-dashboard` repository, then select the repository.
-3. Set these build settings:
-   - **Worker name:** `splitline` (if you must use another name, change `"name"` in `wrangler.jsonc` to match first).
-   - **Production branch:** `main`
-   - **Root directory:** leave empty or `/`
-   - **Build command:** `npx @opennextjs/cloudflare build`
-   - **Deploy command:** `npx @opennextjs/cloudflare deploy`
-   - **Preview command:** leave the default, or use `npx @opennextjs/cloudflare preview`.
-4. Save and deploy.
-5. Add the runtime secret: open the `splitline` Worker, then **Settings** → **Variables and Secrets** → **Add**. Choose **Secret**, set the name to `SESSION_SECRET`, paste your value, and save. Redeploy if Cloudflare asks you to so the running Worker gets the new secret.
+The repository is connected to a Worker called `training-dashboard` through Workers Builds. Its build settings must be:
+
+- **Production branch:** `main`
+- **Root directory:** `/`
+- **Build command:** `npm run build:worker` (runs `opennextjs-cloudflare build`)
+- **Deploy command:** `npx wrangler deploy`
+
+An empty build command fails. Plain `npm run build` only creates `.next/`, so
+`wrangler deploy` then reports `Could not find compiled Open Next config`. The
+Worker name in `wrangler.jsonc` must also match the Worker exactly, or the build
+token is not allowed to deploy it.
+
+To start over from the dashboard:
+
+1. Open [Workers & Pages](https://dash.cloudflare.com/?to=/:account/workers-and-pages).
+2. Select the `training-dashboard` Worker → **Settings** → **Builds** and set the commands above.
+3. Trigger a deploy by pushing to `main` or select **Retry build** in **Builds**.
 
 Notes:
 
-- `SESSION_SECRET` is read at request time. You do not need it in the build step for this app.
-- For preview deployments, add `SESSION_SECRET` in the Worker's **Preview settings** as well.
+- No runtime variables or secrets are needed.
 - Custom domain: **Settings** → **Domains & Routes** → **Add** → **Custom domain**. Use SSL/TLS mode **Full (strict)**. DNS-only is fine until you need Cloudflare's proxy features.
 - Cloudflare's current docs recommend `vinext` for new Cloudflare-only Next.js apps. This project uses OpenNext so one standard Next.js build can deploy to both Vercel and Cloudflare without changing the app.
 
@@ -72,7 +76,6 @@ For local Worker-runtime testing only:
 
 ```bash
 cp .dev.vars.example .dev.vars
-cp .env.example .env.local   # fill in SESSION_SECRET
 npm run preview:worker
 ```
 
@@ -84,7 +87,6 @@ Requires Node.js 22.19 or newer.
 
 ```bash
 npm install
-cp .env.example .env.local   # set SESSION_SECRET (32+ random characters)
 npm run dev                  # http://localhost:3000
 ```
 
@@ -107,7 +109,7 @@ The server-only variable `INTERVALS_API_BASE_URL` can point to a local mock of t
 
 ## How M0 handles security
 
-- **Encrypted cookie only.** The API key and athlete ID live inside an AES-256-GCM token. The key is derived from `SESSION_SECRET` with HKDF-SHA-256. A fresh 12-byte IV is used for every token.
+- **Encrypted cookie only.** The API key and athlete ID live inside an AES-256-GCM token. The key is derived with HKDF-SHA-256 from the key built into the app, or from `SESSION_SECRET` when a deployment sets one. A fresh 12-byte IV is used for every token.
 - **No credentials in the browser bundle.** The browser only calls Splitline's own `/api/...` routes. The key is never put in a URL, `localStorage`, logs, or a `NEXT_PUBLIC_` variable.
 - **Strict proxy allowlist.** In M0 the only proxied call is `GET /api/intervals/athlete/0`, which maps to the connected athlete's profile. Other paths, methods, and extra segments return 404.
 - **Response cleaning.** The official intervals.icu athlete schema includes `icu_api_key` and email. `lib/intervals/sanitize.ts` builds a fresh object from an allowlist, so those fields never reach the browser.
@@ -164,13 +166,13 @@ tests/                   Unit tests for security, units, session, and API logic
 proxy.ts                 Per-request CSP nonce
 next.config.ts           Security headers
 open-next.config.ts      Cloudflare OpenNext config
-wrangler.jsonc           Cloudflare Worker config (name: splitline)
+wrangler.jsonc           Cloudflare Worker config (name: training-dashboard)
 docs/                    Product requirements PDF
 ```
 
 ## Design
 
-Splitline's look comes from track timings and race lanes: deep petrol and chalk surfaces, papaya for action, aqua for data, and citron for highlights. Anybody (display) and Onest (body) are bundled through Fontsource, so no external font requests are made. Glass surfaces are limited to navigation; charts and data sit on solid surfaces. Motion respects `prefers-reduced-motion`.
+Splitline's look comes from a trackside timing sheet: chalk and petrol surfaces, papaya for the one action, and aqua for measured data. Onest sets text and headings; Anybody is used only for the wordmark and figures. Both fonts are bundled through Fontsource, so no external font requests are made. Motion is limited to state changes and respects `prefers-reduced-motion`.
 
 ## Legal
 
