@@ -143,7 +143,7 @@ export function WeekBoard() {
         <div>
           <dt className="text-xs text-muted">Time</dt>
           <dd className="display-number mt-1 whitespace-nowrap text-[1.05rem] text-on-surface sm:text-[1.35rem]">
-            8h 20m
+            7h 0m
           </dd>
         </div>
         <div>

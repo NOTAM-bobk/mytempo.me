@@ -93,7 +93,7 @@ export default function PrivacyPage() {
               Garmin data arrives only through intervals.icu after you link
               Garmin Connect there. Splitline does not connect to Garmin,
               Strava, Wahoo, or other providers directly. Activities that
-              intervals.icu cannot share from Strava are shown as limited
+              intervals.icu cannot share from Strava will be shown as limited
               entries.
             </p>
           </section>

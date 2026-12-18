@@ -92,10 +92,14 @@ function firstHeaderValue(value: string | null): string | null {
 }
 
 export function getClientIp(request: Request): string {
+  // Trust platform-set headers first. Cloudflare overwrites cf-connecting-ip
+  // and Vercel adds a trusted forwarded header, so a client cannot rotate the
+  // bucket key by spoofing X-Forwarded-For.
   return (
-    firstHeaderValue(request.headers.get("x-forwarded-for")) ??
     firstHeaderValue(request.headers.get("cf-connecting-ip")) ??
+    firstHeaderValue(request.headers.get("x-vercel-forwarded-for")) ??
     firstHeaderValue(request.headers.get("x-real-ip")) ??
+    firstHeaderValue(request.headers.get("x-forwarded-for")) ??
     "unknown"
   );
 }

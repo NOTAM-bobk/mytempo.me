@@ -72,6 +72,49 @@ describe("getClientIp", () => {
     expect(getClientIp(request)).toBe("203.0.113.9");
   });
 
+  it("ignores a spoofed X-Forwarded-For when Cloudflare sets the client IP", () => {
+    const request = new Request("https://app.example", {
+      headers: {
+        "x-forwarded-for": "203.0.113.9",
+        "cf-connecting-ip": "198.51.100.4",
+      },
+    });
+    expect(getClientIp(request)).toBe("198.51.100.4");
+
+    const rotating = new Set(
+      ["1.1.1.1", "2.2.2.2", "3.3.3.3"].map((spoofed) =>
+        getClientIp(
+          new Request("https://app.example", {
+            headers: {
+              "x-forwarded-for": spoofed,
+              "cf-connecting-ip": "198.51.100.4",
+            },
+          }),
+        ),
+      ),
+    );
+    expect(rotating).toEqual(new Set(["198.51.100.4"]));
+  });
+
+  it("prefers Vercel and real IP headers over X-Forwarded-For", () => {
+    const vercelRequest = new Request("https://app.example", {
+      headers: {
+        "x-forwarded-for": "203.0.113.9",
+        "x-vercel-forwarded-for": "198.51.100.10, 10.0.0.1",
+        "x-real-ip": "198.51.100.11",
+      },
+    });
+    expect(getClientIp(vercelRequest)).toBe("198.51.100.10");
+
+    const proxied = new Request("https://app.example", {
+      headers: {
+        "x-forwarded-for": "203.0.113.9",
+        "x-real-ip": "198.51.100.11",
+      },
+    });
+    expect(getClientIp(proxied)).toBe("198.51.100.11");
+  });
+
   it("falls back to Cloudflare and real IP headers", () => {
     expect(
       getClientIp(

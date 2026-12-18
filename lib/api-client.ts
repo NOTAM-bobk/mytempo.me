@@ -2,13 +2,21 @@ export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string;
   readonly field?: string;
+  readonly retryAfterSeconds?: number;
 
-  constructor(status: number, code: string, message: string, field?: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    field?: string,
+    retryAfterSeconds?: number,
+  ) {
     super(message);
     this.name = "ApiClientError";
     this.status = status;
     this.code = code;
     this.field = field;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -26,6 +34,13 @@ async function readJson(response: Response): Promise<unknown> {
   } catch {
     return null;
   }
+}
+
+function readRetryAfter(response: Response): number | undefined {
+  const header = response.headers.get("retry-after")?.trim();
+  if (!header || !/^\d+$/.test(header)) return undefined;
+  const seconds = Number(header);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
 }
 
 export async function apiJson<T>(
@@ -64,7 +79,13 @@ export async function apiJson<T>(
         ? error.message
         : "The request failed. Try again.";
     const field = typeof error?.field === "string" ? error.field : undefined;
-    throw new ApiClientError(response.status, code, message, field);
+    throw new ApiClientError(
+      response.status,
+      code,
+      message,
+      field,
+      readRetryAfter(response),
+    );
   }
 
   return body as T;

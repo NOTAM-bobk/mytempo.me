@@ -55,10 +55,11 @@ export async function POST(request: NextRequest) {
   const parsed = connectRequestSchema.safeParse(body);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    const field = issue?.path[0] === "apiKey" ? "apiKey" : "athleteId";
-    return jsonError(400, "validation_error", issue?.message ?? "Check the form and try again.", {
-      field,
-    });
+    const field = issue?.path[0];
+    if (issue && (field === "apiKey" || field === "athleteId")) {
+      return jsonError(400, "validation_error", issue.message, { field });
+    }
+    return jsonError(400, "validation_error", "Check the form and try again.");
   }
 
   const limit = connectRateLimiter.check(`connect:${getClientIp(request)}`);

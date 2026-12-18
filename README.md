@@ -113,7 +113,7 @@ The server-only variable `INTERVALS_API_BASE_URL` can point to a local mock of t
 - **Response cleaning.** The official intervals.icu athlete schema includes `icu_api_key` and email. `lib/intervals/sanitize.ts` builds a fresh object from an allowlist, so those fields never reach the browser.
 - **No redirects with credentials.** Upstream requests use `redirect: "manual"` and treat any redirect as an error.
 - **Same-origin checks.** Every state-changing route checks `Origin` against the request host (or `Sec-Fetch-Site: same-origin` when `Origin` is absent).
-- **Rate limits.** Connection attempts are limited per IP, and proxied requests are limited per session. These limits are in memory per server instance, so they are a quota guard rather than a global guarantee.
+- **Rate limits.** Connection attempts are limited per IP (using Cloudflare or Vercel client-IP headers first, so spoofed `X-Forwarded-For` values do not reset the quota), and proxied requests are limited per session. These limits are in memory per server instance, so they are a quota guard rather than a global guarantee. Profile loads retry HTTP 429 responses with capped exponential backoff that honors `Retry-After`.
 - **Headers and CSP.** Pages get a per-request nonce-based Content Security Policy from `proxy.ts`. Responses also carry `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, and HSTS in production.
 - **No logs of credentials or health data.**
 
