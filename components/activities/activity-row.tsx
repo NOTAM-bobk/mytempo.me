@@ -1,0 +1,159 @@
+import { ArrowUpRight } from "lucide-react";
+import { LimitedBadge } from "@/components/ui/limited-badge";
+import { SportTile } from "@/components/ui/sport-mark";
+import { getSecondaryMetric } from "@/lib/activities";
+import { getActivityDateKey } from "@/lib/calendar";
+import {
+  formatActivityDate,
+  getLocalTimeLabel,
+} from "@/lib/calendar-format";
+import type { ActivitySummary } from "@/lib/intervals/types";
+import { getSportGroup, getSportLabel } from "@/lib/sports";
+import {
+  formatDistanceShort,
+  formatDuration,
+  type UnitSystem,
+} from "@/lib/units";
+import { cn } from "@/lib/utils";
+
+export function ActivityRow({
+  activity,
+  unitSystem,
+  todayKey,
+}: {
+  activity: ActivitySummary;
+  unitSystem: UnitSystem;
+  todayKey: string;
+}) {
+  const group = getSportGroup(activity.type);
+  const limited = activity.limited;
+  const day = getActivityDateKey(activity);
+  const dateLabel = day
+    ? formatActivityDate(day, todayKey)
+    : "Date unavailable";
+  const timeLabel = day ? getLocalTimeLabel(activity.startDateLocal) : null;
+  const loadLabel =
+    activity.trainingLoad !== null
+      ? String(Math.round(activity.trainingLoad))
+      : "—";
+  const sportLabel = limited ? "Strava" : getSportLabel(activity.type);
+  const meta = [sportLabel, dateLabel, timeLabel].filter(Boolean) as string[];
+  const externalUrl = `https://intervals.icu/activities/${encodeURIComponent(
+    activity.id,
+  )}`;
+
+  const metrics: { label: string; value: string }[] = [];
+  if (!limited) {
+    metrics.push({
+      label: "Distance",
+      value:
+        activity.distanceMeters !== null
+          ? formatDistanceShort(activity.distanceMeters, unitSystem)
+          : "—",
+    });
+    metrics.push({
+      label: "Time",
+      value:
+        activity.movingTimeSeconds !== null
+          ? formatDuration(activity.movingTimeSeconds)
+          : "—",
+    });
+    metrics.push({
+      label: "Avg HR",
+      value:
+        activity.averageHeartRate !== null
+          ? `${Math.round(activity.averageHeartRate)} bpm`
+          : "—",
+    });
+    const secondary = getSecondaryMetric(activity, unitSystem);
+    if (secondary) metrics.push(secondary);
+  }
+
+  return (
+    <li className="flex items-start gap-3 px-4 py-4 sm:gap-4 sm:px-5">
+      <SportTile group={group} size="md" muted={limited} className="mt-0.5" />
+
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="min-w-0 break-words text-[0.97rem] font-semibold leading-snug text-on-surface">
+                {activity.name}
+              </p>
+              {limited ? <LimitedBadge /> : null}
+            </div>
+            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
+              {meta.map((part, index) => (
+                <span
+                  key={`${part}-${index}`}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  {index > 0 ? <span aria-hidden="true">·</span> : null}
+                  <span className={index === 1 || index === 2 ? "tnum" : undefined}>
+                    {part}
+                  </span>
+                </span>
+              ))}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-start gap-0.5">
+            <div className="pt-0.5 text-right">
+              <span className="block text-[0.6rem] font-semibold uppercase tracking-[0.12em] text-muted">
+                Load
+              </span>
+              <span className="tnum block text-base font-semibold leading-tight text-on-surface">
+                {loadLabel}
+              </span>
+            </div>
+            <a
+              href={externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${activity.name} in intervals.icu (opens in a new tab)`}
+              title="Open in intervals.icu"
+              className="-mr-2 -mt-1.5 grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+            >
+              <ArrowUpRight aria-hidden="true" className="size-4" />
+            </a>
+          </div>
+        </div>
+
+        {limited ? (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-dashed border-outline px-3 py-2.5 text-xs leading-relaxed text-muted">
+            <span>Strava does not share this activity&apos;s details with apps.</span>
+            <a
+              href={externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-semibold text-secondary underline-offset-4 hover:underline"
+            >
+              Open in intervals.icu
+              <ArrowUpRight aria-hidden="true" className="size-3.5" />
+            </a>
+          </div>
+        ) : (
+          <dl
+            className={cn(
+              "mt-3 grid gap-2 sm:gap-3",
+              metrics.length === 4
+                ? "grid-cols-2 sm:grid-cols-4"
+                : "grid-cols-3",
+            )}
+          >
+            {metrics.map((metric) => (
+              <div key={metric.label} className="min-w-0">
+                <dt className="truncate text-[0.6rem] font-semibold uppercase tracking-[0.1em] text-muted">
+                  {metric.label}
+                </dt>
+                <dd className="tnum mt-0.5 truncate text-xs font-semibold text-on-surface sm:text-sm">
+                  {metric.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+    </li>
+  );
+}
