@@ -8,9 +8,7 @@ import { proxyRateLimiter } from "@/lib/security/rate-limit";
 import {
   SESSION_COOKIE_NAME,
   clearSessionCookieOptions,
-  getSessionSecret,
   readSessionToken,
-  type SessionPayload,
 } from "@/lib/session";
 
 type RouteContext = {
@@ -18,17 +16,8 @@ type RouteContext = {
 };
 
 export async function GET(request: NextRequest, context: RouteContext) {
-  let secret: string;
-  let session: SessionPayload | null;
-
-  try {
-    secret = getSessionSecret();
-    const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-    session = await readSessionToken(token, secret);
-  } catch (error) {
-    const failure = proxyFailure(error);
-    return jsonError(failure.status, failure.code, failure.message);
-  }
+  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const session = await readSessionToken(token);
 
   if (!session) {
     return jsonError(
@@ -62,7 +51,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
     if (!athlete) throw new IntervalsRequestError("invalid_response");
 
     const response = NextResponse.json({ athlete });
-    response.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
+    response.headers.set(
+      "Cache-Control",
+      "private, max-age=60, stale-while-revalidate=300",
+    );
     response.headers.set("Vary", "Cookie");
     return response;
   } catch (error) {
