@@ -5,30 +5,34 @@ export default function AppLoading() {
     <div
       aria-busy="true"
       aria-label="Loading page"
-      className="space-y-6 sm:space-y-8"
+      className="space-y-6"
     >
       <span className="sr-only">Loading...</span>
       <div aria-hidden="true">
-        <Skeleton className="h-9 w-44" rounded="2xl" />
-        <Skeleton className="mt-3 h-4 w-80 max-w-full" rounded="md" />
+        <Skeleton className="h-8 w-40" rounded="md" />
+        <Skeleton className="mt-2.5 h-4 w-72 max-w-full" rounded="md" />
 
-        <div className="mt-7 rounded-[2rem] border border-outline bg-surface p-6 sm:p-8">
-          <Skeleton className="h-7 w-40" />
-          <Skeleton className="mt-5 h-11 w-72 max-w-full" rounded="2xl" />
-          <Skeleton className="mt-4 h-4 w-full max-w-lg" rounded="md" />
-          <div className="mt-7 flex flex-wrap gap-6">
-            <Skeleton className="h-9 w-24" rounded="xl" />
-            <Skeleton className="h-9 w-32" rounded="xl" />
-            <Skeleton className="h-9 w-28" rounded="xl" />
+        <div className="mt-6 rounded-2xl border border-outline bg-surface p-5 sm:p-6">
+          <Skeleton className="h-6 w-40" rounded="md" />
+          <Skeleton className="mt-2.5 h-4 w-64 max-w-full" rounded="md" />
+          <div className="mt-5 flex flex-wrap gap-8 border-t border-outline pt-4">
+            <div>
+              <Skeleton className="h-3 w-14" rounded="md" />
+              <Skeleton className="mt-2 h-4 w-16" rounded="md" />
+            </div>
+            <div>
+              <Skeleton className="h-3 w-10" rounded="md" />
+              <Skeleton className="mt-2 h-4 w-24" rounded="md" />
+            </div>
           </div>
         </div>
 
-        <div className="mt-6 rounded-[2rem] border border-outline bg-surface p-6 sm:p-8">
-          <div className="flex gap-5">
-            <Skeleton className="size-12 shrink-0" rounded="2xl" />
+        <div className="mt-6 rounded-2xl border border-outline bg-surface p-5 sm:p-6">
+          <div className="flex gap-4">
+            <Skeleton className="size-9 shrink-0" rounded="lg" />
             <div className="min-w-0 flex-1">
-              <Skeleton className="h-6 w-64 max-w-full" rounded="2xl" />
-              <Skeleton className="mt-3 h-4 w-full max-w-xl" rounded="md" />
+              <Skeleton className="h-5 w-56 max-w-full" rounded="md" />
+              <Skeleton className="mt-2.5 h-4 w-full max-w-xl" rounded="md" />
               <Skeleton className="mt-2 h-4 w-2/3" rounded="md" />
             </div>
           </div>
