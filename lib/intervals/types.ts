@@ -24,7 +24,6 @@ export type ErrorCode =
   | "network"
   | "upstream_error"
   | "invalid_response"
-  | "config_error"
   | "forbidden"
   | "not_found"
   | "reauth_required"
