@@ -4,6 +4,10 @@ import {
   PlannedEventChip,
   getDayItems,
 } from "@/components/calendar/calendar-items";
+import {
+  DraggableEventItem,
+  useDayDropTarget,
+} from "@/components/calendar/calendar-dnd";
 import { Button } from "@/components/ui/button";
 import {
   getMonthDays,
@@ -20,6 +24,10 @@ import type {
   ActivitySummary,
   CalendarEventSummary,
 } from "@/lib/intervals/types";
+import {
+  isManageableEvent,
+  type EventCompliance,
+} from "@/lib/planning";
 import {
   formatDistanceShort,
   formatDurationShort,
@@ -46,6 +54,103 @@ function AgendaStat({
   );
 }
 
+function AgendaDay({
+  day,
+  todayKey,
+  activities,
+  events,
+  complianceByEvent,
+  unitSystem,
+  onSelectDay,
+}: {
+  day: DateKey;
+  todayKey: DateKey;
+  activities: readonly ActivitySummary[];
+  events: readonly CalendarEventSummary[];
+  complianceByEvent: ReadonlyMap<string, EventCompliance>;
+  unitSystem: UnitSystem;
+  onSelectDay: (day: DateKey) => void;
+}) {
+  const { setNodeRef, isOver } = useDayDropTarget(day);
+  const items = getDayItems(activities, events);
+  const isToday = day === todayKey;
+  const dayLabel = formatDayLong(day);
+
+  return (
+    <li
+      ref={setNodeRef}
+      className={cn(
+        "px-4 py-4 transition-colors sm:px-6",
+        isOver && "rounded-2xl bg-secondary-container/35 ring-2 ring-inset ring-secondary/50",
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => onSelectDay(day)}
+        aria-label={`Open ${dayLabel}`}
+        className="group flex w-full items-center justify-between gap-2 rounded-lg py-0.5 text-left"
+      >
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <span
+            className={cn(
+              "text-sm font-semibold",
+              isToday ? "text-primary" : "text-on-surface",
+            )}
+          >
+            {formatDayShort(day, day.slice(0, 4) !== todayKey.slice(0, 4))}
+          </span>
+          {isToday ? (
+            <span className="rounded-full bg-primary-container px-2 py-0.5 text-[0.62rem] font-semibold uppercase leading-none tracking-wide text-on-primary-container">
+              Today
+            </span>
+          ) : null}
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted transition-colors group-hover:text-on-surface">
+          Open day
+          <ChevronRight
+            aria-hidden="true"
+            className="size-3.5 transition-transform group-hover:translate-x-0.5"
+          />
+        </span>
+      </button>
+
+      <div className="mt-2.5 flex flex-col gap-2">
+        {items.map((item) =>
+          item.kind === "activity" ? (
+            <ActivityChip
+              key={`activity-${item.activity.id}`}
+              activity={item.activity}
+              unitSystem={unitSystem}
+              onOpenDay={() => onSelectDay(day)}
+            />
+          ) : isManageableEvent(item.event) ? (
+            <DraggableEventItem
+              key={`event-${item.event.id}`}
+              event={item.event}
+              day={day}
+            >
+              <PlannedEventChip
+                event={item.event}
+                unitSystem={unitSystem}
+                compliance={complianceByEvent.get(item.event.id)}
+                onOpenDay={() => onSelectDay(day)}
+              />
+            </DraggableEventItem>
+          ) : (
+            <PlannedEventChip
+              key={`event-${item.event.id}`}
+              event={item.event}
+              unitSystem={unitSystem}
+              compliance={complianceByEvent.get(item.event.id)}
+              onOpenDay={() => onSelectDay(day)}
+            />
+          ),
+        )}
+      </div>
+    </li>
+  );
+}
+
 export function AgendaView({
   anchorKey,
   todayKey,
@@ -54,6 +159,7 @@ export function AgendaView({
   eventsByDate,
   visibleActivities,
   visibleEvents,
+  complianceByEvent,
   unitSystem,
   onSelectDay,
   onOpenWeek,
@@ -68,6 +174,7 @@ export function AgendaView({
   eventsByDate: ReadonlyMap<DateKey, CalendarEventSummary[]>;
   visibleActivities: readonly ActivitySummary[];
   visibleEvents: readonly CalendarEventSummary[];
+  complianceByEvent: ReadonlyMap<string, EventCompliance>;
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
   onOpenWeek: (weekStart: DateKey) => void;
@@ -200,70 +307,18 @@ export function AgendaView({
           </div>
 
           <ul className="divide-y divide-outline">
-            {days.map((day) => {
-              const activities = activitiesByDate.get(day) ?? [];
-              const events = eventsByDate.get(day) ?? [];
-              const items = getDayItems(activities, events);
-              const isToday = day === todayKey;
-              const dayLabel = formatDayLong(day);
-
-              return (
-                <li key={day} className="px-4 py-4 sm:px-6">
-                  <button
-                    type="button"
-                    onClick={() => onSelectDay(day)}
-                    aria-label={`Open ${dayLabel}`}
-                    className="group flex w-full items-center justify-between gap-2 rounded-lg py-0.5 text-left"
-                  >
-                    <span className="inline-flex flex-wrap items-center gap-2">
-                      <span
-                        className={cn(
-                          "text-sm font-semibold",
-                          isToday ? "text-primary" : "text-on-surface",
-                        )}
-                      >
-                        {formatDayShort(
-                          day,
-                          day.slice(0, 4) !== todayKey.slice(0, 4),
-                        )}
-                      </span>
-                      {isToday ? (
-                        <span className="rounded-full bg-primary-container px-2 py-0.5 text-[0.62rem] font-semibold uppercase leading-none tracking-wide text-on-primary-container">
-                          Today
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted transition-colors group-hover:text-on-surface">
-                      Open day
-                      <ChevronRight
-                        aria-hidden="true"
-                        className="size-3.5 transition-transform group-hover:translate-x-0.5"
-                      />
-                    </span>
-                  </button>
-
-                  <div className="mt-2.5 flex flex-col gap-2">
-                    {items.map((item) =>
-                      item.kind === "activity" ? (
-                        <ActivityChip
-                          key={`activity-${item.activity.id}`}
-                          activity={item.activity}
-                          unitSystem={unitSystem}
-                          onOpenDay={() => onSelectDay(day)}
-                        />
-                      ) : (
-                        <PlannedEventChip
-                          key={`event-${item.event.id}`}
-                          event={item.event}
-                          unitSystem={unitSystem}
-                          onOpenDay={() => onSelectDay(day)}
-                        />
-                      ),
-                    )}
-                  </div>
-                </li>
-              );
-            })}
+            {days.map((day) => (
+              <AgendaDay
+                key={day}
+                day={day}
+                todayKey={todayKey}
+                activities={activitiesByDate.get(day) ?? []}
+                events={eventsByDate.get(day) ?? []}
+                complianceByEvent={complianceByEvent}
+                unitSystem={unitSystem}
+                onSelectDay={onSelectDay}
+              />
+            ))}
           </ul>
         </section>
       ))}

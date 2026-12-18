@@ -7,10 +7,13 @@ import {
   ChevronRight,
   HeartPulse,
   LoaderCircle,
+  Pencil,
+  Plus,
   RefreshCw,
   StickyNote,
   X,
 } from "lucide-react";
+import { ComplianceBadge } from "@/components/calendar/compliance-badge";
 import { buttonClassName } from "@/components/ui/button";
 import { LimitedBadge } from "@/components/ui/limited-badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,6 +28,7 @@ import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
   formatDayLong,
   formatEventCategory,
+  getEventTimeLabel,
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
 import type {
@@ -32,6 +36,12 @@ import type {
   CalendarEventSummary,
   WellnessDay,
 } from "@/lib/intervals/types";
+import {
+  getComplianceDetail,
+  isComplianceEvent,
+  isManageableEvent,
+  type EventCompliance,
+} from "@/lib/planning";
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import {
   formatDistanceShort,
@@ -253,13 +263,19 @@ function SheetActivityCard({
 function SheetEventCard({
   event,
   unitSystem,
+  compliance,
+  onEdit,
 }: {
   event: CalendarEventSummary;
   unitSystem: UnitSystem;
+  compliance?: EventCompliance;
+  onEdit?: () => void;
 }) {
   const isNote = event.category === "NOTE";
   const group = getSportGroup(event.type);
-  const time = getLocalTimeLabel(event.startDateLocal);
+  const time = getEventTimeLabel(event.startDateLocal);
+  const complianceForEvent =
+    compliance && isComplianceEvent(event) ? compliance : undefined;
   const targets: string[] = [];
   if (event.plannedTimeSeconds !== null) {
     targets.push(formatDurationShort(event.plannedTimeSeconds));
@@ -306,8 +322,19 @@ function SheetEventCard({
             <span className="rounded-full border border-outline-strong px-2 py-0.5 text-[0.62rem] font-semibold uppercase leading-none tracking-[0.08em] text-muted">
               {formatEventCategory(event.category)}
             </span>
+            {!isNote && complianceForEvent ? (
+              <ComplianceBadge
+                state={complianceForEvent.state}
+                percent={complianceForEvent.percent}
+              />
+            ) : null}
           </div>
           <p className="mt-0.5 text-xs text-muted">{meta}</p>
+          {!isNote && complianceForEvent ? (
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              {getComplianceDetail(complianceForEvent)}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -329,6 +356,23 @@ function SheetEventCard({
           ))}
         </div>
       ) : null}
+
+      {event.canEdit === false ? (
+        <p className="mt-3 text-xs text-muted">
+          Locked in intervals.icu. Edit it there.
+        </p>
+      ) : onEdit ? (
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={onEdit}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-outline px-3.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container"
+          >
+            <Pencil aria-hidden="true" className="size-3.5" />
+            Edit event
+          </button>
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -337,12 +381,18 @@ export function DaySheet({
   dateKey,
   activities,
   events,
+  complianceByEvent,
   onClose,
+  onEditEvent,
+  onAddEvent,
 }: {
   dateKey: string;
   activities: readonly ActivitySummary[];
   events: readonly CalendarEventSummary[];
+  complianceByEvent?: ReadonlyMap<string, EventCompliance>;
   onClose: () => void;
+  onEditEvent?: (event: CalendarEventSummary) => void;
+  onAddEvent?: (dateKey: string) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const unitSystem = useUnitSystem();
@@ -536,6 +586,12 @@ export function DaySheet({
                           key={event.id}
                           event={event}
                           unitSystem={unitSystem}
+                          compliance={complianceByEvent?.get(event.id)}
+                          onEdit={
+                            onEditEvent && isManageableEvent(event)
+                              ? () => onEditEvent(event)
+                              : undefined
+                          }
                         />
                       ))}
                     </div>
@@ -555,6 +611,16 @@ export function DaySheet({
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-outline bg-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-6">
+            {onAddEvent ? (
+              <button
+                type="button"
+                onClick={() => onAddEvent(dateKey)}
+                className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-full border border-outline px-4 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container"
+              >
+                <Plus aria-hidden="true" className="size-4" />
+                Add event
+              </button>
+            ) : null}
             <a
               href="https://intervals.icu/calendar"
               target="_blank"

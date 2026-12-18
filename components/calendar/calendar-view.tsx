@@ -3,19 +3,40 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  DndContext,
+  DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  pointerWithin,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   LoaderCircle,
+  Plus,
   RefreshCw,
+  X,
 } from "lucide-react";
 import { DataError } from "@/components/app/data-error";
 import { PageHeading } from "@/components/app/page-heading";
 import { AgendaView } from "@/components/calendar/agenda-view";
+import {
+  EventDragPreview,
+} from "@/components/calendar/calendar-dnd";
 import { DaySheet } from "@/components/calendar/day-sheet";
+import {
+  EventEditor,
+  type EventEditorTarget,
+} from "@/components/calendar/event-editor";
 import { MonthView } from "@/components/calendar/month-view";
 import { WeekView } from "@/components/calendar/week-view";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { buttonClassName } from "@/components/ui/button";
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -27,6 +48,7 @@ import {
   fetchCalendarData,
   useCalendarData,
 } from "@/hooks/use-calendar-data";
+import { useEventMutations } from "@/hooks/use-planning";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { useAthleteProfile } from "@/hooks/use-athlete";
@@ -34,19 +56,32 @@ import {
   collectSportGroups,
   filterActivitiesBySports,
   filterEventsBySports,
+  getEventStartKey,
   getViewWindow,
   groupActivitiesByDate,
   groupEventsByDate,
   shiftCalendarAnchor,
   type DateRange,
 } from "@/lib/calendar";
-import { formatCalendarTitle } from "@/lib/calendar-format";
+import {
+  formatCalendarTitle,
+  formatDayLong,
+  formatDayShort,
+} from "@/lib/calendar-format";
 import {
   isValidDateKey,
   MAX_DATE_KEY,
   MIN_DATE_KEY,
   type DateKey,
 } from "@/lib/date-keys";
+import { ApiClientError } from "@/lib/api-client";
+import type { CalendarEventSummary } from "@/lib/intervals/types";
+import {
+  buildComplianceMap,
+  isManageableEvent,
+  shiftEventToDay,
+  type EventCompliance,
+} from "@/lib/planning";
 import type { CalendarView as CalendarViewMode } from "@/lib/prefs";
 import { orderSportGroups, type SportGroupId } from "@/lib/sports";
 import { cn, getFirstName } from "@/lib/utils";
@@ -56,6 +91,19 @@ const VIEW_OPTIONS: readonly SegmentedOption<CalendarViewMode>[] = [
   { value: "month", label: "Month" },
   { value: "agenda", label: "Agenda" },
 ];
+
+// Drag is pointer and touch only; keyboard users reschedule in the event
+// editor. Keep dnd-kit's internal live region quiet so our status notice is
+// the one screen readers announce after a move.
+const DND_ACCESSIBILITY = {
+  announcements: {
+    onDragStart: () => "",
+    onDragOver: () => "",
+    onDragEnd: () => "",
+    onDragCancel: () => "",
+  },
+  screenReaderInstructions: { draggable: "" },
+};
 
 function CalendarSkeleton() {
   return (
@@ -175,7 +223,28 @@ export function CalendarView() {
     () => new Set(),
   );
   const [selectedDay, setSelectedDay] = useState<DateKey | null>(null);
+  const [editor, setEditor] = useState<EventEditorTarget | null>(null);
+  const [notice, setNotice] = useState<{
+    tone: "success" | "error";
+    message: string;
+  } | null>(null);
+  const [draggedEvent, setDraggedEvent] =
+    useState<CalendarEventSummary | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressDayClickRef = useRef(false);
+  const addEventButtonRef = useRef<HTMLButtonElement | null>(null);
+  const editorTriggerRef = useRef<HTMLElement | null>(null);
+  const editorReturnDayRef = useRef<DateKey | null>(null);
+  const pendingEditorFocusRef = useRef(false);
+
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 180, tolerance: 8 },
+    }),
+  );
+  const { createEvent, updateEvent, deleteEvent, rescheduleEvent } =
+    useEventMutations();
 
   const weekStartsOn = preferences.firstDayOfWeek;
 
@@ -248,6 +317,49 @@ export function CalendarView() {
 
   const activities = useMemo(() => data?.activities ?? [], [data]);
   const events = useMemo(() => data?.events ?? [], [data]);
+
+  const complianceByEvent = useMemo(() => {
+    if (!todayKey) return new Map<string, EventCompliance>();
+    return buildComplianceMap(events, activities, todayKey);
+  }, [activities, events, todayKey]);
+
+  useEffect(() => {
+    if (!notice || notice.tone !== "success") return;
+    const timer = window.setTimeout(() => setNotice(null), 5_000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  // Return focus after the event editor closes. The event editor can be opened
+  // from a button that unmounts with the day sheet, so fall back to the day's
+  // open button (or the header Add event button) when the trigger is gone.
+  useEffect(() => {
+    if (editor !== null || !pendingEditorFocusRef.current) return;
+    pendingEditorFocusRef.current = false;
+    const trigger = editorTriggerRef.current;
+    editorTriggerRef.current = null;
+    const day = editorReturnDayRef.current;
+    editorReturnDayRef.current = null;
+    if (trigger && trigger.isConnected && trigger.getClientRects().length > 0) {
+      trigger.focus();
+      return;
+    }
+    if (day) {
+      const label = `Open ${formatDayLong(day)}`;
+      const candidates = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          `button[aria-label="${label}"]`,
+        ),
+      );
+      const target = candidates.find(
+        (element) => element.getClientRects().length > 0,
+      );
+      if (target) {
+        target.focus();
+        return;
+      }
+    }
+    addEventButtonRef.current?.focus();
+  }, [editor]);
 
   const visibleActivities = useMemo(
     () => filterActivitiesBySports(activities, selectedSports),
@@ -331,8 +443,101 @@ export function CalendarView() {
     setViewOverride("week");
   }
 
+  function showNotice(tone: "success" | "error", message: string) {
+    setNotice({ tone, message });
+  }
+
+  function handleSelectDay(day: DateKey) {
+    if (suppressDayClickRef.current) {
+      suppressDayClickRef.current = false;
+      return;
+    }
+    setSelectedDay(day);
+  }
+
+  function rememberEditorTrigger(day: DateKey | null) {
+    const active = document.activeElement;
+    editorTriggerRef.current =
+      active instanceof HTMLElement && active !== document.body
+        ? active
+        : null;
+    editorReturnDayRef.current = day;
+    pendingEditorFocusRef.current = true;
+  }
+
+  function openCreateEditor(date: DateKey) {
+    rememberEditorTrigger(date);
+    setSelectedDay(null);
+    setEditor({ mode: "create", date });
+  }
+
+  function openEditEditor(event: CalendarEventSummary) {
+    rememberEditorTrigger(selectedDay ?? getEventStartKey(event));
+    setSelectedDay(null);
+    setEditor({ mode: "edit", event });
+  }
+
+  function handleDragStart(event: DragStartEvent) {
+    touchStartRef.current = null;
+    const activeEvent = event.active.data.current?.event as
+      | CalendarEventSummary
+      | undefined;
+    if (activeEvent) setDraggedEvent(activeEvent);
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    const dragged = draggedEvent;
+    setDraggedEvent(null);
+    if (!dragged) return;
+    suppressDayClickRef.current = true;
+    window.setTimeout(() => {
+      suppressDayClickRef.current = false;
+    }, 250);
+
+    const overId = event.over?.id;
+    if (typeof overId !== "string" || !overId.startsWith("day:")) return;
+    const targetDay = overId.slice("day:".length);
+    if (!isValidDateKey(targetDay)) return;
+    if (!isManageableEvent(dragged)) return;
+    if (getEventStartKey(dragged) === targetDay) return;
+    if (!shiftEventToDay(dragged, targetDay)) {
+      showNotice("error", "This event cannot be moved to that day.");
+      return;
+    }
+
+    const targetLabel = formatDayShort(targetDay);
+    rescheduleEvent(
+      { event: dragged, targetDay },
+      {
+        onSuccess: (response) => {
+          showNotice(
+            "success",
+            `Moved "${response.event.name}" to ${targetLabel}.`,
+          );
+        },
+        onError: (error) => {
+          const reason =
+            error instanceof ApiClientError ? ` ${error.message}` : "";
+          showNotice(
+            "error",
+            `Could not move "${dragged.name}".${reason}`,
+          );
+        },
+      },
+    );
+  }
+
+  function handleDragCancel() {
+    setDraggedEvent(null);
+  }
+
   function handleTouchStart(event: React.TouchEvent<HTMLDivElement>) {
     if (view !== "week" || event.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    const target = event.target;
+    if (target instanceof Element && target.closest("[data-drag-item]")) {
       touchStartRef.current = null;
       return;
     }
@@ -356,7 +561,40 @@ export function CalendarView() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeading title="Calendar" description={description} />
+      <PageHeading title="Calendar" description={description}>
+        <button
+          ref={addEventButtonRef}
+          type="button"
+          onClick={() => anchorKey && openCreateEditor(anchorKey)}
+          disabled={!anchorKey}
+          className={buttonClassName()}
+        >
+          <Plus aria-hidden="true" className="size-4" />
+          Add event
+        </button>
+      </PageHeading>
+
+      {notice ? (
+        <div
+          role={notice.tone === "error" ? "alert" : "status"}
+          className={cn(
+            "flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm",
+            notice.tone === "error"
+              ? "border-error/35 bg-error-container/70 text-on-error-container"
+              : "border-secondary/35 bg-secondary-container/60 text-on-secondary-container",
+          )}
+        >
+          <span className="min-w-0 break-words pt-1">{notice.message}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss message"
+            className="grid size-8 shrink-0 place-items-center rounded-full transition-colors hover:bg-black/5"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+      ) : null}
 
       {!todayKey || !anchorKey || !calendarWindow ? (
         <CalendarSkeleton />
@@ -498,60 +736,84 @@ export function CalendarView() {
             ) : showBodySkeleton ? (
               <CalendarBodySkeleton view={view} />
             ) : (
-              <div
-                onTouchStart={handleTouchStart}
-                onTouchEnd={handleTouchEnd}
-                className={cn(view === "week" && "touch-pan-y")}
+              <DndContext
+                sensors={sensors}
+                collisionDetection={pointerWithin}
+                accessibility={DND_ACCESSIBILITY}
+                onDragStart={handleDragStart}
+                onDragEnd={handleDragEnd}
+                onDragCancel={handleDragCancel}
               >
-                {view === "week" ? (
-                  <WeekView
-                    anchorKey={anchorKey}
-                    todayKey={todayKey}
-                    weekStartsOn={weekStartsOn}
-                    activitiesByDate={activitiesByDate}
-                    eventsByDate={eventsByDate}
-                    visibleActivities={visibleActivities}
-                    visibleEvents={visibleEvents}
-                    unitSystem={unitSystem}
-                    onSelectDay={setSelectedDay}
-                    onClearFilters={clearSports}
-                    hasSportFilters={hasSportFilters}
-                  />
-                ) : view === "month" ? (
-                  <MonthView
-                    anchorKey={anchorKey}
-                    todayKey={todayKey}
-                    weekStartsOn={weekStartsOn}
-                    calendarWindow={calendarWindow}
-                    activitiesByDate={activitiesByDate}
-                    eventsByDate={eventsByDate}
-                    visibleActivities={visibleActivities}
-                    visibleEvents={visibleEvents}
-                    unitSystem={unitSystem}
-                    onSelectDay={setSelectedDay}
-                    onOpenWeek={openWeek}
-                    onClearFilters={clearSports}
-                    onToday={goToToday}
-                    hasSportFilters={hasSportFilters}
-                  />
-                ) : (
-                  <AgendaView
-                    anchorKey={anchorKey}
-                    todayKey={todayKey}
-                    calendarWindow={calendarWindow}
-                    activitiesByDate={activitiesByDate}
-                    eventsByDate={eventsByDate}
-                    visibleActivities={visibleActivities}
-                    visibleEvents={visibleEvents}
-                    unitSystem={unitSystem}
-                    onSelectDay={setSelectedDay}
-                    onOpenWeek={openWeek}
-                    onClearFilters={clearSports}
-                    onToday={goToToday}
-                    hasSportFilters={hasSportFilters}
-                  />
-                )}
-              </div>
+                <div
+                  onTouchStart={handleTouchStart}
+                  onTouchEnd={handleTouchEnd}
+                  className={cn(view === "week" && "touch-pan-y")}
+                >
+                  {view === "week" ? (
+                    <WeekView
+                      anchorKey={anchorKey}
+                      todayKey={todayKey}
+                      weekStartsOn={weekStartsOn}
+                      activitiesByDate={activitiesByDate}
+                      eventsByDate={eventsByDate}
+                      visibleActivities={visibleActivities}
+                      visibleEvents={visibleEvents}
+                      complianceByEvent={complianceByEvent}
+                      unitSystem={unitSystem}
+                      onSelectDay={handleSelectDay}
+                      onClearFilters={clearSports}
+                      hasSportFilters={hasSportFilters}
+                    />
+                  ) : view === "month" ? (
+                    <MonthView
+                      anchorKey={anchorKey}
+                      todayKey={todayKey}
+                      weekStartsOn={weekStartsOn}
+                      calendarWindow={calendarWindow}
+                      activitiesByDate={activitiesByDate}
+                      eventsByDate={eventsByDate}
+                      visibleActivities={visibleActivities}
+                      visibleEvents={visibleEvents}
+                      complianceByEvent={complianceByEvent}
+                      unitSystem={unitSystem}
+                      onSelectDay={handleSelectDay}
+                      onOpenWeek={openWeek}
+                      onClearFilters={clearSports}
+                      onToday={goToToday}
+                      hasSportFilters={hasSportFilters}
+                    />
+                  ) : (
+                    <AgendaView
+                      anchorKey={anchorKey}
+                      todayKey={todayKey}
+                      calendarWindow={calendarWindow}
+                      activitiesByDate={activitiesByDate}
+                      eventsByDate={eventsByDate}
+                      visibleActivities={visibleActivities}
+                      visibleEvents={visibleEvents}
+                      complianceByEvent={complianceByEvent}
+                      unitSystem={unitSystem}
+                      onSelectDay={handleSelectDay}
+                      onOpenWeek={openWeek}
+                      onClearFilters={clearSports}
+                      onToday={goToToday}
+                      hasSportFilters={hasSportFilters}
+                    />
+                  )}
+                </div>
+                <p className="border-t border-outline px-4 py-3 text-xs text-muted sm:px-6">
+                  {view === "agenda"
+                    ? "Drag a planned event onto another listed day (press and hold on touch). Use Edit to move it to an empty day."
+                    : view === "month"
+                      ? "On a wide screen, drag a planned event to another day. Open any day to edit, delete, or add events."
+                      : "Drag a planned event to another day (press and hold on touch). Open any day to edit, delete, or add events."}
+                </p>
+                <DragOverlay dropAnimation={null}>
+                  {draggedEvent ? (
+                    <EventDragPreview event={draggedEvent} />
+                  ) : null}
+                </DragOverlay>
+              </DndContext>
             )}
           </section>
 
@@ -560,7 +822,31 @@ export function CalendarView() {
               dateKey={selectedDay}
               activities={activitiesByDate.get(selectedDay) ?? []}
               events={eventsByDate.get(selectedDay) ?? []}
+              complianceByEvent={complianceByEvent}
               onClose={() => setSelectedDay(null)}
+              onEditEvent={openEditEditor}
+              onAddEvent={(date) => {
+                if (isValidDateKey(date)) openCreateEditor(date);
+              }}
+            />
+          ) : null}
+
+          {editor ? (
+            <EventEditor
+              target={editor}
+              unitSystem={unitSystem}
+              createEvent={createEvent}
+              updateEvent={updateEvent}
+              deleteEvent={deleteEvent}
+              onClose={() => setEditor(null)}
+              onSaved={(_event, message) => {
+                setEditor(null);
+                showNotice("success", message);
+              }}
+              onDeleted={(deleted) => {
+                setEditor(null);
+                showNotice("success", `Deleted "${deleted.name}".`);
+              }}
             />
           ) : null}
         </>

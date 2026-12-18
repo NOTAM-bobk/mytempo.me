@@ -1,15 +1,24 @@
 import { StickyNote } from "lucide-react";
+import { ComplianceBadge } from "@/components/calendar/compliance-badge";
 import { LimitedBadge } from "@/components/ui/limited-badge";
 import {
   SPORT_TONES,
   SportGlyph,
   SportTile,
 } from "@/components/ui/sport-mark";
-import { formatEventCategory, getLocalTimeLabel } from "@/lib/calendar-format";
+import {
+  formatEventCategory,
+  getEventTimeLabel,
+  getLocalTimeLabel,
+} from "@/lib/calendar-format";
 import type {
   ActivitySummary,
   CalendarEventSummary,
 } from "@/lib/intervals/types";
+import {
+  getComplianceLabel,
+  type EventCompliance,
+} from "@/lib/planning";
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import {
   formatDistanceShort,
@@ -136,16 +145,21 @@ export function PlannedEventChip({
   event,
   unitSystem,
   onOpenDay,
+  compliance,
   className,
 }: {
   event: CalendarEventSummary;
   unitSystem: UnitSystem;
   onOpenDay: () => void;
+  compliance?: EventCompliance;
   className?: string;
 }) {
   const isNote = event.category === "NOTE";
   const group = getSportGroup(event.type);
-  const time = getLocalTimeLabel(event.startDateLocal);
+  const time = getEventTimeLabel(event.startDateLocal);
+  const state = compliance?.state ?? "upcoming";
+  const percent = compliance?.percent ?? null;
+  const stateLabel = getComplianceLabel(state, isNote);
   const targets: string[] = [];
   if (event.plannedTimeSeconds !== null) {
     targets.push(formatDurationShort(event.plannedTimeSeconds));
@@ -159,14 +173,19 @@ export function PlannedEventChip({
     ...targets,
   ].filter(Boolean) as string[];
   const load = loadText(event.plannedLoad);
+  const ariaState = isNote
+    ? "note"
+    : percent !== null && state !== "upcoming"
+      ? `${stateLabel.toLowerCase()} ${percent} percent`
+      : stateLabel.toLowerCase();
 
   return (
     <button
       type="button"
       onClick={onOpenDay}
-      aria-label={`${event.name}, planned${meta.length ? `, ${meta.join(", ")}` : ""}${
-        isNote ? "" : `, load ${load}`
-      }. Open day details`}
+      aria-label={`${event.name}, ${ariaState}${
+        meta.length ? `, ${meta.join(", ")}` : ""
+      }${isNote ? "" : `, load ${load}`}. Open day details`}
       className={cn(
         "flex w-full items-center gap-3 rounded-2xl border border-dashed border-outline-strong bg-transparent px-3 py-2.5 text-left transition-colors duration-150 hover:bg-surface-container/50",
         className,
@@ -196,9 +215,11 @@ export function PlannedEventChip({
           <span className="truncate text-sm font-semibold text-on-surface">
             {event.name}
           </span>
-          <span className="rounded-full border border-outline-strong px-2 py-0.5 text-[0.62rem] font-semibold uppercase leading-none tracking-[0.08em] text-muted">
-            Planned
-          </span>
+          <ComplianceBadge
+            note={isNote}
+            state={state}
+            percent={percent}
+          />
         </span>
         {isNote && event.description ? (
           <span className="mt-1 line-clamp-2 whitespace-pre-line text-xs leading-relaxed text-muted">

@@ -3,7 +3,6 @@ import {
   addDays,
   addMonthsToKey,
   dateKeyFromDateTime,
-  diffDays,
   eachDayKey,
   endOfMonthKey,
   endOfWeekKey,
@@ -127,24 +126,44 @@ export function groupActivitiesByDate(
   return grouped;
 }
 
+export function getEventStartKey(event: CalendarEventSummary): DateKey | null {
+  return dateKeyFromDateTime(event.startDateLocal);
+}
+
+/**
+ * Last local day an event covers. intervals.icu treats end_date_local as
+ * exclusive (a single-day event ends at 00:00 the next day), so a multi-day
+ * event that ends at 2026-12-21T00:00:00 covers December 18 through 20.
+ * Multi-day spans are capped at 31 days as a guard against bad upstream data.
+ */
+export function getEventLastDay(event: CalendarEventSummary): DateKey | null {
+  const start = getEventStartKey(event);
+  if (!start) return null;
+  const endExclusive = dateKeyFromDateTime(event.endDateLocal);
+  if (!endExclusive || endExclusive <= start) return start;
+  const last = addDays(endExclusive, -1);
+  const cap = addDays(start, 30);
+  return last > cap ? cap : last;
+}
+
+/** Every local day an event covers, capped at 31 days. */
+export function getEventCoveredDays(event: CalendarEventSummary): DateKey[] {
+  const start = getEventStartKey(event);
+  const last = getEventLastDay(event);
+  if (!start || !last) return [];
+  return eachDayKey(start, last);
+}
+
 /**
  * Group events on every day they cover (multi-day notes and races show on
- * each day, capped at 31 days as a guard against bad upstream data).
+ * each day). Intervals.icu end dates are exclusive; see getEventLastDay.
  */
 export function groupEventsByDate(
   events: readonly CalendarEventSummary[],
 ): Map<DateKey, CalendarEventSummary[]> {
   const grouped = new Map<DateKey, CalendarEventSummary[]>();
   for (const event of events) {
-    const start = dateKeyFromDateTime(event.startDateLocal);
-    if (!start) continue;
-    const endCandidate = dateKeyFromDateTime(event.endDateLocal);
-    const end =
-      endCandidate && endCandidate >= start
-        ? addDays(start, Math.min(diffDays(endCandidate, start), 30))
-        : start;
-
-    for (const key of eachDayKey(start, end)) {
+    for (const key of getEventCoveredDays(event)) {
       const bucket = grouped.get(key);
       if (bucket) bucket.push(event);
       else grouped.set(key, [event]);
@@ -192,7 +211,8 @@ export function isWorkoutEvent(event: CalendarEventSummary): boolean {
   return (
     event.category === "WORKOUT" ||
     event.category.startsWith("RACE") ||
-    event.category === "GOAL"
+    event.category === "GOAL" ||
+    event.category === "TARGET"
   );
 }
 
@@ -249,8 +269,12 @@ export function summarizeRange(
 
   for (const event of events) {
     if (!isWorkoutEvent(event)) continue;
-    const key = dateKeyFromDateTime(event.startDateLocal);
-    if (!key || key < start || key > end) continue;
+    // Count an event in every week or range it visibly covers, including
+    // multi-day races whose exclusive end date crosses a week boundary.
+    const touchesRange = getEventCoveredDays(event).some(
+      (day) => day >= start && day <= end,
+    );
+    if (!touchesRange) continue;
     summary.plannedCount += 1;
 
     if (event.plannedTimeSeconds !== null) {

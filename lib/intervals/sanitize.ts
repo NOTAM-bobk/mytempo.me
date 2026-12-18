@@ -111,6 +111,8 @@ export function toPublicActivity(raw: unknown): ActivitySummary | null {
   const averageHeartRate = asPositive(raw.average_heartrate);
   const averageWatts = asPositive(raw.icu_average_watts);
   const trainingLoad = asNonNegative(raw.icu_training_load);
+  const pairedEventId = asId(raw.paired_event_id);
+  const compliance = asNumber(raw.compliance);
 
   const hasMetrics = [
     distanceMeters,
@@ -139,6 +141,8 @@ export function toPublicActivity(raw: unknown): ActivitySummary | null {
     averageWatts,
     trainingLoad,
     limited,
+    pairedEventId,
+    compliance,
   };
 }
 
@@ -180,12 +184,15 @@ export function toPublicEvent(raw: unknown): CalendarEventSummary | null {
     type: clip(asText(raw.type), 60),
     name: clip(asText(raw.name), 160) ?? fallbackEventName(category),
     description: clip(description, 1000),
+    // Workout plans use moving_time/distance/icu_training_load. TARGET events
+    // use time_target/distance_target/load_target instead, so keep both as fallbacks.
     plannedTimeSeconds:
-      asPositive(raw.time_target) ?? asPositive(raw.moving_time),
+      asPositive(raw.moving_time) ?? asPositive(raw.time_target),
     plannedDistanceMeters:
-      asPositive(raw.distance_target) ?? asPositive(raw.distance),
+      asPositive(raw.distance) ?? asPositive(raw.distance_target),
     plannedLoad:
-      asNonNegative(raw.icu_training_load) ?? asNonNegative(raw.load_target),
+      asPositive(raw.icu_training_load) ?? asPositive(raw.load_target),
+    canEdit: raw.athlete_cannot_edit !== true,
   };
 }
 

@@ -4,6 +4,8 @@ import {
   filterActivitiesBySports,
   filterEventsBySports,
   getActivityDateKey,
+  getEventCoveredDays,
+  getEventLastDay,
   getMonthDays,
   getMonthGridDays,
   getViewWindow,
@@ -20,6 +22,7 @@ import {
   formatDateRange,
   formatEventCategory,
   formatWeekLabel,
+  getEventTimeLabel,
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
 import {
@@ -197,18 +200,33 @@ describe("calendar grouping and filtering", () => {
     expect(grouped.size).toBe(2);
   });
 
-  it("shows multi-day events on every day they cover", () => {
+  it("shows multi-day events on every day they cover, treating end dates as exclusive", () => {
     const race = event({
       id: "e1",
       category: "RACE_A",
       startDateLocal: "2026-12-18",
-      endDateLocal: "2026-12-20",
+      // Exclusive end: Dec 18-20 are covered, Dec 21 is not.
+      endDateLocal: "2026-12-21T00:00:00",
     });
     const single = event({
       id: "e2",
       startDateLocal: "2026-12-19T07:00:00",
+      endDateLocal: "2026-12-20T00:00:00",
+    });
+    const backwards = event({
+      id: "e3",
+      startDateLocal: "2026-12-19",
       endDateLocal: "2026-12-17",
     });
+
+    expect(getEventLastDay(race)).toBe("2026-12-20");
+    expect(getEventLastDay(single)).toBe("2026-12-19");
+    expect(getEventCoveredDays(race)).toEqual([
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-20",
+    ]);
+    expect(getEventCoveredDays(backwards)).toEqual(["2026-12-19"]);
 
     const grouped = groupEventsByDate([race, single]);
     expect(grouped.get("2026-12-18")?.map((item) => item.id)).toEqual(["e1"]);
@@ -217,6 +235,20 @@ describe("calendar grouping and filtering", () => {
       "e2",
     ]);
     expect(grouped.get("2026-12-20")?.map((item) => item.id)).toEqual(["e1"]);
+    expect(grouped.get("2026-12-21")).toBeUndefined();
+  });
+
+  it("caps very long event spans at 31 days", () => {
+    const huge = event({
+      id: "e9",
+      category: "NOTE",
+      startDateLocal: "2026-12-01",
+      endDateLocal: "2027-06-01T00:00:00",
+    });
+    const days = getEventCoveredDays(huge);
+    expect(days).toHaveLength(31);
+    expect(days[0]).toBe("2026-12-01");
+    expect(days[days.length - 1]).toBe("2026-12-31");
   });
 
   it("filters activities and typed events by sport, keeping untyped notes", () => {
@@ -392,6 +424,44 @@ describe("weekly summaries", () => {
     expect(summaries[0]?.load).toBe(130);
     expect(summaries[1]?.load).toBe(30);
   });
+
+  it("counts multi-day races and TARGET events in every week they cover", () => {
+    const spanning = [
+      event({
+        id: "race",
+        category: "RACE_A",
+        startDateLocal: "2026-12-18T07:00:00",
+        endDateLocal: "2026-12-23T00:00:00",
+        plannedTimeSeconds: 7200,
+        plannedDistanceMeters: 21000,
+        plannedLoad: 150,
+      }),
+      event({
+        id: "target",
+        category: "TARGET",
+        startDateLocal: "2026-12-16T06:00:00",
+        endDateLocal: null,
+        plannedTimeSeconds: null,
+        plannedDistanceMeters: null,
+        plannedLoad: 40,
+      }),
+    ];
+
+    const firstWeek = summarizeWeek([], spanning, "2026-12-14");
+    expect(firstWeek.plannedCount).toBe(2);
+    expect(firstWeek.plannedTimeSeconds).toBe(7200);
+    expect(firstWeek.plannedDistanceMeters).toBe(21000);
+    expect(firstWeek.plannedLoad).toBe(190);
+
+    const secondWeek = summarizeWeek([], spanning, "2026-12-21");
+    expect(secondWeek.plannedCount).toBe(1);
+    expect(secondWeek.plannedTimeSeconds).toBe(7200);
+    expect(secondWeek.plannedLoad).toBe(150);
+
+    const laterWeek = summarizeWeek([], spanning, "2026-12-28");
+    expect(laterWeek.plannedCount).toBe(0);
+    expect(laterWeek.plannedLoad).toBeNull();
+  });
 });
 
 describe("calendar and event formatting", () => {
@@ -402,6 +472,14 @@ describe("calendar and event formatting", () => {
     expect(getLocalTimeLabel("2026-12-18T12:00:00")).toBe("12:00 PM");
     expect(getLocalTimeLabel("2026-12-18")).toBeNull();
     expect(getLocalTimeLabel(null)).toBeNull();
+  });
+
+  it("treats midnight event starts as all day", () => {
+    expect(getEventTimeLabel("2026-12-18T00:00:00")).toBeNull();
+    expect(getEventTimeLabel("2026-12-18")).toBeNull();
+    expect(getEventTimeLabel("2026-12-18T07:05:00")).toBe("7:05 AM");
+    expect(getEventTimeLabel("2026-12-18T00:15:00")).toBe("12:15 AM");
+    expect(getEventTimeLabel(null)).toBeNull();
   });
 
   it("formats date ranges, week labels, titles, and categories", () => {

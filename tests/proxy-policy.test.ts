@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACTIVITY_ZONE_FIELDS,
+  resolveEventMutationTarget,
   resolveProxyTarget,
   WELLNESS_RANGE_FIELDS,
 } from "@/lib/intervals/proxy-policy";
@@ -449,6 +450,121 @@ describe("resolveProxyTarget", () => {
           newest: "2026-09-30",
           fields: "icu_api_key",
         }),
+      ),
+    ).toBeNull();
+  });
+
+  it("allows only event creates, updates, and deletes for writes", () => {
+    expect(
+      resolveEventMutationTarget(
+        "POST",
+        ["athlete", "0", "events"],
+        session,
+        new URLSearchParams(),
+      ),
+    ).toEqual({
+      method: "POST",
+      eventId: null,
+      upstreamPath: "/athlete/i12345/events",
+      query: { upsertOnUid: "false" },
+    });
+    expect(
+      resolveEventMutationTarget(
+        "put",
+        ["athlete", "0", "events", "9010"],
+        session,
+      ),
+    ).toEqual({
+      method: "PUT",
+      eventId: "9010",
+      upstreamPath: "/athlete/i12345/events/9010",
+    });
+    expect(
+      resolveEventMutationTarget(
+        "DELETE",
+        ["athlete", "0", "events", "9010"],
+        session,
+      ),
+    ).toEqual({
+      method: "DELETE",
+      eventId: "9010",
+      upstreamPath: "/athlete/i12345/events/9010",
+    });
+  });
+
+  it("rejects write queries, bad event ids, and non-event write routes", () => {
+    const query = new URLSearchParams({ upsertOnUid: "true" });
+    expect(
+      resolveEventMutationTarget(
+        "POST",
+        ["athlete", "0", "events"],
+        session,
+        query,
+      ),
+    ).toBeNull();
+    for (const id of ["0", "-1", "1.5", "abc", "9001/extra", "9001?x=1", "9001 "] ) {
+      expect(
+        resolveEventMutationTarget(
+          "PUT",
+          ["athlete", "0", "events", id],
+          session,
+        ),
+      ).toBeNull();
+      expect(
+        resolveEventMutationTarget(
+          "DELETE",
+          ["athlete", "0", "events", id],
+          session,
+        ),
+      ).toBeNull();
+    }
+    expect(
+      resolveEventMutationTarget(
+        "POST",
+        ["athlete", "0", "events", "9001"],
+        session,
+      ),
+    ).toBeNull();
+    expect(
+      resolveEventMutationTarget(
+        "PUT",
+        ["athlete", "0", "events"],
+        session,
+      ),
+    ).toBeNull();
+    expect(
+      resolveEventMutationTarget(
+        "DELETE",
+        ["athlete", "0", "events"],
+        session,
+      ),
+    ).toBeNull();
+    expect(
+      resolveEventMutationTarget(
+        "PATCH",
+        ["athlete", "0", "events", "9001"],
+        session,
+      ),
+    ).toBeNull();
+    expect(
+      resolveEventMutationTarget(
+        "POST",
+        ["athlete", "0", "activities"],
+        session,
+      ),
+    ).toBeNull();
+    expect(
+      resolveEventMutationTarget(
+        "POST",
+        ["athlete", "i99999", "events"],
+        session,
+      ),
+    ).toBeNull();
+    expect(
+      resolveEventMutationTarget(
+        "PUT",
+        ["athlete", "0", "events", "9001", "extra"],
+        session,
       ),
     ).toBeNull();
   });

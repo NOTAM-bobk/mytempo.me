@@ -1,20 +1,41 @@
 import { NextResponse, type NextRequest } from "next/server";
+import type { ZodError } from "zod";
 import { jsonError } from "@/lib/http";
 import { proxyFailure } from "@/lib/intervals/errors";
-import { resolveProxyTarget } from "@/lib/intervals/proxy-policy";
+import {
+  resolveEventMutationTarget,
+  resolveProxyTarget,
+} from "@/lib/intervals/proxy-policy";
 import {
   toPublicActivities,
   toPublicActivityDetail,
   toPublicActivityStreams,
   toPublicActivityZoneSummaries,
   toPublicAthlete,
+  toPublicEvent,
   toPublicEvents,
   toPublicIntervals,
   toPublicWellness,
   toPublicWellnessList,
 } from "@/lib/intervals/sanitize";
-import { IntervalsRequestError, intervalsGet } from "@/lib/intervals/server";
-import { proxyRateLimiter } from "@/lib/security/rate-limit";
+import {
+  IntervalsRequestError,
+  intervalsGet,
+  intervalsWrite,
+} from "@/lib/intervals/server";
+import {
+  eventRescheduleSchema,
+  eventWriteSchema,
+  toUpstreamEventPayload,
+  toUpstreamReschedulePayload,
+  type EventRescheduleInput,
+  type EventWriteInput,
+} from "@/lib/planning";
+import {
+  eventWriteRateLimiter,
+  proxyRateLimiter,
+} from "@/lib/security/rate-limit";
+import { isSameOriginRequest } from "@/lib/security/same-origin";
 import {
   SESSION_COOKIE_NAME,
   clearSessionCookieOptions,
@@ -26,7 +47,13 @@ type RouteContext = {
   params: Promise<{ path: string[] }>;
 };
 
-export async function GET(request: NextRequest, context: RouteContext) {
+type AuthResult =
+  | { ok: true; session: SessionPayload }
+  | { ok: false; response: NextResponse };
+
+const MAX_WRITE_BODY_LENGTH = 16_384;
+
+async function authenticate(request: NextRequest): Promise<AuthResult> {
   let session: SessionPayload | null;
 
   try {
@@ -34,26 +61,130 @@ export async function GET(request: NextRequest, context: RouteContext) {
     session = await readSessionToken(token);
   } catch (error) {
     const failure = proxyFailure(error);
-    return jsonError(failure.status, failure.code, failure.message);
+    return {
+      ok: false,
+      response: jsonError(failure.status, failure.code, failure.message),
+    };
   }
 
   if (!session) {
-    return jsonError(
-      401,
-      "reauth_required",
-      "Connect your intervals.icu account to continue.",
-    );
+    return {
+      ok: false,
+      response: jsonError(
+        401,
+        "reauth_required",
+        "Connect your intervals.icu account to continue.",
+      ),
+    };
   }
 
-  const limit = proxyRateLimiter.check(session.sid);
-  if (!limit.allowed) {
-    return jsonError(
-      429,
-      "rate_limited",
-      "Too many requests. Wait a few seconds, then try again.",
-      { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+  return { ok: true, session };
+}
+
+function proxyErrorResponse(error: unknown): NextResponse {
+  const failure = proxyFailure(error);
+  const response = jsonError(failure.status, failure.code, failure.message, {
+    headers:
+      failure.code === "rate_limited" ? { "Retry-After": "60" } : undefined,
+  });
+  if (failure.clearSession) {
+    response.cookies.set(
+      SESSION_COOKIE_NAME,
+      "",
+      clearSessionCookieOptions(),
     );
   }
+  return response;
+}
+
+function rateLimitResponse(retryAfterSeconds: number): NextResponse {
+  return jsonError(
+    429,
+    "rate_limited",
+    "Too many requests. Wait a few seconds, then try again.",
+    { headers: { "Retry-After": String(retryAfterSeconds) } },
+  );
+}
+
+function validationFailure(error: ZodError): NextResponse {
+  const issue = error.issues[0];
+  const field = typeof issue?.path[0] === "string" ? issue.path[0] : undefined;
+  return jsonError(
+    400,
+    "validation_error",
+    issue?.message ?? "Check the event details and try again.",
+    field ? { field } : undefined,
+  );
+}
+
+type JsonBodyResult =
+  | { ok: true; body: unknown }
+  | { ok: false; response: NextResponse };
+
+async function readJsonBody(request: NextRequest): Promise<JsonBodyResult> {
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.startsWith("application/json")) {
+    return {
+      ok: false,
+      response: jsonError(415, "validation_error", "Send this request as JSON."),
+    };
+  }
+
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (
+    Number.isFinite(declaredLength) &&
+    declaredLength > MAX_WRITE_BODY_LENGTH
+  ) {
+    return {
+      ok: false,
+      response: jsonError(413, "validation_error", "The request is too large."),
+    };
+  }
+
+  let rawBody: string;
+  try {
+    rawBody = await request.text();
+  } catch {
+    return {
+      ok: false,
+      response: jsonError(400, "validation_error", "Could not read the request."),
+    };
+  }
+  if (rawBody.length > MAX_WRITE_BODY_LENGTH) {
+    return {
+      ok: false,
+      response: jsonError(413, "validation_error", "The request is too large."),
+    };
+  }
+
+  try {
+    return { ok: true, body: JSON.parse(rawBody) as unknown };
+  } catch {
+    return {
+      ok: false,
+      response: jsonError(
+        400,
+        "validation_error",
+        "Send a valid JSON body.",
+      ),
+    };
+  }
+}
+
+function noStoreJson(payload: unknown): NextResponse {
+  const response = NextResponse.json(payload);
+  response.headers.set("Cache-Control", "no-store");
+  response.headers.set("Vary", "Cookie");
+  return response;
+}
+
+export async function GET(request: NextRequest, context: RouteContext) {
+  const auth = await authenticate(request);
+  if (!auth.ok) return auth.response;
+  const { session } = auth;
+
+  const limit = proxyRateLimiter.check(session.sid);
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
 
   const { path } = await context.params;
   const target = resolveProxyTarget(
@@ -147,18 +278,117 @@ export async function GET(request: NextRequest, context: RouteContext) {
     response.headers.set("Vary", "Cookie");
     return response;
   } catch (error) {
-    const failure = proxyFailure(error);
-    const response = jsonError(failure.status, failure.code, failure.message, {
-      headers:
-        failure.code === "rate_limited" ? { "Retry-After": "60" } : undefined,
-    });
-    if (failure.clearSession) {
-      response.cookies.set(
-        SESSION_COOKIE_NAME,
-        "",
-        clearSessionCookieOptions(),
-      );
-    }
-    return response;
+    return proxyErrorResponse(error);
   }
+}
+
+async function handleEventMutation(
+  request: NextRequest,
+  context: RouteContext,
+): Promise<NextResponse> {
+  if (!isSameOriginRequest(request)) {
+    return jsonError(403, "forbidden", "This request came from another site.");
+  }
+
+  const auth = await authenticate(request);
+  if (!auth.ok) return auth.response;
+  const { session } = auth;
+
+  const readLimit = proxyRateLimiter.check(session.sid);
+  if (!readLimit.allowed) return rateLimitResponse(readLimit.retryAfterSeconds);
+  const writeLimit = eventWriteRateLimiter.check(session.sid);
+  if (!writeLimit.allowed) {
+    return rateLimitResponse(writeLimit.retryAfterSeconds);
+  }
+
+  const { path } = await context.params;
+  const target = resolveEventMutationTarget(
+    request.method,
+    path,
+    session,
+    request.nextUrl.searchParams,
+  );
+  if (!target) {
+    return jsonError(404, "not_found", "This endpoint is not available.");
+  }
+
+  let input:
+    | { kind: "full"; data: EventWriteInput }
+    | { kind: "reschedule"; data: EventRescheduleInput }
+    | null = null;
+
+  if (target.method === "POST" || target.method === "PUT") {
+    const parsedBody = await readJsonBody(request);
+    if (!parsedBody.ok) return parsedBody.response;
+    const body = parsedBody.body;
+
+    if (target.method === "POST") {
+      const parsed = eventWriteSchema.safeParse(body);
+      if (!parsed.success) return validationFailure(parsed.error);
+      input = { kind: "full", data: parsed.data };
+    } else {
+      const isRecord =
+        body !== null && typeof body === "object" && !Array.isArray(body);
+      const rescheduleShape =
+        isRecord &&
+        Object.keys(body).every(
+          (key) => key === "startDateLocal" || key === "endDateLocal",
+        );
+      if (rescheduleShape) {
+        const parsed = eventRescheduleSchema.safeParse(body);
+        if (!parsed.success) return validationFailure(parsed.error);
+        input = { kind: "reschedule", data: parsed.data };
+      } else {
+        const parsed = eventWriteSchema.safeParse(body);
+        if (!parsed.success) return validationFailure(parsed.error);
+        input = { kind: "full", data: parsed.data };
+      }
+    }
+  }
+
+  try {
+    if (target.method === "DELETE") {
+      await intervalsWrite("DELETE", target.upstreamPath, session.apiKey, {
+        signal: request.signal,
+      });
+      return noStoreJson({ ok: true });
+    }
+
+    if (!input) throw new IntervalsRequestError("invalid_response");
+    const payload =
+      input.kind === "full"
+        ? toUpstreamEventPayload(
+            input.data,
+            target.method === "POST" ? "create" : "update",
+          )
+        : toUpstreamReschedulePayload(input.data);
+
+    const raw = await intervalsWrite(
+      target.method,
+      target.upstreamPath,
+      session.apiKey,
+      {
+        signal: request.signal,
+        query: target.query,
+        body: payload,
+      },
+    );
+    const event = toPublicEvent(raw);
+    if (!event) throw new IntervalsRequestError("invalid_response");
+    return noStoreJson({ event });
+  } catch (error) {
+    return proxyErrorResponse(error);
+  }
+}
+
+export async function POST(request: NextRequest, context: RouteContext) {
+  return handleEventMutation(request, context);
+}
+
+export async function PUT(request: NextRequest, context: RouteContext) {
+  return handleEventMutation(request, context);
+}
+
+export async function DELETE(request: NextRequest, context: RouteContext) {
+  return handleEventMutation(request, context);
 }

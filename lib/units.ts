@@ -1,7 +1,7 @@
 export type UnitSystem = "metric" | "imperial";
 
-const METERS_PER_KM = 1_000;
-const METERS_PER_MILE = 1_609.344;
+export const METERS_PER_KM = 1_000;
+export const METERS_PER_MILE = 1_609.344;
 const FEET_PER_METER = 3.280_839_895;
 export const POUNDS_PER_KG = 2.204_622_622;
 
@@ -54,6 +54,27 @@ export function resolveUnitSystem(
   hints?: UnitProfileHints | null,
 ): UnitSystem {
   return preference ?? inferUnitSystem(hints);
+}
+
+/** Distance label for form inputs: km for metric, mi for imperial. */
+export function distanceUnitLabel(system: UnitSystem): "km" | "mi" {
+  return system === "imperial" ? "mi" : "km";
+}
+
+/** Convert a distance typed in display units into metres. */
+export function displayDistanceToMeters(
+  value: number,
+  system: UnitSystem,
+): number {
+  return system === "imperial" ? value * METERS_PER_MILE : value * METERS_PER_KM;
+}
+
+/** Convert metres into a display-unit value for a form input. */
+export function metersToDisplayDistance(
+  meters: number,
+  system: UnitSystem,
+): number {
+  return system === "imperial" ? meters / METERS_PER_MILE : meters / METERS_PER_KM;
 }
 
 export function formatDistance(

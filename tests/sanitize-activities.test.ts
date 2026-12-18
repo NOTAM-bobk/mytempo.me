@@ -11,12 +11,14 @@ const ACTIVITY_KEYS = [
   "averageHeartRate",
   "averageSpeedMps",
   "averageWatts",
+  "compliance",
   "distanceMeters",
   "elevationGainMeters",
   "id",
   "limited",
   "movingTimeSeconds",
   "name",
+  "pairedEventId",
   "startDate",
   "startDateLocal",
   "trainingLoad",
@@ -66,7 +68,26 @@ describe("toPublicActivity", () => {
       averageWatts: null,
       trainingLoad: 74,
       limited: false,
+      pairedEventId: null,
+      compliance: null,
     });
+  });
+
+  it("forwards the paired event id and compliance value", () => {
+    const activity = toPublicActivity({
+      ...RAW_ACTIVITY,
+      paired_event_id: 9010,
+      compliance: 106.25,
+    });
+    expect(activity?.pairedEventId).toBe("9010");
+    expect(activity?.compliance).toBe(106.25);
+
+    const ignored = toPublicActivity({
+      ...RAW_ACTIVITY,
+      compliance: -1,
+    });
+    expect(ignored?.compliance).toBe(-1);
+    expect(ignored?.pairedEventId).toBeNull();
   });
 
   it("never includes secrets, contact fields, or raw upstream extras", () => {
@@ -169,6 +190,8 @@ describe("toPublicActivity", () => {
       averageWatts: null,
       trainingLoad: null,
       limited: false,
+      pairedEventId: null,
+      compliance: null,
     });
   });
 
@@ -205,6 +228,7 @@ describe("toPublicActivities", () => {
 });
 
 const EVENT_KEYS = [
+  "canEdit",
   "category",
   "description",
   "endDateLocal",
@@ -251,9 +275,11 @@ describe("toPublicEvent", () => {
       type: "Ride",
       name: "Long ride",
       description: "Steady endurance.",
-      plannedTimeSeconds: 5400,
-      plannedDistanceMeters: 40000,
+      // Workout fields win over TARGET fields when both are present.
+      plannedTimeSeconds: 7200,
+      plannedDistanceMeters: 50000,
       plannedLoad: 95,
+      canEdit: true,
     });
     const serialized = JSON.stringify(event);
     expect(serialized).not.toContain("do-not-forward");
@@ -261,21 +287,49 @@ describe("toPublicEvent", () => {
     expect(serialized).not.toContain("created_by_id");
   });
 
-  it("falls back to moving_time and load_target when targets are missing", () => {
+  it("falls back to TARGET fields when workout fields are missing", () => {
     const event = toPublicEvent({
       id: "e2",
       start_date_local: "2026-12-20",
-      category: "WORKOUT",
-      moving_time: 1800,
-      distance: 5000,
+      category: "TARGET",
+      time_target: 2400,
+      distance_target: 12000,
       load_target: 30,
     });
     expect(event).toMatchObject({
       name: "Planned workout",
-      plannedTimeSeconds: 1800,
-      plannedDistanceMeters: 5000,
+      plannedTimeSeconds: 2400,
+      plannedDistanceMeters: 12000,
       plannedLoad: 30,
     });
+  });
+
+  it("treats zero workout and target fields as cleared", () => {
+    const event = toPublicEvent({
+      id: "e3",
+      start_date_local: "2026-12-20",
+      category: "WORKOUT",
+      moving_time: 0,
+      distance: 0,
+      icu_training_load: 0,
+      time_target: 0,
+      distance_target: 0,
+      load_target: 0,
+    });
+    expect(event?.plannedTimeSeconds).toBeNull();
+    expect(event?.plannedDistanceMeters).toBeNull();
+    expect(event?.plannedLoad).toBeNull();
+  });
+
+  it("marks events as read-only when intervals.icu locks them", () => {
+    const event = toPublicEvent({
+      ...rawEvent,
+      athlete_cannot_edit: true,
+    });
+    expect(event?.canEdit).toBe(false);
+    expect(
+      toPublicEvent({ ...rawEvent, athlete_cannot_edit: "yes" })?.canEdit,
+    ).toBe(true);
   });
 
   it("hides events marked hide_from_athlete and drops malformed entries", () => {

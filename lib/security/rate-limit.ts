@@ -79,6 +79,9 @@ export class SlidingWindowRateLimiter {
 /** Each session can make 120 proxied requests per minute. */
 export const proxyRateLimiter = new SlidingWindowRateLimiter(120, 60_000);
 
+/** Calendar edits are tighter: 30 creates, updates, or deletes per session per minute. */
+export const eventWriteRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
+
 /** Connection attempts are limited per client IP. */
 export const connectRateLimiter = new SlidingWindowRateLimiter(
   10,

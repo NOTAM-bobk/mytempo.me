@@ -48,6 +48,13 @@ export type IntervalsGetOptions = {
   query?: Record<string, string>;
 };
 
+export type IntervalsWriteMethod = "POST" | "PUT" | "DELETE";
+
+export type IntervalsWriteOptions = Omit<IntervalsGetOptions, "query"> & {
+  query?: Record<string, string>;
+  body?: unknown;
+};
+
 function buildQueryString(query: Record<string, string> | undefined): string {
   if (!query) return "";
   const params = new URLSearchParams();
@@ -55,11 +62,7 @@ function buildQueryString(query: Record<string, string> | undefined): string {
   return params.toString();
 }
 
-export async function intervalsGet(
-  path: string,
-  apiKey: string,
-  options: IntervalsGetOptions = {},
-): Promise<unknown> {
+function assertSafePath(path: string): void {
   if (
     !path.startsWith("/") ||
     path.startsWith("//") ||
@@ -67,6 +70,15 @@ export async function intervalsGet(
   ) {
     throw new Error("Invalid intervals.icu API path.");
   }
+}
+
+async function intervalsRequest(
+  method: "GET" | IntervalsWriteMethod,
+  path: string,
+  apiKey: string,
+  options: IntervalsGetOptions & { body?: unknown } = {},
+): Promise<unknown> {
+  assertSafePath(path);
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const controller = new AbortController();
@@ -84,14 +96,22 @@ export async function intervalsGet(
     queryString ? `?${queryString}` : ""
   }`;
 
+  const headers: Record<string, string> = {
+    Authorization: basicAuthHeader(apiKey),
+    Accept: "application/json",
+  };
+  let body: string | undefined;
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(options.body);
+  }
+
   let response: Response;
   try {
     response = await fetchImpl(url, {
-      method: "GET",
-      headers: {
-        Authorization: basicAuthHeader(apiKey),
-        Accept: "application/json",
-      },
+      method,
+      headers,
+      body,
       cache: "no-store",
       // Never follow redirects with credentials attached.
       redirect: "manual",
@@ -123,11 +143,37 @@ export async function intervalsGet(
     throw new IntervalsRequestError("upstream", response.status);
   }
 
+  let text: string;
   try {
-    return (await response.json()) as unknown;
+    text = await response.text();
   } catch {
     throw new IntervalsRequestError("invalid_response", response.status);
   }
+  if (method === "DELETE" && text.trim().length === 0) return null;
+
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new IntervalsRequestError("invalid_response", response.status);
+  }
+}
+
+export function intervalsGet(
+  path: string,
+  apiKey: string,
+  options: IntervalsGetOptions = {},
+): Promise<unknown> {
+  return intervalsRequest("GET", path, apiKey, options);
+}
+
+/** Create, update, or delete an intervals.icu resource with validated JSON. */
+export function intervalsWrite(
+  method: IntervalsWriteMethod,
+  path: string,
+  apiKey: string,
+  options: IntervalsWriteOptions = {},
+): Promise<unknown> {
+  return intervalsRequest(method, path, apiKey, options);
 }
 
 export async function validateAthleteConnection(

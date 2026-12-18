@@ -35,6 +35,10 @@ export type ActivitySummary = {
   trainingLoad: number | null;
   /** True for near-empty stubs that intervals.icu returns for Strava items. */
   limited: boolean;
+  /** Calendar event paired to this activity by intervals.icu, when present. */
+  pairedEventId?: string | null;
+  /** intervals.icu compliance percentage; negative means ignore compliance. */
+  compliance?: number | null;
 };
 
 export type CalendarEventSummary = {
@@ -48,6 +52,8 @@ export type CalendarEventSummary = {
   plannedTimeSeconds: number | null;
   plannedDistanceMeters: number | null;
   plannedLoad: number | null;
+  /** False when intervals.icu locks this event (athlete_cannot_edit). */
+  canEdit?: boolean;
 };
 
 export type ActivityInterval = {

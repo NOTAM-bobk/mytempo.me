@@ -24,6 +24,16 @@ export type ProxyTarget = {
   query?: Record<string, string>;
 };
 
+export type EventMutationMethod = "POST" | "PUT" | "DELETE";
+
+export type EventMutationTarget = {
+  method: EventMutationMethod;
+  /** Null for creating a new event; the numeric upstream id otherwise. */
+  eventId: string | null;
+  upstreamPath: string;
+  query?: Record<string, string>;
+};
+
 /** Range requests are capped to protect upstream quota and response size. */
 const MAX_RANGE_DAYS = 366 * 40;
 
@@ -120,6 +130,63 @@ function parseRange(
   if (diffDays(newest, oldest) > MAX_RANGE_DAYS) return null;
 
   return { oldest, newest };
+}
+
+function isEventId(value: string | undefined): value is string {
+  if (!value || !/^[1-9]\d{0,15}$/.test(value)) return false;
+  return Number.isSafeInteger(Number(value));
+}
+
+/**
+ * Write routes are separate from the read allowlist. Only calendar events can
+ * be created, updated, or deleted, always for the athlete in the session.
+ * Clients cannot pass query parameters on writes.
+ */
+export function resolveEventMutationTarget(
+  method: string,
+  segments: readonly string[],
+  session: { athleteId: string },
+  searchParams?: URLSearchParams,
+): EventMutationTarget | null {
+  const upper = method.toUpperCase();
+  if (upper !== "POST" && upper !== "PUT" && upper !== "DELETE") return null;
+  if (hasQuery(searchParams)) return null;
+  if (
+    segments.length !== 3 &&
+    segments.length !== 4
+  ) {
+    return null;
+  }
+  if (
+    segments[0] !== "athlete" ||
+    segments[1] !== "0" ||
+    segments[2] !== "events"
+  ) {
+    return null;
+  }
+
+  if (segments.length === 3 && upper === "POST") {
+    return {
+      method: "POST",
+      eventId: null,
+      upstreamPath: `/athlete/${session.athleteId}/events`,
+      // Marked required by the official OpenAPI document. We never send a uid,
+      // so false simply creates a new event.
+      query: { upsertOnUid: "false" },
+    };
+  }
+
+  if (segments.length === 4 && (upper === "PUT" || upper === "DELETE")) {
+    const eventId = segments[3];
+    if (!isEventId(eventId)) return null;
+    return {
+      method: upper,
+      eventId,
+      upstreamPath: `/athlete/${session.athleteId}/events/${eventId}`,
+    };
+  }
+
+  return null;
 }
 
 /**

@@ -3,6 +3,11 @@ import {
   getDayItems,
   type DayItem,
 } from "@/components/calendar/calendar-items";
+import { ComplianceBadge } from "@/components/calendar/compliance-badge";
+import {
+  DraggableEventItem,
+  useDayDropTarget,
+} from "@/components/calendar/calendar-dnd";
 import { WeeklyBreakdown } from "@/components/calendar/weekly-breakdown";
 import { Button, buttonClassName } from "@/components/ui/button";
 import {
@@ -24,6 +29,11 @@ import type {
   ActivitySummary,
   CalendarEventSummary,
 } from "@/lib/intervals/types";
+import {
+  getComplianceLabel,
+  isManageableEvent,
+  type EventCompliance,
+} from "@/lib/planning";
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import {
   formatDistanceShort,
@@ -104,14 +114,18 @@ function MonthActivityItem({
 function MonthEventItem({
   event,
   unitSystem,
+  compliance,
   onOpen,
 }: {
   event: CalendarEventSummary;
   unitSystem: UnitSystem;
+  compliance?: EventCompliance;
   onOpen: () => void;
 }) {
   const isNote = event.category === "NOTE";
   const group = getSportGroup(event.type);
+  const state = compliance?.state ?? "upcoming";
+  const stateLabel = getComplianceLabel(state);
   const duration =
     event.plannedTimeSeconds !== null
       ? formatDurationShort(event.plannedTimeSeconds)
@@ -126,8 +140,14 @@ function MonthEventItem({
       : null;
   const detail = isNote
     ? "Note"
-    : [duration, distance, load].filter(Boolean).join(" · ") || "Planned";
-  const title = `${event.name} · ${formatEventCategory(event.category)} · ${detail}`;
+    : [duration, distance, load].filter(Boolean).join(" · ") || stateLabel;
+  const title = isNote
+    ? `${event.name} · ${formatEventCategory(event.category)} · Note`
+    : `${event.name} · ${formatEventCategory(event.category)} · ${stateLabel}${
+        compliance?.percent !== null && compliance?.percent !== undefined
+          ? ` ${compliance.percent}%`
+          : ""
+      } · ${detail}`;
 
   return (
     <button
@@ -149,9 +169,11 @@ function MonthEventItem({
           {event.name}
         </span>
         {!isNote ? (
-          <span className="shrink-0 text-[0.58rem] font-semibold uppercase leading-none tracking-wide text-muted">
-            Plan
-          </span>
+          <ComplianceBadge
+            compact
+            state={state}
+            percent={compliance?.percent ?? null}
+          />
         ) : null}
       </span>
       <span className="tnum block truncate pl-4 text-[0.6rem] leading-tight text-muted">
@@ -166,6 +188,7 @@ function MonthDayCell({
   inMonth,
   isToday,
   items,
+  complianceByEvent,
   unitSystem,
   onSelectDay,
 }: {
@@ -173,9 +196,11 @@ function MonthDayCell({
   inMonth: boolean;
   isToday: boolean;
   items: readonly DayItem[];
+  complianceByEvent: ReadonlyMap<string, EventCompliance>;
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
 }) {
+  const { setNodeRef, isOver } = useDayDropTarget(day);
   const activityCount = items.filter((item) => item.kind === "activity").length;
   const eventCount = items.length - activityCount;
   const countLabel =
@@ -201,9 +226,11 @@ function MonthDayCell({
 
   return (
     <div
+      ref={setNodeRef}
       className={cn(
         "min-h-[4.25rem] min-w-0 sm:min-h-[5rem] xl:min-h-[8rem]",
         inMonth ? "bg-surface" : "bg-surface-container/35",
+        isOver && "bg-secondary-container/30 ring-2 ring-inset ring-secondary/60",
       )}
     >
       {/* Phones and tablets: compact cells that open the day sheet. */}
@@ -270,11 +297,25 @@ function MonthDayCell({
                 unitSystem={unitSystem}
                 onOpen={open}
               />
+            ) : isManageableEvent(item.event) ? (
+              <DraggableEventItem
+                key={`event-${item.event.id}`}
+                event={item.event}
+                day={day}
+              >
+                <MonthEventItem
+                  event={item.event}
+                  unitSystem={unitSystem}
+                  compliance={complianceByEvent.get(item.event.id)}
+                  onOpen={open}
+                />
+              </DraggableEventItem>
             ) : (
               <MonthEventItem
                 key={`event-${item.event.id}`}
                 event={item.event}
                 unitSystem={unitSystem}
+                compliance={complianceByEvent.get(item.event.id)}
                 onOpen={open}
               />
             ),
@@ -303,6 +344,7 @@ export function MonthView({
   eventsByDate,
   visibleActivities,
   visibleEvents,
+  complianceByEvent,
   unitSystem,
   onSelectDay,
   onOpenWeek,
@@ -318,6 +360,7 @@ export function MonthView({
   eventsByDate: ReadonlyMap<DateKey, CalendarEventSummary[]>;
   visibleActivities: readonly ActivitySummary[];
   visibleEvents: readonly CalendarEventSummary[];
+  complianceByEvent: ReadonlyMap<string, EventCompliance>;
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
   onOpenWeek: (weekStart: DateKey) => void;
@@ -372,6 +415,7 @@ export function MonthView({
               inMonth={day.slice(0, 7) === anchorMonth}
               isToday={day === todayKey}
               items={items}
+              complianceByEvent={complianceByEvent}
               unitSystem={unitSystem}
               onSelectDay={onSelectDay}
             />

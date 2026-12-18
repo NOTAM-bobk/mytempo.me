@@ -7,6 +7,7 @@ import {
   IntervalsRequestError,
   getIntervalsApiBase,
   intervalsGet,
+  intervalsWrite,
   validateAthleteConnection,
 } from "@/lib/intervals/server";
 
@@ -151,6 +152,79 @@ describe("intervals.icu server client", () => {
       ).rejects.toThrow("Invalid intervals.icu API path.");
     }
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("sends JSON writes with auth, query strings, and no redirect following", async () => {
+    vi.stubEnv("INTERVALS_API_BASE_URL", BASE);
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ id: 9010, start_date_local: "2026-12-20" }),
+    );
+    const body = { name: "New run", moving_time: 1800 };
+
+    const data = await intervalsWrite(
+      "POST",
+      "/athlete/i12345/events",
+      API_KEY,
+      { fetchImpl, query: { upsertOnUid: "false" }, body },
+    );
+
+    expect(data).toEqual({ id: 9010, start_date_local: "2026-12-20" });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe(`${BASE}/athlete/i12345/events?upsertOnUid=false`);
+    expect(init.method).toBe("POST");
+    expect(init.redirect).toBe("manual");
+    expect(init.cache).toBe("no-store");
+    const headers = new Headers(init.headers);
+    expect(headers.get("authorization")).toBe(
+      `Basic ${btoa(`API_KEY:${API_KEY}`)}`,
+    );
+    expect(headers.get("content-type")).toBe("application/json");
+    expect(init.body).toBe(JSON.stringify(body));
+  });
+
+  it("accepts an empty DELETE response and still rejects empty GET responses", async () => {
+    vi.stubEnv("INTERVALS_API_BASE_URL", BASE);
+    const deleteFetch = vi.fn(
+      async () => new Response(null, { status: 204 }),
+    );
+    await expect(
+      intervalsWrite("DELETE", "/athlete/i12345/events/9010", API_KEY, {
+        fetchImpl: deleteFetch,
+      }),
+    ).resolves.toBeNull();
+    const [, deleteInit] = deleteFetch.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(deleteInit.method).toBe("DELETE");
+    expect(new Headers(deleteInit.headers).get("content-type")).toBeNull();
+    expect(deleteInit.body).toBeUndefined();
+
+    const getFetch = vi.fn(async () => new Response("", { status: 200 }));
+    await expect(
+      intervalsGet("/athlete/i12345", API_KEY, { fetchImpl: getFetch }),
+    ).rejects.toMatchObject({ kind: "invalid_response" });
+  });
+
+  it("maps write failures to the same error kinds as reads", async () => {
+    vi.stubEnv("INTERVALS_API_BASE_URL", BASE);
+    const fetchImpl = vi.fn(async () => jsonResponse({ error: "nope" }, 403));
+    await expect(
+      intervalsWrite("PUT", "/athlete/i12345/events/9010", API_KEY, {
+        fetchImpl,
+        body: { name: "x" },
+      }),
+    ).rejects.toMatchObject({ kind: "forbidden", status: 403 });
+
+    await expect(
+      intervalsWrite("PUT", "/athlete/i12345/events/9010?x=1", API_KEY, {
+        fetchImpl,
+        body: {},
+      }),
+    ).rejects.toThrow("Invalid intervals.icu API path.");
   });
 
   it("returns a sanitized athlete from validateAthleteConnection", async () => {
