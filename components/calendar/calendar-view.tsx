@@ -366,7 +366,7 @@ export function CalendarView() {
             aria-label="Training calendar"
             className="overflow-hidden rounded-[2rem] border border-outline bg-surface shadow-lift"
           >
-            <div className="flex flex-col gap-4 p-4 sm:p-8">
+            <div className="flex flex-col gap-4 p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-1">
                   <button
