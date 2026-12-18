@@ -9,16 +9,16 @@ export const metadata: Metadata = {
 
 export default function ActivitiesPage() {
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-6">
       <PageHeading
         title="Activities"
         description="Search and review every session in one place."
       />
       <EmptyStage
         icon={List}
-        badge="In progress"
-        title="Activity history is next."
-        body="Soon you can search and filter every session by name, sport, date, and distance. Each row will show time, distance, average heart rate or power, and training load."
+        label="Not built yet"
+        title="Activity history is next"
+        body="You will be able to filter sessions by sport, date, and distance. Each row will show time, distance, heart rate or power, and training load."
       />
     </div>
   );
