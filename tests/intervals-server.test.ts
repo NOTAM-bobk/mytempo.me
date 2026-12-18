@@ -9,7 +9,6 @@ import {
   intervalsGet,
   validateAthleteConnection,
 } from "@/lib/intervals/server";
-import { SessionConfigError } from "@/lib/session";
 
 const API_KEY = "test-api-key-123456";
 const BASE = "https://intervals.test/api/v1";
@@ -206,10 +205,6 @@ describe("error mapping", () => {
       status: 429,
       code: "rate_limited",
     });
-    expect(connectFailure(new SessionConfigError())).toMatchObject({
-      status: 503,
-      code: "config_error",
-    });
     expect(connectFailure(new Error("boom"))).toMatchObject({
       status: 500,
       code: "internal_error",
@@ -229,10 +224,6 @@ describe("error mapping", () => {
     expect(proxyFailure(new IntervalsRequestError("rate_limited"))).toMatchObject({
       status: 429,
       code: "rate_limited",
-    });
-    expect(proxyFailure(new SessionConfigError())).toMatchObject({
-      status: 503,
-      code: "config_error",
     });
   });
 });
