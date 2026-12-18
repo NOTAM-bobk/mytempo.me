@@ -13,7 +13,6 @@ import { proxyRateLimiter } from "@/lib/security/rate-limit";
 import {
   SESSION_COOKIE_NAME,
   clearSessionCookieOptions,
-  getSessionSecret,
   readSessionToken,
   type SessionPayload,
 } from "@/lib/session";
@@ -23,13 +22,11 @@ type RouteContext = {
 };
 
 export async function GET(request: NextRequest, context: RouteContext) {
-  let secret: string;
   let session: SessionPayload | null;
 
   try {
-    secret = getSessionSecret();
     const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-    session = await readSessionToken(token, secret);
+    session = await readSessionToken(token);
   } catch (error) {
     const failure = proxyFailure(error);
     return jsonError(failure.status, failure.code, failure.message);
