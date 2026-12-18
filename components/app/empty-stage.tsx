@@ -1,55 +1,35 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 export function EmptyStage({
   icon: Icon,
+  label,
   title,
   body,
-  badge,
   children,
 }: {
   icon: LucideIcon;
+  label?: string;
   title: string;
   body: string;
-  badge?: string;
   children?: ReactNode;
 }) {
   return (
-    <section className="relative overflow-hidden rounded-[2rem] border border-outline bg-surface p-6 sm:p-8">
-      <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
-        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-container text-on-primary-container">
-          <Icon aria-hidden="true" className="size-5" strokeWidth={2} />
+    <section className="rounded-2xl border border-outline bg-surface p-5 sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+        <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-muted text-muted">
+          <Icon aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
         </div>
-        <div className="min-w-0 max-w-2xl sm:pr-16">
-          {badge ? (
-            <span className="inline-flex rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-muted">
-              {badge}
-            </span>
+        <div className="min-w-0 max-w-xl">
+          {label ? (
+            <p className="text-xs font-medium text-faint">{label}</p>
           ) : null}
-          <h2
-            className={cn(
-              "display-title text-[1.55rem] text-on-surface",
-              badge && "mt-3",
-            )}
-          >
+          <h2 className="text-lg font-semibold leading-snug text-on-surface">
             {title}
           </h2>
-          <p className="mt-2 text-[0.95rem] leading-relaxed text-muted">
-            {body}
-          </p>
-          {children ? <div className="mt-5">{children}</div> : null}
+          <p className="mt-1.5 text-sm leading-relaxed text-muted">{body}</p>
+          {children ? <div className="mt-4">{children}</div> : null}
         </div>
-      </div>
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-5 right-6 hidden items-end gap-2 opacity-80 sm:flex"
-      >
-        <span className="h-9 w-3 rounded-full bg-lane-aqua/70" />
-        <span className="h-14 w-3 rounded-full bg-lane-papaya/70" />
-        <span className="h-20 w-3 rounded-full bg-lane-citron/80" />
-        <span className="h-11 w-3 rounded-full bg-lane-aqua/40" />
       </div>
     </section>
   );
