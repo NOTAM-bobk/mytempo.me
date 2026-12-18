@@ -1,0 +1,148 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
+import {
+  DEFAULT_PREFERENCES,
+  PREFERENCES_STORAGE_KEY,
+  parsePreferences,
+  resolveTheme,
+  type Preferences,
+  type ThemePreference,
+} from "@/lib/prefs";
+
+type PreferencesContextValue = {
+  preferences: Preferences;
+  setPreference: (patch: Partial<Preferences>) => void;
+};
+
+const PreferencesContext = createContext<PreferencesContextValue | null>(null);
+
+const LOCAL_CHANGE_EVENT = "splitline:preferences-changed";
+
+let cachedRaw: string | null | undefined;
+let cachedPreferences: Preferences = DEFAULT_PREFERENCES;
+let storageUnavailable = false;
+const listeners = new Set<() => void>();
+
+function notify() {
+  for (const listener of [...listeners]) listener();
+}
+
+function getSnapshot(): Preferences {
+  if (storageUnavailable) return cachedPreferences;
+
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(PREFERENCES_STORAGE_KEY);
+  } catch {
+    storageUnavailable = true;
+    return cachedPreferences;
+  }
+
+  if (raw !== cachedRaw) {
+    cachedRaw = raw;
+    cachedPreferences = parsePreferences(raw);
+  }
+
+  return cachedPreferences;
+}
+
+function getServerSnapshot(): Preferences {
+  return DEFAULT_PREFERENCES;
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== null && event.key !== PREFERENCES_STORAGE_KEY) return;
+    cachedRaw = undefined;
+    notify();
+  };
+  const onLocalChange = () => notify();
+
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(LOCAL_CHANGE_EVENT, onLocalChange);
+
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(LOCAL_CHANGE_EVENT, onLocalChange);
+  };
+}
+
+function writePreferences(next: Preferences): void {
+  cachedPreferences = next;
+  try {
+    const raw = JSON.stringify(next);
+    window.localStorage.setItem(PREFERENCES_STORAGE_KEY, raw);
+    cachedRaw = raw;
+    storageUnavailable = false;
+  } catch {
+    storageUnavailable = true;
+  }
+  window.dispatchEvent(new Event(LOCAL_CHANGE_EVENT));
+}
+
+function applyTheme(theme: ThemePreference): void {
+  const prefersDark = window.matchMedia(
+    "(prefers-color-scheme: dark)",
+  ).matches;
+  document.documentElement.setAttribute(
+    "data-theme",
+    resolveTheme(theme, prefersDark),
+  );
+}
+
+export function PreferencesProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const preferences = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot,
+  );
+
+  const setPreference = useCallback((patch: Partial<Preferences>) => {
+    writePreferences({ ...getSnapshot(), ...patch });
+  }, []);
+
+  useEffect(() => {
+    applyTheme(preferences.theme);
+
+    if (preferences.theme !== "system") return;
+
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applyTheme("system");
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [preferences.theme]);
+
+  const value = useMemo(
+    () => ({ preferences, setPreference }),
+    [preferences, setPreference],
+  );
+
+  return (
+    <PreferencesContext.Provider value={value}>
+      {children}
+    </PreferencesContext.Provider>
+  );
+}
+
+export function usePreferences(): PreferencesContextValue {
+  const context = useContext(PreferencesContext);
+  if (!context) {
+    throw new Error("usePreferences must be used inside PreferencesProvider.");
+  }
+  return context;
+}
