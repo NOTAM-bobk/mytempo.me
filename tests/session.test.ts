@@ -1,23 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
-  MIN_SESSION_SECRET_LENGTH,
   SESSION_TTL_SECONDS,
-  SessionConfigError,
   clearSessionCookieOptions,
   createSessionToken,
   readSessionToken,
   sessionCookieOptions,
-  validateSessionSecret,
 } from "@/lib/session";
 
-const SECRET = "test-secret-that-is-at-least-32-characters-long";
-const OTHER_SECRET = "another-secret-that-is-also-32-characters-long!";
 const NOW = Date.UTC(2026, 11, 18, 12, 0, 0);
 const INPUT = { apiKey: "test-api-key-1234567890", athleteId: "i12345" };
 
+afterEach(() => {
+  delete process.env.SESSION_SECRET;
+});
+
 describe("session token encryption", () => {
-  it("round-trips credentials through an encrypted cookie token", async () => {
-    const token = await createSessionToken(INPUT, SECRET, NOW);
+  it("round-trips credentials through an encrypted cookie token with no secret set", async () => {
+    delete process.env.SESSION_SECRET;
+
+    const token = await createSessionToken(INPUT, NOW);
     const parts = token.split(".");
 
     expect(parts).toHaveLength(3);
@@ -26,7 +27,7 @@ describe("session token encryption", () => {
     expect(token).not.toContain(INPUT.athleteId);
     expect(token).not.toContain("API_KEY");
 
-    const session = await readSessionToken(token, SECRET, NOW + 1_000);
+    const session = await readSessionToken(token, NOW + 1_000);
     expect(session).not.toBeNull();
     expect(session?.apiKey).toBe(INPUT.apiKey);
     expect(session?.athleteId).toBe(INPUT.athleteId);
@@ -36,15 +37,15 @@ describe("session token encryption", () => {
   });
 
   it("uses a fresh IV and session id for every token", async () => {
-    const first = await createSessionToken(INPUT, SECRET, NOW);
-    const second = await createSessionToken(INPUT, SECRET, NOW);
+    const first = await createSessionToken(INPUT, NOW);
+    const second = await createSessionToken(INPUT, NOW);
 
     expect(first).not.toBe(second);
     expect(first.split(".")[1]).not.toBe(second.split(".")[1]);
   });
 
   it("rejects a tampered ciphertext or IV", async () => {
-    const token = await createSessionToken(INPUT, SECRET, NOW);
+    const token = await createSessionToken(INPUT, NOW);
     const [version, iv, cipher] = token.split(".") as [string, string, string];
 
     const flipped = (value: string, index: number) => {
@@ -55,22 +56,17 @@ describe("session token encryption", () => {
     const tamperedCipher = `${version}.${iv}.${flipped(cipher, 6)}`;
     const tamperedIv = `${version}.${flipped(iv, 2)}.${cipher}`;
 
-    expect(await readSessionToken(tamperedCipher, SECRET, NOW)).toBeNull();
-    expect(await readSessionToken(tamperedIv, SECRET, NOW)).toBeNull();
-  });
-
-  it("rejects a token decrypted with a different secret", async () => {
-    const token = await createSessionToken(INPUT, SECRET, NOW);
-    expect(await readSessionToken(token, OTHER_SECRET, NOW)).toBeNull();
+    expect(await readSessionToken(tamperedCipher, NOW)).toBeNull();
+    expect(await readSessionToken(tamperedIv, NOW)).toBeNull();
   });
 
   it("rejects an expired token", async () => {
-    const token = await createSessionToken(INPUT, SECRET, NOW);
+    const token = await createSessionToken(INPUT, NOW);
     const justBeforeExpiry = NOW + (SESSION_TTL_SECONDS - 1) * 1_000;
     const atExpiry = NOW + SESSION_TTL_SECONDS * 1_000;
 
-    expect(await readSessionToken(token, SECRET, justBeforeExpiry)).not.toBeNull();
-    expect(await readSessionToken(token, SECRET, atExpiry)).toBeNull();
+    expect(await readSessionToken(token, justBeforeExpiry)).not.toBeNull();
+    expect(await readSessionToken(token, atExpiry)).toBeNull();
   });
 
   it("rejects malformed tokens without throwing", async () => {
@@ -88,38 +84,34 @@ describe("session token encryption", () => {
     ];
 
     for (const token of invalid) {
-      expect(await readSessionToken(token, SECRET, NOW)).toBeNull();
+      expect(await readSessionToken(token, NOW)).toBeNull();
     }
   });
 
   it("refuses to create a token from unvalidated credentials", async () => {
     await expect(
-      createSessionToken({ apiKey: INPUT.apiKey, athleteId: "12345" }, SECRET, NOW),
+      createSessionToken({ apiKey: INPUT.apiKey, athleteId: "12345" }, NOW),
     ).rejects.toThrow();
     await expect(
-      createSessionToken({ apiKey: "has spaces inside", athleteId: "i12345" }, SECRET, NOW),
+      createSessionToken({ apiKey: "has spaces inside", athleteId: "i12345" }, NOW),
     ).rejects.toThrow();
   });
-});
 
-describe("session secret validation", () => {
-  it("accepts a secret with at least 32 characters", () => {
-    expect(validateSessionSecret(SECRET)).toBe(SECRET);
-    expect(SECRET.length).toBeGreaterThanOrEqual(MIN_SESSION_SECRET_LENGTH);
+  it("uses SESSION_SECRET as the key when it is set to 32+ characters", async () => {
+    process.env.SESSION_SECRET = "a-custom-secret-that-is-at-least-32-characters";
+    const token = await createSessionToken(INPUT, NOW);
+    expect(await readSessionToken(token, NOW)).not.toBeNull();
+
+    delete process.env.SESSION_SECRET;
+    expect(await readSessionToken(token, NOW)).toBeNull();
   });
 
-  it("throws a config error for short, blank, or missing secrets", () => {
-    expect(() => validateSessionSecret("short")).toThrow(SessionConfigError);
-    expect(() => validateSessionSecret(" ".repeat(40))).toThrow(SessionConfigError);
-    expect(() => validateSessionSecret(undefined)).toThrow(SessionConfigError);
-    expect(() => validateSessionSecret(null)).toThrow(SessionConfigError);
-  });
+  it("ignores a short SESSION_SECRET and uses the built-in key", async () => {
+    process.env.SESSION_SECRET = "too-short";
+    const token = await createSessionToken(INPUT, NOW);
 
-  it("refuses to read a token when the secret is invalid", async () => {
-    const token = await createSessionToken(INPUT, SECRET, NOW);
-    await expect(readSessionToken(token, "short", NOW)).rejects.toThrow(
-      SessionConfigError,
-    );
+    delete process.env.SESSION_SECRET;
+    expect(await readSessionToken(token, NOW)).not.toBeNull();
   });
 });
 
