@@ -176,7 +176,8 @@ describe("resolveProxyTarget", () => {
       ["athlete", "..%2F..%2F"],
       ["athlete", "0?oldest=2026-01-01"],
       ["athlete", "0", "curves"],
-      ["athlete", "0", "sport-settings"],
+      ["athlete", "0", "curves", "heartrate"],
+      ["athlete", "0", "sport-settings", "extra"],
     ];
 
     for (const segments of blocked) {
@@ -452,6 +453,126 @@ describe("resolveProxyTarget", () => {
         }),
       ),
     ).toBeNull();
+  });
+
+  it("maps M5 sport settings and curve routes", () => {
+    expect(
+      resolveProxyTarget(
+        "GET",
+        ["athlete", "0", "sport-settings"],
+        session,
+        new URLSearchParams(),
+      ),
+    ).toEqual({
+      resource: "sportSettings",
+      upstreamPath: "/athlete/i12345/sport-settings",
+    });
+
+    expect(
+      resolveProxyTarget(
+        "GET",
+        ["athlete", "0", "curves", "power"],
+        session,
+        new URLSearchParams({
+          curves: "r.2026-09-01.2026-11-29,r.2026-06-03.2026-08-31",
+        }),
+      ),
+    ).toEqual({
+      resource: "athleteCurves",
+      curveKind: "power",
+      upstreamPath: "/athlete/i12345/power-curves.json",
+      query: {
+        type: "Ride",
+        curves: "r.2026-09-01.2026-11-29,r.2026-06-03.2026-08-31",
+      },
+    });
+
+    expect(
+      resolveProxyTarget(
+        "GET",
+        ["athlete", "0", "curves", "pace"],
+        session,
+        new URLSearchParams({ curves: "all" }),
+      ),
+    ).toEqual({
+      resource: "athleteCurves",
+      curveKind: "pace",
+      upstreamPath: "/athlete/i12345/pace-curves.json",
+      query: { type: "Run", curves: "all" },
+    });
+  });
+
+  it("rejects invalid M5 curve specs and queries", () => {
+    const badParams = [
+      undefined,
+      new URLSearchParams(),
+      new URLSearchParams({ curves: "" }),
+      new URLSearchParams({ curves: "all,all" }),
+      new URLSearchParams({ curves: "all,r.2026-01-01.2026-02-01,r.2026-03-01.2026-04-01" }),
+      new URLSearchParams({ curves: "42d" }),
+      new URLSearchParams({ curves: "r.2026-02-30.2026-03-01" }),
+      new URLSearchParams({ curves: "r.2026-03-01.2026-02-01" }),
+      new URLSearchParams({ curves: "r.1999-12-31.2000-01-31" }),
+      new URLSearchParams({ curves: "r.2026-01-01.2101-01-01" }),
+      new URLSearchParams({ curves: "r.2000-01-01.2050-01-01" }),
+      new URLSearchParams({ curves: "all", type: "Run" }),
+      new URLSearchParams([
+        ["curves", "all"],
+        ["curves", "all"],
+      ]),
+    ];
+    for (const params of badParams) {
+      expect(
+        resolveProxyTarget(
+          "GET",
+          ["athlete", "0", "curves", "power"],
+          session,
+          params,
+        ),
+      ).toBeNull();
+    }
+
+    for (const segments of [
+      ["athlete", "0", "curves"],
+      ["athlete", "0", "curves", "power", "extra"],
+      ["athlete", "0", "curves", "heartrate"],
+    ]) {
+      expect(
+        resolveProxyTarget(
+          "GET",
+          segments,
+          session,
+          new URLSearchParams({ curves: "all" }),
+        ),
+      ).toBeNull();
+    }
+
+    expect(
+      resolveProxyTarget(
+        "GET",
+        ["athlete", "0", "sport-settings"],
+        session,
+        new URLSearchParams({ fields: "all" }),
+      ),
+    ).toBeNull();
+
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      expect(
+        resolveProxyTarget(
+          method,
+          ["athlete", "0", "sport-settings"],
+          session,
+        ),
+      ).toBeNull();
+      expect(
+        resolveProxyTarget(
+          method,
+          ["athlete", "0", "curves", "power"],
+          session,
+          new URLSearchParams({ curves: "all" }),
+        ),
+      ).toBeNull();
+    }
   });
 
   it("allows only event creates, updates, and deletes for writes", () => {
