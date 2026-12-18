@@ -44,7 +44,16 @@ export type IntervalsGetOptions = {
   signal?: AbortSignal;
   fetchImpl?: FetchLike;
   timeoutMs?: number;
+  /** Query parameters supplied by the validated proxy allowlist. */
+  query?: Record<string, string>;
 };
+
+function buildQueryString(query: Record<string, string> | undefined): string {
+  if (!query) return "";
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) params.set(key, value);
+  return params.toString();
+}
 
 export async function intervalsGet(
   path: string,
@@ -70,9 +79,14 @@ export async function intervalsGet(
     else options.signal.addEventListener("abort", onAbort, { once: true });
   }
 
+  const queryString = buildQueryString(options.query);
+  const url = `${getIntervalsApiBase()}${path}${
+    queryString ? `?${queryString}` : ""
+  }`;
+
   let response: Response;
   try {
-    response = await fetchImpl(`${getIntervalsApiBase()}${path}`, {
+    response = await fetchImpl(url, {
       method: "GET",
       headers: {
         Authorization: basicAuthHeader(apiKey),

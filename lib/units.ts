@@ -88,6 +88,49 @@ export function formatElevation(
   return `${numberFormat.format(Math.round(value))} m`;
 }
 
+function trimOneDecimal(value: number): string {
+  return value.toFixed(1).replace(/\.0$/, "");
+}
+
+/** Compact distance for chips and summaries, e.g. "5.2 km" or "10 mi". */
+export function formatDistanceShort(
+  meters: number | null | undefined,
+  system: UnitSystem,
+): string {
+  const value = usableNumber(meters);
+  if (value === null || value < 0) return "—";
+
+  if (system === "imperial") {
+    const miles = value / METERS_PER_MILE;
+    return `${miles >= 100 ? numberFormat.format(Math.round(miles)) : trimOneDecimal(miles)} mi`;
+  }
+
+  if (value < METERS_PER_KM) {
+    return `${numberFormat.format(Math.round(value))} m`;
+  }
+  const km = value / METERS_PER_KM;
+  return `${km >= 100 ? numberFormat.format(Math.round(km)) : trimOneDecimal(km)} km`;
+}
+
+/** Human summary duration, e.g. "4h 20m", "48m", or "0m". */
+export function formatDurationShort(
+  seconds: number | null | undefined,
+): string {
+  const value = usableNumber(seconds);
+  if (value === null || value < 0) return "—";
+
+  const total = Math.round(value);
+  if (total === 0) return "0m";
+  if (total < 60) return `${total}s`;
+
+  const hours = Math.floor(total / 3_600);
+  const minutes = Math.floor((total % 3_600) / 60);
+  if (hours > 0) {
+    return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+  }
+  return `${minutes}m`;
+}
+
 export function formatDuration(seconds: number | null | undefined): string {
   const value = usableNumber(seconds);
   if (value === null || value < 0) return "—";

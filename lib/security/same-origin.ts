@@ -5,6 +5,32 @@ function firstHeaderValue(value: string | null): string | null {
 }
 
 /**
+ * In development only, accept origins listed in ALLOWED_DEV_ORIGINS. Some
+ * local preview proxies rewrite Host and x-forwarded-host to an internal
+ * address, so the browser Origin cannot match them. Production ignores this
+ * list entirely.
+ */
+function isAllowedDevOrigin(originUrl: URL): boolean {
+  if (process.env.NODE_ENV !== "development") return false;
+
+  const allowed = (process.env.ALLOWED_DEV_ORIGINS ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+
+  return allowed.some((entry) => {
+    if (entry.includes("://")) {
+      try {
+        return new URL(entry).origin === originUrl.origin;
+      } catch {
+        return false;
+      }
+    }
+    return originUrl.host.toLowerCase() === entry;
+  });
+}
+
+/**
  * CSRF guard for state-changing requests. Browsers always send an Origin
  * header on cross-site POST requests. When it is absent (older browsers),
  * only allow requests the browser marks as same-origin.
@@ -37,7 +63,9 @@ export function isSameOriginRequest(request: Request): boolean {
     firstHeaderValue(request.headers.get("host"));
 
   if (!host) return false;
-  if (originUrl.host.toLowerCase() !== host.toLowerCase()) return false;
+  if (originUrl.host.toLowerCase() !== host.toLowerCase()) {
+    return isAllowedDevOrigin(originUrl);
+  }
 
   const forwardedProto = firstHeaderValue(
     request.headers.get("x-forwarded-proto"),

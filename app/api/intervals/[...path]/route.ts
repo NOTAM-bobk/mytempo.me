@@ -2,13 +2,20 @@ import { NextResponse, type NextRequest } from "next/server";
 import { jsonError } from "@/lib/http";
 import { proxyFailure } from "@/lib/intervals/errors";
 import { resolveProxyTarget } from "@/lib/intervals/proxy-policy";
-import { toPublicAthlete } from "@/lib/intervals/sanitize";
+import {
+  toPublicActivities,
+  toPublicAthlete,
+  toPublicEvents,
+  toPublicWellness,
+} from "@/lib/intervals/sanitize";
 import { IntervalsRequestError, intervalsGet } from "@/lib/intervals/server";
 import { proxyRateLimiter } from "@/lib/security/rate-limit";
 import {
   SESSION_COOKIE_NAME,
   clearSessionCookieOptions,
+  getSessionSecret,
   readSessionToken,
+  type SessionPayload,
 } from "@/lib/session";
 
 type RouteContext = {
@@ -16,8 +23,17 @@ type RouteContext = {
 };
 
 export async function GET(request: NextRequest, context: RouteContext) {
-  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const session = await readSessionToken(token);
+  let secret: string;
+  let session: SessionPayload | null;
+
+  try {
+    secret = getSessionSecret();
+    const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+    session = await readSessionToken(token, secret);
+  } catch (error) {
+    const failure = proxyFailure(error);
+    return jsonError(failure.status, failure.code, failure.message);
+  }
 
   if (!session) {
     return jsonError(
@@ -38,7 +54,12 @@ export async function GET(request: NextRequest, context: RouteContext) {
   }
 
   const { path } = await context.params;
-  const target = resolveProxyTarget(request.method, path, session);
+  const target = resolveProxyTarget(
+    request.method,
+    path,
+    session,
+    request.nextUrl.searchParams,
+  );
   if (!target) {
     return jsonError(404, "not_found", "This endpoint is not available.");
   }
@@ -46,11 +67,40 @@ export async function GET(request: NextRequest, context: RouteContext) {
   try {
     const raw = await intervalsGet(target.upstreamPath, session.apiKey, {
       signal: request.signal,
+      query: target.query,
     });
-    const athlete = toPublicAthlete(raw);
-    if (!athlete) throw new IntervalsRequestError("invalid_response");
 
-    const response = NextResponse.json({ athlete });
+    let payload: Record<string, unknown>;
+    switch (target.resource) {
+      case "athlete": {
+        const athlete = toPublicAthlete(raw);
+        if (!athlete) throw new IntervalsRequestError("invalid_response");
+        payload = { athlete };
+        break;
+      }
+      case "activities": {
+        const activities = toPublicActivities(raw);
+        if (!activities) throw new IntervalsRequestError("invalid_response");
+        payload = { activities };
+        break;
+      }
+      case "events": {
+        const events = toPublicEvents(raw);
+        if (!events) throw new IntervalsRequestError("invalid_response");
+        payload = { events };
+        break;
+      }
+      case "wellness": {
+        const wellness = toPublicWellness(raw);
+        if (raw !== null && !wellness) {
+          throw new IntervalsRequestError("invalid_response");
+        }
+        payload = { wellness };
+        break;
+      }
+    }
+
+    const response = NextResponse.json(payload);
     response.headers.set(
       "Cache-Control",
       "private, max-age=60, stale-while-revalidate=300",
