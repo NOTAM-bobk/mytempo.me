@@ -3,7 +3,7 @@ export type UnitSystem = "metric" | "imperial";
 const METERS_PER_KM = 1_000;
 const METERS_PER_MILE = 1_609.344;
 const FEET_PER_METER = 3.280_839_895;
-const POUNDS_PER_KG = 2.204_622_622;
+export const POUNDS_PER_KG = 2.204_622_622;
 
 export type UnitProfileHints = {
   measurementPreference?: string | null;

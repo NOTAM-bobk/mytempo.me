@@ -67,6 +67,15 @@
   --chart-start: #0b6b60;
   --chart-finish: #b84212;
 
+  /* Fitness and wellness summary charts. */
+  --chart-ctl: #0b6b60;
+  --chart-atl: #b84312;
+  --chart-tsb: #1d5fbf;
+  --chart-daily: #6b8f8c;
+  --chart-rolling: #1d5fbf;
+  --chart-form-positive: #0b6b60;
+  --chart-form-negative: #b84312;
+
   --zone-1: #6b8f8c;
   --zone-2: #2bb8a6;
   --zone-3: #7fae35;
@@ -98,6 +107,14 @@
   --chart-route-highlight: #ff9a70;
   --chart-start: #5fe0cc;
   --chart-finish: #ff9a70;
+
+  --chart-ctl: #5fe0cc;
+  --chart-atl: #ff9a70;
+  --chart-tsb: #7cb8ff;
+  --chart-daily: #7fa6a2;
+  --chart-rolling: #7cb8ff;
+  --chart-form-positive: #5fe0cc;
+  --chart-form-negative: #ff9a70;
 
   --zone-1: #7fa6a2;
   --zone-2: #5fe0cc;
@@ -466,6 +483,20 @@
 
   .activity-map-pin-finish {
     background: var(--chart-finish);
+  }
+
+  .summary-chart .recharts-surface {
+    overflow: visible;
+  }
+
+  .summary-chart .recharts-surface:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+    border-radius: 8px;
+  }
+
+  .summary-chart .recharts-tooltip-wrapper {
+    outline: none;
   }
 }
 

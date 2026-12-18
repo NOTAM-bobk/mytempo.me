@@ -7,6 +7,7 @@ import {
   formatWindDirection,
   formatZoneRange,
   getIntervalName,
+  getZoneSetTitle,
   resolveAdjacentActivities,
 } from "@/lib/activity-detail";
 import type {
@@ -380,6 +381,25 @@ describe("formatting helpers", () => {
     expect(formatZoneRange(pace, bucket(null, 3), "imperial", "run")).toBe(
       "Slower than 8:56 /mi",
     );
+
+    const swimPace: ActivityZoneSet = {
+      kind: "pace",
+      totalSeconds: 100,
+      buckets: [],
+      basis: "pace",
+      paceUnit: "swim",
+    };
+    expect(getZoneSetTitle(swimPace)).toBe("Swim pace");
+    expect(getZoneSetTitle(pace)).toBe("Pace (grade-adjusted)");
+    expect(formatZoneRange(swimPace, bucket(null, 1.5), "imperial", "other")).toBe(
+      "Slower than 1:01 /100yd",
+    );
+    expect(formatZoneRange(swimPace, bucket(1.25, 1.5), "metric", "other")).toBe(
+      "1:20–1:07 /100m",
+    );
+    expect(
+      formatZoneRange(swimPace, bucket(1.25, 1.5), "imperial", "other"),
+    ).toBe("1:13–1:01 /100yd");
   });
 });
 

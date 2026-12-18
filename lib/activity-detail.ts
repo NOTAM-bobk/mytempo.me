@@ -557,6 +557,7 @@ export function buildStatGroups(
 export function getZoneSetTitle(set: ActivityZoneSet): string {
   if (set.kind === "heartRate") return "Heart rate";
   if (set.kind === "power") return "Power";
+  if (set.paceUnit === "swim") return "Swim pace";
   return set.basis === "gap" ? "Pace (grade-adjusted)" : "Pace";
 }
 
@@ -608,10 +609,15 @@ export function formatZoneRange(
   }
 
   // Pace zones store speeds in m/s, where a higher speed is a faster pace.
+  const paceGroup = set.paceUnit === "swim" ? "swim" : group;
   const lower =
-    bucket.lower !== null ? paceParts(bucket.lower, unitSystem, group) : null;
+    bucket.lower !== null
+      ? paceParts(bucket.lower, unitSystem, paceGroup)
+      : null;
   const upper =
-    bucket.upper !== null ? paceParts(bucket.upper, unitSystem, group) : null;
+    bucket.upper !== null
+      ? paceParts(bucket.upper, unitSystem, paceGroup)
+      : null;
   if (lower && upper) {
     return `${lower.text}–${upper.text} ${upper.unit}`;
   }

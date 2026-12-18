@@ -6,10 +6,12 @@ import {
   toPublicActivities,
   toPublicActivityDetail,
   toPublicActivityStreams,
+  toPublicActivityZoneSummaries,
   toPublicAthlete,
   toPublicEvents,
   toPublicIntervals,
   toPublicWellness,
+  toPublicWellnessList,
 } from "@/lib/intervals/sanitize";
 import { IntervalsRequestError, intervalsGet } from "@/lib/intervals/server";
 import { proxyRateLimiter } from "@/lib/security/rate-limit";
@@ -96,6 +98,18 @@ export async function GET(request: NextRequest, context: RouteContext) {
           throw new IntervalsRequestError("invalid_response");
         }
         payload = { wellness };
+        break;
+      }
+      case "wellnessRange": {
+        const wellness = toPublicWellnessList(raw);
+        if (!wellness) throw new IntervalsRequestError("invalid_response");
+        payload = { wellness };
+        break;
+      }
+      case "activityZones": {
+        const activities = toPublicActivityZoneSummaries(raw);
+        if (!activities) throw new IntervalsRequestError("invalid_response");
+        payload = { activities };
         break;
       }
       case "activitiesAround": {

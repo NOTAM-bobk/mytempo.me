@@ -54,6 +54,16 @@ export function formatMonthShort(dayKey: DateKey): string {
   return format(localDate(dayKey), "MMM");
 }
 
+/** Compact day label for chart axes, e.g. "Dec 18". */
+export function formatDayMonth(dayKey: DateKey): string {
+  return format(localDate(dayKey), "MMM d");
+}
+
+/** Compact month and year for chart axes, e.g. "Dec '26". */
+export function formatMonthShortYear(dayKey: DateKey): string {
+  return format(localDate(dayKey), "MMM ''yy");
+}
+
 export function formatWeekdayShort(dayKey: DateKey): string {
   return format(localDate(dayKey), "EEE");
 }

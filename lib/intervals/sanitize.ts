@@ -1,3 +1,7 @@
+import {
+  dateKeyFromDateTime,
+  isValidDateKey,
+} from "@/lib/date-keys";
 import type {
   ActivityDetail,
   ActivityInterval,
@@ -5,6 +9,7 @@ import type {
   ActivitySummary,
   ActivityZoneBucket,
   ActivityZoneSet,
+  ActivityZoneSummary,
   AthleteProfile,
   CalendarEventSummary,
   WellnessDay,
@@ -199,9 +204,11 @@ export function toPublicWellness(raw: unknown): WellnessDay | null {
   if (!isRecord(raw)) return null;
   const id = asText(raw.id);
   if (!id) return null;
+  const date = id.slice(0, 10);
+  if (!isValidDateKey(date)) return null;
 
   return {
-    date: id.slice(0, 10),
+    date,
     restingHeartRate: asPositive(raw.restingHR),
     hrv: asPositive(raw.hrv),
     sleepSeconds: asPositive(raw.sleepSecs),
@@ -209,8 +216,71 @@ export function toPublicWellness(raw: unknown): WellnessDay | null {
     weightKg: asPositive(raw.weight),
     ctl: asNumber(raw.ctl),
     atl: asNumber(raw.atl),
+    rampRate: asNumber(raw.rampRate),
     readiness: asNumber(raw.readiness),
   };
+}
+
+function hasWellnessValue(record: WellnessDay): boolean {
+  return (
+    record.restingHeartRate !== null ||
+    record.hrv !== null ||
+    record.sleepSeconds !== null ||
+    record.sleepScore !== null ||
+    record.weightKg !== null ||
+    record.ctl !== null ||
+    record.atl !== null ||
+    record.rampRate !== null ||
+    record.readiness !== null
+  );
+}
+
+/**
+ * Build an allowlisted, date-sorted wellness range. Duplicate days keep the
+ * last record, empty records are dropped, and raw extras never pass through.
+ */
+export function toPublicWellnessList(raw: unknown): WellnessDay[] | null {
+  if (!Array.isArray(raw)) return null;
+  const byDate = new Map<string, WellnessDay>();
+  for (const item of raw.slice(0, 20_000)) {
+    const record = toPublicWellness(item);
+    if (!record || !hasWellnessValue(record)) continue;
+    byDate.set(record.date, record);
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Build allowlisted per-activity zone summaries for range aggregation. The
+ * upstream activity list is requested with a fixed server-side field list.
+ * Entries without zone data (including Strava stubs) are dropped.
+ */
+export function toPublicActivityZoneSummaries(
+  raw: unknown,
+): ActivityZoneSummary[] | null {
+  if (!Array.isArray(raw)) return null;
+  const summaries: ActivityZoneSummary[] = [];
+  for (const item of raw.slice(0, 5_000)) {
+    if (!isRecord(item)) continue;
+    const id = asId(item.id);
+    if (!id) continue;
+    const date =
+      dateKeyFromDateTime(asText(item.start_date_local)) ??
+      dateKeyFromDateTime(asText(item.start_date));
+    if (!date) continue;
+    const zoneSets = buildActivityZoneSets(item);
+    if (zoneSets.length === 0) continue;
+    summaries.push({
+      id,
+      date,
+      type: clip(asText(item.type), 60),
+      zoneSets,
+    });
+  }
+  return summaries.sort(
+    (a, b) =>
+      (a.date ?? "").localeCompare(b.date ?? "") || a.id.localeCompare(b.id),
+  );
 }
 
 /** Largest number of stream samples sent to the browser. */

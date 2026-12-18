@@ -346,6 +346,7 @@ describe("toPublicWellness", () => {
     weight: 72.5,
     ctl: 62.4,
     atl: 58.1,
+    rampRate: 2.4,
     readiness: 78,
     soreness: 2,
     mood: 4,
@@ -365,6 +366,7 @@ describe("toPublicWellness", () => {
       weightKg: 72.5,
       ctl: 62.4,
       atl: 58.1,
+      rampRate: 2.4,
       readiness: 78,
     });
     expect(Object.keys(wellness!).sort()).toEqual([
@@ -372,6 +374,7 @@ describe("toPublicWellness", () => {
       "ctl",
       "date",
       "hrv",
+      "rampRate",
       "readiness",
       "restingHeartRate",
       "sleepScore",
@@ -395,6 +398,7 @@ describe("toPublicWellness", () => {
       weight: 0,
       ctl: 0,
       atl: null,
+      rampRate: "fast",
       readiness: Number.NaN,
     });
     expect(wellness).toEqual({
@@ -406,6 +410,7 @@ describe("toPublicWellness", () => {
       weightKg: null,
       ctl: 0,
       atl: null,
+      rampRate: null,
       readiness: null,
     });
   });
@@ -415,5 +420,6 @@ describe("toPublicWellness", () => {
     expect(toPublicWellness([])).toBeNull();
     expect(toPublicWellness("2026-12-18")).toBeNull();
     expect(toPublicWellness({ restingHR: 50 })).toBeNull();
+    expect(toPublicWellness({ id: "not-a-date", restingHR: 50 })).toBeNull();
   });
 });

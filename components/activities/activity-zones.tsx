@@ -69,7 +69,7 @@ export function ActivityZones({
 
         return (
           <section
-            key={set.kind}
+            key={`${set.kind}-${set.paceUnit ?? "default"}`}
             aria-label={`${title} zones`}
             className="rounded-2xl border border-outline bg-surface-container/25 p-4"
           >

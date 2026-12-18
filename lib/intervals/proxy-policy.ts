@@ -11,10 +11,12 @@ export type ProxyResource =
   | "activities"
   | "events"
   | "wellness"
+  | "wellnessRange"
   | "activityDetail"
   | "activityIntervals"
   | "activityStreams"
-  | "activitiesAround";
+  | "activitiesAround"
+  | "activityZones";
 
 export type ProxyTarget = {
   resource: ProxyResource;
@@ -40,6 +42,45 @@ export const REQUESTED_ACTIVITY_STREAM_TYPES = [
 ] as const;
 
 const AROUND_LIMIT = "30";
+
+/**
+ * Fixed activity fields requested for range zone aggregation. Clients cannot
+ * add or change fields, and every returned object is rebuilt from allowlists.
+ */
+export const ACTIVITY_ZONE_FIELDS = [
+  "id",
+  "start_date_local",
+  "start_date",
+  "type",
+  "icu_hr_zones",
+  "icu_hr_zone_times",
+  "icu_zone_times",
+  "icu_power_zones",
+  "icu_ftp",
+  "pace_zones",
+  "threshold_pace",
+  "pace_zone_times",
+  "gap_zone_times",
+  "use_gap_zone_times",
+] as const;
+
+/**
+ * Fixed wellness fields requested for range charts. Sensitive comments,
+ * menstrual phase, blood glucose, and other unrelated fields are never
+ * requested, and the sanitizer still allowlists the response.
+ */
+export const WELLNESS_RANGE_FIELDS = [
+  "id",
+  "ctl",
+  "atl",
+  "rampRate",
+  "weight",
+  "restingHR",
+  "hrv",
+  "sleepSecs",
+  "sleepScore",
+  "readiness",
+] as const;
 
 function isAllowedDate(value: string | null): value is string {
   return (
@@ -134,6 +175,44 @@ export function resolveProxyTarget(
     return {
       resource: "wellness",
       upstreamPath: `/athlete/${session.athleteId}/wellness/${segments[3]}`,
+    };
+  }
+
+  // M3: wellness records for a validated date range.
+  if (
+    segments.length === 3 &&
+    segments[0] === "athlete" &&
+    segments[1] === "0" &&
+    segments[2] === "wellness"
+  ) {
+    const query = parseRange(searchParams);
+    if (!query) return null;
+    return {
+      resource: "wellnessRange",
+      upstreamPath: `/athlete/${session.athleteId}/wellness`,
+      query: {
+        ...query,
+        fields: WELLNESS_RANGE_FIELDS.join(","),
+      },
+    };
+  }
+
+  // M3: per-activity zone summaries for a validated date range with fixed fields.
+  if (
+    segments.length === 3 &&
+    segments[0] === "athlete" &&
+    segments[1] === "0" &&
+    segments[2] === "activity-zones"
+  ) {
+    const query = parseRange(searchParams);
+    if (!query) return null;
+    return {
+      resource: "activityZones",
+      upstreamPath: `/athlete/${session.athleteId}/activities`,
+      query: {
+        ...query,
+        fields: ACTIVITY_ZONE_FIELDS.join(","),
+      },
     };
   }
 

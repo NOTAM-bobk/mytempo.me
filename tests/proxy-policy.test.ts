@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { resolveProxyTarget } from "@/lib/intervals/proxy-policy";
+import {
+  ACTIVITY_ZONE_FIELDS,
+  resolveProxyTarget,
+  WELLNESS_RANGE_FIELDS,
+} from "@/lib/intervals/proxy-policy";
 
 const session = { athleteId: "i12345" };
 
@@ -68,6 +72,69 @@ describe("resolveProxyTarget", () => {
     });
   });
 
+  it("maps M3 wellness range and zone summary routes", () => {
+    const wellness = resolveProxyTarget(
+      "GET",
+      ["athlete", "0", "wellness"],
+      session,
+      range("2026-09-01", "2026-09-30"),
+    );
+    expect(wellness).toMatchObject({
+      resource: "wellnessRange",
+      upstreamPath: "/athlete/i12345/wellness",
+      query: { oldest: "2026-09-01", newest: "2026-09-30" },
+    });
+    expect(wellness?.query?.fields).toBe(WELLNESS_RANGE_FIELDS.join(","));
+    const wellnessFields = (wellness?.query?.fields ?? "").split(",");
+    for (const field of [
+      "id",
+      "ctl",
+      "atl",
+      "rampRate",
+      "weight",
+      "restingHR",
+      "hrv",
+      "sleepSecs",
+      "sleepScore",
+      "readiness",
+    ]) {
+      expect(wellnessFields).toContain(field);
+    }
+    for (const field of ["comments", "menstrualPhase", "bloodGlucose", "mood"]) {
+      expect(wellnessFields).not.toContain(field);
+    }
+
+    const zones = resolveProxyTarget(
+      "GET",
+      ["athlete", "0", "activity-zones"],
+      session,
+      range("2026-09-01", "2026-09-30"),
+    );
+    expect(zones).toMatchObject({
+      resource: "activityZones",
+      upstreamPath: "/athlete/i12345/activities",
+      query: { oldest: "2026-09-01", newest: "2026-09-30" },
+    });
+    expect(zones?.query?.fields).toBe(ACTIVITY_ZONE_FIELDS.join(","));
+    const fields = (zones?.query?.fields ?? "").split(",");
+    for (const field of [
+      "icu_hr_zones",
+      "icu_hr_zone_times",
+      "icu_zone_times",
+      "icu_power_zones",
+      "icu_ftp",
+      "pace_zones",
+      "threshold_pace",
+      "pace_zone_times",
+      "gap_zone_times",
+      "use_gap_zone_times",
+    ]) {
+      expect(fields).toContain(field);
+    }
+    expect(fields).not.toContain("icu_api_key");
+    expect(fields).not.toContain("email");
+  });
+
   it("accepts lowercase get only", () => {
     const query = range("2026-09-01", "2026-09-30");
     expect(
@@ -103,7 +170,6 @@ describe("resolveProxyTarget", () => {
       ["athlete", "0", ".."],
       ["athlete", "0", "activities", "extra"],
       ["athlete", "0", "events", "12"],
-      ["athlete", "0", "wellness"],
       ["athlete", "0", "wellness", "2026-12-18", "extra"],
       ["athlete", "i99999"],
       ["athlete", "..%2F..%2F"],
@@ -151,6 +217,17 @@ describe("resolveProxyTarget", () => {
       ).toBeNull();
       expect(
         resolveProxyTarget("GET", ["athlete", "0", "events"], session, params),
+      ).toBeNull();
+      expect(
+        resolveProxyTarget("GET", ["athlete", "0", "wellness"], session, params),
+      ).toBeNull();
+      expect(
+        resolveProxyTarget(
+          "GET",
+          ["athlete", "0", "activity-zones"],
+          session,
+          params,
+        ),
       ).toBeNull();
     }
   });
@@ -323,6 +400,55 @@ describe("resolveProxyTarget", () => {
         ["athlete", "0", "activities-around", "i123"],
         session,
         new URLSearchParams({ limit: "500" }),
+      ),
+    ).toBeNull();
+  });
+
+  it("rejects invalid M3 range routes and non-GET methods", () => {
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      expect(
+        resolveProxyTarget(
+          method,
+          ["athlete", "0", "wellness"],
+          session,
+          range("2026-09-01", "2026-09-30"),
+        ),
+      ).toBeNull();
+      expect(
+        resolveProxyTarget(
+          method,
+          ["athlete", "0", "activity-zones"],
+          session,
+          range("2026-09-01", "2026-09-30"),
+        ),
+      ).toBeNull();
+    }
+
+    for (const segments of [
+      ["athlete", "0", "wellness", "extra"],
+      ["athlete", "0", "activity-zones", "extra"],
+      ["athlete", "0", "activity-zones", "2026-12-18"],
+    ]) {
+      expect(
+        resolveProxyTarget(
+          "GET",
+          segments,
+          session,
+          range("2026-09-01", "2026-09-30"),
+        ),
+      ).toBeNull();
+    }
+
+    expect(
+      resolveProxyTarget(
+        "GET",
+        ["athlete", "0", "activity-zones"],
+        session,
+        new URLSearchParams({
+          oldest: "2026-09-01",
+          newest: "2026-09-30",
+          fields: "icu_api_key",
+        }),
       ),
     ).toBeNull();
   });

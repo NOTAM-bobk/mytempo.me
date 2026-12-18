@@ -80,12 +80,24 @@ export type ActivityZoneBucket = {
   upper: number | null;
 };
 
+export type ActivityZonePaceUnit = "swim" | "distance";
+
 export type ActivityZoneSet = {
   kind: ActivityZoneKind;
   totalSeconds: number;
   buckets: ActivityZoneBucket[];
   /** Set for pace zones: whether grade-adjusted or raw pace was used. */
   basis?: "pace" | "gap";
+  /** For aggregated pace zones: swim is per 100 m/yd, distance is per km/mi. */
+  paceUnit?: ActivityZonePaceUnit;
+};
+
+/** Minimal activity record used to aggregate zone time over a date range. */
+export type ActivityZoneSummary = {
+  id: string;
+  date: string | null;
+  type: string | null;
+  zoneSets: ActivityZoneSet[];
 };
 
 /**
@@ -187,6 +199,7 @@ export type WellnessDay = {
   weightKg: number | null;
   ctl: number | null;
   atl: number | null;
+  rampRate: number | null;
   readiness: number | null;
 };
 
