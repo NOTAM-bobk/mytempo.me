@@ -2,9 +2,9 @@ import { UserRound } from "lucide-react";
 import { cn, getInitials } from "@/lib/utils";
 
 const sizeClasses = {
-  sm: "size-8 text-[0.7rem]",
-  md: "size-10 text-xs",
-  lg: "size-14 text-base",
+  sm: "size-8 text-[11px]",
+  md: "size-9 text-xs",
+  lg: "size-12 text-sm",
 } as const;
 
 export function AthleteAvatar({
@@ -20,7 +20,7 @@ export function AthleteAvatar({
     <span
       aria-hidden="true"
       className={cn(
-        "grid shrink-0 place-items-center rounded-full bg-secondary-container font-semibold tracking-wide text-on-secondary-container",
+        "grid shrink-0 place-items-center rounded-full bg-surface-strong font-medium text-on-surface",
         sizeClasses[size],
         className,
       )}
@@ -28,7 +28,7 @@ export function AthleteAvatar({
       {name ? (
         getInitials(name)
       ) : (
-        <UserRound className="size-[45%]" strokeWidth={2} />
+        <UserRound className="size-[45%]" strokeWidth={1.75} />
       )}
     </span>
   );
