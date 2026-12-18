@@ -57,12 +57,12 @@ function SettingRow({
   control: ReactNode;
 }) {
   return (
-    <div className="grid gap-3 px-5 py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-8 sm:px-7">
+    <div className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-8 sm:px-6">
       <div>
-        <p id={labelId} className="text-[0.95rem] font-semibold text-on-surface">
+        <p id={labelId} className="text-sm font-medium text-on-surface">
           {title}
         </p>
-        <p className="mt-1 max-w-md text-sm leading-relaxed text-muted">
+        <p className="mt-0.5 max-w-md text-sm leading-relaxed text-muted">
           {description}
         </p>
       </div>
@@ -73,11 +73,9 @@ function SettingRow({
 
 function PreviewStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-surface-container px-4 py-3.5">
+    <div>
       <dt className="text-xs text-muted">{label}</dt>
-      <dd className="tnum mt-1 text-base font-semibold text-on-surface">
-        {value}
-      </dd>
+      <dd className="figure mt-1 text-lg text-on-surface">{value}</dd>
     </div>
   );
 }
@@ -105,7 +103,7 @@ export function SettingsPanel() {
   }
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-6">
       <PageHeading
         title="Settings"
         description="Your account and the preferences saved on this device."
@@ -113,12 +111,9 @@ export function SettingsPanel() {
 
       <section
         aria-labelledby="account-heading"
-        className="rounded-[2rem] border border-outline bg-surface p-5 sm:p-7"
+        className="rounded-2xl border border-outline bg-surface p-5 sm:p-6"
       >
-        <h2
-          id="account-heading"
-          className="display-title text-[1.45rem] text-on-surface"
-        >
+        <h2 id="account-heading" className="text-base font-semibold text-on-surface">
           Account
         </h2>
 
@@ -126,29 +121,29 @@ export function SettingsPanel() {
           <div
             aria-busy="true"
             aria-label="Loading your account"
-            className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between"
+            className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
           >
             <span className="sr-only">Loading your account...</span>
-            <div aria-hidden="true" className="flex items-center gap-4">
-              <span className="skeleton block size-14 rounded-full" />
+            <div aria-hidden="true" className="flex items-center gap-3.5">
+              <span className="skeleton block size-12 rounded-full" />
               <div>
-                <span className="skeleton block h-4 w-40 rounded-full" />
-                <span className="skeleton mt-2 block h-3.5 w-52 rounded-full" />
+                <span className="skeleton block h-4 w-40 rounded-md" />
+                <span className="skeleton mt-2 block h-3.5 w-52 rounded-md" />
               </div>
             </div>
             <span
               aria-hidden="true"
-              className="skeleton block h-11 w-28 rounded-full"
+              className="skeleton block h-10 w-24 rounded-lg"
             />
           </div>
         ) : isError ? (
-          <div className="mt-5">
+          <div className="mt-4">
             <p className="text-sm leading-relaxed text-muted">
               {error instanceof Error
                 ? error.message
                 : "Could not load your profile."}
             </p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <Button onClick={retryProfile} disabled={retrying || isFetching}>
                 {retrying || isFetching ? (
                   <LoaderCircle
@@ -156,7 +151,7 @@ export function SettingsPanel() {
                     className="size-4 animate-spin"
                   />
                 ) : (
-                  <RefreshCw aria-hidden="true" className="size-4" />
+                  <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.75} />
                 )}
                 Try again
               </Button>
@@ -164,11 +159,11 @@ export function SettingsPanel() {
             </div>
           </div>
         ) : (
-          <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-4">
+          <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3.5">
               <AthleteAvatar name={athlete.name} size="lg" />
               <div className="min-w-0">
-                <p className="truncate text-lg font-semibold text-on-surface">
+                <p className="truncate text-base font-medium text-on-surface">
                   {athlete.name}
                 </p>
                 <p className="mt-0.5 text-sm text-muted">
@@ -184,12 +179,12 @@ export function SettingsPanel() {
 
       <section
         aria-labelledby="preferences-heading"
-        className="rounded-[2rem] border border-outline bg-surface"
+        className="overflow-hidden rounded-2xl border border-outline bg-surface"
       >
-        <div className="px-5 pt-5 sm:px-7 sm:pt-7">
+        <div className="px-5 pt-5 sm:px-6 sm:pt-6">
           <h2
             id="preferences-heading"
-            className="display-title text-[1.45rem] text-on-surface"
+            className="text-base font-semibold text-on-surface"
           >
             Preferences
           </h2>
@@ -198,13 +193,13 @@ export function SettingsPanel() {
           </p>
         </div>
 
-        <div className="mt-5 divide-y divide-outline border-t border-outline">
+        <div className="mt-4 divide-y divide-outline border-t border-outline">
           <SettingRow
             labelId="units-label"
             title="Units"
             description="For distance, pace, elevation, and weight. Starts from your intervals.icu profile until you choose."
             control={
-              <div className="flex flex-col items-start gap-2 sm:items-end">
+              <div className="flex flex-col items-start gap-1.5 sm:items-end">
                 <SegmentedControl
                   name="units"
                   labelledBy="units-label"
@@ -216,7 +211,7 @@ export function SettingsPanel() {
                   <button
                     type="button"
                     onClick={() => setPreference({ units: null })}
-                    className="rounded-md text-xs font-medium text-muted underline decoration-outline-strong underline-offset-4 transition-colors hover:text-on-surface hover:decoration-primary"
+                    className="rounded-md text-xs font-medium text-muted underline decoration-outline-strong underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:decoration-primary"
                   >
                     Use profile default
                   </button>
@@ -280,20 +275,20 @@ export function SettingsPanel() {
 
       <section
         aria-labelledby="preview-heading"
-        className="rounded-[2rem] border border-outline bg-surface p-5 sm:p-7"
+        className="rounded-2xl border border-outline bg-surface p-5 sm:p-6"
       >
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-baseline justify-between gap-4">
           <h2
             id="preview-heading"
-            className="display-title text-[1.45rem] text-on-surface"
+            className="text-base font-semibold text-on-surface"
           >
             Unit preview
           </h2>
-          <span className="rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-muted">
+          <span className="text-xs text-faint">
             {unitSystem === "metric" ? "Metric" : "Imperial"}
           </span>
         </div>
-        <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
           <PreviewStat
             label="10 km run"
             value={formatDistance(10_000, unitSystem)}
