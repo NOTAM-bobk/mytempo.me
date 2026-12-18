@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowDownUp,
   ChevronDown,
@@ -129,6 +130,7 @@ export function ActivitiesView({
 }) {
   const todayKey = useTodayKey();
   const unitSystem = useUnitSystem();
+  const router = useRouter();
 
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<ActivitySort>("date-desc");
@@ -243,6 +245,7 @@ export function ActivitiesView({
     hasSearchOrSport || dateMode !== "3m" || sort !== "date-desc";
   const showInitialSkeleton = isPending && !data;
   const showDataError = isError && !data;
+  const showRangeError = isError && Boolean(data) && !isPlaceholderData;
   const totalCount = filtered.length;
   const shownCount = Math.min(visibleCount, totalCount);
   const rangeSummary =
@@ -251,7 +254,12 @@ export function ActivitiesView({
       : formatDateRange(range.from, range.to);
   const hasMore = totalCount > visibleCount;
 
+  function clearDeepLink() {
+    if (initialCustomRange) router.replace("/activities", { scroll: false });
+  }
+
   function selectRangeMode(mode: ActivityRangePreset) {
+    if (mode !== "custom") clearDeepLink();
     if (mode === "custom" && todayKey) {
       const current = range ?? getPresetRange("3m", todayKey);
       setCustomFrom((previous) =>
@@ -291,6 +299,7 @@ export function ActivitiesView({
   }
 
   function resetFilters() {
+    clearDeepLink();
     setSearch("");
     setSelectedSports(new Set());
     setSort("date-desc");
@@ -457,6 +466,10 @@ export function ActivitiesView({
         >
           {showInitialSkeleton ? (
             "Loading activities..."
+          ) : showDataError ? (
+            "Activities could not load."
+          ) : showRangeError ? (
+            "Could not update activities for this date range."
           ) : (
             <>
               Showing{" "}
@@ -493,7 +506,7 @@ export function ActivitiesView({
         </div>
       </div>
 
-      {isError && data && !isPlaceholderData ? (
+      {showRangeError ? (
         <div
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-error-container px-4 py-3 text-sm text-on-error-container"
