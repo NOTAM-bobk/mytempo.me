@@ -1,12 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  CalendarDays,
-  LoaderCircle,
-  RefreshCw,
-  TriangleAlert,
-} from "lucide-react";
+import { CalendarDays, LoaderCircle, RefreshCw, TriangleAlert } from "lucide-react";
 import { EmptyStage } from "@/components/app/empty-stage";
 import { PageHeading } from "@/components/app/page-heading";
 import { SignOutButton } from "@/components/app/sign-out-button";
@@ -16,32 +11,26 @@ import { useAthleteProfile } from "@/hooks/use-athlete";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError } from "@/lib/api-client";
 import type { AthleteProfile } from "@/lib/intervals/types";
-import { getFirstName } from "@/lib/utils";
 
 function ProfileBannerSkeleton() {
   return (
     <section
       aria-label="Loading your athlete profile"
       aria-busy="true"
-      className="rounded-[2rem] border border-outline bg-surface p-6 shadow-lift sm:p-8"
+      className="rounded-2xl border border-outline bg-surface p-5 sm:p-6"
     >
       <span className="sr-only">Loading your athlete profile...</span>
       <div aria-hidden="true">
-        <Skeleton className="h-7 w-44" />
-        <Skeleton className="mt-5 h-11 w-72 max-w-full" rounded="2xl" />
-        <Skeleton className="mt-4 h-4 w-full max-w-lg" rounded="md" />
-        <div className="mt-7 flex flex-wrap gap-6">
+        <Skeleton className="h-6 w-40" rounded="md" />
+        <Skeleton className="mt-2.5 h-4 w-64 max-w-full" rounded="md" />
+        <div className="mt-5 flex flex-wrap gap-8">
           <div>
-            <Skeleton className="h-3 w-16" />
-            <Skeleton className="mt-2 h-4 w-20" />
+            <Skeleton className="h-3 w-14" rounded="md" />
+            <Skeleton className="mt-2 h-4 w-16" rounded="md" />
           </div>
           <div>
-            <Skeleton className="h-3 w-12" />
-            <Skeleton className="mt-2 h-4 w-28" />
-          </div>
-          <div>
-            <Skeleton className="h-3 w-14" />
-            <Skeleton className="mt-2 h-4 w-24" />
+            <Skeleton className="h-3 w-10" rounded="md" />
+            <Skeleton className="mt-2 h-4 w-24" rounded="md" />
           </div>
         </div>
       </div>
@@ -65,25 +54,27 @@ function ProfileError({
   return (
     <section
       aria-labelledby="profile-error-heading"
-      className="rounded-[2rem] border border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-surface p-6 shadow-lift sm:p-8"
+      className="rounded-2xl border border-[color-mix(in_oklab,var(--error)_30%,transparent)] bg-surface p-5 sm:p-6"
     >
-      <div className="flex items-start gap-4">
-        <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-error-container text-on-error-container">
-          <TriangleAlert aria-hidden="true" className="size-5" />
-        </div>
+      <div className="flex items-start gap-3.5">
+        <TriangleAlert
+          aria-hidden="true"
+          className="mt-0.5 size-[18px] shrink-0 text-error"
+          strokeWidth={1.75}
+        />
         <div className="min-w-0">
           <h2
             id="profile-error-heading"
-            className="display-title text-[1.55rem] text-on-surface"
+            className="text-lg font-semibold leading-snug text-on-surface"
           >
             {needsReconnect
               ? "Reconnect your intervals.icu account"
               : "Could not load your profile"}
           </h2>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
             {error.message}
           </p>
-          <div className="mt-5 flex flex-wrap items-start gap-3">
+          <div className="mt-4 flex flex-wrap items-start gap-2.5">
             {needsReconnect ? (
               <Link href="/" className={buttonClassName()}>
                 Reconnect
@@ -96,7 +87,7 @@ function ProfileError({
                     className="size-4 animate-spin"
                   />
                 ) : (
-                  <RefreshCw aria-hidden="true" className="size-4" />
+                  <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.75} />
                 )}
                 Try again
               </Button>
@@ -116,60 +107,40 @@ function ProfileBanner({ athlete }: { athlete: AthleteProfile }) {
 
   return (
     <section
-      aria-labelledby="welcome-heading"
-      className="relative overflow-hidden rounded-[2rem] border border-outline bg-surface p-6 shadow-lift sm:p-8"
+      aria-labelledby="account-heading"
+      className="rounded-2xl border border-outline bg-surface p-5 sm:p-6"
     >
-      <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <span className="inline-flex items-center gap-2 rounded-full bg-secondary-container px-3 py-1.5 text-xs font-semibold text-on-secondary-container">
+          <h2
+            id="account-heading"
+            className="text-xl font-semibold tracking-[-0.01em] text-on-surface"
+          >
+            {athlete.name}
+          </h2>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
             <span
               aria-hidden="true"
-              className="size-1.5 rounded-full bg-secondary"
+              className="size-1.5 rounded-full bg-data"
             />
-            intervals.icu connected
-          </span>
-          <h2
-            id="welcome-heading"
-            className="display-title mt-4 text-balance text-[clamp(2rem,6vw,2.75rem)] text-on-surface"
-          >
-            Welcome, {getFirstName(athlete.name)}.
-          </h2>
-          <p className="mt-2 max-w-xl text-[0.98rem] leading-relaxed text-muted">
-            Your account is linked. Splitline now reads your training through
-            intervals.icu, and your data stays private.
+            Connected to intervals.icu
           </p>
-          <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-4 text-sm">
-            <div>
-              <dt className="text-xs text-muted">Athlete ID</dt>
-              <dd className="tnum mt-0.5 font-semibold text-on-surface">
-                {athlete.id}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Units</dt>
-              <dd className="mt-0.5 font-semibold text-on-surface">
-                {unitLabel}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Session</dt>
-              <dd className="mt-0.5 font-semibold text-on-surface">
-                Encrypted cookie
-              </dd>
-            </div>
-          </dl>
         </div>
-
-        <div
-          aria-hidden="true"
-          className="hidden shrink-0 items-end gap-2 rounded-[1.5rem] bg-surface-container p-4 lg:flex"
-        >
-          <span className="h-9 w-4 rounded-full bg-lane-aqua" />
-          <span className="h-16 w-4 rounded-full bg-lane-papaya" />
-          <span className="h-24 w-4 rounded-full bg-lane-citron" />
-          <span className="h-12 w-4 rounded-full bg-lane-aqua/60" />
-        </div>
+        <SignOutButton variant="outline" size="sm" className="shrink-0" />
       </div>
+
+      <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-outline pt-4 text-sm sm:grid-cols-4">
+        <div>
+          <dt className="text-xs text-muted">Athlete ID</dt>
+          <dd className="tnum mt-0.5 font-medium text-on-surface">
+            {athlete.id}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Units</dt>
+          <dd className="mt-0.5 font-medium text-on-surface">{unitLabel}</dd>
+        </div>
+      </dl>
     </section>
   );
 }
@@ -179,7 +150,7 @@ export function CalendarOverview() {
     useAthleteProfile();
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-6">
       <PageHeading
         title="Calendar"
         description="Your training week, planned sessions, and completed work."
@@ -199,11 +170,11 @@ export function CalendarOverview() {
 
       <EmptyStage
         icon={CalendarDays}
-        badge="In progress"
-        title="Your training calendar lands here next."
-        body="Your secure connection is ready. The next update adds your week: completed work, planned sessions, weekly totals, and a day sheet for every date."
+        label="Not built yet"
+        title="The week view comes next"
+        body="Next up: completed sessions, planned workouts, weekly totals, and a day sheet for every date. Your account connection is ready for it."
       >
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2.5">
           <Link href="/settings" className={buttonClassName()}>
             Review settings
           </Link>
