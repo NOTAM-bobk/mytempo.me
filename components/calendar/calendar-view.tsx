@@ -266,15 +266,6 @@ export function CalendarView() {
     () => groupEventsByDate(visibleEvents),
     [visibleEvents],
   );
-  const allActivitiesByDate = useMemo(
-    () => groupActivitiesByDate(activities),
-    [activities],
-  );
-  const allEventsByDate = useMemo(
-    () => groupEventsByDate(events),
-    [events],
-  );
-
   const sportGroups = useMemo(() => {
     const found = new Set<SportGroupId>(
       collectSportGroups(
@@ -314,7 +305,10 @@ export function CalendarView() {
 
   function shiftPeriod(direction: -1 | 1) {
     if (!anchorKey) return;
-    setAnchorOverride(shiftCalendarAnchor(view, anchorKey, direction));
+    const next = shiftCalendarAnchor(view, anchorKey, direction);
+    if (next < MIN_DATE_KEY) setAnchorOverride(MIN_DATE_KEY);
+    else if (next > MAX_DATE_KEY) setAnchorOverride(MAX_DATE_KEY);
+    else setAnchorOverride(next);
   }
 
   function goToToday() {
@@ -372,7 +366,7 @@ export function CalendarView() {
             aria-label="Training calendar"
             className="overflow-hidden rounded-[2rem] border border-outline bg-surface shadow-lift"
           >
-            <div className="flex flex-col gap-4 p-4 sm:p-6">
+            <div className="flex flex-col gap-4 p-4 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-1">
                   <button
@@ -564,8 +558,8 @@ export function CalendarView() {
           {selectedDay ? (
             <DaySheet
               dateKey={selectedDay}
-              activities={allActivitiesByDate.get(selectedDay) ?? []}
-              events={allEventsByDate.get(selectedDay) ?? []}
+              activities={activitiesByDate.get(selectedDay) ?? []}
+              events={eventsByDate.get(selectedDay) ?? []}
               onClose={() => setSelectedDay(null)}
             />
           ) : null}
