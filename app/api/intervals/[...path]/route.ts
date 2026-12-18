@@ -12,9 +12,11 @@ import {
   toPublicActivityStreams,
   toPublicActivityZoneSummaries,
   toPublicAthlete,
+  toPublicAthleteCurves,
   toPublicEvent,
   toPublicEvents,
   toPublicIntervals,
+  toPublicSportSettings,
   toPublicWellness,
   toPublicWellnessList,
 } from "@/lib/intervals/sanitize";
@@ -241,6 +243,22 @@ export async function GET(request: NextRequest, context: RouteContext) {
         const activities = toPublicActivityZoneSummaries(raw);
         if (!activities) throw new IntervalsRequestError("invalid_response");
         payload = { activities };
+        break;
+      }
+      case "sportSettings": {
+        const sportSettings = toPublicSportSettings(raw);
+        if (!sportSettings) throw new IntervalsRequestError("invalid_response");
+        payload = { sportSettings };
+        break;
+      }
+      case "athleteCurves": {
+        const curveKind = target.curveKind;
+        if (curveKind !== "power" && curveKind !== "pace") {
+          throw new IntervalsRequestError("invalid_response");
+        }
+        const curves = toPublicAthleteCurves(raw, curveKind);
+        if (!curves) throw new IntervalsRequestError("invalid_response");
+        payload = { curves };
         break;
       }
       case "activitiesAround": {

@@ -10,8 +10,13 @@ import type {
   ActivityZoneBucket,
   ActivityZoneSet,
   ActivityZoneSummary,
+  AthleteCurve,
   AthleteProfile,
   CalendarEventSummary,
+  CurveKind,
+  CurvePoint,
+  SportZoneGroup,
+  TrainingZone,
   WellnessDay,
 } from "./types";
 
@@ -255,6 +260,179 @@ export function toPublicWellnessList(raw: unknown): WellnessDay[] | null {
     byDate.set(record.date, record);
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function zoneNamesFrom(value: unknown, count: number): (string | null)[] {
+  const names = Array.isArray(value) ? value : [];
+  return Array.from({ length: count }, (_, index) =>
+    clip(asText(names[index]), 80),
+  );
+}
+
+function buildSportHeartRateZones(
+  raw: Record<string, unknown>,
+): TrainingZone[] {
+  const bounds = numberList(raw.hr_zones);
+  if (!bounds || bounds.length === 0 || bounds.length > 30) return [];
+  for (let index = 0; index < bounds.length; index += 1) {
+    const bound = bounds[index]!;
+    if (bound <= 0) return [];
+    if (index > 0 && bound <= bounds[index - 1]!) return [];
+  }
+  const names = zoneNamesFrom(raw.hr_zone_names, bounds.length);
+  return bounds.map((bound, index) => {
+    const previous = index === 0 ? null : bounds[index - 1]!;
+    return {
+      zone: index + 1,
+      name: names[index] ?? null,
+      // intervals.icu heart-rate zone upper bounds are inclusive.
+      lower: previous === null ? null : Math.round(previous) + 1,
+      upper: bound >= 999 ? null : Math.round(bound),
+    };
+  });
+}
+
+function buildSportPercentZones(
+  rawValues: unknown,
+  rawNames: unknown,
+): TrainingZone[] {
+  const percents = numberList(rawValues);
+  if (!percents || percents.length === 0 || percents.length > 30) return [];
+  for (let index = 0; index < percents.length; index += 1) {
+    const percent = percents[index]!;
+    if (percent <= 0) return [];
+    if (index > 0 && percent <= percents[index - 1]!) return [];
+  }
+  const names = zoneNamesFrom(rawNames, percents.length);
+  return percents.map((percent, index) => ({
+    zone: index + 1,
+    name: names[index] ?? null,
+    lower: index === 0 ? null : percents[index - 1]!,
+    // 999 marks the open top zone in intervals.icu zone arrays.
+    upper: percent >= 999 ? null : percent,
+  }));
+}
+
+function sportGroupLabel(types: readonly string[], other: boolean): string {
+  if (types.length === 0) return other ? "Other" : "Sport";
+  if (types.length === 1) return types[0]!;
+  if (types.length === 2) return `${types[0]} & ${types[1]}`;
+  return `${types[0]} +${types.length - 1} more`;
+}
+
+/**
+ * Build allowlisted athlete sport settings and zones for the zones viewer.
+ * Returns null when the upstream payload is not an array. Raw extras such as
+ * athlete ids, custom field values, and API keys never pass through.
+ */
+export function toPublicSportSettings(raw: unknown): SportZoneGroup[] | null {
+  if (!Array.isArray(raw)) return null;
+  const groups: SportZoneGroup[] = [];
+
+  raw.slice(0, 100).forEach((item, index) => {
+    if (!isRecord(item)) return;
+    const rawTypes = Array.isArray(item.types) ? item.types : [];
+    const types: string[] = [];
+    for (const entry of rawTypes.slice(0, 30)) {
+      const text = clip(asText(entry), 60);
+      if (text && !types.includes(text)) types.push(text);
+    }
+    const other = item.other === true;
+    const heartRateZones = buildSportHeartRateZones(item);
+    const powerZones = buildSportPercentZones(
+      item.power_zones,
+      item.power_zone_names,
+    );
+    const paceZones = buildSportPercentZones(
+      item.pace_zones,
+      item.pace_zone_names,
+    );
+    if (
+      heartRateZones.length === 0 &&
+      powerZones.length === 0 &&
+      paceZones.length === 0
+    ) {
+      return;
+    }
+
+    const id = clip(asId(item.id), 40) ?? `group-${index + 1}`;
+    const label = clip(sportGroupLabel(types, other), 120) ?? "Sport";
+    groups.push({
+      id,
+      label,
+      types,
+      other,
+      ftpWatts: asPositive(item.ftp),
+      indoorFtpWatts: asPositive(item.indoor_ftp),
+      lthr: asPositive(item.lthr),
+      maxHeartRate: asPositive(item.max_hr),
+      thresholdPaceMps: asPositive(item.threshold_pace),
+      heartRateZones,
+      powerZones,
+      paceZones,
+    });
+  });
+
+  return groups.sort(
+    (a, b) => Number(a.other) - Number(b.other) || a.label.localeCompare(b.label),
+  );
+}
+
+/**
+ * Build allowlisted athlete power or pace curves. Only the curve id, window
+ * metadata, and aligned points with an optional activity id leave the server.
+ * The upstream activities map, filters, models, ranks, and extras are dropped.
+ */
+export function toPublicAthleteCurves(
+  raw: unknown,
+  kind: CurveKind,
+): AthleteCurve[] | null {
+  if (!isRecord(raw) || !Array.isArray(raw.list)) return null;
+  const curves: AthleteCurve[] = [];
+
+  for (const item of raw.list.slice(0, 12)) {
+    if (!isRecord(item)) continue;
+    const label = clip(asText(item.label), 120);
+    const id = clip(asText(item.id), 100) ?? label;
+    if (!id) continue;
+
+    const xs = kind === "power" ? item.secs : item.distance;
+    const ys = item.values;
+    if (!Array.isArray(xs) || !Array.isArray(ys)) continue;
+    const ids = Array.isArray(item.activity_id) ? item.activity_id : [];
+    const available = Math.min(xs.length, ys.length);
+    if (available === 0) continue;
+    // Evenly sample dense curves so the long-duration and long-distance ends
+    // survive the cap instead of being cut off.
+    const indices = sampleIndices(available, 1000);
+    const points: CurvePoint[] = [];
+    for (const index of indices) {
+      const x = asNumber(xs[index]);
+      const y = asNumber(ys[index]);
+      if (x === null || y === null || x <= 0 || y <= 0) continue;
+      const activityId = asId(ids[index]);
+      points.push({
+        x,
+        y,
+        activityId: activityId ? activityId.slice(0, 64) : null,
+      });
+    }
+    if (points.length === 0) continue;
+    points.sort((a, b) => a.x - b.x);
+
+    curves.push({
+      id,
+      label: label ?? id,
+      startDateLocal: clip(asText(item.start_date_local), 40),
+      endDateLocal: clip(asText(item.end_date_local), 40),
+      days: asNonNegative(item.days),
+      movingTimeSeconds: asNonNegative(item.moving_time),
+      trainingLoad: asNonNegative(item.training_load),
+      points,
+    });
+  }
+
+  return curves;
 }
 
 /**
