@@ -9,16 +9,16 @@ export const metadata: Metadata = {
 
 export default function WellnessPage() {
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-6">
       <PageHeading
         title="Wellness"
         description="Daily readiness signals without the noise."
       />
       <EmptyStage
         icon={HeartPulse}
-        badge="In progress"
-        title="Wellness trends are next."
-        body="Daily HRV, resting heart rate, sleep, weight, and 7-day rolling trends will appear here. The view is read-only in v1, and your wellness data never leaves the encrypted session."
+        label="Not built yet"
+        title="Wellness trends are next"
+        body="Daily HRV, resting heart rate, sleep, weight, and 7-day trends will appear here. The view stays read-only in v1."
       />
     </div>
   );
