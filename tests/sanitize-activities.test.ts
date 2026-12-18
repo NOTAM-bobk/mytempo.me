@@ -167,7 +167,7 @@ describe("toPublicActivity", () => {
       averageSpeedMps: null,
       averageHeartRate: null,
       averageWatts: null,
-      trainingLoad: 10,
+      trainingLoad: null,
       limited: false,
     });
   });
