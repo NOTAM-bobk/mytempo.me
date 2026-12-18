@@ -1,0 +1,83 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { jsonError } from "@/lib/http";
+import { proxyFailure } from "@/lib/intervals/errors";
+import { resolveProxyTarget } from "@/lib/intervals/proxy-policy";
+import { toPublicAthlete } from "@/lib/intervals/sanitize";
+import { IntervalsRequestError, intervalsGet } from "@/lib/intervals/server";
+import { proxyRateLimiter } from "@/lib/security/rate-limit";
+import {
+  SESSION_COOKIE_NAME,
+  clearSessionCookieOptions,
+  getSessionSecret,
+  readSessionToken,
+  type SessionPayload,
+} from "@/lib/session";
+
+type RouteContext = {
+  params: Promise<{ path: string[] }>;
+};
+
+export async function GET(request: NextRequest, context: RouteContext) {
+  let secret: string;
+  let session: SessionPayload | null;
+
+  try {
+    secret = getSessionSecret();
+    const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+    session = await readSessionToken(token, secret);
+  } catch (error) {
+    const failure = proxyFailure(error);
+    return jsonError(failure.status, failure.code, failure.message);
+  }
+
+  if (!session) {
+    return jsonError(
+      401,
+      "reauth_required",
+      "Connect your intervals.icu account to continue.",
+    );
+  }
+
+  const limit = proxyRateLimiter.check(session.sid);
+  if (!limit.allowed) {
+    return jsonError(
+      429,
+      "rate_limited",
+      "Too many requests. Wait a few seconds, then try again.",
+      { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
+
+  const { path } = await context.params;
+  const target = resolveProxyTarget(request.method, path, session);
+  if (!target) {
+    return jsonError(404, "not_found", "This endpoint is not available.");
+  }
+
+  try {
+    const raw = await intervalsGet(target.upstreamPath, session.apiKey, {
+      signal: request.signal,
+    });
+    const athlete = toPublicAthlete(raw);
+    if (!athlete) throw new IntervalsRequestError("invalid_response");
+
+    const response = NextResponse.json({ athlete });
+    response.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
+    response.headers.set("Vary", "Cookie");
+    return response;
+  } catch (error) {
+    const failure = proxyFailure(error);
+    const response = jsonError(failure.status, failure.code, failure.message, {
+      headers:
+        failure.code === "rate_limited" ? { "Retry-After": "60" } : undefined,
+    });
+    if (failure.clearSession) {
+      response.cookies.set(
+        SESSION_COOKIE_NAME,
+        "",
+        clearSessionCookieOptions(),
+      );
+    }
+    return response;
+  }
+}
