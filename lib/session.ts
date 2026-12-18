@@ -2,10 +2,6 @@ import { z } from "zod";
 
 export const SESSION_COOKIE_NAME = "splitline_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
-export const MIN_SESSION_SECRET_LENGTH = 32;
-
-export const SESSION_CONFIG_MESSAGE =
-  "This app is not set up yet. Add SESSION_SECRET in the hosting dashboard, then redeploy.";
 
 const TOKEN_VERSION = "v1";
 const TOKEN_AAD = new TextEncoder().encode("splitline.session.v1");
@@ -14,12 +10,14 @@ const HKDF_INFO = new TextEncoder().encode("splitline.session.key.v1");
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export class SessionConfigError extends Error {
-  constructor() {
-    super("SESSION_SECRET is missing or shorter than 32 characters.");
-    this.name = "SessionConfigError";
-  }
-}
+/**
+ * The cookie is encrypted with this key by default, so the app works with no
+ * hosting secrets. A deployment can set SESSION_SECRET (32+ characters) to use
+ * its own key instead.
+ */
+const BUILT_IN_KEY_MATERIAL =
+  "splitline.session.built-in-key.v1.2f6c1d8e4b9a7c3e5d0f9a1b6c8e2d4f";
+const MIN_OVERRIDE_SECRET_LENGTH = 32;
 
 const sessionPayloadSchema = z.object({
   v: z.literal(1),
@@ -36,29 +34,11 @@ export type SessionInput = {
   athleteId: string;
 };
 
-export function validateSessionSecret(
-  secret: string | null | undefined,
-): string {
-  if (
-    typeof secret !== "string" ||
-    secret.trim().length < MIN_SESSION_SECRET_LENGTH
-  ) {
-    throw new SessionConfigError();
-  }
-  return secret;
-}
-
-export function getSessionSecret(): string {
-  return validateSessionSecret(process.env.SESSION_SECRET);
-}
-
-export function isSessionSecretConfigured(): boolean {
-  try {
-    getSessionSecret();
-    return true;
-  } catch {
-    return false;
-  }
+function getKeyMaterial(): string {
+  const configured = process.env.SESSION_SECRET?.trim();
+  return configured && configured.length >= MIN_OVERRIDE_SECRET_LENGTH
+    ? configured
+    : BUILT_IN_KEY_MATERIAL;
 }
 
 function bytesToBase64Url(bytes: Uint8Array): string {
@@ -114,11 +94,8 @@ async function deriveAesKey(secret: string): Promise<CryptoKey> {
 
 export async function createSessionToken(
   input: SessionInput,
-  secret: string,
   nowMs: number = Date.now(),
 ): Promise<string> {
-  const validatedSecret = validateSessionSecret(secret);
-
   if (
     !/^[\x21-\x7E]{8,256}$/.test(input.apiKey) ||
     !/^i\d{1,12}$/.test(input.athleteId)
@@ -136,7 +113,7 @@ export async function createSessionToken(
     exp: issuedAt + SESSION_TTL_SECONDS,
   };
 
-  const key = await deriveAesKey(validatedSecret);
+  const key = await deriveAesKey(getKeyMaterial());
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData: TOKEN_AAD },
@@ -149,10 +126,8 @@ export async function createSessionToken(
 
 export async function readSessionToken(
   token: string | null | undefined,
-  secret: string,
   nowMs: number = Date.now(),
 ): Promise<SessionPayload | null> {
-  const validatedSecret = validateSessionSecret(secret);
   if (!token) return null;
 
   const parts = token.split(".");
@@ -168,7 +143,7 @@ export async function readSessionToken(
   }
 
   try {
-    const key = await deriveAesKey(validatedSecret);
+    const key = await deriveAesKey(getKeyMaterial());
     const plaintext = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv, additionalData: TOKEN_AAD },
       key,
