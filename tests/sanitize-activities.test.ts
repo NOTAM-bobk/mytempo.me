@@ -279,7 +279,7 @@ describe("toPublicEvent", () => {
     const event = toPublicEvent({
       ...rawEvent,
       name: "N".repeat(300),
-      description: "D".repeat(4000),
+      description: "D".repeat(2000),
     });
     expect(event?.name).toHaveLength(160);
     expect(event?.description).toHaveLength(1000);
