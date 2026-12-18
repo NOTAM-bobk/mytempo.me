@@ -62,7 +62,7 @@ export function SignOutButton({
             className="size-4 animate-spin"
           />
         ) : (
-          <LogOut aria-hidden="true" className="size-4" />
+          <LogOut aria-hidden="true" className="size-4" strokeWidth={1.75} />
         )}
         {isPending ? "Signing out..." : "Sign out"}
       </Button>
