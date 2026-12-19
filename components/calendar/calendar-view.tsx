@@ -250,6 +250,10 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
     useEventMutations();
 
   const weekStartsOn = preferences.firstDayOfWeek;
+  const showActivities = preferences.calendarShowActivities;
+  const showPlanned = preferences.calendarShowPlanned;
+  const showNotes = preferences.calendarShowNotes;
+  const showMetrics = preferences.calendarShowMetrics;
 
   const calendarWindow = useMemo(
     () => (anchorKey ? getViewWindow(view, anchorKey, weekStartsOn) : null),
@@ -361,6 +365,16 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
     [allEvents, complianceByEvent],
   );
 
+  // Display preferences hide kinds of entries without changing compliance:
+  // completed workouts still count as done even when activities are hidden.
+  const displayEvents = useMemo(
+    () =>
+      events.filter((event) =>
+        event.category === "NOTE" ? showNotes : showPlanned,
+      ),
+    [events, showNotes, showPlanned],
+  );
+
   useEffect(() => {
     if (!notice || notice.tone !== "success") return;
     const timer = window.setTimeout(() => setNotice(null), 5_000);
@@ -400,12 +414,19 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   }, [editor]);
 
   const visibleActivities = useMemo(
-    () => filterActivitiesBySports(activities, selectedSports),
-    [activities, selectedSports],
+    () =>
+      showActivities
+        ? filterActivitiesBySports(activities, selectedSports)
+        : [],
+    [activities, selectedSports, showActivities],
   );
   const visibleEvents = useMemo(
-    () => filterEventsBySports(events, selectedSports),
-    [events, selectedSports],
+    () => filterEventsBySports(displayEvents, selectedSports),
+    [displayEvents, selectedSports],
+  );
+  const displayMetricsByDate = useMemo(
+    () => (showMetrics ? metricsByDate : new Map<DateKey, DayMetrics>()),
+    [metricsByDate, showMetrics],
   );
 
   const activitiesByDate = useMemo(
@@ -419,13 +440,19 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   const sportGroups = useMemo(() => {
     const found = new Set<SportGroupId>(
       collectSportGroups(
-        covered ? activities : [],
-        covered ? events : [],
+        covered && showActivities ? activities : [],
+        covered ? displayEvents : [],
       ),
     );
     for (const group of selectedSports) found.add(group);
     return orderSportGroups(found);
-  }, [activities, covered, events, selectedSports]);
+  }, [
+    activities,
+    covered,
+    displayEvents,
+    selectedSports,
+    showActivities,
+  ]);
 
   const periodTitle =
     anchorKey && calendarWindow
@@ -771,7 +798,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                       weekStartsOn={weekStartsOn}
                       activitiesByDate={activitiesByDate}
                       eventsByDate={eventsByDate}
-                      metricsByDate={metricsByDate}
+                      metricsByDate={displayMetricsByDate}
                       complianceByEvent={complianceByEvent}
                       unitSystem={unitSystem}
                       onSelectDay={handleSelectDay}
@@ -784,7 +811,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                       weekStartsOn={weekStartsOn}
                       activitiesByDate={activitiesByDate}
                       eventsByDate={eventsByDate}
-                      metricsByDate={metricsByDate}
+                      metricsByDate={displayMetricsByDate}
                       complianceByEvent={complianceByEvent}
                       unitSystem={unitSystem}
                       onSelectDay={handleSelectDay}
@@ -798,7 +825,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                       calendarWindow={calendarWindow}
                       activitiesByDate={activitiesByDate}
                       eventsByDate={eventsByDate}
-                      metricsByDate={metricsByDate}
+                      metricsByDate={displayMetricsByDate}
                       visibleActivities={visibleActivities}
                       visibleEvents={visibleEvents}
                       complianceByEvent={complianceByEvent}
@@ -825,7 +852,8 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
               dateKey={selectedDay}
               activities={activitiesByDate.get(selectedDay) ?? []}
               events={eventsByDate.get(selectedDay) ?? []}
-              metrics={metricsByDate.get(selectedDay) ?? null}
+              metrics={displayMetricsByDate.get(selectedDay) ?? null}
+              showWellness={showMetrics}
               complianceByEvent={complianceByEvent}
               onClose={() => setSelectedDay(null)}
               onEditEvent={openEditEditor}
