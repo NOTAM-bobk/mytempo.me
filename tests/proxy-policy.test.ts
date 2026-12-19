@@ -98,6 +98,7 @@ describe("resolveProxyTarget", () => {
       "sleepSecs",
       "sleepScore",
       "readiness",
+      "steps",
     ]) {
       expect(wellnessFields).toContain(field);
     }
