@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeOutboundUrl } from "@/lib/security/outbound-url";
 
 export const ATHLETE_ID_PATTERN = /^i\d{1,12}$/;
 export const API_KEY_PATTERN = /^[\x21-\x7E]+$/;
@@ -91,23 +92,11 @@ export const aiBaseUrlSchema = z
   .trim()
   .min(1, "Enter the API base URL.")
   .max(200, "That URL is too long.")
-  .refine((value) => {
-    try {
-      const url = new URL(value);
-      if (url.username || url.password || url.hash || url.search) return false;
-      if (url.protocol === "https:") return true;
-      if (url.protocol === "http:") {
-        return (
-          url.hostname === "localhost" ||
-          url.hostname === "127.0.0.1" ||
-          url.hostname === "[::1]"
-        );
-      }
-      return false;
-    } catch {
-      return false;
-    }
-  }, "Enter the API base URL, like https://api.openai.com/v1.");
+  .refine(
+    (value) =>
+      normalizeOutboundUrl(value, { maxLength: 200, allowSearch: false }).ok,
+    "Enter a public API base URL, like https://api.openai.com/v1.",
+  );
 
 export const aiModelSchema = z
   .string()

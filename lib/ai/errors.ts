@@ -1,5 +1,6 @@
 export type AiFailureKind =
   | "not_configured"
+  | "invalid_base_url"
   | "unauthorized"
   | "not_found"
   | "rate_limited"
@@ -32,6 +33,14 @@ export type AiConnectFailure = {
 export function aiConnectFailure(error: unknown): AiConnectFailure {
   if (error instanceof AiRequestError) {
     switch (error.kind) {
+      case "invalid_base_url":
+        return {
+          status: 400,
+          code: "invalid_ai_base_url",
+          field: "baseUrl",
+          message:
+            "Enter a public API base URL, like https://api.openai.com/v1.",
+        };
       case "unauthorized":
         return {
           status: 401,
@@ -93,6 +102,13 @@ export function aiChatFailure(error: unknown): AiChatFailure {
           status: 409,
           code: "ai_not_configured",
           message: "Add an AI key in Settings to use the assistant.",
+        };
+      case "invalid_base_url":
+        return {
+          status: 400,
+          code: "ai_invalid_base_url",
+          message:
+            "The AI base URL must be a public HTTPS address. Update it in Settings.",
         };
       case "unauthorized":
         return {
