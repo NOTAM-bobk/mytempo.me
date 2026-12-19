@@ -1,0 +1,854 @@
+"use client";
+
+import {
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import Link from "next/link";
+import { LoaderCircle } from "lucide-react";
+import { PageHeading } from "@/components/app/page-heading";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from "@/components/ui/segmented-control";
+import { inputClassName } from "@/components/ui/secret-input";
+import { useUnitSystem } from "@/hooks/use-unit-system";
+import { ApiClientError, apiJson } from "@/lib/api-client";
+import { formatDayShort } from "@/lib/calendar-format";
+import { MAX_DATE_KEY, MIN_DATE_KEY } from "@/lib/date-keys";
+import {
+  GARMIN_WORKOUT_SPORT_OPTIONS,
+  buildGarminWorkoutPlan,
+  defaultWorkoutForm,
+  describeWorkoutPlan,
+  getWorkoutSportLabel,
+  type GarminWorkoutPlan,
+  type GarminWorkoutSport,
+  type WorkoutFormErrors,
+  type WorkoutFormField,
+  type WorkoutFormValues,
+  type WorkoutIntervalMode,
+  type WorkoutTargetMode,
+} from "@/lib/garmin-mcp/workout-spec";
+import type { ProviderStatus } from "@/lib/providers";
+import { distanceUnitLabel } from "@/lib/units";
+import { cn } from "@/lib/utils";
+
+const INTERVAL_MODE_OPTIONS: readonly SegmentedOption<WorkoutIntervalMode>[] = [
+  { value: "time", label: "Time" },
+  { value: "distance", label: "Distance" },
+];
+
+const TARGET_OPTIONS: readonly SegmentedOption<WorkoutTargetMode>[] = [
+  { value: "none", label: "None" },
+  { value: "zone", label: "Heart rate" },
+  { value: "pace", label: "Pace" },
+];
+
+const ZONE_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: "1", label: "Z1" },
+  { value: "2", label: "Z2" },
+  { value: "3", label: "Z3" },
+  { value: "4", label: "Z4" },
+  { value: "5", label: "Z5" },
+];
+
+const NONE_ZONE_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: "0", label: "None" },
+  ...ZONE_OPTIONS,
+];
+
+const FORM_FIELDS = [
+  "name",
+  "scheduleDate",
+  "warmupMinutes",
+  "repeats",
+  "intervalMinutes",
+  "intervalDistance",
+  "intervalZone",
+  "paceFast",
+  "paceSlow",
+  "recoveryMinutes",
+  "cooldownMinutes",
+] as const satisfies readonly WorkoutFormField[];
+
+function isWorkoutFormField(value: string): value is WorkoutFormField {
+  return (FORM_FIELDS as readonly string[]).includes(value);
+}
+
+type ResultMessage = { tone: "success" | "error"; message: string };
+
+function Field({
+  label,
+  htmlFor,
+  error,
+  errorId,
+  hint,
+  optional = false,
+  className,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  error?: string;
+  errorId?: string;
+  hint?: string;
+  optional?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <label
+        htmlFor={htmlFor}
+        className="flex items-baseline justify-between gap-2 text-xs font-semibold text-on-surface"
+      >
+        <span>{label}</span>
+        {optional ? (
+          <span className="text-[0.68rem] font-normal text-muted">Optional</span>
+        ) : null}
+      </label>
+      <div className="mt-1.5">{children}</div>
+      {error ? (
+        <p id={errorId} className="mt-1.5 text-xs font-medium text-error">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={errorId} className="mt-1.5 text-[0.68rem] leading-relaxed text-muted">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Group({
+  labelId,
+  label,
+  className,
+  children,
+}: {
+  labelId: string;
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <span
+        id={labelId}
+        className="block text-xs font-semibold text-on-surface"
+      >
+        {label}
+      </span>
+      <div className="mt-1.5">{children}</div>
+    </div>
+  );
+}
+
+export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
+  const unitSystem = useUnitSystem();
+  const distanceUnit = distanceUnitLabel(unitSystem);
+
+  const [form, setForm] = useState<WorkoutFormValues>(() =>
+    defaultWorkoutForm(),
+  );
+  const [errors, setErrors] = useState<WorkoutFormErrors>({});
+  const [result, setResult] = useState<ResultMessage | null>(null);
+  const [lastPlan, setLastPlan] = useState<GarminWorkoutPlan | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  const preview = buildGarminWorkoutPlan(form, unitSystem);
+  const shownPlan = preview.ok
+    ? preview.plan
+    : result?.tone === "success"
+      ? lastPlan
+      : null;
+
+  function errorId(field: WorkoutFormField): string {
+    return `workout-${field}-error`;
+  }
+
+  function describedBy(
+    field: WorkoutFormField,
+    hint?: string,
+  ): string | undefined {
+    if (errors[field] || hint) return errorId(field);
+    return undefined;
+  }
+
+  function updateField<K extends keyof WorkoutFormValues>(
+    field: K,
+    value: WorkoutFormValues[K],
+    clears: readonly WorkoutFormField[] = [],
+  ) {
+    setForm((previous) => ({ ...previous, [field]: value }));
+    const keys = isWorkoutFormField(field) ? [...clears, field] : [...clears];
+    setErrors((previous) => {
+      let changed = false;
+      const next = { ...previous };
+      for (const key of keys) {
+        if (key in next) {
+          delete next[key];
+          changed = true;
+        }
+      }
+      return changed ? next : previous;
+    });
+    setResult(null);
+    setLastPlan(null);
+  }
+
+  function focusField(field: WorkoutFormField) {
+    window.requestAnimationFrame(() => {
+      const element = formRef.current?.elements.namedItem(field);
+      if (element instanceof HTMLElement) element.focus();
+    });
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isBusy) return;
+    setResult(null);
+
+    const built = buildGarminWorkoutPlan(form, unitSystem);
+    if (!built.ok) {
+      setErrors(built.errors);
+      const firstField = FORM_FIELDS.find((field) => built.errors[field]);
+      if (firstField) focusField(firstField);
+      return;
+    }
+
+    setErrors({});
+    setIsBusy(true);
+    try {
+      const data = await apiJson<{ ok: true; message: string }>(
+        "/api/garmin-mcp/workouts",
+        {
+          method: "POST",
+          body: JSON.stringify(built.plan),
+        },
+      );
+      setLastPlan(built.plan);
+      setResult({ tone: "success", message: data.message });
+      setForm((previous) => ({ ...previous, name: "", scheduleDate: "" }));
+    } catch (caught) {
+      if (caught instanceof ApiClientError) {
+        if (caught.field === "name" || caught.field === "scheduleDate") {
+          setErrors({ [caught.field]: caught.message });
+          focusField(caught.field);
+        } else {
+          setResult({ tone: "error", message: caught.message });
+        }
+      } else {
+        setResult({
+          tone: "error",
+          message: "Could not create the workout. Try again.",
+        });
+      }
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-5 sm:space-y-6">
+      <PageHeading
+        title="Planning"
+        description="Build a structured workout and send it to Garmin Connect."
+      />
+
+      {!providers.garminMcp ? (
+        <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+          <h2 className="text-base font-semibold text-on-surface">
+            Connect Garmin MCP
+          </h2>
+          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+            Connect a Garmin MCP server in Settings to give Splitline write
+            access to Garmin Connect.
+          </p>
+          <Link href="/settings" className={buttonClassName({ className: "mt-4" })}>
+            Open Settings
+          </Link>
+        </section>
+      ) : (
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <form
+            ref={formRef}
+            onSubmit={handleSubmit}
+            noValidate
+            aria-label="Workout builder"
+            className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+          >
+            <div className="space-y-6 px-5 py-5 sm:px-6 sm:py-6">
+              <div className="space-y-4">
+                <h2 className="text-sm font-semibold text-on-surface">
+                  Workout
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Name"
+                    htmlFor="workout-name"
+                    error={errors.name}
+                    errorId={errorId("name")}
+                    className="sm:col-span-2"
+                  >
+                    <input
+                      id="workout-name"
+                      name="name"
+                      type="text"
+                      value={form.name}
+                      onChange={(event) =>
+                        updateField("name", event.target.value)
+                      }
+                      maxLength={120}
+                      disabled={isBusy}
+                      autoComplete="off"
+                      placeholder="e.g. 5 × 1 km intervals"
+                      aria-invalid={errors.name ? true : undefined}
+                      aria-describedby={describedBy("name")}
+                      className={inputClassName(Boolean(errors.name))}
+                    />
+                  </Field>
+
+                  <Field label="Sport" htmlFor="workout-sport">
+                    <select
+                      id="workout-sport"
+                      name="sport"
+                      value={form.sport}
+                      onChange={(event) =>
+                        updateField(
+                          "sport",
+                          event.target.value as GarminWorkoutSport,
+                        )
+                      }
+                      disabled={isBusy}
+                      className={inputClassName(false)}
+                    >
+                      {GARMIN_WORKOUT_SPORT_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+
+                  <Field
+                    label="Schedule date"
+                    htmlFor="workout-scheduleDate"
+                    error={errors.scheduleDate}
+                    errorId={errorId("scheduleDate")}
+                    hint="Leave empty to save it in Garmin Connect without a date."
+                    optional
+                  >
+                    <input
+                      id="workout-scheduleDate"
+                      name="scheduleDate"
+                      type="date"
+                      value={form.scheduleDate}
+                      min={MIN_DATE_KEY}
+                      max={MAX_DATE_KEY}
+                      onChange={(event) =>
+                        updateField("scheduleDate", event.target.value)
+                      }
+                      disabled={isBusy}
+                      aria-invalid={errors.scheduleDate ? true : undefined}
+                      aria-describedby={describedBy(
+                        "scheduleDate",
+                        "Leave empty to save it in Garmin Connect without a date.",
+                      )}
+                      className={cn(
+                        inputClassName(Boolean(errors.scheduleDate)),
+                        "tnum",
+                      )}
+                    />
+                  </Field>
+                </div>
+              </div>
+
+              <div className="space-y-4 border-t border-outline pt-5">
+                <h2 className="text-sm font-semibold text-on-surface">
+                  Warm up
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Minutes"
+                    htmlFor="workout-warmupMinutes"
+                    error={errors.warmupMinutes}
+                    errorId={errorId("warmupMinutes")}
+                    hint="0 to skip."
+                  >
+                    <div className="relative">
+                      <input
+                        id="workout-warmupMinutes"
+                        name="warmupMinutes"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        max="300"
+                        step="1"
+                        value={form.warmupMinutes}
+                        onChange={(event) =>
+                          updateField("warmupMinutes", event.target.value)
+                        }
+                        disabled={isBusy}
+                        placeholder="10"
+                        aria-invalid={errors.warmupMinutes ? true : undefined}
+                        aria-describedby={describedBy(
+                          "warmupMinutes",
+                          "0 to skip.",
+                        )}
+                        className={cn(
+                          inputClassName(Boolean(errors.warmupMinutes)),
+                          "tnum pr-12",
+                        )}
+                      />
+                      <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
+                        min
+                      </span>
+                    </div>
+                  </Field>
+
+                  <Field label="Heart rate zone" htmlFor="workout-warmupZone">
+                    <select
+                      id="workout-warmupZone"
+                      name="warmupZone"
+                      value={form.warmupZone}
+                      onChange={(event) =>
+                        updateField("warmupZone", event.target.value)
+                      }
+                      disabled={isBusy}
+                      className={inputClassName(false)}
+                    >
+                      {NONE_ZONE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+              </div>
+
+              <div className="space-y-4 border-t border-outline pt-5">
+                <h2 className="text-sm font-semibold text-on-surface">
+                  Main set
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Repeats"
+                    htmlFor="workout-repeats"
+                    error={errors.repeats}
+                    errorId={errorId("repeats")}
+                  >
+                    <input
+                      id="workout-repeats"
+                      name="repeats"
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      max="20"
+                      step="1"
+                      value={form.repeats}
+                      onChange={(event) =>
+                        updateField("repeats", event.target.value, [
+                          "recoveryMinutes",
+                        ])
+                      }
+                      disabled={isBusy}
+                      placeholder="5"
+                      aria-invalid={errors.repeats ? true : undefined}
+                      aria-describedby={describedBy("repeats")}
+                      className={cn(
+                        inputClassName(Boolean(errors.repeats)),
+                        "tnum",
+                      )}
+                    />
+                  </Field>
+
+                  <Group
+                    labelId="workout-intervalMode-label"
+                    label="Interval mode"
+                  >
+                    <SegmentedControl
+                      name="intervalMode"
+                      labelledBy="workout-intervalMode-label"
+                      value={form.intervalMode}
+                      options={INTERVAL_MODE_OPTIONS}
+                      onChange={(value) =>
+                        updateField("intervalMode", value, [
+                          "intervalMinutes",
+                          "intervalDistance",
+                        ])
+                      }
+                      disabled={isBusy}
+                    />
+                  </Group>
+
+                  {form.intervalMode === "time" ? (
+                    <Field
+                      label="Interval (min)"
+                      htmlFor="workout-intervalMinutes"
+                      error={errors.intervalMinutes}
+                      errorId={errorId("intervalMinutes")}
+                    >
+                      <div className="relative">
+                        <input
+                          id="workout-intervalMinutes"
+                          name="intervalMinutes"
+                          type="number"
+                          inputMode="decimal"
+                          min="0.5"
+                          max="600"
+                          step="any"
+                          value={form.intervalMinutes}
+                          onChange={(event) =>
+                            updateField("intervalMinutes", event.target.value)
+                          }
+                          disabled={isBusy}
+                          placeholder="5"
+                          aria-invalid={
+                            errors.intervalMinutes ? true : undefined
+                          }
+                          aria-describedby={describedBy("intervalMinutes")}
+                          className={cn(
+                            inputClassName(Boolean(errors.intervalMinutes)),
+                            "tnum pr-12",
+                          )}
+                        />
+                        <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
+                          min
+                        </span>
+                      </div>
+                    </Field>
+                  ) : (
+                    <Field
+                      label={`Interval (${distanceUnit})`}
+                      htmlFor="workout-intervalDistance"
+                      error={errors.intervalDistance}
+                      errorId={errorId("intervalDistance")}
+                    >
+                      <div className="relative">
+                        <input
+                          id="workout-intervalDistance"
+                          name="intervalDistance"
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="any"
+                          value={form.intervalDistance}
+                          onChange={(event) =>
+                            updateField("intervalDistance", event.target.value)
+                          }
+                          disabled={isBusy}
+                          placeholder={distanceUnit === "mi" ? "0.62" : "1"}
+                          aria-invalid={
+                            errors.intervalDistance ? true : undefined
+                          }
+                          aria-describedby={describedBy("intervalDistance")}
+                          className={cn(
+                            inputClassName(Boolean(errors.intervalDistance)),
+                            "tnum pr-10",
+                          )}
+                        />
+                        <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
+                          {distanceUnit}
+                        </span>
+                      </div>
+                    </Field>
+                  )}
+
+                  <Group
+                    labelId="workout-intervalTarget-label"
+                    label="Target"
+                  >
+                    <SegmentedControl
+                      name="intervalTarget"
+                      labelledBy="workout-intervalTarget-label"
+                      value={form.intervalTarget}
+                      options={TARGET_OPTIONS}
+                      onChange={(value) =>
+                        updateField("intervalTarget", value, [
+                          "intervalZone",
+                          "paceFast",
+                          "paceSlow",
+                        ])
+                      }
+                      disabled={isBusy}
+                    />
+                  </Group>
+
+                  {form.intervalTarget === "zone" ? (
+                    <Field
+                      label="Heart rate zone"
+                      htmlFor="workout-intervalZone"
+                      error={errors.intervalZone}
+                      errorId={errorId("intervalZone")}
+                    >
+                      <select
+                        id="workout-intervalZone"
+                        name="intervalZone"
+                        value={form.intervalZone}
+                        onChange={(event) =>
+                          updateField("intervalZone", event.target.value)
+                        }
+                        disabled={isBusy}
+                        aria-invalid={errors.intervalZone ? true : undefined}
+                        aria-describedby={describedBy("intervalZone")}
+                        className={inputClassName(Boolean(errors.intervalZone))}
+                      >
+                        {ZONE_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  ) : null}
+
+                  {form.intervalTarget === "pace" ? (
+                    <>
+                      <Field
+                        label="Fastest pace"
+                        htmlFor="workout-paceFast"
+                        error={errors.paceFast}
+                        errorId={errorId("paceFast")}
+                      >
+                        <div className="relative">
+                          <input
+                            id="workout-paceFast"
+                            name="paceFast"
+                            type="text"
+                            inputMode="numeric"
+                            value={form.paceFast}
+                            onChange={(event) =>
+                              updateField("paceFast", event.target.value)
+                            }
+                            disabled={isBusy}
+                            autoComplete="off"
+                            placeholder="4:30"
+                            aria-invalid={errors.paceFast ? true : undefined}
+                            aria-describedby={describedBy("paceFast")}
+                            className={cn(
+                              inputClassName(Boolean(errors.paceFast)),
+                              "tnum pr-12",
+                            )}
+                          />
+                          <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
+                            /km
+                          </span>
+                        </div>
+                      </Field>
+
+                      <Field
+                        label="Slowest pace"
+                        htmlFor="workout-paceSlow"
+                        error={errors.paceSlow}
+                        errorId={errorId("paceSlow")}
+                      >
+                        <div className="relative">
+                          <input
+                            id="workout-paceSlow"
+                            name="paceSlow"
+                            type="text"
+                            inputMode="numeric"
+                            value={form.paceSlow}
+                            onChange={(event) =>
+                              updateField("paceSlow", event.target.value)
+                            }
+                            disabled={isBusy}
+                            autoComplete="off"
+                            placeholder="4:45"
+                            aria-invalid={errors.paceSlow ? true : undefined}
+                            aria-describedby={describedBy("paceSlow")}
+                            className={cn(
+                              inputClassName(Boolean(errors.paceSlow)),
+                              "tnum pr-12",
+                            )}
+                          />
+                          <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
+                            /km
+                          </span>
+                        </div>
+                      </Field>
+                    </>
+                  ) : null}
+
+                  <Field
+                    label="Recovery (min)"
+                    htmlFor="workout-recoveryMinutes"
+                    error={errors.recoveryMinutes}
+                    errorId={errorId("recoveryMinutes")}
+                    hint="Used when repeats are more than 1. 0 means lap button."
+                  >
+                    <div className="relative">
+                      <input
+                        id="workout-recoveryMinutes"
+                        name="recoveryMinutes"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        max="180"
+                        step="1"
+                        value={form.recoveryMinutes}
+                        onChange={(event) =>
+                          updateField("recoveryMinutes", event.target.value)
+                        }
+                        disabled={isBusy}
+                        placeholder="2"
+                        aria-invalid={errors.recoveryMinutes ? true : undefined}
+                        aria-describedby={describedBy(
+                          "recoveryMinutes",
+                          "Used when repeats are more than 1. 0 means lap button.",
+                        )}
+                        className={cn(
+                          inputClassName(Boolean(errors.recoveryMinutes)),
+                          "tnum pr-12",
+                        )}
+                      />
+                      <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
+                        min
+                      </span>
+                    </div>
+                  </Field>
+                </div>
+              </div>
+
+              <div className="space-y-4 border-t border-outline pt-5">
+                <h2 className="text-sm font-semibold text-on-surface">
+                  Cool down
+                </h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Minutes"
+                    htmlFor="workout-cooldownMinutes"
+                    error={errors.cooldownMinutes}
+                    errorId={errorId("cooldownMinutes")}
+                    hint="0 to skip."
+                  >
+                    <div className="relative">
+                      <input
+                        id="workout-cooldownMinutes"
+                        name="cooldownMinutes"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        max="300"
+                        step="1"
+                        value={form.cooldownMinutes}
+                        onChange={(event) =>
+                          updateField("cooldownMinutes", event.target.value)
+                        }
+                        disabled={isBusy}
+                        placeholder="10"
+                        aria-invalid={errors.cooldownMinutes ? true : undefined}
+                        aria-describedby={describedBy(
+                          "cooldownMinutes",
+                          "0 to skip.",
+                        )}
+                        className={cn(
+                          inputClassName(Boolean(errors.cooldownMinutes)),
+                          "tnum pr-12",
+                        )}
+                      />
+                      <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
+                        min
+                      </span>
+                    </div>
+                  </Field>
+
+                  <Field label="Heart rate zone" htmlFor="workout-cooldownZone">
+                    <select
+                      id="workout-cooldownZone"
+                      name="cooldownZone"
+                      value={form.cooldownZone}
+                      onChange={(event) =>
+                        updateField("cooldownZone", event.target.value)
+                      }
+                      disabled={isBusy}
+                      className={inputClassName(false)}
+                    >
+                      {NONE_ZONE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end border-t border-outline bg-surface px-5 py-4 sm:px-6">
+              <Button type="submit" disabled={isBusy} className="h-10 px-5">
+                {isBusy ? (
+                  <LoaderCircle
+                    aria-hidden="true"
+                    className="size-4 animate-spin motion-reduce:animate-none"
+                    strokeWidth={1.75}
+                  />
+                ) : null}
+                {isBusy ? "Creating workout..." : "Create workout"}
+              </Button>
+            </div>
+          </form>
+
+          <aside className="lg:sticky lg:top-20">
+            <section
+              aria-labelledby="workout-preview-heading"
+              className="rounded-xl border border-outline bg-surface p-5 shadow-panel"
+            >
+              <h2
+                id="workout-preview-heading"
+                className="text-sm font-semibold text-on-surface"
+              >
+                Preview
+              </h2>
+
+              {result ? (
+                <InlineAlert tone={result.tone} className="mt-3">
+                  {result.message}
+                </InlineAlert>
+              ) : null}
+
+              {shownPlan ? (
+                <div className="mt-3">
+                  <p className="break-words text-sm font-medium text-on-surface">
+                    {shownPlan.name}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {getWorkoutSportLabel(shownPlan.sport)}
+                    {shownPlan.scheduleDate
+                      ? ` · ${formatDayShort(shownPlan.scheduleDate)}`
+                      : ""}
+                  </p>
+                  <ul className="mt-3 space-y-1.5 border-t border-outline pt-3 text-[0.8125rem] leading-relaxed text-on-surface">
+                    {describeWorkoutPlan(shownPlan, unitSystem).map(
+                      (line, index) => (
+                        <li
+                          key={`${index}-${line}`}
+                          className="tnum break-words"
+                        >
+                          {line}
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                </div>
+              ) : (
+                <p className="mt-2 text-sm leading-relaxed text-muted">
+                  Fill in the workout to see a preview.
+                </p>
+              )}
+            </section>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
