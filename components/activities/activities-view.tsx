@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   ArrowDownUp,
   ChevronDown,
-  List,
   LoaderCircle,
   RefreshCw,
   Search,
@@ -67,7 +66,7 @@ function FiltersSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading activity filters"
-      className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
     >
       <span className="sr-only">Loading filters...</span>
       <div aria-hidden="true">
@@ -97,7 +96,7 @@ function ListSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading activities"
-      className="overflow-hidden rounded-3xl border border-outline bg-surface shadow-lift"
+      className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
     >
       <span className="sr-only">Loading activities...</span>
       <div aria-hidden="true" className="divide-y divide-outline">
@@ -227,10 +226,7 @@ export function ActivitiesView({
   if (!todayKey || !range) {
     return (
       <div className="space-y-6 sm:space-y-8">
-        <PageHeading
-          title="Activities"
-          description="Search and review every session. Filter by sport or date, then sort by what matters."
-        />
+        <PageHeading title="Activities" description="Every session in one list." />
         <div className="space-y-5">
           <FiltersSkeleton />
           <ListSkeleton />
@@ -310,15 +306,11 @@ export function ActivitiesView({
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeading
-        title="Activities"
-        description="Search and review every session. Filter by sport or date, then sort by what matters."
-        icon={List}
-      />
+      <PageHeading title="Activities" description="Every session in one list." />
 
       <section
         aria-label="Activity filters"
-        className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
       >
         <div className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
@@ -544,22 +536,19 @@ export function ActivitiesView({
       ) : totalCount === 0 ? (
         <section
           aria-label="No activities"
-          className="flex flex-col items-center rounded-3xl border border-outline bg-surface px-5 py-10 text-center shadow-lift sm:px-8 sm:py-12"
+          className="flex flex-col items-center rounded-xl border border-outline bg-surface px-5 py-10 text-center shadow-panel sm:px-8 sm:py-12"
         >
-          <div className="grid size-14 place-items-center rounded-2xl bg-primary-container text-on-primary-container">
-            <List aria-hidden="true" className="size-6" />
-          </div>
           {rangeActivities.length === 0 ? (
             <>
-              <h2 className="display-title mt-4 text-[1.45rem] text-on-surface">
+              <h2 className="display-title text-[1.45rem] text-on-surface">
                 {dateMode === "all"
-                  ? "No activities found"
+                  ? "No activities yet"
                   : "No activities in this range"}
               </h2>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
                 {dateMode === "all"
-                  ? "When sessions sync to intervals.icu, they will show up here."
-                  : "Try a wider date range, or search all time for older sessions."}
+                  ? "Sessions appear here after they sync to intervals.icu."
+                  : "Try a wider date range."}
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
                 {dateMode !== "1y" && dateMode !== "all" ? (
@@ -579,14 +568,11 @@ export function ActivitiesView({
             </>
           ) : (
             <>
-              <h2 className="display-title mt-4 text-[1.45rem] text-on-surface">
-                No activities match your filters
+              <h2 className="display-title text-[1.45rem] text-on-surface">
+                No matching activities
               </h2>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
-                Try a different name or sport.{" "}
-                {hasSearchOrSport
-                  ? "Clear the search and sport filters to see every session in this date range."
-                  : "Choose a different date range to see more sessions."}
+                Adjust your search, sport, or date range.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
                 {hasSearchOrSport ? (
@@ -603,7 +589,7 @@ export function ActivitiesView({
         <>
           <ul
             aria-label="Activities"
-            className="divide-y divide-outline overflow-hidden rounded-3xl border border-outline bg-surface shadow-lift"
+            className="divide-y divide-outline overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
           >
             {filtered.slice(0, visibleCount).map((activity, index) => (
               <ActivityRow
@@ -619,12 +605,8 @@ export function ActivitiesView({
           {hasMore ? (
             <div className="flex flex-col items-center gap-2">
               <Button variant="outline" onClick={showMore}>
-                Load more activities
+                Load more
               </Button>
-              <p className="text-xs text-muted">
-                Showing {shownCount} of {totalCount}. Load{" "}
-                {Math.min(ACTIVITY_PAGE_SIZE, totalCount - visibleCount)} more.
-              </p>
             </div>
           ) : null}
         </>
