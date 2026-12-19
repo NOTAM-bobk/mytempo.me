@@ -115,7 +115,7 @@ export function getEventStartParts(
 ): { date: DateKey; time: string | null } | null {
   const date = dateKeyFromDateTime(value);
   if (!date) return null;
-  const match = /^\d{4}-\d{2}-\d{2}[T ](\d{2}):(\d{2})/.exec(
+  const match = /^\\d{4}-\\d{2}-\\d{2}[T ](\\d{2}):(\\d{2})/.exec(
     value?.trim() ?? "",
   );
   if (!match) return { date, time: null };
@@ -433,6 +433,19 @@ export function buildComplianceMap(
   return result;
 }
 
+/**
+ * Drop planned workouts and races that are done. The matching activity stays
+ * on the calendar, so the day shows what happened and not the old plan.
+ */
+export function hideCompletedEvents(
+  events: readonly CalendarEventSummary[],
+  complianceByEvent: ReadonlyMap<string, EventCompliance>,
+): CalendarEventSummary[] {
+  return events.filter(
+    (event) => complianceByEvent.get(event.id)?.state !== "done",
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 /* Write input validation                                                     */
 /* -------------------------------------------------------------------------- */
@@ -462,7 +475,7 @@ const MAX_DISTANCE_METERS = 1_000_000;
 const MAX_LOAD = 10_000;
 const SPORT_PATTERN = /^[A-Za-z][A-Za-z0-9 _-]{0,59}$/;
 const LOCAL_DATE_TIME_PATTERN =
-  /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/;
+  /^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})(?::(\\d{2}))?$/;
 
 export function normalizeLocalDateTimeValue(value: string): string | null {
   const trimmed = value.trim();
@@ -884,10 +897,10 @@ export function buildEventWriteInput(
 
   let startTime = form.startTime.trim();
   if (!form.allDay) {
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) {
+    if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(startTime)) {
       errors.startTime = "Use a 24-hour time like 07:30.";
     }
-  } else if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) {
+  } else if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(startTime)) {
     startTime = "07:00";
   }
 
@@ -984,7 +997,7 @@ export function buildEventWriteInput(
 /* -------------------------------------------------------------------------- */
 
 function replaceDatePart(value: string, day: DateKey): string | null {
-  const match = /^(\d{4}-\d{2}-\d{2})(.*)$/.exec(value.trim());
+  const match = /^(\\d{4}-\\d{2}-\\d{2})(.*)$/.exec(value.trim());
   if (!match) return null;
   return `${day}${match[2]}`;
 }
