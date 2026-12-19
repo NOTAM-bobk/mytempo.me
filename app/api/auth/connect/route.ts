@@ -1,7 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { garminConnectFailure } from "@/lib/garmin/errors";
+import { validateGarminConnection } from "@/lib/garmin/server";
 import { jsonError } from "@/lib/http";
 import { connectFailure } from "@/lib/intervals/errors";
 import { validateAthleteConnection } from "@/lib/intervals/server";
+import { providersFromSession } from "@/lib/providers";
 import { connectRateLimiter, getClientIp } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import {
@@ -55,7 +58,10 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field = issue?.path[0];
-    if (issue && (field === "apiKey" || field === "athleteId")) {
+    if (
+      issue &&
+      (field === "apiKey" || field === "athleteId" || field === "garminApiKey")
+    ) {
       return jsonError(400, "validation_error", issue.message, { field });
     }
     return jsonError(400, "validation_error", "Check the form and try again.");
@@ -71,23 +77,41 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  try {
-    await validateAthleteConnection(
-      parsed.data.apiKey,
-      parsed.data.athleteId,
-    );
-  } catch (error) {
-    const failure = connectFailure(error);
-    return jsonError(failure.status, failure.code, failure.message, {
-      field: failure.field,
-      headers:
-        failure.code === "rate_limited" ? { "Retry-After": "60" } : undefined,
-    });
+  if (parsed.data.apiKey && parsed.data.athleteId) {
+    try {
+      await validateAthleteConnection(
+        parsed.data.apiKey,
+        parsed.data.athleteId,
+      );
+    } catch (error) {
+      const failure = connectFailure(error);
+      return jsonError(failure.status, failure.code, failure.message, {
+        field: failure.field,
+        headers:
+          failure.code === "rate_limited" ? { "Retry-After": "60" } : undefined,
+      });
+    }
+  }
+
+  if (parsed.data.garminApiKey) {
+    try {
+      await validateGarminConnection(parsed.data.garminApiKey);
+    } catch (error) {
+      const failure = garminConnectFailure(error);
+      return jsonError(failure.status, failure.code, failure.message, {
+        field: failure.field,
+        headers:
+          failure.code === "rate_limited" ? { "Retry-After": "60" } : undefined,
+      });
+    }
   }
 
   try {
     const token = await createSessionToken(parsed.data);
-    const response = NextResponse.json({ ok: true });
+    const response = NextResponse.json({
+      ok: true,
+      providers: providersFromSession(parsed.data),
+    });
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());
     return response;

@@ -68,7 +68,7 @@ export function EventDragPreview({
   const group = getSportGroup(event.type);
 
   return (
-    <div className="pointer-events-none flex max-w-[300px] items-center gap-2.5 rounded-2xl border border-secondary bg-surface px-3 py-2.5 text-on-surface shadow-lift ring-2 ring-secondary/25">
+    <div className="pointer-events-none flex max-w-[300px] items-center gap-2.5 border border-secondary bg-surface px-3 py-2.5 text-on-surface rounded-xl shadow-panel ring-2 ring-secondary/25">
       {isNote ? (
         <span
           aria-hidden="true"
