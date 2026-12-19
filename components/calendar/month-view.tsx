@@ -114,15 +114,15 @@ function MonthActivityBar({
         className={cn(
           "hidden min-w-0 overflow-hidden rounded-[5px] border sm:flex",
           limited
-            ? "border-dashed border-[color-mix(in_oklab,var(--sport)_45%,transparent)] bg-transparent"
-            : "border-transparent bg-[color-mix(in_oklab,var(--sport)_9%,transparent)]",
+            ? "border-dashed border-[color:color-mix(in_oklab,var(--sport)_45%,transparent)] bg-transparent"
+            : "border-transparent bg-[color:color-mix(in_oklab,var(--sport)_9%,transparent)]",
         )}
       >
         <span
           className={cn(
             "w-[3px] shrink-0",
             limited
-              ? "bg-[color-mix(in_oklab,var(--sport)_45%,transparent)]"
+              ? "bg-[color:color-mix(in_oklab,var(--sport)_45%,transparent)]"
               : "bg-[color:var(--sport)]",
           )}
         />
@@ -188,9 +188,9 @@ function MonthEventBar({
       />
       <span
         aria-hidden="true"
-        className="hidden min-w-0 overflow-hidden rounded-[5px] border border-dashed border-[color-mix(in_oklab,var(--sport)_45%,transparent)] sm:flex"
+        className="hidden min-w-0 overflow-hidden rounded-[5px] border border-dashed border-[color:color-mix(in_oklab,var(--sport)_45%,transparent)] sm:flex"
       >
-        <span className="w-[3px] shrink-0 bg-[color-mix(in_oklab,var(--sport)_55%,transparent)]" />
+        <span className="w-[3px] shrink-0 bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
         <span className="min-w-0 flex-1 px-1.5 py-1">
           <span className="flex min-w-0 items-center gap-1">
             <span className="block min-w-0 flex-1 truncate text-[0.7rem] font-medium leading-tight text-on-surface">
