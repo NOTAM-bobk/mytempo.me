@@ -23,11 +23,8 @@ import {
   X,
 } from "lucide-react";
 import { DataError } from "@/components/app/data-error";
-import { PageHeading } from "@/components/app/page-heading";
 import { AgendaView } from "@/components/calendar/agenda-view";
-import {
-  EventDragPreview,
-} from "@/components/calendar/calendar-dnd";
+import { EventDragPreview } from "@/components/calendar/calendar-dnd";
 import { DaySheet } from "@/components/calendar/day-sheet";
 import {
   EventEditor,
@@ -52,7 +49,6 @@ import {
 import { useEventMutations } from "@/hooks/use-planning";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
-import { useAthleteProfile } from "@/hooks/use-athlete";
 import {
   collectSportGroups,
   filterActivitiesBySports,
@@ -92,7 +88,7 @@ import {
 } from "@/lib/planning";
 import type { CalendarView as CalendarViewMode } from "@/lib/prefs";
 import { orderSportGroups, type SportGroupId } from "@/lib/sports";
-import { cn, getFirstName } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const VIEW_OPTIONS: readonly SegmentedOption<CalendarViewMode>[] = [
   { value: "week", label: "Week" },
@@ -118,31 +114,32 @@ function CalendarSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading calendar"
-      className="overflow-hidden rounded-xl border border-outline bg-surface"
+      className="flex h-full min-h-0 flex-col"
     >
       <span className="sr-only">Loading your calendar...</span>
-      <div aria-hidden="true">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline px-4 py-3 sm:px-5">
+      <div
+        aria-hidden="true"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline px-3 py-2 sm:px-4">
           <Skeleton className="h-7 w-44" rounded="md" />
           <div className="flex gap-2">
             <Skeleton className="h-8 w-36" rounded="md" />
-            <Skeleton className="h-8 w-20" rounded="md" />
+            <Skeleton className="h-8 w-16" rounded="md" />
             <Skeleton className="h-8 w-36" rounded="md" />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-b border-outline px-4 py-2.5 sm:px-5">
-          <Skeleton className="h-4 w-8" rounded="md" />
-          {Array.from({ length: 5 }, (_, index) => (
-            <Skeleton key={index} className="h-7 w-16" rounded="md" />
-          ))}
-        </div>
-        <div className="grid grid-cols-7 border-b border-outline">
-          {Array.from({ length: 7 }, (_, index) => (
-            <div key={index} className="min-h-40 border-r border-outline p-2 last:border-r-0">
-              <Skeleton className="h-3 w-10" rounded="md" />
-              <Skeleton className="mt-3 h-10 w-full" rounded="lg" />
-            </div>
-          ))}
+        <div className="flex min-h-0 flex-1 flex-col p-2 sm:p-3">
+          <div className="grid grid-cols-7 gap-1.5">
+            {Array.from({ length: 7 }, (_, index) => (
+              <Skeleton key={index} className="h-6" rounded="md" />
+            ))}
+          </div>
+          <div className="mt-2 grid min-h-0 flex-1 grid-cols-7 gap-1.5">
+            {Array.from({ length: 35 }, (_, index) => (
+              <Skeleton key={index} className="min-h-16" rounded="lg" />
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -154,39 +151,38 @@ function CalendarBodySkeleton({ view }: { view: CalendarViewMode }) {
     <div
       aria-busy="true"
       aria-label="Loading calendar data"
-      className="p-4 sm:p-5"
+      className="min-h-0 flex-1 overflow-hidden p-4 sm:p-5"
     >
       <span className="sr-only">Loading sessions and plans...</span>
-      <div aria-hidden="true">
+      <div aria-hidden="true" className="flex h-full flex-col">
         {view === "week" ? (
           <>
-            <div className="flex gap-8">
-              {Array.from({ length: 4 }, (_, index) => (
-                <div key={index} className="flex-1">
-                  <Skeleton className="h-3 w-12" rounded="md" />
-                  <Skeleton className="mt-2 h-5 w-20" rounded="md" />
-                </div>
+            <div className="grid grid-cols-7 border-b border-outline pb-2">
+              {Array.from({ length: 7 }, (_, index) => (
+                <Skeleton key={index} className="mx-2 h-5" rounded="md" />
               ))}
             </div>
-            <div className="mt-5 grid grid-cols-7 border-t border-outline">
+            <div className="grid min-h-0 flex-1 grid-cols-7 pt-2">
               {Array.from({ length: 7 }, (_, index) => (
-                <div key={index} className="min-h-64 border-r border-outline p-2 last:border-r-0">
-                  <Skeleton className="h-3 w-10" rounded="md" />
-                  <Skeleton className="mt-3 h-14 w-full" rounded="lg" />
+                <div
+                  key={index}
+                  className="border-r border-outline p-1.5 last:border-r-0"
+                >
+                  <Skeleton className="h-16 w-full" rounded="lg" />
                 </div>
               ))}
             </div>
           </>
         ) : view === "month" ? (
           <>
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 border-b border-outline pb-2">
               {Array.from({ length: 7 }, (_, index) => (
-                <Skeleton key={index} className="h-7" rounded="md" />
+                <Skeleton key={index} className="mx-auto h-4 w-8" rounded="md" />
               ))}
             </div>
-            <div className="mt-2 grid grid-cols-7 gap-1.5">
+            <div className="mt-2 grid min-h-0 flex-1 grid-cols-7 gap-1.5">
               {Array.from({ length: 35 }, (_, index) => (
-                <Skeleton key={index} className="h-40 sm:h-36" rounded="lg" />
+                <Skeleton key={index} className="min-h-16" rounded="lg" />
               ))}
             </div>
           </>
@@ -212,7 +208,6 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   const todayKey = useTodayKey();
   const { preferences } = usePreferences();
   const unitSystem = useUnitSystem();
-  const { data: athlete } = useAthleteProfile();
   const queryClient = useQueryClient();
 
   // Null overrides fall back to today and the saved default view. Once the
@@ -253,10 +248,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   const weekStartsOn = preferences.firstDayOfWeek;
 
   const calendarWindow = useMemo(
-    () =>
-      anchorKey
-        ? getViewWindow(view, anchorKey, weekStartsOn)
-        : null,
+    () => (anchorKey ? getViewWindow(view, anchorKey, weekStartsOn) : null),
     [anchorKey, view, weekStartsOn],
   );
 
@@ -366,7 +358,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
 
   // Return focus after the event editor closes. The event editor can be opened
   // from a button that unmounts with the day sheet, so fall back to the day's
-  // open button (or the header Add event button) when the trigger is gone.
+  // open button (or the toolbar Add event button) when the trigger is gone.
   useEffect(() => {
     if (editor !== null || !pendingEditorFocusRef.current) return;
     pendingEditorFocusRef.current = false;
@@ -437,19 +429,8 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   );
   const hasSportFilters = selectedSports.size > 0;
 
-  const firstName = athlete ? getFirstName(athlete.name) : null;
-  const description =
-    view === "week"
-      ? firstName
-        ? `${firstName}'s training week.`
-        : "Your training week."
-      : firstName
-        ? `${firstName}'s training calendar.`
-        : "Your training calendar.";
-
   const showBodyError = isError && !covered;
-  const showBodySkeleton =
-    !showBodyError && (!covered || isPending || !data);
+  const showBodySkeleton = !showBodyError && (!covered || isPending || !data);
 
   function changeView(next: CalendarViewMode) {
     setViewOverride(next);
@@ -558,10 +539,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
         onError: (error) => {
           const reason =
             error instanceof ApiClientError ? ` ${error.message}` : "";
-          showNotice(
-            "error",
-            `Could not move "${dragged.name}".${reason}`,
-          );
+          showNotice("error", `Could not move "${dragged.name}".${reason}`);
         },
       },
     );
@@ -600,25 +578,12 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   }
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <PageHeading title="Calendar" description={description}>
-        <button
-          ref={addEventButtonRef}
-          type="button"
-          onClick={() => anchorKey && openCreateEditor(anchorKey)}
-          disabled={!anchorKey}
-          className={buttonClassName()}
-        >
-          <Plus aria-hidden="true" className="size-4" />
-          Add event
-        </button>
-      </PageHeading>
-
+    <div className="flex h-full min-h-0 flex-col">
       {notice ? (
         <div
           role={notice.tone === "error" ? "alert" : "status"}
           className={cn(
-            "flex items-start justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm",
+            "fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 flex items-start justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm shadow-lift sm:left-1/2 sm:right-auto sm:w-full sm:max-w-md sm:-translate-x-1/2 md:bottom-5 md:left-auto md:right-5 md:max-w-sm md:translate-x-0",
             notice.tone === "error"
               ? "border-[color-mix(in_oklab,var(--error)_30%,transparent)] bg-error-surface text-on-error-surface"
               : "border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft text-on-surface",
@@ -642,10 +607,10 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
         <>
           <section
             aria-label="Training calendar"
-            className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+            className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
           >
             <div className="border-b border-outline">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:px-4">
                 <div className="flex min-w-0 items-center gap-0.5">
                   <button
                     type="button"
@@ -669,21 +634,12 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                   >
                     <ChevronRight aria-hidden="true" className="size-4" />
                   </button>
-                  {isFetching && !isPending ? (
-                    <span
-                      role="status"
-                      className="ml-2 inline-flex items-center gap-1 text-[0.7rem] text-muted"
-                    >
-                      <LoaderCircle
-                        aria-hidden="true"
-                        className="size-3 animate-spin"
-                      />
-                      Updating
-                    </span>
-                  ) : null}
+                  <span role="status" className="sr-only">
+                    {isFetching && !isPending ? "Updating calendar" : ""}
+                  </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="ml-auto flex flex-wrap items-center gap-2">
                   <SegmentedControl
                     name="calendarView"
                     value={view}
@@ -714,11 +670,21 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                       className="tnum h-8 w-[10.5rem] rounded-lg border border-outline bg-transparent pl-8 pr-2 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     />
                   </label>
+                  <button
+                    ref={addEventButtonRef}
+                    type="button"
+                    onClick={() => anchorKey && openCreateEditor(anchorKey)}
+                    disabled={!anchorKey}
+                    className={buttonClassName({ size: "sm" })}
+                  >
+                    <Plus aria-hidden="true" className="size-3.5" />
+                    Add event
+                  </button>
                 </div>
               </div>
 
               {sportGroups.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-outline/70 px-4 py-2 sm:px-5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-outline/70 px-3 py-1.5 sm:px-4">
                   <span
                     id="calendar-sport-filter-label"
                     className="text-[0.7rem] font-medium text-muted"
@@ -738,7 +704,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
             {isError && data && covered ? (
               <div
                 role="alert"
-                className="flex flex-wrap items-center justify-between gap-3 border-t border-outline bg-error-container/60 px-4 py-3 text-sm text-on-error-container sm:px-6"
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-outline bg-error-container/60 px-4 py-2.5 text-sm text-on-error-container sm:px-5"
               >
                 <span>{error.message}</span>
                 <button
@@ -761,7 +727,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
             ) : null}
 
             {showBodyError ? (
-              <div className="border-t border-outline p-4 sm:p-6">
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
                 <DataError
                   title="Could not load your calendar"
                   error={error}
@@ -783,7 +749,10 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                 <div
                   onTouchStart={handleTouchStart}
                   onTouchEnd={handleTouchEnd}
-                  className={cn(view === "week" && "touch-pan-y")}
+                  className={cn(
+                    "flex min-h-0 flex-1 flex-col",
+                    view === "week" && "touch-pan-y",
+                  )}
                 >
                   {view === "week" ? (
                     <WeekView
@@ -793,12 +762,9 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                       activitiesByDate={activitiesByDate}
                       eventsByDate={eventsByDate}
                       metricsByDate={metricsByDate}
-                      visibleActivities={visibleActivities}
-                      visibleEvents={visibleEvents}
                       complianceByEvent={complianceByEvent}
                       unitSystem={unitSystem}
                       onSelectDay={handleSelectDay}
-                      onClearFilters={clearSports}
                       hasSportFilters={hasSportFilters}
                     />
                   ) : view === "month" ? (
@@ -806,18 +772,13 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                       anchorKey={anchorKey}
                       todayKey={todayKey}
                       weekStartsOn={weekStartsOn}
-                      calendarWindow={calendarWindow}
                       activitiesByDate={activitiesByDate}
                       eventsByDate={eventsByDate}
                       metricsByDate={metricsByDate}
-                      visibleActivities={visibleActivities}
-                      visibleEvents={visibleEvents}
                       complianceByEvent={complianceByEvent}
                       unitSystem={unitSystem}
                       onSelectDay={handleSelectDay}
-                      onOpenWeek={openWeek}
                       onClearFilters={clearSports}
-                      onToday={goToToday}
                       hasSportFilters={hasSportFilters}
                     />
                   ) : (
@@ -840,13 +801,6 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                     />
                   )}
                 </div>
-                <p className="border-t border-outline px-4 py-2.5 text-[0.7rem] leading-relaxed text-muted sm:px-5">
-                  {view === "agenda"
-                    ? "Drag a planned session to another listed day. Use Edit to move it to an empty day."
-                    : view === "month"
-                      ? "Drag a planned session to another day. Select a day to see details and edit it."
-                      : "Drag a planned session to another day (press and hold on touch). Select a day to see details and edit it."}
-                </p>
                 <DragOverlay dropAnimation={null}>
                   {draggedEvent ? (
                     <EventDragPreview event={draggedEvent} />
