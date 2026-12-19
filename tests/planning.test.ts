@@ -11,6 +11,7 @@ import {
   getComplianceDetail,
   getEventSportOptions,
   getEventStartParts,
+  hideCompletedEvents,
   isComplianceEvent,
   isManageableEvent,
   shiftEventToDay,
@@ -723,5 +724,60 @@ describe("compliance", () => {
       percent: null,
       basis: "activity",
     });
+  });
+});
+
+describe("hideCompletedEvents", () => {
+  it("removes done workouts and races but keeps partial, missed, upcoming, and notes", () => {
+    const done = makeEvent({ id: "done", plannedLoad: 100 });
+    const partial = makeEvent({
+      id: "partial",
+      startDateLocal: "2026-12-17T07:00:00",
+      plannedLoad: 100,
+    });
+    const missed = makeEvent({
+      id: "missed",
+      startDateLocal: "2026-12-15T07:00:00",
+      plannedLoad: 100,
+    });
+    const upcoming = makeEvent({
+      id: "upcoming",
+      startDateLocal: "2026-12-20T07:00:00",
+      plannedLoad: 100,
+    });
+    const note = makeEvent({
+      id: "note",
+      category: "NOTE",
+      type: null,
+      startDateLocal: "2026-12-16T07:00:00",
+    });
+    const events = [done, partial, missed, upcoming, note];
+    const activities = [
+      makeActivity({ id: "a1", trainingLoad: 100 }),
+      makeActivity({
+        id: "a2",
+        startDateLocal: "2026-12-17T07:05:00",
+        startDate: "2026-12-17T12:05:00Z",
+        trainingLoad: 60,
+      }),
+    ];
+    const compliance = buildComplianceMap(events, activities, "2026-12-18");
+    expect(compliance.get("done")?.state).toBe("done");
+    expect(compliance.get("partial")?.state).toBe("partial");
+    expect(compliance.get("missed")?.state).toBe("missed");
+    expect(compliance.get("upcoming")?.state).toBe("upcoming");
+
+    const visible = hideCompletedEvents(events, compliance);
+    expect(visible.map((event) => event.id)).toEqual([
+      "partial",
+      "missed",
+      "upcoming",
+      "note",
+    ]);
+  });
+
+  it("keeps events that have no compliance entry", () => {
+    const events = [makeEvent({ id: "e1" }), makeEvent({ id: "e2", category: "GOAL" })];
+    expect(hideCompletedEvents(events, new Map())).toEqual(events);
   });
 });
