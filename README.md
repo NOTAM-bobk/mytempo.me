@@ -80,7 +80,7 @@ The Worker name in `wrangler.jsonc` is `mytempo`.
 3. If you connect through Workers Builds, use:
    - **Worker name:** `mytempo`
    - **Production branch:** `main`
-   - **Build command:** `npx opennextjs-cloudflare build` (required; `npx wrangler deploy` hands off to OpenNext's deploy step, which only uploads an existing `.open-next` build and does not build one).
+   - **Build command:** leave empty. On Workers Builds, `bun install` runs `scripts/workers-ci-build.mjs`, which runs `opennextjs-cloudflare build` only when `WORKERS_CI=1`. `npx wrangler deploy` hands off to OpenNext's deploy step, which uploads that build. If you set the Build command to `npx opennextjs-cloudflare build` instead, add the build variable `SKIP_WORKERS_CI_BUILD=1` so it does not build twice.
    - **Deploy command:** `npx wrangler deploy`
 4. Add a runtime secret named `SESSION_SECRET` in the Worker under **Settings** → **Variables and Secrets**. Add any server AI variables you want. Redeploy if Cloudflare asks for it.
 5. For local Worker testing, copy `.dev.vars.example` to `.dev.vars`.
@@ -130,6 +130,7 @@ components/              UI by area (calendar, activities, fitness, planning, ai
 hooks/                   Client data hooks (planning, calendar, fitness, intervals)
 lib/                     Pure helpers, validation, session crypto, providers, AI, Garmin MCP, offline snapshot
 public/                  Service worker, offline page, icons, manifest assets, map marker
+scripts/                 Workers Builds postinstall helper
 tests/                   Vitest unit tests
 ```
 
