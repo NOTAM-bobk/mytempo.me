@@ -234,10 +234,6 @@
     list-style: none;
   }
 
-  summary::before {
-    content: none;
-  }
-
   summary::-webkit-details-marker {
     display: none;
   }

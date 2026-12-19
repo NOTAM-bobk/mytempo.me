@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app/app-shell";
+import { providersFromSession } from "@/lib/providers";
 import { readSessionFromCookies } from "@/lib/session-server";
 
 export default async function AppLayout({
@@ -10,5 +11,7 @@ export default async function AppLayout({
   const session = await readSessionFromCookies();
   if (!session) redirect("/");
 
-  return <AppShell>{children}</AppShell>;
+  return (
+    <AppShell providers={providersFromSession(session)}>{children}</AppShell>
+  );
 }
