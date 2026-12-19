@@ -1,0 +1,539 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { runAiChat, type ChatMessage } from "@/lib/ai/chat";
+import {
+  DEFAULT_AI_BASE_URL,
+  DEFAULT_AI_MODEL,
+  normalizeAiBaseUrl,
+  resolveAiConfig,
+  serverAiConfig,
+  validateAiConnection,
+} from "@/lib/ai/config";
+import {
+  AiRequestError,
+  aiChatFailure,
+  aiConnectFailure,
+} from "@/lib/ai/errors";
+import type { SessionPayload } from "@/lib/session";
+
+const TODAY = "2026-12-19";
+const MCP_URL = "https://mcp.example.com/mcp";
+
+function makeSession(overrides: Partial<SessionPayload> = {}): SessionPayload {
+  return {
+    v: 1,
+    sid: "test-session-id-123456",
+    garminApiKey: "garmin-key-1234567890",
+    iat: 1_700_000_000,
+    exp: 1_800_000_000,
+    ...overrides,
+  };
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+const originalEnv = {
+  AI_API_KEY: process.env.AI_API_KEY,
+  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+  AI_BASE_URL: process.env.AI_BASE_URL,
+  AI_MODEL: process.env.AI_MODEL,
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  for (const key of Object.keys(originalEnv) as (keyof typeof originalEnv)[]) {
+    const value = originalEnv[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
+
+describe("AI config", () => {
+  it("prefers session settings and falls back to server env keys", () => {
+    delete process.env.AI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.AI_BASE_URL;
+    delete process.env.AI_MODEL;
+
+    expect(serverAiConfig()).toBeNull();
+    expect(resolveAiConfig(makeSession())).toBeNull();
+    expect(resolveAiConfig(null)).toBeNull();
+
+    expect(
+      resolveAiConfig(
+        makeSession({
+          aiApiKey: "sk-session-123456",
+          aiBaseUrl: "https://api.example.com/v1/",
+          aiModel: "custom-model",
+        }),
+      ),
+    ).toEqual({
+      apiKey: "sk-session-123456",
+      baseUrl: "https://api.example.com/v1",
+      model: "custom-model",
+    });
+
+    process.env.AI_API_KEY = "sk-server-123456";
+    expect(serverAiConfig()).toEqual({
+      apiKey: "sk-server-123456",
+      baseUrl: DEFAULT_AI_BASE_URL,
+      model: DEFAULT_AI_MODEL,
+    });
+    expect(resolveAiConfig(makeSession())?.apiKey).toBe("sk-server-123456");
+    // Session key still wins over the server key.
+    expect(
+      resolveAiConfig(makeSession({ aiApiKey: "sk-session-123456" }))?.apiKey,
+    ).toBe("sk-session-123456");
+
+    delete process.env.AI_API_KEY;
+    process.env.OPENAI_API_KEY = "sk-openai-env-123456";
+    process.env.AI_BASE_URL = "https://gateway.example.com/v1/";
+    process.env.AI_MODEL = "env-model";
+    expect(serverAiConfig()).toEqual({
+      apiKey: "sk-openai-env-123456",
+      baseUrl: "https://gateway.example.com/v1",
+      model: "env-model",
+    });
+    expect(normalizeAiBaseUrl(" https://api.openai.com/v1/// ")).toBe(
+      "https://api.openai.com/v1",
+    );
+  });
+
+  it("validates a key against the models endpoint", async () => {
+    const requests: { url: string; auth: string | null }[] = [];
+    const okFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push({
+        url: String(input),
+        auth: new Headers(init?.headers).get("authorization"),
+      });
+      return json({ data: [] });
+    }) as typeof fetch;
+
+    await expect(
+      validateAiConnection(
+        { apiKey: "sk-test-123456", baseUrl: "https://api.example.com/v1/", model: "my-model" },
+        { fetchImpl: okFetch },
+      ),
+    ).resolves.toEqual({ baseUrl: "https://api.example.com/v1", model: "my-model" });
+    expect(requests).toEqual([
+      { url: "https://api.example.com/v1/models", auth: "Bearer sk-test-123456" },
+    ]);
+
+    const failWith = (status: number) =>
+      (async () => new Response("{}", { status })) as typeof fetch;
+    await expect(
+      validateAiConnection({ apiKey: "sk-test-123456" }, { fetchImpl: failWith(401) }),
+    ).rejects.toMatchObject({ kind: "unauthorized" });
+    await expect(
+      validateAiConnection({ apiKey: "sk-test-123456" }, { fetchImpl: failWith(404) }),
+    ).rejects.toMatchObject({ kind: "not_found" });
+    await expect(
+      validateAiConnection({ apiKey: "sk-test-123456" }, { fetchImpl: failWith(429) }),
+    ).rejects.toMatchObject({ kind: "rate_limited" });
+    await expect(
+      validateAiConnection({ apiKey: "sk-test-123456" }, { fetchImpl: failWith(500) }),
+    ).rejects.toMatchObject({ kind: "upstream" });
+
+    const networkFetch = (async () => {
+      throw new TypeError("offline");
+    }) as typeof fetch;
+    await expect(
+      validateAiConnection({ apiKey: "sk-test-123456" }, { fetchImpl: networkFetch }),
+    ).rejects.toMatchObject({ kind: "network" });
+  });
+
+  it("maps failures to user-facing errors", () => {
+    expect(aiConnectFailure(new AiRequestError("unauthorized", 401))).toMatchObject({
+      status: 401,
+      code: "invalid_ai_key",
+      field: "apiKey",
+    });
+    expect(aiConnectFailure(new AiRequestError("not_found", 404))).toMatchObject({
+      status: 404,
+      code: "invalid_ai_base_url",
+      field: "baseUrl",
+    });
+    expect(aiConnectFailure(new AiRequestError("rate_limited", 429))).toMatchObject({
+      status: 429,
+      code: "rate_limited",
+    });
+    expect(aiConnectFailure(new Error("boom"))).toMatchObject({
+      status: 500,
+      code: "internal_error",
+    });
+
+    expect(aiChatFailure(new AiRequestError("not_configured"))).toMatchObject({
+      status: 409,
+      code: "ai_not_configured",
+    });
+    expect(aiChatFailure(new AiRequestError("unauthorized", 401))).toMatchObject({
+      status: 401,
+      code: "ai_key_rejected",
+    });
+    expect(
+      aiChatFailure(new AiRequestError("upstream", 500, "model overloaded")),
+    ).toMatchObject({
+      status: 502,
+      code: "ai_provider_error",
+      message: expect.stringContaining("model overloaded"),
+    });
+    expect(aiChatFailure(new AiRequestError("invalid_response"))).toMatchObject({
+      code: "ai_invalid_response",
+    });
+  });
+});
+
+type StubOptions = {
+  toolNames?: string[];
+  modelReplies?: unknown[];
+  toolResult?: unknown;
+};
+
+/** Stub fetch for both the MCP server and the OpenAI-compatible model. */
+function stubNetwork(options: StubOptions = {}) {
+  const toolNames = options.toolNames ?? [
+    "create_workout",
+    "schedule_workout",
+    "today",
+    "delete_workout",
+    "update_workout",
+    "create_workout_raw",
+  ];
+  const modelRequests: Record<string, unknown>[] = [];
+  const toolCalls: { name: string; args: Record<string, unknown> }[] = [];
+  const replies = options.modelReplies ?? [
+    {
+      choices: [
+        {
+          message: {
+            role: "assistant",
+            content: null,
+            tool_calls: [
+              {
+                id: "call_1",
+                type: "function",
+                function: {
+                  name: "create_workout",
+                  arguments: JSON.stringify({
+                    name: "5 × 1 km intervals",
+                    sport: "running",
+                    schedule_date: "2026-12-22",
+                    steps: [
+                      { kind: "warmup", duration: { type: "time", seconds: 600 } },
+                      {
+                        kind: "repeat",
+                        times: 5,
+                        steps: [
+                          {
+                            kind: "interval",
+                            duration: { type: "distance", meters: 1000 },
+                            target: { type: "pace", fastest: "4:30", slowest: "4:45" },
+                          },
+                          {
+                            kind: "recovery",
+                            duration: { type: "time", seconds: 90 },
+                          },
+                        ],
+                      },
+                    ],
+                  }),
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+    {
+      choices: [
+        {
+          message: {
+            role: "assistant",
+            content: "Created \"5 × 1 km intervals\" and scheduled it for 2026-12-22.",
+          },
+        },
+      ],
+    },
+  ];
+  let modelCallIndex = 0;
+
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.startsWith("https://mcp.example.com")) {
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        id?: number;
+        method?: string;
+        params?: { name?: string; arguments?: Record<string, unknown> };
+      };
+      if (body.method === "initialize") {
+        return json({
+          jsonrpc: "2.0",
+          id: body.id,
+          result: {
+            protocolVersion: "2025-06-18",
+            serverInfo: { name: "Mock Garmin MCP" },
+            capabilities: { tools: {} },
+          },
+        });
+      }
+      if (body.method === "notifications/initialized") {
+        return new Response(null, { status: 202 });
+      }
+      if (body.method === "tools/list") {
+        return json({
+          jsonrpc: "2.0",
+          id: body.id,
+          result: {
+            tools: toolNames.map((name) => ({
+              name,
+              description: `Tool ${name}`,
+              inputSchema: {
+                type: "object",
+                properties: {
+                  name: { type: "string" },
+                  sport: { type: "string" },
+                  steps: { type: "array" },
+                  schedule_date: { type: "string" },
+                },
+              },
+              annotations: name.startsWith("delete")
+                ? { destructiveHint: true }
+                : undefined,
+            })),
+          },
+        });
+      }
+      if (body.method === "tools/call") {
+        toolCalls.push({
+          name: body.params?.name ?? "",
+          args: body.params?.arguments ?? {},
+        });
+        return json({
+          jsonrpc: "2.0",
+          id: body.id,
+          result:
+            options.toolResult ?? {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({ ok: true, workoutId: 501 }),
+                },
+              ],
+              structuredContent: { workoutId: 501 },
+              isError: false,
+            },
+        });
+      }
+      return json({ jsonrpc: "2.0", id: body.id, result: null });
+    }
+    if (url.startsWith("https://api.openai.test")) {
+      const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      modelRequests.push(body);
+      const reply = replies[Math.min(modelCallIndex, replies.length - 1)];
+      modelCallIndex += 1;
+      return json(reply);
+    }
+    return json({ error: "unexpected fetch" }, 500);
+  }) as typeof fetch;
+
+  vi.stubGlobal("fetch", fetchImpl);
+  return { modelRequests, toolCalls };
+}
+
+describe("AI chat loop", () => {
+  const messages: ChatMessage[] = [
+    { role: "user", content: "Create a 5 x 1 km interval run for Tuesday." },
+  ];
+
+  it("calls the workout tool and returns the reply with actions", async () => {
+    const { modelRequests, toolCalls } = stubNetwork();
+    const session = makeSession({
+      garminMcpUrl: MCP_URL,
+      garminMcpToken: "gm_live_token_123456",
+      aiApiKey: "sk-test-123456",
+      aiBaseUrl: "https://api.openai.test/v1",
+      aiModel: "test-model",
+    });
+
+    const result = await runAiChat({
+      messages,
+      today: TODAY,
+      weekStartsOn: 1,
+      units: "metric",
+      session,
+    });
+
+    expect(result.reply).toBe(
+      'Created "5 × 1 km intervals" and scheduled it for 2026-12-22.',
+    );
+    expect(result.actions).toEqual([
+      {
+        tool: "create_workout",
+        label: "Create workout: 5 × 1 km intervals",
+        ok: true,
+        detail: JSON.stringify({ ok: true, workoutId: 501 }).slice(0, 240),
+      },
+    ]);
+    expect(toolCalls).toEqual([
+      {
+        name: "create_workout",
+        args: expect.objectContaining({
+          name: "5 × 1 km intervals",
+          sport: "running",
+          schedule_date: "2026-12-22",
+        }),
+      },
+    ]);
+
+    expect(modelRequests).toHaveLength(2);
+    const first = modelRequests[0] as {
+      model: string;
+      tools: { function: { name: string } }[];
+      messages: { role: string; content: string }[];
+    };
+    expect(first.model).toBe("test-model");
+    // Destructive, update, and raw tools are never shown to the model.
+    expect(first.tools.map((entry) => entry.function.name)).toEqual([
+      "create_workout",
+      "schedule_workout",
+      "today",
+    ]);
+    expect(first.messages[0]?.role).toBe("system");
+    expect(first.messages[0]?.content).toContain(`Today is ${TODAY}`);
+    expect(first.messages[0]?.content).toContain("Garmin MCP is connected.");
+    expect(first.messages[0]?.content).toContain("Monday");
+
+    const second = modelRequests[1] as {
+      messages: { role: string; content: string; tool_call_id?: string }[];
+    };
+    const toolMessage = second.messages.find((message) => message.role === "tool");
+    expect(toolMessage?.tool_call_id).toBe("call_1");
+    expect(toolMessage?.content).toContain("workoutId");
+  });
+
+  it("tells the model when Garmin MCP is not connected and allows questions", async () => {
+    const { modelRequests } = stubNetwork({
+      modelReplies: [
+        { choices: [{ message: { role: "assistant", content: "You trained well this week." } }] },
+      ],
+    });
+    const session = makeSession({ aiApiKey: "sk-test-123456", aiBaseUrl: "https://api.openai.test/v1" });
+
+    const result = await runAiChat({
+      messages: [{ role: "user", content: "How was my week?" }],
+      today: TODAY,
+      weekStartsOn: 0,
+      units: "imperial",
+      session,
+    });
+
+    expect(result).toEqual({ reply: "You trained well this week.", actions: [] });
+    const first = modelRequests[0] as {
+      tools?: unknown;
+      messages: { content: string }[];
+    };
+    expect(first.tools).toBeUndefined();
+    expect(first.messages[0]?.content).toContain("Garmin MCP is not connected.");
+    expect(first.messages[0]?.content).toContain("Sunday");
+    expect(first.messages[0]?.content).toContain("imperial");
+  });
+
+  it("reports a tool error to the model and records a failed action", async () => {
+    const { modelRequests } = stubNetwork({
+      toolResult: {
+        content: [{ type: "text", text: "Garmin Connect rejected the workout steps." }],
+        isError: true,
+      },
+      modelReplies: [
+        {
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [
+                  {
+                    id: "call_9",
+                    type: "function",
+                    function: {
+                      name: "create_workout",
+                      arguments: "{\"name\":\"Bad workout\"}",
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+        {
+          choices: [
+            { message: { role: "assistant", content: "Garmin Connect could not create that workout." } },
+          ],
+        },
+      ],
+    });
+
+    const result = await runAiChat({
+      messages,
+      today: TODAY,
+      weekStartsOn: 1,
+      units: "metric",
+      session: makeSession({
+        garminMcpUrl: MCP_URL,
+        aiApiKey: "sk-test-123456",
+        aiBaseUrl: "https://api.openai.test/v1",
+      }),
+    });
+
+    expect(result.reply).toBe("Garmin Connect could not create that workout.");
+    expect(result.actions).toEqual([
+      {
+        tool: "create_workout",
+        label: "Create workout: Bad workout",
+        ok: false,
+        detail: "Garmin Connect rejected the workout steps.",
+      },
+    ]);
+    const second = modelRequests[1] as { messages: { role: string; content: string }[] };
+    expect(second.messages.find((message) => message.role === "tool")?.content).toBe(
+      "Garmin Connect rejected the workout steps.",
+    );
+  });
+
+  it("surfaces provider errors with friendly messages", async () => {
+    const failingFetch = (async (input: RequestInfo | URL) => {
+      if (String(input).includes("/chat/completions")) {
+        return json({ error: { message: "Incorrect API key provided" } }, 401);
+      }
+      return json({ error: "unexpected" }, 500);
+    }) as typeof fetch;
+    vi.stubGlobal("fetch", failingFetch);
+
+    await expect(
+      runAiChat({
+        messages,
+        today: TODAY,
+        weekStartsOn: 1,
+        units: "metric",
+        session: makeSession({
+          aiApiKey: "sk-test-123456",
+          aiBaseUrl: "https://api.openai.test/v1",
+        }),
+      }),
+    ).rejects.toMatchObject({ name: "AiRequestError", kind: "unauthorized" });
+
+    await expect(
+      runAiChat({
+        messages,
+        today: TODAY,
+        weekStartsOn: 1,
+        units: "metric",
+        session: makeSession(),
+      }),
+    ).rejects.toMatchObject({ name: "AiRequestError", kind: "not_configured" });
+  });
+});
