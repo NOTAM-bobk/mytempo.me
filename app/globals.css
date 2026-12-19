@@ -5,16 +5,16 @@
 :root {
   color-scheme: light dark;
 
-  /* Chalk paper, ink, and one papaya signal. Data uses petrol and sport hues. */
-  --background: light-dark(#eff0ec, #081316);
-  --surface: light-dark(#fbfbf8, #0b191d);
-  --surface-muted: light-dark(#f4f4ef, #0f2126);
-  --surface-container: light-dark(#e9eae4, #14292f);
-  --surface-high: light-dark(#dfe1da, #1b353c);
-  --surface-strong: light-dark(#d2d5cd, #224047);
-  --on-surface: light-dark(#151a19, #edf4f1);
-  --muted: light-dark(#59635f, #98aeab);
-  --faint: light-dark(#6b7572, #879f9d);
+  /* Warm paper, ink, and one papaya signal. Data uses petrol and sport hues. */
+  --background: light-dark(#f1eee5, #081316);
+  --surface: light-dark(#fffdf7, #0b191d);
+  --surface-muted: light-dark(#f7f3e8, #0f2126);
+  --surface-container: light-dark(#ece7d9, #14292f);
+  --surface-high: light-dark(#e1dbc9, #1b353c);
+  --surface-strong: light-dark(#d3ccb7, #224047);
+  --on-surface: light-dark(#15191a, #edf4f1);
+  --muted: light-dark(#565e59, #98aeab);
+  --faint: light-dark(#6a716b, #879f9d);
 
   --primary: light-dark(#b84212, #ff9a70);
   --primary-hover: light-dark(#9c350c, #ffab87);
@@ -37,8 +37,12 @@
   --error-container: light-dark(#ffdad6, #93000a);
   --on-error-container: light-dark(#410002, #ffdad6);
 
-  --outline: light-dark(#dcded6, rgba(213, 235, 230, 0.11));
-  --outline-strong: light-dark(#8f9a95, #6e8a88);
+  --outline: light-dark(#d9d2be, rgba(213, 235, 230, 0.13));
+  --outline-strong: light-dark(#7d857d, #6e8a88);
+
+  /* Cut-out edges and hard sticker shadows give cards a printed feel. */
+  --edge: light-dark(#191d1e, rgba(234, 243, 240, 0.26));
+  --sticker-shadow: light-dark(rgba(25, 29, 30, 0.9), rgba(0, 0, 0, 0.55));
 
   /* Brand mark and data accents used by the shell, landing, and empty states. */
   --brand: light-dark(#e8562a, #ff8a5c);
@@ -225,9 +229,11 @@
   --color-lane-citron: var(--lane-citron);
   --color-on-lane: var(--on-lane);
 
-  /* Surfaces are separated by steps and hairlines, not by shadows. */
+  /* Panels step up with hairlines; sticker cards add a printed offset shadow. */
   --shadow-lift: 0 1px 2px light-dark(rgba(10, 20, 18, 0.06), rgba(0, 0, 0, 0.35));
   --shadow-panel: 0 1px 2px light-dark(rgba(10, 20, 18, 0.04), rgba(0, 0, 0, 0.3));
+  --shadow-sticker: 3px 3px 0 var(--sticker-shadow);
+  --shadow-sticker-sm: 2px 2px 0 var(--sticker-shadow);
 }
 
 @layer base {
@@ -288,23 +294,57 @@
 @layer components {
   .display-hero {
     font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: -0.032em;
-    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -0.042em;
+    line-height: 0.98;
   }
 
   .display-title {
     font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
+    font-weight: 680;
+    letter-spacing: -0.028em;
+    line-height: 1.1;
   }
 
   .display-number {
     font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: -0.018em;
+    font-weight: 660;
+    letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Race-bib micro label: small, loud, spaced out. */
+  .bib {
+    font-family: var(--font-display);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  /* Lane tape: the signature three-colour stripe. */
+  .lane-tape {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--lane-papaya) 0 7px,
+      var(--lane-aqua) 7px 14px,
+      var(--lane-citron) 14px 21px
+    );
+  }
+
+  /* Printed card: ink edge plus a hard offset shadow. */
+  .sticker {
+    border: 1px solid var(--edge);
+    box-shadow: 3px 3px 0 var(--sticker-shadow);
+    transition:
+      transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sticker:hover {
+    transform: translate(-1px, -1px) rotate(-0.35deg);
+    box-shadow: 4px 4px 0 var(--sticker-shadow);
   }
 
   .wordmark {
@@ -512,6 +552,15 @@
 @layer utilities {
   .tnum {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Faint dot paper behind the dashboard content. */
+  .paper-grid {
+    background-image: radial-gradient(
+      light-dark(rgba(21, 25, 26, 0.09), rgba(237, 244, 241, 0.055)) 1px,
+      transparent 1.4px
+    );
+    background-size: 24px 24px;
   }
 
   .page-enter {

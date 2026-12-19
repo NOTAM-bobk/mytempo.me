@@ -44,11 +44,11 @@ export function SidebarNav({
                 aria-label={collapsed ? item.label : undefined}
                 title={collapsed ? item.label : undefined}
                 className={cn(
-                  "group flex items-center gap-2.5 rounded-lg text-[0.8125rem] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  "group flex items-center gap-2.5 rounded-lg text-[0.8125rem] font-semibold transition-[background-color,color,transform,box-shadow] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                   collapsed ? "h-12 justify-center px-0" : "h-9 px-2.5",
                   active
-                    ? "bg-surface-muted text-on-surface"
-                    : "text-muted hover:bg-surface-muted/60 hover:text-on-surface",
+                    ? "bg-primary text-on-primary shadow-sticker-sm"
+                    : "text-muted hover:translate-x-0.5 hover:bg-surface-muted/60 hover:text-on-surface",
                 )}
               >
                 <Icon
@@ -57,7 +57,7 @@ export function SidebarNav({
                     "shrink-0 transition-[width,height] duration-200",
                     collapsed ? "size-6" : "size-4",
                     active
-                      ? "text-primary"
+                      ? "text-on-primary"
                       : "text-muted group-hover:text-on-surface",
                   )}
                   strokeWidth={collapsed ? 1.6 : 1.75}

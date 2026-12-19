@@ -38,7 +38,11 @@ export function LandingPage() {
       >
         <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)] lg:gap-14">
           <div className="lg:pt-3">
-            <h1 className="display-hero max-w-[11ch] text-balance text-[clamp(2.5rem,5.4vw,4rem)] text-on-surface">
+            <span
+              aria-hidden="true"
+              className="lane-tape mb-4 block h-1.5 w-16 rounded-full"
+            />
+            <h1 className="display-hero max-w-[11ch] text-balance text-[clamp(2.6rem,5.6vw,4.25rem)] text-on-surface">
               Train with the whole week in view.
             </h1>
 
@@ -51,7 +55,7 @@ export function LandingPage() {
             <section
               id="connect"
               aria-labelledby="connect-heading"
-              className="mt-7 max-w-[30rem] scroll-mt-6 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+              className="sticker mt-7 max-w-[30rem] scroll-mt-6 rounded-2xl bg-surface p-5 sm:p-6"
             >
               <h2
                 id="connect-heading"
@@ -91,9 +95,13 @@ export function LandingPage() {
           aria-labelledby="features-heading"
           className="mt-14 border-t border-outline pt-8 sm:mt-16"
         >
+          <span
+            aria-hidden="true"
+            className="lane-tape mb-3 block h-1.5 w-12 rounded-full"
+          />
           <h2
             id="features-heading"
-            className="display-title text-[clamp(1.35rem,2.4vw,1.7rem)] text-on-surface"
+            className="display-title text-[clamp(1.45rem,2.6vw,1.85rem)] text-on-surface"
           >
             Built for the whole week.
           </h2>

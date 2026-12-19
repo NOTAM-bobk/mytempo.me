@@ -109,12 +109,10 @@ export function WeekBoard() {
   return (
     <figure
       aria-label="Example training week in the Splitline calendar"
-      className="w-full overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+      className="sticker w-full overflow-hidden rounded-2xl bg-surface"
     >
       <div className="flex items-center justify-between gap-3 border-b border-outline px-4 py-2.5">
-        <span className="text-xs font-medium text-on-surface">
-          A build week
-        </span>
+        <span className="bib text-on-surface">A build week</span>
         <span className="text-[0.7rem] text-muted">Dec 8 – 14</span>
       </div>
 

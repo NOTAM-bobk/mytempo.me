@@ -159,6 +159,10 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh bg-background">
+      <div
+        aria-hidden="true"
+        className="lane-tape pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px]"
+      />
       <a
         href="#main"
         className="skip-link"
@@ -320,7 +324,10 @@ export function AppShell({
 
         <main
           id="main"
-          className={cn("flex-1", isCalendar && "flex min-h-0 flex-col")}
+          className={cn(
+            "flex-1",
+            isCalendar ? "flex min-h-0 flex-col" : "paper-grid",
+          )}
         >
           {isCalendar ? (
             <div
@@ -361,25 +368,25 @@ export function AppShell({
                   aria-current={active ? "page" : undefined}
                   className="relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
                 >
-                  {active ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
-                    />
-                  ) : null}
-                  <Icon
-                    aria-hidden="true"
+                  <span
                     className={cn(
-                      "size-[18px]",
-                      active ? "text-primary" : "text-muted",
+                      "grid size-7 place-items-center rounded-full transition-colors duration-150",
+                      active
+                        ? "bg-primary text-on-primary shadow-sticker-sm"
+                        : "text-muted",
                     )}
-                    strokeWidth={1.75}
-                  />
+                  >
+                    <Icon
+                      aria-hidden="true"
+                      className="size-[18px]"
+                      strokeWidth={1.75}
+                    />
+                  </span>
                   <span
                     className={cn(
                       "max-w-full truncate text-[10.5px] leading-none",
                       active
-                        ? "font-medium text-on-surface"
+                        ? "font-semibold text-on-surface"
                         : "text-muted",
                     )}
                   >
