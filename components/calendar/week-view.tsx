@@ -83,7 +83,7 @@ function WeekActivityBlock({
       <span
         aria-hidden="true"
         className={cn(
-          "block h-1.5 w-full rounded-full sm:hidden",
+          "block h-2 w-full rounded-full sm:hidden",
           limited
             ? "border border-dashed border-[color:var(--sport)] bg-transparent"
             : "bg-[color:color-mix(in_oklab,var(--sport)_80%,transparent)]",
@@ -95,19 +95,19 @@ function WeekActivityBlock({
           "hidden min-w-0 overflow-hidden rounded-md border sm:flex",
           limited
             ? "border-dashed border-[color:color-mix(in_oklab,var(--sport)_45%,transparent)] bg-transparent"
-            : "border-transparent bg-[color:color-mix(in_oklab,var(--sport)_9%,transparent)]",
+            : "border-transparent bg-[color:color-mix(in_oklab,var(--sport)_14%,transparent)]",
         )}
       >
         <span
           className={cn(
-            "w-[3px] shrink-0",
+            "w-1 shrink-0",
             limited
               ? "bg-[color:color-mix(in_oklab,var(--sport)_45%,transparent)]"
               : "bg-[color:var(--sport)]",
           )}
         />
         <span className="min-w-0 flex-1 px-1.5 py-1.5 lg:px-2">
-          <span className="block truncate text-[0.75rem] font-medium leading-tight text-on-surface">
+          <span className="block truncate text-[0.78rem] font-semibold leading-tight text-on-surface">
             {activity.name}
           </span>
           <span className="tnum mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.66rem] leading-none text-muted">
@@ -178,7 +178,7 @@ function WeekEventBlock({
     >
       <span
         aria-hidden="true"
-        className="block h-1.5 w-full rounded-full border border-dashed border-[color:color-mix(in_oklab,var(--sport)_75%,transparent)] sm:hidden"
+        className="block h-2 w-full rounded-full border border-dashed border-[color:color-mix(in_oklab,var(--sport)_75%,transparent)] sm:hidden"
       />
       <span
         aria-hidden="true"
@@ -247,11 +247,17 @@ function WeekDayCell({
       aria-label={dayLabel}
       className={cn(
         "group relative flex min-h-[12rem] min-w-0 flex-col border-r border-outline last:border-r-0 sm:min-h-[22rem]",
-        isToday && "bg-[color-mix(in_oklab,var(--primary)_4%,transparent)]",
+        isToday && "bg-[color-mix(in_oklab,var(--primary)_7%,transparent)]",
         isOver &&
           "bg-secondary-container/30 ring-2 ring-inset ring-secondary/60",
       )}
     >
+      {isToday ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 bg-primary"
+        />
+      ) : null}
       <button
         type="button"
         onClick={() => onSelectDay(day)}
@@ -335,15 +341,19 @@ export function WeekView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid shrink-0 grid-cols-7 border-b border-outline bg-surface-muted/40">
+      <div className="grid shrink-0 grid-cols-7 border-b border-outline bg-surface-muted/60">
         {weekDays.map((day) => {
           const isToday = day === todayKey;
           return (
             <div
               key={day}
-              className="flex min-w-0 flex-col items-center gap-0.5 border-r border-outline px-1 py-1.5 last:border-r-0 sm:flex-row sm:items-baseline sm:justify-start sm:gap-1.5 sm:px-3"
+              className={cn(
+                "flex min-w-0 flex-col items-center gap-0.5 border-r border-outline px-1 py-1.5 last:border-r-0 sm:flex-row sm:items-baseline sm:justify-start sm:gap-1.5 sm:px-3",
+                isToday &&
+                  "bg-[color-mix(in_oklab,var(--primary)_7%,transparent)]",
+              )}
             >
-              <span className="text-[0.65rem] font-medium leading-none text-muted sm:text-[0.7rem]">
+              <span className="text-[0.65rem] font-semibold uppercase leading-none tracking-[0.08em] text-muted sm:text-[0.68rem]">
                 {formatWeekdayShort(day)}
               </span>
               <span

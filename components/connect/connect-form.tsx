@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronDown, LoaderCircle } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronDown,
+  LoaderCircle,
+  Sparkles,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import {
@@ -41,6 +46,7 @@ export function ConnectForm() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDemoLoading, setIsDemoLoading] = useState(false);
 
   const apiKeyRef = useRef<HTMLInputElement>(null);
   const athleteIdRef = useRef<HTMLInputElement>(null);
@@ -168,6 +174,29 @@ export function ConnectForm() {
         setFormError("Something went wrong. Try again.");
       }
       setIsSubmitting(false);
+    }
+  }
+
+  async function handleDemo() {
+    if (isSubmitting || isDemoLoading) return;
+    setFormError(null);
+    setIsDemoLoading(true);
+    try {
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      await apiJson<{ ok: true; home: string }>("/api/auth/demo", {
+        method: "POST",
+        body: JSON.stringify({ today }),
+      });
+      router.replace("/calendar");
+      router.refresh();
+    } catch (error) {
+      setFormError(
+        error instanceof ApiClientError
+          ? error.message
+          : "Could not start the demo. Try again.",
+      );
+      setIsDemoLoading(false);
     }
   }
 
@@ -348,7 +377,7 @@ export function ConnectForm() {
       <Button
         type="submit"
         size="lg"
-        disabled={isSubmitting}
+        disabled={isSubmitting || isDemoLoading}
         className="mt-5 w-full"
       >
         {isSubmitting ? (
@@ -363,6 +392,25 @@ export function ConnectForm() {
           </>
         )}
       </Button>
+
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        onClick={() => void handleDemo()}
+        disabled={isSubmitting || isDemoLoading}
+        className="mt-3 w-full"
+      >
+        {isDemoLoading ? (
+          <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+        ) : (
+          <Sparkles aria-hidden="true" className="size-4" strokeWidth={1.8} />
+        )}
+        {isDemoLoading ? "Loading demo..." : "Explore with demo data"}
+      </Button>
+      <p className="mt-2 text-center text-xs text-muted">
+        See the app with a sample athlete. No keys needed.
+      </p>
 
       <details className="group mt-4 rounded-lg border border-outline">
         <summary className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3.5 py-2.5 text-[13px] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted">
