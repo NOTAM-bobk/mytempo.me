@@ -13,10 +13,14 @@ const TOOL_OPTIONS = [
   { value: "predictor", label: "Predictor" },
 ] as const;
 
-type ToolId = (typeof TOOL_OPTIONS)[number]["value"];
+export type ToolId = (typeof TOOL_OPTIONS)[number]["value"];
 
-export function ToolsView() {
-  const [tool, setTool] = useState<ToolId>("zones");
+export function ToolsView({
+  initialTool = "zones",
+}: {
+  initialTool?: ToolId;
+}) {
+  const [tool, setTool] = useState<ToolId>(initialTool);
 
   return (
     <div className="space-y-6">
@@ -73,9 +77,11 @@ export function ToolsView() {
       </div>
 
       <div
+        key={tool}
         id={`tool-panel-${tool}`}
         role="tabpanel"
         aria-labelledby={`tool-tab-${tool}`}
+        className="row-enter"
       >
         {tool === "zones" ? (
           <ZonesViewer />

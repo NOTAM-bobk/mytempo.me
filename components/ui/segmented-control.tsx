@@ -57,7 +57,7 @@ export function SegmentedControl<T extends string>({
             />
             <span
               className={cn(
-                "block whitespace-nowrap rounded-md px-2.5 py-1.5 text-center text-[0.8125rem] font-medium leading-none transition-colors duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary",
+                "block whitespace-nowrap rounded-md px-2.5 py-1.5 text-center text-[0.8125rem] font-medium leading-none transition-[background-color,color,box-shadow] duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary",
                 checked
                   ? "bg-surface text-on-surface shadow-panel"
                   : "text-muted hover:text-on-surface",
