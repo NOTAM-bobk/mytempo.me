@@ -17,6 +17,12 @@ import {
   type PmcSummary,
 } from "@/lib/fitness";
 import type { ActivitySummary, WellnessDay } from "@/lib/intervals/types";
+import {
+  getSportGroup,
+  SPORT_GROUPS,
+  SPORT_GROUP_IDS,
+  type SportGroupId,
+} from "@/lib/sports";
 import { formatDurationShort } from "@/lib/units";
 
 export const INSIGHT_RECENT_DAYS = 7;
@@ -57,10 +63,22 @@ export type WeeklyLoadSummary = {
 
 export type FitnessMonthAgo = { date: DateKey; ctl: number };
 
+export type SportLoadShare = {
+  group: SportGroupId;
+  sessions: number;
+  load: number;
+  /** Share of recent load, or of recent sessions when no load is present. */
+  share: number;
+};
+
 export type TrainingSnapshot = {
   today: DateKey;
   pmc: PmcSummary | null;
   load: WeeklyLoadSummary;
+  /** Last 7 days split by sport, largest share first. */
+  sportMix: SportLoadShare[];
+  /** What the sport shares are based on: training load or session counts. */
+  sportMixBasis: "load" | "sessions" | null;
   /** Latest CTL reading at least 28 days ago, used for the 4-week trend. */
   fitnessMonthAgo: FitnessMonthAgo | null;
   sleepHours7d: number | null;
@@ -138,6 +156,10 @@ export function buildTrainingSnapshot({
   let anyActivity = false;
   let lastSessionDate: DateKey | null = null;
   const activeDates = new Set<DateKey>();
+  const recentBySport = new Map<
+    SportGroupId,
+    { sessions: number; load: number }
+  >();
 
   for (const activity of activities) {
     if (activity.limited) continue;
@@ -152,10 +174,42 @@ export function buildTrainingSnapshot({
       sessions += 1;
       activeDates.add(date);
       if (load > 0) recentLoad += load;
+      const group = getSportGroup(activity.type);
+      const entry = recentBySport.get(group) ?? { sessions: 0, load: 0 };
+      entry.sessions += 1;
+      if (load > 0) entry.load += load;
+      recentBySport.set(group, entry);
     } else if (date >= baselineFrom && date <= baselineTo) {
       if (load > 0) baselineLoad += load;
     }
   }
+
+  const useLoadShare = recentLoad > 0;
+  const recentSessionTotal = [...recentBySport.values()].reduce(
+    (sum, entry) => sum + entry.sessions,
+    0,
+  );
+  const sportMix: SportLoadShare[] = [...recentBySport.entries()]
+    .map(([group, entry]) => ({
+      group,
+      sessions: entry.sessions,
+      load: entry.load,
+      share: useLoadShare
+        ? entry.load / recentLoad
+        : recentSessionTotal > 0
+          ? entry.sessions / recentSessionTotal
+          : 0,
+    }))
+    .filter((entry) => entry.share > 0 && entry.sessions > 0)
+    .sort(
+      (a, b) =>
+        b.share - a.share ||
+        b.load - a.load ||
+        b.sessions - a.sessions ||
+        SPORT_GROUP_IDS.indexOf(a.group) - SPORT_GROUP_IDS.indexOf(b.group),
+    );
+  const sportMixBasis: TrainingSnapshot["sportMixBasis"] =
+    sportMix.length === 0 ? null : useLoadShare ? "load" : "sessions";
 
   const baselinePerWeek =
     baselineLoad > 0 ? baselineLoad / (INSIGHT_BASELINE_DAYS / 7) : null;
@@ -195,6 +249,8 @@ export function buildTrainingSnapshot({
       sessions,
       activeDays: activeDates.size,
     },
+    sportMix,
+    sportMixBasis,
     fitnessMonthAgo,
     sleepHours7d: hoursFromSeconds(
       windowAverage(wellness, recentFrom, today, sleepSeconds),
@@ -355,8 +411,36 @@ export function buildFitnessInsights(
     });
   }
 
-  return insights.slice(0, 6);
+  if (snapshot.sportMix.length >= 2) {
+    const top = snapshot.sportMix[0]!;
+    const basis =
+      snapshot.sportMixBasis === "load" ? "training load" : "sessions";
+    const breakdown = snapshot.sportMix
+      .map(
+        (item) =>
+          `${SPORT_GROUPS[item.group].label} ${Math.round(item.share * 100)}%`,
+      )
+      .join(" · ");
+    insights.push({
+      id: "sport-mix",
+      label: "Sport mix (7 days)",
+      value: `${SPORT_GROUPS[top.group].label} ${Math.round(top.share * 100)}%`,
+      detail: `${breakdown} of ${basis}.`,
+      tone: top.share <= 0.8 ? "good" : "neutral",
+    });
+  }
+
+  return insights.slice(0, 7);
 }
+
+const SPORT_VARIETY_TIPS: Record<SportGroupId, string> = {
+  run: "Swap one easy run for a ride or swim to reduce impact on your legs.",
+  ride: "Add a short strength or mobility session to support your position and power.",
+  swim: "Add a strength session to support your shoulders and core.",
+  strength: "Add one or two easy aerobic sessions to build your endurance base.",
+  walk: "Add one faster session each week if you want to raise your fitness.",
+  other: "Mix in an easy session from another sport this week.",
+};
 
 /**
  * Short coaching tips that adapt to load, form, sleep, HRV, and resting HR.
@@ -526,6 +610,36 @@ export function buildAdaptiveTips(snapshot: TrainingSnapshot): AdaptiveTip[] {
     href: "/planning",
     linkLabel: "Open planning",
   });
+
+  const topSport = snapshot.sportMix[0];
+  if (
+    topSport &&
+    topSport.sessions >= 2 &&
+    snapshot.sportMix.length === 1
+  ) {
+    const label = SPORT_GROUPS[topSport.group].label.toLowerCase();
+    push({
+      id: "vary-your-sports",
+      title: "Add some variety",
+      body: `Your last 7 days include ${topSport.sessions} ${label} ${topSport.sessions === 1 ? "session" : "sessions"} and no other sport. ${SPORT_VARIETY_TIPS[topSport.group]}`,
+      tone: "neutral",
+    });
+  } else if (
+    topSport &&
+    topSport.sessions >= 2 &&
+    snapshot.sportMix.length >= 2 &&
+    topSport.share <= 0.75
+  ) {
+    const names = snapshot.sportMix
+      .map((item) => SPORT_GROUPS[item.group].label.toLowerCase())
+      .join(", ");
+    push({
+      id: "good-sport-mix",
+      title: "Good sport mix",
+      body: `You trained ${names} in the last 7 days. Spreading load across sports helps you stay fresh and strong.`,
+      tone: "good",
+    });
+  }
 
   if (snapshot.hrv7d === null || sleep === null) {
     push({
