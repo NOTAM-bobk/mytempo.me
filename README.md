@@ -109,7 +109,7 @@ The app deploys to Cloudflare Workers through the OpenNext adapter. The Worker n
    - **Worker name:** `splitline` (if you must use another name, change `"name"` in `wrangler.jsonc` to match first).
    - **Production branch:** `main`
    - **Root directory:** leave empty or `/`
-   - **Build command:** leave empty; `wrangler.jsonc` runs the OpenNext build before deploy.
+   - **Build command:** `npx opennextjs-cloudflare build` (required; `npx wrangler deploy` hands off to OpenNext's deploy step, which only uploads an existing `.open-next` build and does not build one).
    - **Deploy command:** `npx wrangler deploy`
    - **Preview command:** leave the default, or use `npx opennextjs-cloudflare preview`.
 4. Save and deploy.
