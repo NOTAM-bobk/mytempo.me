@@ -225,6 +225,7 @@ export function toPublicWellness(raw: unknown): WellnessDay | null {
     hrv: asPositive(raw.hrv),
     sleepSeconds: asPositive(raw.sleepSecs),
     sleepScore: asNonNegative(raw.sleepScore),
+    steps: asNonNegative(raw.steps),
     weightKg: asPositive(raw.weight),
     ctl: asNumber(raw.ctl),
     atl: asNumber(raw.atl),
@@ -239,6 +240,7 @@ function hasWellnessValue(record: WellnessDay): boolean {
     record.hrv !== null ||
     record.sleepSeconds !== null ||
     record.sleepScore !== null ||
+    record.steps !== null ||
     record.weightKg !== null ||
     record.ctl !== null ||
     record.atl !== null ||
