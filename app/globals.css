@@ -503,6 +503,48 @@
     animation: rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  /* Gentle stagger for short card lists. No inline styles, so CSP stays strict. */
+  .stagger > * {
+    animation: rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .stagger > :nth-child(2) {
+    animation-delay: 45ms;
+  }
+
+  .stagger > :nth-child(3) {
+    animation-delay: 90ms;
+  }
+
+  .stagger > :nth-child(4) {
+    animation-delay: 135ms;
+  }
+
+  .stagger > :nth-child(5) {
+    animation-delay: 180ms;
+  }
+
+  .stagger > :nth-child(n + 6) {
+    animation-delay: 225ms;
+  }
+
+  .menu-enter {
+    animation: menu-in 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: top right;
+  }
+
+  .drawer-enter {
+    animation: drawer-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .backdrop-enter {
+    animation: sheet-fade 0.2s ease-out both;
+  }
+
+  .toast-enter {
+    animation: toast-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   .skeleton {
     position: relative;
     overflow: hidden;
@@ -557,7 +599,7 @@
 
   .sheet-dialog::backdrop {
     background: rgb(2 12 15 / 0.58);
-    backdrop-filter: blur(6px);
+    backdrop-filter: blur(8px);
     animation: sheet-fade 0.2s ease-out both;
   }
 
@@ -608,6 +650,39 @@
   }
 }
 
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @keyframes shimmer {
   100% {
     transform: translateX(100%);
@@ -625,7 +700,12 @@
   }
 
   .page-enter,
-  .row-enter {
+  .row-enter,
+  .stagger > *,
+  .menu-enter,
+  .drawer-enter,
+  .backdrop-enter,
+  .toast-enter {
     animation: none;
   }
 
