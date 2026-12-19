@@ -110,35 +110,31 @@ function CalendarSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading calendar"
-      className="overflow-hidden rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+      className="overflow-hidden rounded-xl border border-outline bg-surface"
     >
       <span className="sr-only">Loading your calendar...</span>
       <div aria-hidden="true">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Skeleton className="h-10 w-56" rounded="2xl" />
-          <Skeleton className="h-10 w-44" rounded="full" />
-        </div>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Skeleton className="h-10 w-64" rounded="full" />
-          <Skeleton className="h-9 w-44" rounded="full" />
-        </div>
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Skeleton className="h-9 w-16" rounded="full" />
-          <Skeleton className="h-9 w-20" rounded="full" />
-          <Skeleton className="h-9 w-20" rounded="full" />
-          <Skeleton className="h-9 w-24" rounded="full" />
-        </div>
-        <div className="mt-6 border-t border-outline pt-6">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-20" rounded="2xl" />
-            ))}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline px-4 py-3 sm:px-5">
+          <Skeleton className="h-7 w-44" rounded="md" />
+          <div className="flex gap-2">
+            <Skeleton className="h-8 w-36" rounded="md" />
+            <Skeleton className="h-8 w-20" rounded="md" />
+            <Skeleton className="h-8 w-36" rounded="md" />
           </div>
-          <div className="mt-5 space-y-2.5">
-            {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-20" rounded="2xl" />
-            ))}
-          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-b border-outline px-4 py-2.5 sm:px-5">
+          <Skeleton className="h-4 w-8" rounded="md" />
+          {Array.from({ length: 5 }, (_, index) => (
+            <Skeleton key={index} className="h-7 w-16" rounded="md" />
+          ))}
+        </div>
+        <div className="grid grid-cols-7 border-b border-outline">
+          {Array.from({ length: 7 }, (_, index) => (
+            <div key={index} className="min-h-40 border-r border-outline p-2 last:border-r-0">
+              <Skeleton className="h-3 w-10" rounded="md" />
+              <Skeleton className="mt-3 h-10 w-full" rounded="lg" />
+            </div>
+          ))}
         </div>
       </div>
     </div>
@@ -150,25 +146,25 @@ function CalendarBodySkeleton({ view }: { view: CalendarViewMode }) {
     <div
       aria-busy="true"
       aria-label="Loading calendar data"
-      className="border-t border-outline p-4 sm:p-6"
+      className="p-4 sm:p-5"
     >
       <span className="sr-only">Loading sessions and plans...</span>
       <div aria-hidden="true">
         {view === "week" ? (
           <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="flex gap-8">
               {Array.from({ length: 4 }, (_, index) => (
-                <Skeleton key={index} className="h-20" rounded="2xl" />
+                <div key={index} className="flex-1">
+                  <Skeleton className="h-3 w-12" rounded="md" />
+                  <Skeleton className="mt-2 h-5 w-20" rounded="md" />
+                </div>
               ))}
             </div>
-            <div className="mt-5 space-y-2.5">
-              {Array.from({ length: 5 }, (_, index) => (
-                <div
-                  key={index}
-                  className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 rounded-2xl border border-outline p-3 sm:grid-cols-[4.75rem_minmax(0,1fr)] sm:gap-4"
-                >
-                  <Skeleton className="mx-auto h-14 w-12" rounded="xl" />
-                  <Skeleton className="h-14 w-full" rounded="2xl" />
+            <div className="mt-5 grid grid-cols-7 border-t border-outline">
+              {Array.from({ length: 7 }, (_, index) => (
+                <div key={index} className="min-h-64 border-r border-outline p-2 last:border-r-0">
+                  <Skeleton className="h-3 w-10" rounded="md" />
+                  <Skeleton className="mt-3 h-14 w-full" rounded="lg" />
                 </div>
               ))}
             </div>
@@ -177,7 +173,7 @@ function CalendarBodySkeleton({ view }: { view: CalendarViewMode }) {
           <>
             <div className="grid grid-cols-7 gap-1.5">
               {Array.from({ length: 7 }, (_, index) => (
-                <Skeleton key={index} className="h-7" rounded="lg" />
+                <Skeleton key={index} className="h-7" rounded="md" />
               ))}
             </div>
             <div className="mt-2 grid grid-cols-7 gap-1.5">
@@ -187,13 +183,13 @@ function CalendarBodySkeleton({ view }: { view: CalendarViewMode }) {
             </div>
           </>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-5">
             {Array.from({ length: 3 }, (_, index) => (
               <div key={index}>
-                <Skeleton className="h-12 w-full" rounded="xl" />
+                <Skeleton className="h-12 w-full" rounded="md" />
                 <div className="mt-2.5 space-y-2">
-                  <Skeleton className="h-16 w-full" rounded="2xl" />
-                  <Skeleton className="h-16 w-full" rounded="2xl" />
+                  <Skeleton className="h-14 w-full" rounded="lg" />
+                  <Skeleton className="h-14 w-full" rounded="lg" />
                 </div>
               </div>
             ))}
@@ -560,7 +556,7 @@ export function CalendarView() {
   }
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-5 sm:space-y-6">
       <PageHeading title="Calendar" description={description}>
         <button
           ref={addEventButtonRef}
@@ -578,7 +574,7 @@ export function CalendarView() {
         <div
           role={notice.tone === "error" ? "alert" : "status"}
           className={cn(
-            "flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm",
+            "flex items-start justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm",
             notice.tone === "error"
               ? "border-[color-mix(in_oklab,var(--error)_30%,transparent)] bg-error-surface text-on-error-surface"
               : "border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft text-on-surface",
@@ -604,20 +600,20 @@ export function CalendarView() {
             aria-label="Training calendar"
             className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
           >
-            <div className="flex flex-col gap-4 p-4 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-1">
+            <div className="border-b border-outline">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
+                <div className="flex min-w-0 items-center gap-0.5">
                   <button
                     type="button"
                     onClick={() => shiftPeriod(-1)}
                     aria-label={`Previous ${periodUnit}`}
-                    className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+                    className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
                   >
-                    <ChevronLeft aria-hidden="true" className="size-5" />
+                    <ChevronLeft aria-hidden="true" className="size-4" />
                   </button>
                   <h2
                     aria-live="polite"
-                    className="display-title tnum min-w-0 px-2 text-[clamp(1.15rem,4.4vw,1.55rem)] text-on-surface"
+                    className="display-title tnum min-w-0 px-1.5 text-[1.05rem] text-on-surface sm:text-[1.2rem]"
                   >
                     {periodTitle}
                   </h2>
@@ -625,18 +621,36 @@ export function CalendarView() {
                     type="button"
                     onClick={() => shiftPeriod(1)}
                     aria-label={`Next ${periodUnit}`}
-                    className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+                    className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
                   >
-                    <ChevronRight aria-hidden="true" className="size-5" />
+                    <ChevronRight aria-hidden="true" className="size-4" />
                   </button>
+                  {isFetching && !isPending ? (
+                    <span
+                      role="status"
+                      className="ml-2 inline-flex items-center gap-1 text-[0.7rem] text-muted"
+                    >
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-3 animate-spin"
+                      />
+                      Updating
+                    </span>
+                  ) : null}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <SegmentedControl
+                    name="calendarView"
+                    value={view}
+                    options={VIEW_OPTIONS}
+                    onChange={changeView}
+                  />
                   <button
                     type="button"
                     onClick={goToToday}
                     disabled={todayInView}
-                    className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-50"
+                    className="inline-flex h-8 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-40"
                   >
                     Today
                   </button>
@@ -644,7 +658,7 @@ export function CalendarView() {
                     <span className="sr-only">Jump to date</span>
                     <CalendarDays
                       aria-hidden="true"
-                      className="pointer-events-none absolute left-3 size-4 text-muted"
+                      className="pointer-events-none absolute left-2.5 size-3.5 text-muted"
                     />
                     <input
                       type="date"
@@ -653,43 +667,21 @@ export function CalendarView() {
                       min={MIN_DATE_KEY}
                       max={MAX_DATE_KEY}
                       onChange={(event) => handlePickDate(event.target.value)}
-                      className="tnum h-10 w-[11.5rem] rounded-xl border border-outline-strong bg-surface pl-9 pr-3 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="tnum h-8 w-[10.5rem] rounded-lg border border-outline bg-transparent pl-8 pr-2 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     />
                   </label>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <SegmentedControl
-                  name="calendarView"
-                  value={view}
-                  options={VIEW_OPTIONS}
-                  onChange={changeView}
-                />
-                {isFetching && !isPending ? (
-                  <span
-                    role="status"
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted"
-                  >
-                    <LoaderCircle
-                      aria-hidden="true"
-                      className="size-3.5 animate-spin"
-                    />
-                    Updating
-                  </span>
-                ) : null}
-              </div>
-
               {sportGroups.length > 0 ? (
-                <div>
-                  <p
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-outline/70 px-4 py-2 sm:px-5">
+                  <span
                     id="calendar-sport-filter-label"
-                    className="text-xs font-medium text-muted"
+                    className="text-[0.7rem] font-medium text-muted"
                   >
                     Sport
-                  </p>
+                  </span>
                   <SportFilter
-                    className="mt-2"
                     groups={sportGroups}
                     selected={selectedSports}
                     onChange={setSelectedSports}
@@ -801,12 +793,12 @@ export function CalendarView() {
                     />
                   )}
                 </div>
-                <p className="border-t border-outline px-4 py-3 text-xs text-muted sm:px-6">
+                <p className="border-t border-outline px-4 py-2.5 text-[0.7rem] leading-relaxed text-muted sm:px-5">
                   {view === "agenda"
-                    ? "Drag a planned event onto another listed day (press and hold on touch). Use Edit to move it to an empty day."
+                    ? "Drag a planned session to another listed day. Use Edit to move it to an empty day."
                     : view === "month"
-                      ? "On a wide screen, drag a planned event to another day. Open any day to edit, delete, or add events."
-                      : "Drag a planned event to another day (press and hold on touch). Open any day to edit, delete, or add events."}
+                      ? "Drag a planned session to another day. Select a day to see details and edit it."
+                      : "Drag a planned session to another day (press and hold on touch). Select a day to see details and edit it."}
                 </p>
                 <DragOverlay dropAnimation={null}>
                   {draggedEvent ? (
