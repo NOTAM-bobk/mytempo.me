@@ -91,7 +91,7 @@ function AgendaDay({
       <button
         type="button"
         onClick={() => onSelectDay(day)}
-        aria-label={`Open ${dayLabel}`}
+        aria-label={`Open day insights for ${dayLabel}`}
         className="group flex w-full items-center justify-between gap-2 rounded-lg py-0.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <span className="inline-flex flex-wrap items-center gap-2">
@@ -124,7 +124,6 @@ function AgendaDay({
               key={`activity-${item.activity.id}`}
               activity={item.activity}
               unitSystem={unitSystem}
-              onOpenDay={() => onSelectDay(day)}
             />
           ) : isManageableEvent(item.event) ? (
             <DraggableEventItem
