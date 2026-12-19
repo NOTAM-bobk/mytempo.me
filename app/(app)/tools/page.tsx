@@ -6,7 +6,16 @@ export const metadata: Metadata = {
   title: "Tools",
 };
 
-const TOOL_IDS: readonly ToolId[] = ["zones", "curves", "predictor"];
+const TOOL_IDS: readonly ToolId[] = [
+  "zones",
+  "curves",
+  "predictor",
+  "splits",
+  "convert",
+  "form",
+  "stamina",
+  "age",
+];
 
 function parseToolId(value: string | string[] | undefined): ToolId {
   const raw = Array.isArray(value) ? value[0] : value;

@@ -458,6 +458,7 @@ describe("race predictor", () => {
       distanceMeters: 5000,
       timeSeconds: 1350,
       paceSecondsPerKm: 270,
+      activityId: null,
     };
     const predictions = predictRaceTimes(anchor);
     expect(predictions.map((item) => item.id)).toEqual(
