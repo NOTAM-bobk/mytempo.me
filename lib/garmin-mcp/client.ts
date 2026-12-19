@@ -1,3 +1,5 @@
+import { normalizeOutboundUrl } from "@/lib/security/outbound-url";
+
 export type GarminMcpFailureKind =
   | "invalid_url"
   | "blocked_url"
@@ -66,67 +68,22 @@ function allowLocalMcp(): boolean {
   return raw === "1" || raw === "true";
 }
 
-function isPrivateHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal")
-  ) {
-    return true;
-  }
-  if (host.includes(":")) {
-    if (host === "::1" || host === "::") return true;
-    if (/^f[cd][0-9a-f]{2}:/i.test(host)) return true;
-    if (/^fe[89ab][0-9a-f]:/i.test(host)) return true;
-    return false;
-  }
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
-    const parts = host.split(".").map(Number);
-    if (parts.some((part) => part > 255)) return true;
-    const [a = 0, b = 0] = parts;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a === 198 && (b === 18 || b === 19)) return true;
-    return false;
-  }
-  return false;
-}
-
 /**
  * Validate and normalize a Garmin MCP server URL. Production only allows
  * public HTTPS addresses so a stored URL cannot make the server call its own
  * network. Local preview and tests can set GARMIN_MCP_ALLOW_LOCAL=1.
  */
 export function normalizeGarminMcpUrl(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 300) {
-    throw new GarminMcpError("invalid_url");
+  const result = normalizeOutboundUrl(raw, {
+    allowLocal: allowLocalMcp(),
+    maxLength: 300,
+  });
+  if (!result.ok) {
+    throw new GarminMcpError(
+      result.reason === "blocked" ? "blocked_url" : "invalid_url",
+    );
   }
-  let url: URL;
-  try {
-    url = new URL(trimmed);
-  } catch {
-    throw new GarminMcpError("invalid_url");
-  }
-  if (url.username || url.password || url.hash) {
-    throw new GarminMcpError("invalid_url");
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
-    throw new GarminMcpError("invalid_url");
-  }
-  const local = allowLocalMcp();
-  if (url.protocol === "http:" && !local) {
-    throw new GarminMcpError("invalid_url");
-  }
-  if (isPrivateHost(url.hostname) && !local) {
-    throw new GarminMcpError("blocked_url");
-  }
-  return url.href;
+  return result.url.href;
 }
 
 async function fetchWithTimeout(
