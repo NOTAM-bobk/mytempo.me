@@ -8,6 +8,7 @@ import {
   DraggableEventItem,
   useDayDropTarget,
 } from "@/components/calendar/calendar-dnd";
+import { DayMetricsInline } from "@/components/calendar/day-metrics";
 import { Button } from "@/components/ui/button";
 import {
   getMonthDays,
@@ -20,6 +21,7 @@ import {
   formatDayShort,
 } from "@/lib/calendar-format";
 import { addDays, type DateKey } from "@/lib/date-keys";
+import type { DayMetrics } from "@/lib/day-metrics";
 import type {
   ActivitySummary,
   CalendarEventSummary,
@@ -59,6 +61,7 @@ function AgendaDay({
   todayKey,
   activities,
   events,
+  metrics,
   complianceByEvent,
   unitSystem,
   onSelectDay,
@@ -67,6 +70,7 @@ function AgendaDay({
   todayKey: DateKey;
   activities: readonly ActivitySummary[];
   events: readonly CalendarEventSummary[];
+  metrics: DayMetrics | null;
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
@@ -111,6 +115,8 @@ function AgendaDay({
         </span>
       </button>
 
+      {metrics ? <DayMetricsInline metrics={metrics} className="mt-2" /> : null}
+
       <div className="mt-2.5 flex flex-col gap-2">
         {items.map((item) =>
           item.kind === "activity" ? (
@@ -154,6 +160,7 @@ export function AgendaView({
   calendarWindow,
   activitiesByDate,
   eventsByDate,
+  metricsByDate,
   visibleActivities,
   visibleEvents,
   complianceByEvent,
@@ -169,6 +176,7 @@ export function AgendaView({
   calendarWindow: CalendarWindow;
   activitiesByDate: ReadonlyMap<DateKey, ActivitySummary[]>;
   eventsByDate: ReadonlyMap<DateKey, CalendarEventSummary[]>;
+  metricsByDate: ReadonlyMap<DateKey, DayMetrics>;
   visibleActivities: readonly ActivitySummary[];
   visibleEvents: readonly CalendarEventSummary[];
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
@@ -307,6 +315,7 @@ export function AgendaView({
                 todayKey={todayKey}
                 activities={activitiesByDate.get(day) ?? []}
                 events={eventsByDate.get(day) ?? []}
+                metrics={metricsByDate.get(day) ?? null}
                 complianceByEvent={complianceByEvent}
                 unitSystem={unitSystem}
                 onSelectDay={onSelectDay}

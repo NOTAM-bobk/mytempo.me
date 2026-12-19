@@ -1,6 +1,9 @@
 import type { CSSProperties } from "react";
-import { Plus } from "lucide-react";
 import { getDayItems } from "@/components/calendar/calendar-items";
+import {
+  DayMetricsCell,
+  DayMetricsLegend,
+} from "@/components/calendar/day-metrics";
 import {
   DraggableEventItem,
   useDayDropTarget,
@@ -16,6 +19,7 @@ import {
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
 import type { DateKey } from "@/lib/date-keys";
+import type { DayMetrics } from "@/lib/day-metrics";
 import type {
   ActivitySummary,
   CalendarEventSummary,
@@ -184,7 +188,7 @@ function WeekEventBlock({
       />
       <span
         aria-hidden="true"
-        className="hidden min-w-0 overflow-hidden rounded-md border border-dashed border-[color-mix(in_oklab,var(--sport)_45%,transparent)] sm:flex"
+        className="hidden min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_45%,transparent)] sm:flex"
       >
         <span className="w-[3px] shrink-0 bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
         <span className="min-w-0 flex-1 px-1.5 py-1.5 lg:px-2">
@@ -224,6 +228,7 @@ function WeekDayCell({
   todayKey,
   activities,
   events,
+  metrics,
   complianceByEvent,
   unitSystem,
   onSelectDay,
@@ -233,6 +238,7 @@ function WeekDayCell({
   todayKey: DateKey;
   activities: readonly ActivitySummary[];
   events: readonly CalendarEventSummary[];
+  metrics: DayMetrics | null;
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
@@ -248,7 +254,7 @@ function WeekDayCell({
       ref={setNodeRef}
       aria-label={dayLabel}
       className={cn(
-        "group relative flex min-h-[8.5rem] min-w-0 flex-col border-r border-outline last:border-r-0 sm:min-h-[21rem]",
+        "group relative flex min-h-[10.5rem] min-w-0 flex-col border-r border-outline last:border-r-0 sm:min-h-[21rem]",
         isToday && "bg-[color-mix(in_oklab,var(--primary)_4%,transparent)]",
         isOver &&
           "bg-secondary-container/30 ring-2 ring-inset ring-secondary/60",
@@ -301,13 +307,12 @@ function WeekDayCell({
             No match
           </span>
         ) : null}
+        {metrics ? (
+          <div className="mx-0.5 mt-auto border-t border-outline/70 pt-1.5">
+            <DayMetricsCell metrics={metrics} />
+          </div>
+        ) : null}
       </div>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-2 hidden justify-center text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-60 sm:flex"
-      >
-        <Plus className="size-3.5" strokeWidth={1.75} />
-      </span>
     </section>
   );
 }
@@ -318,6 +323,7 @@ export function WeekView({
   weekStartsOn,
   activitiesByDate,
   eventsByDate,
+  metricsByDate,
   visibleActivities,
   visibleEvents,
   complianceByEvent,
@@ -331,6 +337,7 @@ export function WeekView({
   weekStartsOn: 0 | 1;
   activitiesByDate: ReadonlyMap<DateKey, ActivitySummary[]>;
   eventsByDate: ReadonlyMap<DateKey, CalendarEventSummary[]>;
+  metricsByDate: ReadonlyMap<DateKey, DayMetrics>;
   visibleActivities: readonly ActivitySummary[];
   visibleEvents: readonly CalendarEventSummary[];
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
@@ -342,6 +349,7 @@ export function WeekView({
   const weekDays = getWeekDays(anchorKey, weekStartsOn);
   const weekStart = weekDays[0] ?? anchorKey;
   const summary = summarizeWeek(visibleActivities, visibleEvents, weekStart);
+  const hasMetrics = weekDays.some((day) => metricsByDate.has(day));
 
   return (
     <>
@@ -387,6 +395,7 @@ export function WeekView({
             todayKey={todayKey}
             activities={activitiesByDate.get(day) ?? []}
             events={eventsByDate.get(day) ?? []}
+            metrics={metricsByDate.get(day) ?? null}
             complianceByEvent={complianceByEvent}
             unitSystem={unitSystem}
             onSelectDay={onSelectDay}
@@ -394,6 +403,12 @@ export function WeekView({
           />
         ))}
       </div>
+
+      {hasMetrics ? (
+        <div className="border-t border-outline px-4 py-2.5 sm:px-5 xl:hidden">
+          <DayMetricsLegend />
+        </div>
+      ) : null}
 
       <p
         aria-hidden="true"
