@@ -20,7 +20,7 @@ export function ChartTooltipCard({
   footer?: string;
 }) {
   return (
-    <div className="min-w-[10.5rem] max-w-[16rem] rounded-xl border border-outline bg-surface px-3 py-2.5 text-xs shadow-lift">
+    <div className="min-w-[10.5rem] max-w-[16rem] rounded-xl border border-outline bg-surface px-3 py-2.5 text-xs shadow-panel">
       <p className="font-semibold leading-snug text-on-surface">{title}</p>
       {subtitle ? (
         <p className="mt-0.5 text-[0.65rem] leading-snug text-muted">

@@ -20,7 +20,7 @@ export default function RootError({
         id="main"
         className="mx-auto flex w-full max-w-2xl flex-1 items-start px-5 pt-8 sm:px-6 sm:pt-12"
       >
-        <section className="w-full rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-6">
+        <section className="w-full rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <TriangleAlert
             aria-hidden="true"
             className="size-5 text-error"
