@@ -34,6 +34,10 @@ export type IntervalsSession = SessionPayload & {
  */
 export async function requireIntervalsSession(): Promise<IntervalsSession> {
   const session = await requireSession();
+  if (session.demo) {
+    // Demo pages read sample data through the proxy, never real credentials.
+    return { ...session, apiKey: "demo-mode", athleteId: "i0" };
+  }
   if (!session.apiKey || !session.athleteId) redirect("/insights");
   return session as IntervalsSession;
 }
