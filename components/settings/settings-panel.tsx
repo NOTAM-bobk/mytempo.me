@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { LoaderCircle, RefreshCw, Settings } from "lucide-react";
+import { LoaderCircle, RefreshCw } from "lucide-react";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { PageHeading } from "@/components/app/page-heading";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { usePreferences } from "@/components/providers/preferences-provider";
-import { Button } from "@/components/ui/button";
+import {
+  AddConnectionForm,
+  RemoveConnectionButton,
+} from "@/components/settings/connection-forms";
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -15,13 +18,9 @@ import {
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import type { CalendarView, ThemePreference } from "@/lib/prefs";
-import {
-  formatDistance,
-  formatElevation,
-  formatPace,
-  formatSpeed,
-  type UnitSystem,
-} from "@/lib/units";
+import type { ProviderId, ProviderStatus } from "@/lib/providers";
+import type { UnitSystem } from "@/lib/units";
+import { cn } from "@/lib/utils";
 
 const UNIT_OPTIONS: readonly SegmentedOption<UnitSystem>[] = [
   { value: "metric", label: "Metric" },
@@ -71,16 +70,27 @@ function SettingRow({
   );
 }
 
-function PreviewStat({ label, value }: { label: string; value: string }) {
+function ProviderStatusPill({ connected }: { connected: boolean }) {
   return (
-    <div>
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="figure mt-1 text-lg text-on-surface">{value}</dd>
-    </div>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 text-xs font-medium",
+        connected ? "text-secondary" : "text-muted",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-1.5 rounded-full",
+          connected ? "bg-secondary" : "bg-outline-strong",
+        )}
+      />
+      {connected ? "Connected" : "Not connected"}
+    </span>
   );
 }
 
-export function SettingsPanel() {
+export function SettingsPanel({ providers }: { providers: ProviderStatus }) {
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
   const {
@@ -90,7 +100,7 @@ export function SettingsPanel() {
     error,
     refetch,
     isFetching,
-  } = useAthleteProfile();
+  } = useAthleteProfile(providers.intervals);
   const [retrying, setRetrying] = useState(false);
 
   async function retryProfile() {
@@ -102,85 +112,138 @@ export function SettingsPanel() {
     }
   }
 
+  const bothConnected = providers.intervals && providers.garmin;
+  const missingProvider: ProviderId | null = !providers.garmin
+    ? "garmin"
+    : !providers.intervals
+      ? "intervals"
+      : null;
+  const athletePending = providers.intervals && isPending;
+
   return (
     <div className="space-y-6">
-      <PageHeading
-        title="Settings"
-        description="Your account and the preferences saved on this device."
-        icon={Settings}
-      />
+      <PageHeading title="Settings" />
 
       <section
-        aria-labelledby="account-heading"
-        className="rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-6"
+        aria-labelledby="connections-heading"
+        className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
       >
-        <h2 id="account-heading" className="text-base font-semibold text-on-surface">
-          Account
-        </h2>
-
-        {isPending ? (
-          <div
-            aria-busy="true"
-            aria-label="Loading your account"
-            className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+        <div className="px-5 pt-5 sm:px-6 sm:pt-6">
+          <h2
+            id="connections-heading"
+            className="text-base font-semibold text-on-surface"
           >
-            <span className="sr-only">Loading your account...</span>
-            <div aria-hidden="true" className="flex items-center gap-3.5">
-              <span className="skeleton block size-12 rounded-full" />
-              <div>
-                <span className="skeleton block h-4 w-40 rounded-md" />
-                <span className="skeleton mt-2 block h-3.5 w-52 rounded-md" />
-              </div>
-            </div>
-            <span
-              aria-hidden="true"
-              className="skeleton block h-10 w-24 rounded-lg"
-            />
-          </div>
-        ) : isError ? (
-          <div className="mt-4">
-            <p className="text-sm leading-relaxed text-muted">
-              {error instanceof Error
-                ? error.message
-                : "Could not load your profile."}
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-2.5">
-              <Button onClick={retryProfile} disabled={retrying || isFetching}>
-                {retrying || isFetching ? (
-                  <LoaderCircle
-                    aria-hidden="true"
-                    className="size-4 animate-spin"
-                  />
-                ) : (
-                  <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.75} />
-                )}
-                Try again
-              </Button>
-              <SignOutButton />
-            </div>
-          </div>
-        ) : (
-          <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-3.5">
-              <AthleteAvatar name={athlete.name} size="lg" />
-              <div className="min-w-0">
-                <p className="truncate text-base font-medium text-on-surface">
-                  {athlete.name}
-                </p>
+            Connections
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Read-only access. Keys stay in the encrypted session cookie.
+          </p>
+        </div>
+
+        <ul className="mt-4 divide-y divide-outline border-t border-outline">
+          <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-on-surface">intervals.icu</p>
+              {!providers.intervals ? (
                 <p className="mt-0.5 text-sm text-muted">
-                  <span className="tnum">{athlete.id}</span> · Connected via
-                  intervals.icu
+                  Calendar, activities, and fitness
                 </p>
-              </div>
+              ) : athletePending ? (
+                <div aria-busy="true" aria-label="Loading intervals.icu profile">
+                  <span className="skeleton mt-1 block h-3.5 w-40 rounded-md" />
+                </div>
+              ) : isError ? (
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <p className="text-sm text-muted">
+                    {error instanceof Error
+                      ? error.message
+                      : "Could not load your profile."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={retryProfile}
+                    disabled={retrying || isFetching}
+                    className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline disabled:opacity-50"
+                  >
+                    {retrying || isFetching ? (
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-3 animate-spin"
+                      />
+                    ) : (
+                      <RefreshCw aria-hidden="true" className="size-3" />
+                    )}
+                    Try again
+                  </button>
+                </div>
+              ) : (
+                <p className="mt-0.5 flex min-w-0 items-center gap-2 text-sm text-muted">
+                  <AthleteAvatar name={athlete?.name} size="sm" />
+                  <span className="truncate">{athlete?.name}</span>
+                </p>
+              )}
             </div>
-            <SignOutButton className="shrink-0" />
+            <div className="flex items-center gap-3">
+              <ProviderStatusPill connected={providers.intervals} />
+              {bothConnected ? (
+                <RemoveConnectionButton provider="intervals" />
+              ) : null}
+            </div>
+          </li>
+
+          <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-on-surface">
+                Garmin Connect
+              </p>
+              <p className="mt-0.5 text-sm text-muted">
+                Sleep, HRV, steps, and activities
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {providers.garmin ? (
+                <Link
+                  href="/insights"
+                  className="rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline"
+                >
+                  Open Recovery
+                </Link>
+              ) : null}
+              <ProviderStatusPill connected={providers.garmin} />
+              {bothConnected ? (
+                <RemoveConnectionButton provider="garmin" />
+              ) : null}
+            </div>
+          </li>
+        </ul>
+
+        {missingProvider ? (
+          <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
+            <h3 className="text-sm font-semibold text-on-surface">
+              {missingProvider === "garmin"
+                ? "Add Garmin Connect"
+                : "Add intervals.icu"}
+            </h3>
+            <p className="mt-0.5 text-sm text-muted">
+              {missingProvider === "garmin"
+                ? "Connect both accounts to compare training load with recovery."
+                : "Connect both accounts to see your calendar and sessions."}
+            </p>
+            <AddConnectionForm provider={missingProvider} />
           </div>
-        )}
+        ) : null}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline px-5 py-4 sm:px-6">
+          <p className="text-xs text-muted">
+            Signing out removes every connection from this device.
+          </p>
+          <SignOutButton size="sm" variant="outline" />
+        </div>
       </section>
 
       <section
         aria-labelledby="preferences-heading"
-        className="overflow-hidden rounded-3xl border border-outline bg-surface shadow-lift"
+        className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
       >
         <div className="px-5 pt-5 sm:px-6 sm:pt-6">
           <h2
@@ -189,16 +252,13 @@ export function SettingsPanel() {
           >
             Preferences
           </h2>
-          <p className="mt-1 text-sm text-muted">
-            Saved in this browser only. Changes apply immediately.
-          </p>
         </div>
 
         <div className="mt-4 divide-y divide-outline border-t border-outline">
           <SettingRow
             labelId="units-label"
             title="Units"
-            description="For distance, pace, elevation, and weight. Starts from your intervals.icu profile until you choose."
+            description="Distance, pace, elevation, and weight."
             control={
               <div className="flex flex-col items-start gap-1.5 sm:items-end">
                 <SegmentedControl
@@ -226,7 +286,7 @@ export function SettingsPanel() {
           <SettingRow
             labelId="theme-label"
             title="Theme"
-            description="System follows your device's light or dark setting."
+            description="System follows your device."
             control={
               <SegmentedControl
                 name="theme"
@@ -241,7 +301,7 @@ export function SettingsPanel() {
           <SettingRow
             labelId="week-start-label"
             title="First day of week"
-            description="Sets the first column in calendar views."
+            description="First column in calendar views."
             control={
               <SegmentedControl
                 name="firstDayOfWeek"
@@ -258,7 +318,7 @@ export function SettingsPanel() {
           <SettingRow
             labelId="calendar-view-label"
             title="Default calendar view"
-            description="Week works best on a phone. Month gives a wider picture."
+            description="The view that opens first."
             control={
               <SegmentedControl
                 name="defaultCalendarView"
@@ -274,53 +334,13 @@ export function SettingsPanel() {
         </div>
       </section>
 
-      <section
-        aria-labelledby="preview-heading"
-        className="rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-6"
-      >
-        <div className="flex items-baseline justify-between gap-4">
-          <h2
-            id="preview-heading"
-            className="text-base font-semibold text-on-surface"
-          >
-            Unit preview
-          </h2>
-          <span className="text-xs text-faint">
-            {unitSystem === "metric" ? "Metric" : "Imperial"}
-          </span>
-        </div>
-        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-          <PreviewStat
-            label="10 km run"
-            value={formatDistance(10_000, unitSystem)}
-          />
-          <PreviewStat
-            label="Run pace"
-            value={formatPace(272, unitSystem)}
-          />
-          <PreviewStat
-            label="500 m climb"
-            value={formatElevation(500, unitSystem)}
-          />
-          <PreviewStat
-            label="30 km/h ride"
-            value={formatSpeed(8.333_333, unitSystem)}
-          />
-        </dl>
-        <p className="mt-4 text-xs leading-relaxed text-muted">
-          Examples show how values will appear across the app. Numbers from
-          intervals.icu stay metric until they reach your screen.
-        </p>
-      </section>
-
       <p className="px-1 text-xs leading-relaxed text-muted">
-        Preferences stay on this device and are never sent to a server. Your
-        API key is held only in the encrypted session cookie.{" "}
+        Preferences stay on this device.{" "}
         <Link
           href="/privacy"
           className="font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary"
         >
-          Read the privacy note
+          Privacy note
         </Link>
       </p>
     </div>
