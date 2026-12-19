@@ -55,7 +55,8 @@ Open `http://localhost:3000`.
 | --- | --- |
 | `SESSION_SECRET` | Encrypts the session cookie. Use 32+ random characters in production. If it is unset, the app falls back to a built-in key so it still starts with no hosting secrets; set your own value for any real deployment. Changing it signs everyone out. |
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` | Optional server AI key. When set, every athlete gets the AI assistant by default until they add their own key in Settings. `AI_PROVIDER` can be `openai`, `google`, `groq`, `openrouter`, `xai`, `mistral`, `deepseek`, `together`, `cerebras`, or `custom`. |
-| `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `TOGETHER_API_KEY`, `CEREBRAS_API_KEY` | Provider-specific server keys. If `AI_PROVIDER` is not set, the first provider with a key is used. |
+| `GEMINI_API_KEY` | Google AI Studio (Gemini) server key. Get it from [Google AI Studio](https://aistudio.google.com/apikey). When it is the only AI key set, the app uses Gemini with the default model `gemini-2.5-flash`. Set `AI_PROVIDER=google` if you also set another provider key. The aliases `GOOGLE_AI_API_KEY` and `GOOGLE_API_KEY` also work. |
+| `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `TOGETHER_API_KEY`, `CEREBRAS_API_KEY` | Provider-specific server keys. If `AI_PROVIDER` is not set, the first provider with a key is used. |
 | `INTERVALS_API_BASE_URL` | Local testing only. Points the server at a mock intervals.icu API. Leave unset in production. |
 | `GARMIN_MCP_ALLOW_LOCAL`, `AI_ALLOW_LOCAL` | Local testing only. Allow localhost provider or MCP URLs. Leave unset in production. |
 | `ALLOWED_DEV_ORIGINS` | Local testing only. Extra comma-separated hostnames accepted by the dev origin check. |
@@ -68,7 +69,7 @@ Never put real API keys in a mock server or in `NEXT_PUBLIC_` variables.
 
 1. Import the repository in Vercel.
 2. Keep the default Next.js preset. Build command: `npm run build`. Install command: `npm ci`.
-3. Add `SESSION_SECRET` in **Project Settings** → **Environment Variables** for Production, Preview, and Development. Add server AI variables if you want a shared AI key.
+3. Add `SESSION_SECRET` in **Project Settings** → **Environment Variables** for Production, Preview, and Development. Add server AI variables if you want a shared AI key, for example `GEMINI_API_KEY` for Google AI Studio.
 4. Deploy.
 
 ### Cloudflare Workers
@@ -82,7 +83,7 @@ The Worker name in `wrangler.jsonc` is `mytempo`.
    - **Production branch:** `main`
    - **Build command:** leave empty. On Workers Builds, `bun install` runs `scripts/workers-ci-build.mjs`, which runs `opennextjs-cloudflare build` only when `WORKERS_CI=1`. `npx wrangler deploy` hands off to OpenNext's deploy step, which uploads that build. If you set the Build command to `npx opennextjs-cloudflare build` instead, add the build variable `SKIP_WORKERS_CI_BUILD=1` so it does not build twice.
    - **Deploy command:** `npx wrangler deploy`
-4. Add a runtime secret named `SESSION_SECRET` in the Worker under **Settings** → **Variables and Secrets**. Add any server AI variables you want. Redeploy if Cloudflare asks for it.
+4. Add a runtime secret named `SESSION_SECRET` in the Worker under **Settings** → **Variables and Secrets**. Add any server AI variables you want, for example `GEMINI_API_KEY` for Google AI Studio. Redeploy if Cloudflare asks for it.
 5. For local Worker testing, copy `.dev.vars.example` to `.dev.vars`.
 
 `SESSION_SECRET` is read at request time, so it does not need to be present in the build step. Add it to preview settings as well.
