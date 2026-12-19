@@ -16,9 +16,11 @@ import {
   Timer,
   type LucideIcon,
 } from "lucide-react";
+import { getScreenToolIds, type TopBarToolId } from "@/lib/top-bar-tools";
 import { cn } from "@/lib/utils";
 
 export type TopBarTool = {
+  id: TopBarToolId;
   href: string;
   label: string;
   shortLabel: string;
@@ -33,6 +35,7 @@ export type TopBarTool = {
  */
 export const TOP_BAR_TOOLS: readonly TopBarTool[] = [
   {
+    id: "plan",
     href: "/planning",
     label: "Plan workout",
     shortLabel: "Plan",
@@ -40,6 +43,7 @@ export const TOP_BAR_TOOLS: readonly TopBarTool[] = [
     intervalsOnly: false,
   },
   {
+    id: "ai",
     href: "/ai",
     label: "Ask AI",
     shortLabel: "AI",
@@ -47,6 +51,7 @@ export const TOP_BAR_TOOLS: readonly TopBarTool[] = [
     intervalsOnly: false,
   },
   {
+    id: "predictor",
     href: "/tools?tool=predictor",
     label: "Race predictor",
     shortLabel: "Predictor",
@@ -54,6 +59,7 @@ export const TOP_BAR_TOOLS: readonly TopBarTool[] = [
     intervalsOnly: true,
   },
   {
+    id: "splits",
     href: "/tools?tool=splits",
     label: "Splits calculator",
     shortLabel: "Splits",
@@ -61,6 +67,7 @@ export const TOP_BAR_TOOLS: readonly TopBarTool[] = [
     intervalsOnly: true,
   },
   {
+    id: "convert",
     href: "/tools?tool=convert",
     label: "Distance converter",
     shortLabel: "Convert",
@@ -68,6 +75,7 @@ export const TOP_BAR_TOOLS: readonly TopBarTool[] = [
     intervalsOnly: true,
   },
   {
+    id: "form",
     href: "/tools?tool=form",
     label: "Training form",
     shortLabel: "Form",
@@ -75,6 +83,7 @@ export const TOP_BAR_TOOLS: readonly TopBarTool[] = [
     intervalsOnly: true,
   },
   {
+    id: "zones",
     href: "/tools?tool=zones",
     label: "Training zones",
     shortLabel: "Zones",
@@ -82,6 +91,7 @@ export const TOP_BAR_TOOLS: readonly TopBarTool[] = [
     intervalsOnly: true,
   },
   {
+    id: "stamina",
     href: "/tools?tool=stamina",
     label: "Stamina calculator",
     shortLabel: "Stamina",
@@ -89,6 +99,7 @@ export const TOP_BAR_TOOLS: readonly TopBarTool[] = [
     intervalsOnly: true,
   },
   {
+    id: "age",
     href: "/tools?tool=age",
     label: "Heart rate by age",
     shortLabel: "Age",
@@ -138,8 +149,11 @@ export function TopBarTools({
 }) {
   const pathname = usePathname();
   const query = useSearchParams().toString();
+  const allowedToolIds = new Set(getScreenToolIds(pathname));
   const tools = TOP_BAR_TOOLS.filter(
-    (tool) => !tool.intervalsOnly || intervalsConnected,
+    (tool) =>
+      allowedToolIds.has(tool.id) &&
+      (!tool.intervalsOnly || intervalsConnected),
   );
   const containerRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
@@ -202,7 +216,7 @@ export function TopBarTools({
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [tools.length]);
+  }, [pathname, tools.length]);
 
   useEffect(() => {
     if (!open) return;
@@ -222,9 +236,12 @@ export function TopBarTools({
     };
   }, [open]);
 
-  const overflows = fitCount < tools.length;
-  const visibleTools = overflows ? tools.slice(0, fitCount) : tools;
-  const overflowTools = overflows ? tools.slice(fitCount) : [];
+  if (tools.length === 0) return null;
+
+  const fit = Math.min(fitCount, tools.length);
+  const overflows = fit < tools.length;
+  const visibleTools = overflows ? tools.slice(0, fit) : tools;
+  const overflowTools = overflows ? tools.slice(fit) : [];
 
   return (
     <div
