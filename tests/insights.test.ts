@@ -431,3 +431,113 @@ describe("buildAdaptiveTips", () => {
     expect(buildAdaptiveTips(snapshot)).toEqual([]);
   });
 });
+
+describe("sport mix insights and tips", () => {
+  function mixedInput() {
+    return {
+      today: TODAY,
+      wellness: [],
+      activities: [
+        activity("run-1", addDays(TODAY, -1), {
+          type: "Run",
+          trainingLoad: 60,
+        }),
+        activity("run-2", addDays(TODAY, -2), {
+          type: "Run",
+          trainingLoad: 40,
+        }),
+        activity("ride-1", addDays(TODAY, -3), {
+          type: "Ride",
+          trainingLoad: 100,
+        }),
+      ],
+    };
+  }
+
+  it("splits recent training by sport load and reports the mix", () => {
+    const snapshot = buildTrainingSnapshot(mixedInput());
+    expect(snapshot.sportMixBasis).toBe("load");
+    expect(snapshot.sportMix).toEqual([
+      { group: "run", sessions: 2, load: 100, share: 0.5 },
+      { group: "ride", sessions: 1, load: 100, share: 0.5 },
+    ]);
+
+    const mix = buildFitnessInsights(snapshot).find(
+      (insight) => insight.id === "sport-mix",
+    );
+    expect(mix).toMatchObject({
+      label: "Sport mix (7 days)",
+      value: "Run 50%",
+      detail: "Run 50% · Ride 50% of training load.",
+      tone: "good",
+    });
+  });
+
+  it("uses session counts when no recent load is logged", () => {
+    const snapshot = buildTrainingSnapshot({
+      today: TODAY,
+      wellness: [],
+      activities: [
+        activity("run-1", addDays(TODAY, -1), { trainingLoad: null }),
+        activity("run-2", addDays(TODAY, -2), { trainingLoad: null }),
+        activity("ride-1", addDays(TODAY, -3), {
+          type: "Ride",
+          trainingLoad: null,
+        }),
+      ],
+    });
+    expect(snapshot.sportMixBasis).toBe("sessions");
+    expect(snapshot.sportMix).toEqual([
+      { group: "run", sessions: 2, load: 0, share: 2 / 3 },
+      { group: "ride", sessions: 1, load: 0, share: 1 / 3 },
+    ]);
+    const mix = buildFitnessInsights(snapshot).find(
+      (insight) => insight.id === "sport-mix",
+    );
+    expect(mix?.detail).toBe("Run 67% · Ride 33% of sessions.");
+  });
+
+  it("omits the sport mix insight when only one sport was trained", () => {
+    const snapshot = buildTrainingSnapshot({
+      today: TODAY,
+      wellness: [],
+      activities: [
+        activity("run-1", addDays(TODAY, -1), { trainingLoad: 60 }),
+        activity("run-2", addDays(TODAY, -2), { trainingLoad: 60 }),
+      ],
+    });
+    expect(snapshot.sportMix).toHaveLength(1);
+    expect(
+      buildFitnessInsights(snapshot).some(
+        (insight) => insight.id === "sport-mix",
+      ),
+    ).toBe(false);
+  });
+
+  it("suggests variety after repeated single-sport sessions", () => {
+    const snapshot = buildTrainingSnapshot({
+      today: TODAY,
+      wellness: [],
+      activities: [
+        activity("run-1", addDays(TODAY, -1), { trainingLoad: 60 }),
+        activity("run-2", addDays(TODAY, -2), { trainingLoad: 60 }),
+      ],
+    });
+    const tip = buildAdaptiveTips(snapshot).find(
+      (item) => item.id === "vary-your-sports",
+    );
+    expect(tip).toMatchObject({
+      title: "Add some variety",
+      tone: "neutral",
+    });
+    expect(tip?.body).toContain("2 run sessions and no other sport.");
+  });
+
+  it("praises a balanced mix of sports", () => {
+    const tip = buildAdaptiveTips(buildTrainingSnapshot(mixedInput())).find(
+      (item) => item.id === "good-sport-mix",
+    );
+    expect(tip).toMatchObject({ title: "Good sport mix", tone: "good" });
+    expect(tip?.body).toContain("run, ride");
+  });
+});
