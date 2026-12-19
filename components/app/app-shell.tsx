@@ -9,12 +9,16 @@ import {
   CalendarClock,
   CalendarDays,
   Compass,
+  FileBarChart,
+  LayoutDashboard,
   List,
+  ListChecks,
   Menu,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   TrendingUp,
+  UserRound,
   Workflow,
   X,
 } from "lucide-react";
@@ -47,6 +51,23 @@ const INTERVALS_NAV = [
 
 const GARMIN_NAV = [
   { href: "/insights", label: "Recovery", icon: BatteryCharging },
+] as const;
+
+const TRAINING_NAV = [
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  {
+    href: "/training-list",
+    label: "Training catalog",
+    shortLabel: "Training",
+    icon: ListChecks,
+  },
+  {
+    href: "/reports",
+    label: "Progress reports",
+    shortLabel: "Reports",
+    icon: FileBarChart,
+  },
+  { href: "/profile", label: "Profile", icon: UserRound },
 ] as const;
 
 const CREATE_NAV = [
@@ -85,7 +106,7 @@ export function AppShell({
     ...(providers.intervals ? INTERVALS_NAV : []),
     ...(providers.garmin ? GARMIN_NAV : []),
   ];
-  const drawerItems = [...navItems, ...CREATE_NAV];
+  const drawerItems = [...navItems, ...TRAINING_NAV, ...CREATE_NAV];
   const accountPending = providers.intervals && isPending;
 
   useEffect(() => {
@@ -151,6 +172,10 @@ export function AppShell({
   return (
     <TopBarSlotProvider value={topBarSlotEl}>
     <div className="min-h-dvh bg-background">
+      <div
+        aria-hidden="true"
+        className="lane-tape pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px]"
+      />
       <a
         href="#main"
         className="skip-link"
@@ -320,7 +345,10 @@ export function AppShell({
 
         <main
           id="main"
-          className={cn("flex-1", isCalendar && "flex min-h-0 flex-col")}
+          className={cn(
+            "flex-1",
+            isCalendar ? "flex min-h-0 flex-col" : "paper-grid",
+          )}
         >
           {isCalendar ? (
             <div
@@ -361,25 +389,25 @@ export function AppShell({
                   aria-current={active ? "page" : undefined}
                   className="relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
                 >
-                  {active ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
-                    />
-                  ) : null}
-                  <Icon
-                    aria-hidden="true"
+                  <span
                     className={cn(
-                      "size-[18px]",
-                      active ? "text-primary" : "text-muted",
+                      "grid size-7 place-items-center rounded-full transition-colors duration-150",
+                      active
+                        ? "bg-primary text-on-primary shadow-sticker-sm"
+                        : "text-muted",
                     )}
-                    strokeWidth={1.75}
-                  />
+                  >
+                    <Icon
+                      aria-hidden="true"
+                      className="size-[18px]"
+                      strokeWidth={1.75}
+                    />
+                  </span>
                   <span
                     className={cn(
                       "max-w-full truncate text-[10.5px] leading-none",
                       active
-                        ? "font-medium text-on-surface"
+                        ? "font-semibold text-on-surface"
                         : "text-muted",
                     )}
                   >

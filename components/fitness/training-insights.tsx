@@ -19,18 +19,18 @@ const TONE_DOT: Record<InsightTone, string> = {
   neutral: "bg-outline-strong",
 };
 
-const TONE_TEXT: Record<InsightTone, string> = {
-  good: "text-secondary",
-  watch: "text-primary",
-  neutral: "text-muted",
+const TONE_CHIP: Record<InsightTone, string> = {
+  good: "bg-secondary-container text-on-secondary-container",
+  watch: "bg-primary-container text-on-primary-container",
+  neutral: "bg-surface-container text-muted",
 };
 
 function ToneMark({ tone }: { tone: InsightTone }) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 text-xs font-medium",
-        TONE_TEXT[tone],
+        "inline-flex shrink-0 -rotate-1 items-center gap-1.5 rounded-full border border-[color:var(--edge)] px-2 py-1 text-[0.6rem] font-bold uppercase leading-none tracking-[0.09em]",
+        TONE_CHIP[tone],
       )}
     >
       <span
@@ -52,12 +52,18 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
       className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2
-          id="adaptive-tips-heading"
-          className="display-title text-[1.35rem] text-on-surface"
-        >
-          Adaptive tips
-        </h2>
+        <div>
+          <span
+            aria-hidden="true"
+            className="lane-tape mb-2 block h-1 w-9 rounded-full"
+          />
+          <h2
+            id="adaptive-tips-heading"
+            className="display-title text-[1.45rem] text-on-surface"
+          >
+            Adaptive tips
+          </h2>
+        </div>
         <p className="text-xs text-muted">
           Adjusted from your last 4 weeks of training and recovery.
         </p>
@@ -103,9 +109,13 @@ export function FitnessInsights({
   return (
     <section aria-labelledby="insights-heading" className="space-y-3">
       <div>
+        <span
+          aria-hidden="true"
+          className="lane-tape mb-2 block h-1 w-9 rounded-full"
+        />
         <h2
           id="insights-heading"
-          className="display-title text-[1.35rem] text-on-surface"
+          className="display-title text-[1.45rem] text-on-surface"
         >
           Training insights
         </h2>

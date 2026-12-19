@@ -86,6 +86,13 @@ const RAMP_TONE_CLASS: Record<RampTone, string> = {
   fast: "bg-error-container text-on-error-container",
 };
 
+const METRIC_ACCENT = {
+  aqua: "bg-[var(--lane-aqua)]",
+  papaya: "bg-[var(--lane-papaya)]",
+  citron: "bg-[var(--lane-citron)]",
+  blue: "bg-[var(--sport-swim)]",
+} as const;
+
 function MetricCard({
   label,
   value,
@@ -94,6 +101,7 @@ function MetricCard({
   hint,
   status,
   statusClass,
+  accent,
 }: {
   label: string;
   value: string;
@@ -102,15 +110,23 @@ function MetricCard({
   hint: string;
   status?: string;
   statusClass?: string;
+  accent: keyof typeof METRIC_ACCENT;
 }) {
   return (
-    <div className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong">
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium text-muted">{label}</p>
+    <div className="sticker relative min-w-0 overflow-hidden rounded-2xl bg-surface p-4">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute inset-x-0 top-0 h-1.5",
+          METRIC_ACCENT[accent],
+        )}
+      />
+      <div className="flex items-start justify-between gap-2 pt-1">
+        <p className="bib text-muted">{label}</p>
         {status ? (
           <span
             className={cn(
-              "rounded-md px-1.5 py-1 text-[0.65rem] font-medium leading-none",
+              "shrink-0 -rotate-2 rounded-md border border-[color:var(--edge)] px-1.5 py-1 text-[0.6rem] font-bold uppercase leading-none tracking-[0.08em]",
               statusClass,
             )}
           >
@@ -126,10 +142,10 @@ function MetricCard({
           duration={1.1}
           easing="easeOut"
           trigger="view"
-          className="display-number mt-2 block text-[clamp(1.65rem,5vw,2.1rem)] leading-none text-on-surface"
+          className="display-number mt-2 block text-[clamp(1.9rem,5.5vw,2.45rem)] leading-none text-on-surface"
         />
       ) : (
-        <p className="display-number mt-2 text-[clamp(1.65rem,5vw,2.1rem)] leading-none text-on-surface">
+        <p className="display-number mt-2 text-[clamp(1.9rem,5.5vw,2.45rem)] leading-none text-on-surface">
           {value}
         </p>
       )}
@@ -425,12 +441,14 @@ export function FitnessView() {
                       ? `CTL · ${formatDayShort(pmcSummary.date)}`
                       : "CTL"
                   }
+                  accent="aqua"
                 />
                 <MetricCard
                   label="Fatigue"
                   value={formatOneDecimal(pmcSummary?.atl ?? null)}
                   numeric={pmcSummary?.atl ?? undefined}
                   hint="ATL"
+                  accent="papaya"
                 />
                 <MetricCard
                   label="Form"
@@ -444,6 +462,7 @@ export function FitnessView() {
                   statusClass={
                     formState ? FORM_TONE_CLASS[formState.tone] : undefined
                   }
+                  accent="citron"
                 />
                 <MetricCard
                   label="Ramp rate"
@@ -458,6 +477,7 @@ export function FitnessView() {
                   statusClass={
                     rampState ? RAMP_TONE_CLASS[rampState.tone] : undefined
                   }
+                  accent="blue"
                 />
               </div>
 
@@ -467,9 +487,13 @@ export function FitnessView() {
               >
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
+                    <span
+                      aria-hidden="true"
+                      className="lane-tape mb-2 block h-1 w-9 rounded-full"
+                    />
                     <h2
                       id="pmc-heading"
-                      className="display-title text-[1.35rem] text-on-surface"
+                      className="display-title text-[1.45rem] text-on-surface"
                     >
                       Fitness and form
                     </h2>
@@ -567,9 +591,13 @@ export function FitnessView() {
       >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
+            <span
+              aria-hidden="true"
+              className="lane-tape mb-2 block h-1 w-9 rounded-full"
+            />
             <h2
               id="volume-heading"
-              className="display-title text-[1.35rem] text-on-surface"
+              className="display-title text-[1.45rem] text-on-surface"
             >
               Training volume
             </h2>
@@ -694,9 +722,13 @@ export function FitnessView() {
         className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
       >
         <div className="mb-4">
+          <span
+            aria-hidden="true"
+            className="lane-tape mb-2 block h-1 w-9 rounded-full"
+          />
           <h2
             id="zones-heading"
-            className="display-title text-[1.35rem] text-on-surface"
+            className="display-title text-[1.45rem] text-on-surface"
           >
             Time in zones
           </h2>
