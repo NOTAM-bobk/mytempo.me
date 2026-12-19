@@ -1,19 +1,12 @@
-import { CalendarDays, StickyNote } from "lucide-react";
-import {
-  getDayItems,
-  type DayItem,
-} from "@/components/calendar/calendar-items";
-import { ComplianceBadge } from "@/components/calendar/compliance-badge";
+import type { CSSProperties } from "react";
+import { getDayItems, type DayItem } from "@/components/calendar/calendar-items";
 import {
   DraggableEventItem,
   useDayDropTarget,
 } from "@/components/calendar/calendar-dnd";
 import { WeeklyBreakdown } from "@/components/calendar/weekly-breakdown";
-import { Button, buttonClassName } from "@/components/ui/button";
-import {
-  SPORT_TONES,
-  SportGlyph,
-} from "@/components/ui/sport-mark";
+import { Button } from "@/components/ui/button";
+import { SPORT_COLORS } from "@/components/ui/sport-mark";
 import {
   getMonthGridDays,
   summarizeWeeks,
@@ -22,7 +15,8 @@ import {
 import {
   formatDayLong,
   formatDayNumber,
-  formatEventCategory,
+  getEventTimeLabel,
+  getLocalTimeLabel,
 } from "@/lib/calendar-format";
 import type { DateKey } from "@/lib/date-keys";
 import type {
@@ -32,9 +26,10 @@ import type {
 import {
   getComplianceLabel,
   isManageableEvent,
+  type ComplianceState,
   type EventCompliance,
 } from "@/lib/planning";
-import { getSportGroup, getSportLabel } from "@/lib/sports";
+import { getSportGroup } from "@/lib/sports";
 import {
   formatDistanceShort,
   formatDurationShort,
@@ -52,11 +47,20 @@ const WEEKDAY_NAMES = [
   "Sat",
 ] as const;
 
-function loadText(value: number | null): string {
-  return value === null ? "—" : String(Math.round(value));
+type SportStyle = CSSProperties & { "--sport": string };
+
+function sportStyle(color: string): SportStyle {
+  return { "--sport": color };
 }
 
-function MonthActivityItem({
+const STATE_DOT: Record<ComplianceState, string | null> = {
+  done: "bg-secondary",
+  partial: "bg-tertiary",
+  missed: "bg-error",
+  upcoming: null,
+};
+
+function MonthActivityBar({
   activity,
   unitSystem,
   onOpen,
@@ -67,6 +71,7 @@ function MonthActivityItem({
 }) {
   const group = getSportGroup(activity.type);
   const limited = activity.limited;
+  const time = getLocalTimeLabel(activity.startDateLocal);
   const duration =
     activity.movingTimeSeconds !== null
       ? formatDurationShort(activity.movingTimeSeconds)
@@ -75,109 +80,125 @@ function MonthActivityItem({
     activity.distanceMeters !== null
       ? formatDistanceShort(activity.distanceMeters, unitSystem)
       : null;
-  const load = loadText(activity.trainingLoad);
-  const detail = limited
+  const metaText = limited
     ? "Limited data"
-    : [
-        duration,
-        distance,
-        activity.trainingLoad !== null ? `${load} load` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ") || getSportLabel(activity.type);
+    : [time, duration, distance].filter(Boolean).join(", ");
+  const ariaLabel = `${activity.name}${metaText ? `, ${metaText}` : ""}. Open day details`;
+  const shortMeta = limited ? "Limited" : duration;
 
   return (
     <button
       type="button"
       onClick={onOpen}
-      title={`${activity.name} · ${detail}`}
-      className={cn(
-        "flex w-full min-w-0 flex-col rounded-lg border px-1.5 py-1 text-left transition-colors",
-        limited
-          ? "border-dashed border-outline-strong bg-transparent hover:bg-surface-muted"
-          : "border-outline bg-surface-container/55 hover:border-outline-strong hover:bg-surface-muted",
-      )}
+      aria-label={ariaLabel}
+      title={ariaLabel}
+      style={sportStyle(SPORT_COLORS[group])}
+      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-[5px] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
     >
-      <span className="flex min-w-0 items-center gap-1">
-        <SportGlyph group={group} className="size-3 shrink-0" />
-        <span className="min-w-0 flex-1 truncate text-[0.68rem] font-semibold leading-tight text-on-surface">
-          {activity.name}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "block h-1.5 w-full rounded-full sm:hidden",
+          limited
+            ? "border border-dashed border-[color:var(--sport)] bg-transparent"
+            : "bg-[color:color-mix(in_oklab,var(--sport)_80%,transparent)]",
+        )}
+      />
+      <span
+        aria-hidden="true"
+        className={cn(
+          "hidden min-w-0 overflow-hidden rounded-[5px] border sm:flex",
+          limited
+            ? "border-dashed border-[color-mix(in_oklab,var(--sport)_45%,transparent)] bg-transparent"
+            : "border-transparent bg-[color-mix(in_oklab,var(--sport)_9%,transparent)]",
+        )}
+      >
+        <span
+          className={cn(
+            "w-[3px] shrink-0",
+            limited
+              ? "bg-[color-mix(in_oklab,var(--sport)_45%,transparent)]"
+              : "bg-[color:var(--sport)]",
+          )}
+        />
+        <span className="min-w-0 flex-1 px-1.5 py-1">
+          <span className="block truncate text-[0.7rem] font-medium leading-tight text-on-surface">
+            {activity.name}
+          </span>
+          {shortMeta ? (
+            <span className="tnum mt-0.5 block truncate text-[0.6rem] leading-tight text-muted">
+              {shortMeta}
+            </span>
+          ) : null}
         </span>
-      </span>
-      <span className="tnum block truncate pl-4 text-[0.6rem] leading-tight text-muted">
-        {detail}
       </span>
     </button>
   );
 }
 
-function MonthEventItem({
+function MonthEventBar({
   event,
-  unitSystem,
   compliance,
   onOpen,
 }: {
   event: CalendarEventSummary;
-  unitSystem: UnitSystem;
   compliance?: EventCompliance;
   onOpen: () => void;
 }) {
   const isNote = event.category === "NOTE";
   const group = getSportGroup(event.type);
+  const time = getEventTimeLabel(event.startDateLocal);
   const state = compliance?.state ?? "upcoming";
-  const stateLabel = getComplianceLabel(state);
+  const percent = compliance?.percent ?? null;
+  const stateLabel = getComplianceLabel(state, isNote);
   const duration =
     event.plannedTimeSeconds !== null
       ? formatDurationShort(event.plannedTimeSeconds)
       : null;
-  const distance =
-    event.plannedDistanceMeters !== null
-      ? formatDistanceShort(event.plannedDistanceMeters, unitSystem)
-      : null;
-  const load =
-    event.plannedLoad !== null
-      ? `${Math.round(event.plannedLoad)} load`
-      : null;
-  const detail = isNote
+  const metaText = isNote
     ? "Note"
-    : [duration, distance, load].filter(Boolean).join(" · ") || stateLabel;
-  const title = isNote
-    ? `${event.name} · ${formatEventCategory(event.category)} · Note`
-    : `${event.name} · ${formatEventCategory(event.category)} · ${stateLabel}${
-        compliance?.percent !== null && compliance?.percent !== undefined
-          ? ` ${compliance.percent}%`
-          : ""
-      } · ${detail}`;
+    : [time ?? "All day", duration].filter(Boolean).join(", ");
+  const stateText = isNote
+    ? ""
+    : `, ${stateLabel.toLowerCase()}${
+        percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
+      }`;
+  const ariaLabel = `${event.name}${stateText}, ${metaText}. Open day details`;
+  const color = isNote ? "var(--sport-other)" : SPORT_COLORS[group];
+  const dot = isNote ? null : STATE_DOT[state];
+  const shortMeta = isNote ? "Note" : (time ?? "All day");
 
   return (
     <button
       type="button"
       onClick={onOpen}
-      title={title}
-      className="flex w-full min-w-0 flex-col rounded-lg border border-dashed border-outline-strong bg-transparent px-1.5 py-1 text-left transition-colors hover:bg-surface-muted"
+      aria-label={ariaLabel}
+      title={ariaLabel}
+      style={sportStyle(color)}
+      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-[5px] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
     >
-      <span className="flex min-w-0 items-center gap-1">
-        {isNote ? (
-          <StickyNote
-            aria-hidden="true"
-            className="size-3 shrink-0 text-muted"
-          />
-        ) : (
-          <SportGlyph group={group} className="size-3 shrink-0" />
-        )}
-        <span className="min-w-0 flex-1 truncate text-[0.68rem] font-semibold leading-tight text-on-surface">
-          {event.name}
+      <span
+        aria-hidden="true"
+        className="block h-1.5 w-full rounded-full border border-dashed border-[color:color-mix(in_oklab,var(--sport)_75%,transparent)] sm:hidden"
+      />
+      <span
+        aria-hidden="true"
+        className="hidden min-w-0 overflow-hidden rounded-[5px] border border-dashed border-[color-mix(in_oklab,var(--sport)_45%,transparent)] sm:flex"
+      >
+        <span className="w-[3px] shrink-0 bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
+        <span className="min-w-0 flex-1 px-1.5 py-1">
+          <span className="flex min-w-0 items-center gap-1">
+            <span className="block min-w-0 flex-1 truncate text-[0.7rem] font-medium leading-tight text-on-surface">
+              {event.name}
+            </span>
+            {dot ? (
+              <span className={cn("size-1.5 shrink-0 rounded-full", dot)} />
+            ) : null}
+          </span>
+          <span className="tnum mt-0.5 block truncate text-[0.6rem] leading-tight text-muted">
+            {shortMeta}
+          </span>
         </span>
-        {!isNote ? (
-          <ComplianceBadge
-            compact
-            state={state}
-            percent={compliance?.percent ?? null}
-          />
-        ) : null}
-      </span>
-      <span className="tnum block truncate pl-4 text-[0.6rem] leading-tight text-muted">
-        {detail}
       </span>
     </button>
   );
@@ -209,89 +230,50 @@ function MonthDayCell({
       : `${activityCount} completed, ${eventCount} planned`;
   const ariaLabel = `Open ${formatDayLong(day)}, ${countLabel}`;
   const open = () => onSelectDay(day);
-  const dayNumber = (
-    <span
-      className={cn(
-        "tnum grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold",
-        isToday
-          ? "bg-primary text-on-primary"
-          : inMonth
-            ? "text-on-surface"
-            : "text-muted",
-      )}
-    >
-      {formatDayNumber(day)}
-    </span>
-  );
+  const shown = items.slice(0, 2);
+  const hiddenCount = items.length - shown.length;
 
   return (
-    <div
+    <section
       ref={setNodeRef}
+      aria-label={formatDayLong(day)}
       className={cn(
-        "min-h-[4.25rem] min-w-0 sm:min-h-[5rem] xl:min-h-[8rem]",
-        inMonth ? "bg-surface" : "bg-surface-container/35",
-        isOver && "bg-secondary-container/30 ring-2 ring-inset ring-secondary/60",
+        "relative flex min-h-[5.5rem] min-w-0 flex-col border-r border-b border-outline [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0 sm:min-h-[7.5rem] xl:min-h-[8.5rem]",
+        inMonth ? "bg-surface" : "bg-surface-muted/50",
+        isToday &&
+          inMonth &&
+          "bg-[color-mix(in_oklab,var(--primary)_4%,transparent)]",
+        isOver &&
+          "bg-secondary-container/30 ring-2 ring-inset ring-secondary/60",
       )}
     >
-      {/* Phones and tablets: compact cells that open the day sheet. */}
       <button
         type="button"
         onClick={open}
         aria-label={ariaLabel}
-        className="flex h-full w-full flex-col items-center px-1 pb-2 pt-2 transition-colors hover:bg-surface-muted xl:hidden"
-      >
-        {dayNumber}
-        {items.length > 0 ? (
-          <span className="mt-1.5 flex max-w-full flex-wrap items-center justify-center gap-0.5">
-            {items.slice(0, 4).map((item, index) => {
-              const group = getSportGroup(
-                item.kind === "activity"
-                  ? item.activity.type
-                  : item.event.type,
-              );
-              return (
-                <span
-                  key={
-                    item.kind === "activity"
-                      ? `a-${item.activity.id}-${index}`
-                      : `e-${item.event.id}-${index}`
-                  }
-                  aria-hidden="true"
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    item.kind === "activity"
-                      ? SPORT_TONES[group].dot
-                      : cn(
-                          "border bg-transparent",
-                          SPORT_TONES[group].ring,
-                        ),
-                  )}
-                />
-              );
-            })}
-            {items.length > 4 ? (
-              <span className="text-[0.55rem] font-semibold leading-none text-muted">
-                +{items.length - 4}
-              </span>
-            ) : null}
-          </span>
-        ) : null}
-      </button>
-
-      {/* Wide screens: compact chips with sport, name, duration, distance, load. */}
-      <div className="hidden h-full flex-col gap-1 p-1.5 xl:flex">
-        <button
-          type="button"
-          onClick={open}
-          aria-label={ariaLabel}
-          className="flex size-7 shrink-0 items-center justify-center self-start rounded-full transition-colors hover:bg-surface-muted"
+        className="absolute inset-0 z-0 rounded-none focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+      />
+      <div className="pointer-events-none relative z-0 flex items-center px-1.5 pt-1.5 sm:px-2">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "tnum grid size-6 place-items-center rounded-full text-[0.72rem] leading-none",
+            isToday
+              ? "bg-primary font-semibold text-on-primary"
+              : inMonth
+                ? "font-medium text-on-surface"
+                : "text-muted",
+          )}
         >
-          {dayNumber}
-        </button>
-        <div className="flex min-w-0 flex-col gap-1">
-          {items.slice(0, 2).map((item) =>
+          {formatDayNumber(day)}
+        </span>
+      </div>
+
+      {items.length > 0 ? (
+        <div className="pointer-events-none relative z-0 mt-0.5 flex min-w-0 flex-1 flex-col gap-1 px-1.5 pb-1.5 sm:px-2 sm:pb-2">
+          {shown.map((item) =>
             item.kind === "activity" ? (
-              <MonthActivityItem
+              <MonthActivityBar
                 key={`activity-${item.activity.id}`}
                 activity={item.activity}
                 unitSystem={unitSystem}
@@ -303,35 +285,37 @@ function MonthDayCell({
                 event={item.event}
                 day={day}
               >
-                <MonthEventItem
+                <MonthEventBar
                   event={item.event}
-                  unitSystem={unitSystem}
                   compliance={complianceByEvent.get(item.event.id)}
                   onOpen={open}
                 />
               </DraggableEventItem>
             ) : (
-              <MonthEventItem
+              <MonthEventBar
                 key={`event-${item.event.id}`}
                 event={item.event}
-                unitSystem={unitSystem}
                 compliance={complianceByEvent.get(item.event.id)}
                 onOpen={open}
               />
             ),
           )}
-          {items.length > 2 ? (
+          {hiddenCount > 0 ? (
             <button
               type="button"
               onClick={open}
-              className="rounded-md px-1 py-0.5 text-left text-[0.68rem] font-semibold text-muted transition-colors hover:text-on-surface"
+              aria-label={`${hiddenCount} more on ${formatDayLong(day)}`}
+              className="pointer-events-auto relative z-10 w-fit rounded-sm px-0.5 text-left text-[0.66rem] font-medium leading-tight text-muted transition-colors hover:text-on-surface"
             >
-              +{items.length - 2} more
+              <span className="hidden sm:inline">+{hiddenCount} more</span>
+              <span aria-hidden="true" className="sm:hidden">
+                +{hiddenCount}
+              </span>
             </button>
           ) : null}
         </div>
-      </div>
-    </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -391,18 +375,18 @@ export function MonthView({
 
   return (
     <>
-      <div className="grid grid-cols-7 border-t border-outline bg-surface-container/35">
+      <div className="grid grid-cols-7 border-b border-outline bg-surface-muted/40">
         {weekdayLabels.map((label) => (
           <span
             key={label}
-            className="py-2 text-center text-[0.66rem] font-semibold text-muted"
+            className="py-2 text-center text-[0.68rem] font-medium text-muted"
           >
             {label}
           </span>
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-px border-t border-outline bg-outline">
+      <div className="grid grid-cols-7">
         {days.map((day) => {
           const items = getDayItems(
             activitiesByDate.get(day) ?? [],
@@ -424,26 +408,39 @@ export function MonthView({
       </div>
 
       {hasAnyItems ? (
-        <WeeklyBreakdown
-          summaries={summaries}
-          todayKey={todayKey}
-          unitSystem={unitSystem}
-          onOpenWeek={onOpenWeek}
-        />
+        <>
+          <WeeklyBreakdown
+            summaries={summaries}
+            todayKey={todayKey}
+            unitSystem={unitSystem}
+            onOpenWeek={onOpenWeek}
+          />
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-outline px-4 py-2.5 text-[0.7rem] leading-relaxed text-muted sm:px-5">
+            <span>
+              Filled bars are completed sessions. Dashed bars are planned.
+            </span>
+            {hasSportFilters ? (
+              <button
+                type="button"
+                onClick={onClearFilters}
+                className="font-medium text-on-surface underline decoration-outline-strong underline-offset-4 transition-colors hover:decoration-primary"
+              >
+                Clear sport filters
+              </button>
+            ) : null}
+          </p>
+        </>
       ) : (
-        <div className="border-t border-outline px-4 py-8 text-center sm:px-6">
-          <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary-container text-on-primary-container">
-            <CalendarDays aria-hidden="true" className="size-5" />
-          </div>
-          <p className="display-title mt-3 text-[1.3rem] text-on-surface">
+        <div className="border-t border-outline px-4 py-8 text-center sm:px-5">
+          <p className="text-sm font-medium text-on-surface">
             {hasSportFilters
               ? "No sessions match these sports."
-              : "No sessions logged this month."}
+              : "No sessions this month."}
           </p>
-          <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-muted">
+          <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted">
             {hasSportFilters
-              ? "Clear the sport filter or add another sport to see more of your training."
-              : "Try another month, jump to today, or open any day to check its wellness entry."}
+              ? "Clear the sport filter to see all sports."
+              : "Pick another month, or open any day to check its wellness entry."}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {hasSportFilters ? (
@@ -452,35 +449,13 @@ export function MonthView({
               </Button>
             ) : null}
             {!todayInView ? (
-              <button
-                type="button"
-                onClick={onToday}
-                className={buttonClassName({ size: "sm" })}
-              >
+              <Button size="sm" onClick={onToday}>
                 Go to today
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>
       )}
-
-      {hasAnyItems && hasSportFilters ? (
-        <p className="border-t border-outline px-4 py-3 text-xs text-muted sm:px-6">
-          Showing sessions that match your sport filters.{" "}
-          <button
-            type="button"
-            onClick={onClearFilters}
-            className="font-semibold text-secondary underline-offset-4 hover:underline"
-          >
-            Clear sport filters
-          </button>
-        </p>
-      ) : null}
-
-      <div className="border-t border-outline px-4 py-3 text-[0.68rem] leading-relaxed text-muted sm:px-6">
-        Solid cards are completed activities. Dashed cards are planned
-        sessions.
-      </div>
     </>
   );
 }
