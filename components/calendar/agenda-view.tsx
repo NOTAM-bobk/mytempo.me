@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
   ActivityChip,
   PlannedEventChip,
@@ -80,8 +80,8 @@ function AgendaDay({
     <li
       ref={setNodeRef}
       className={cn(
-        "px-4 py-4 transition-colors sm:px-6",
-        isOver && "rounded-2xl bg-secondary-container/35 ring-2 ring-inset ring-secondary/50",
+        "px-4 py-4 transition-colors sm:px-5",
+        isOver && "bg-secondary-container/35 ring-2 ring-inset ring-secondary/50",
       )}
     >
       <button
@@ -93,24 +93,21 @@ function AgendaDay({
         <span className="inline-flex flex-wrap items-center gap-2">
           <span
             className={cn(
-              "text-sm font-semibold",
+              "text-[0.85rem] font-medium",
               isToday ? "text-primary" : "text-on-surface",
             )}
           >
             {formatDayShort(day, day.slice(0, 4) !== todayKey.slice(0, 4))}
           </span>
           {isToday ? (
-            <span className="rounded-md bg-primary-container px-1.5 py-1 text-[0.68rem] font-medium leading-none text-on-primary-container">
+            <span className="text-[0.68rem] font-medium text-primary">
               Today
             </span>
           ) : null}
         </span>
         <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted transition-colors group-hover:text-on-surface">
           Open day
-          <ChevronRight
-            aria-hidden="true"
-            className="size-3.5 transition-transform group-hover:translate-x-0.5"
-          />
+          <ChevronRight aria-hidden="true" className="size-3.5" />
         </span>
       </button>
 
@@ -218,28 +215,24 @@ export function AgendaView({
 
   if (groups.length === 0) {
     return (
-      <div className="flex flex-col items-center border-t border-outline px-5 py-12 text-center sm:px-6 sm:py-16">
-        <div className="grid size-14 place-items-center rounded-2xl bg-primary-container text-on-primary-container">
-          <CalendarDays aria-hidden="true" className="size-6" />
-        </div>
-        <h3 className="display-title mt-4 text-[1.45rem] text-on-surface">
+      <div className="border-t border-outline px-5 py-10 text-center sm:px-5 sm:py-12">
+        <h3 className="display-title text-[1.15rem] text-on-surface">
           {hasSportFilters
-            ? "No matching sessions this month"
-            : "Nothing on the calendar this month"}
+            ? "No sessions match these sports this month."
+            : "No sessions this month."}
         </h3>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
+        <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-muted">
           {hasSportFilters
-            ? "Clear the sport filter or pick another sport to see what you did this month."
-            : "No sessions or plans are logged for this month. Choose another month or jump back to today."}
+            ? "Clear the sport filter to see all sports."
+            : "Choose another month, or open any day to check its wellness entry."}
         </p>
-        <div className="mt-5 flex flex-wrap justify-center gap-3">
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
           {hasSportFilters ? (
-            <Button variant="outline" onClick={onClearFilters}>
+            <Button variant="outline" size="sm" onClick={onClearFilters}>
               Clear sport filters
             </Button>
           ) : null}
-          <Button onClick={onToday}>
-            <CalendarDays aria-hidden="true" className="size-4" />
+          <Button size="sm" onClick={onToday}>
             Go to today
           </Button>
         </div>
@@ -254,9 +247,9 @@ export function AgendaView({
           key={weekStart}
           aria-label={formatDateRange(groupStart, groupEnd)}
         >
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 bg-surface-muted/60 px-4 py-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 bg-surface-muted/40 px-4 py-3.5 sm:px-5">
             <div className="min-w-0">
-              <p className="text-[0.66rem] font-semibold text-muted">
+              <p className="text-[0.8125rem] font-medium text-on-surface">
                 {formatDateRange(groupStart, groupEnd)}
               </p>
               <div className="tnum mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:gap-x-4">
@@ -299,7 +292,7 @@ export function AgendaView({
             <button
               type="button"
               onClick={() => onOpenWeek(weekStart)}
-              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-3 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
             >
               Open week
               <ChevronRight aria-hidden="true" className="size-3.5" />
