@@ -362,6 +362,8 @@ describe("Garmin session and validation support", () => {
     expect(sessionProviders(garminSession)).toEqual({
       intervals: false,
       garmin: true,
+      garminMcp: false,
+      ai: false,
     });
     expect(sessionCredentials(garminSession)).toEqual({ garminApiKey: KEY });
     expect(sessionHomePath(sessionProviders(garminSession))).toBe("/insights");
@@ -380,6 +382,8 @@ describe("Garmin session and validation support", () => {
     expect(sessionProviders(bothSession)).toEqual({
       intervals: true,
       garmin: true,
+      garminMcp: false,
+      ai: false,
     });
     expect(sessionCredentials(bothSession)).toEqual({
       apiKey: "test-api-key-1234567890",
@@ -390,6 +394,8 @@ describe("Garmin session and validation support", () => {
     expect(providersFromSession(null)).toEqual({
       intervals: false,
       garmin: false,
+      garminMcp: false,
+      ai: false,
     });
     expect(sessionHomePath(providersFromSession(null))).toBe("/");
   });

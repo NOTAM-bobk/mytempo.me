@@ -92,7 +92,7 @@ function AgendaDay({
         type="button"
         onClick={() => onSelectDay(day)}
         aria-label={`Open ${dayLabel}`}
-        className="group flex w-full items-center justify-between gap-2 rounded-lg py-0.5 text-left"
+        className="group flex w-full items-center justify-between gap-2 rounded-lg py-0.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <span className="inline-flex flex-wrap items-center gap-2">
           <span
@@ -109,10 +109,10 @@ function AgendaDay({
             </span>
           ) : null}
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted transition-colors group-hover:text-on-surface">
-          Open day
-          <ChevronRight aria-hidden="true" className="size-3.5" />
-        </span>
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted transition-colors group-hover:text-on-surface"
+        />
       </button>
 
       {metrics ? <DayMetricsInline metrics={metrics} className="mt-2" /> : null}
@@ -221,109 +221,109 @@ export function AgendaView({
     })
     .filter((group) => group.days.length > 0);
 
-  if (groups.length === 0) {
-    return (
-      <div className="border-t border-outline px-5 py-10 text-center sm:px-5 sm:py-12">
-        <h3 className="display-title text-[1.15rem] text-on-surface">
-          {hasSportFilters
-            ? "No sessions match these sports this month."
-            : "No sessions this month."}
-        </h3>
-        <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-muted">
-          {hasSportFilters
-            ? "Clear the sport filter to see all sports."
-            : "Choose another month, or open any day to check its wellness entry."}
-        </p>
-        <div className="mt-5 flex flex-wrap justify-center gap-2">
-          {hasSportFilters ? (
-            <Button variant="outline" size="sm" onClick={onClearFilters}>
-              Clear sport filters
-            </Button>
-          ) : null}
-          <Button size="sm" onClick={onToday}>
-            Go to today
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="divide-y divide-outline border-t border-outline">
-      {groups.map(({ weekStart, groupStart, groupEnd, days, summary }) => (
-        <section
-          key={weekStart}
-          aria-label={formatDateRange(groupStart, groupEnd)}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 bg-surface-muted/40 px-4 py-3.5 sm:px-5">
-            <div className="min-w-0">
-              <p className="text-[0.8125rem] font-medium text-on-surface">
-                {formatDateRange(groupStart, groupEnd)}
-              </p>
-              <div className="tnum mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:gap-x-4">
-                <AgendaStat
-                  label="Time"
-                  value={formatDurationShort(summary.timeSeconds)}
-                  hint={
-                    summary.plannedTimeSeconds !== null
-                      ? `of ${formatDurationShort(summary.plannedTimeSeconds)} planned`
-                      : undefined
-                  }
-                />
-                <AgendaStat
-                  label="Distance"
-                  value={formatDistanceShort(summary.distanceMeters, unitSystem)}
-                  hint={
-                    summary.plannedDistanceMeters !== null
-                      ? `of ${formatDistanceShort(
-                          summary.plannedDistanceMeters,
-                          unitSystem,
-                        )} planned`
-                      : undefined
-                  }
-                />
-                <AgendaStat
-                  label="Elevation"
-                  value={formatElevation(summary.elevationMeters, unitSystem)}
-                />
-                <AgendaStat
-                  label="Load"
-                  value={String(Math.round(summary.load))}
-                  hint={
-                    summary.plannedLoad !== null
-                      ? `of ${Math.round(summary.plannedLoad)} planned`
-                      : undefined
-                  }
-                />
-              </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {groups.length === 0 ? (
+          <div className="flex min-h-full flex-col items-center justify-center px-5 py-10 text-center">
+            <h3 className="display-title text-[1.15rem] text-on-surface">
+              {hasSportFilters
+                ? "No sessions match these sports this month."
+                : "No sessions this month."}
+            </h3>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {hasSportFilters ? (
+                <Button variant="outline" size="sm" onClick={onClearFilters}>
+                  Clear sport filters
+                </Button>
+              ) : null}
+              <Button size="sm" onClick={onToday}>
+                Go to today
+              </Button>
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenWeek(weekStart)}
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-3 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
-            >
-              Open week
-              <ChevronRight aria-hidden="true" className="size-3.5" />
-            </button>
           </div>
+        ) : (
+          <div className="divide-y divide-outline">
+            {groups.map(({ weekStart, groupStart, groupEnd, days, summary }) => (
+              <section
+                key={weekStart}
+                aria-label={formatDateRange(groupStart, groupEnd)}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 bg-surface-muted/40 px-4 py-3.5 sm:px-5">
+                  <div className="min-w-0">
+                    <p className="text-[0.8125rem] font-medium text-on-surface">
+                      {formatDateRange(groupStart, groupEnd)}
+                    </p>
+                    <div className="tnum mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:gap-x-4">
+                      <AgendaStat
+                        label="Time"
+                        value={formatDurationShort(summary.timeSeconds)}
+                        hint={
+                          summary.plannedTimeSeconds !== null
+                            ? `of ${formatDurationShort(summary.plannedTimeSeconds)} planned`
+                            : undefined
+                        }
+                      />
+                      <AgendaStat
+                        label="Distance"
+                        value={formatDistanceShort(
+                          summary.distanceMeters,
+                          unitSystem,
+                        )}
+                        hint={
+                          summary.plannedDistanceMeters !== null
+                            ? `of ${formatDistanceShort(
+                                summary.plannedDistanceMeters,
+                                unitSystem,
+                              )} planned`
+                            : undefined
+                        }
+                      />
+                      <AgendaStat
+                        label="Elevation"
+                        value={formatElevation(summary.elevationMeters, unitSystem)}
+                      />
+                      <AgendaStat
+                        label="Load"
+                        value={String(Math.round(summary.load))}
+                        hint={
+                          summary.plannedLoad !== null
+                            ? `of ${Math.round(summary.plannedLoad)} planned`
+                            : undefined
+                        }
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenWeek(weekStart)}
+                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-3 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
+                  >
+                    Open week
+                    <ChevronRight aria-hidden="true" className="size-3.5" />
+                  </button>
+                </div>
 
-          <ul className="divide-y divide-outline">
-            {days.map((day) => (
-              <AgendaDay
-                key={day}
-                day={day}
-                todayKey={todayKey}
-                activities={activitiesByDate.get(day) ?? []}
-                events={eventsByDate.get(day) ?? []}
-                metrics={metricsByDate.get(day) ?? null}
-                complianceByEvent={complianceByEvent}
-                unitSystem={unitSystem}
-                onSelectDay={onSelectDay}
-              />
+                <ul className="divide-y divide-outline">
+                  {days.map((day) => (
+                    <AgendaDay
+                      key={day}
+                      day={day}
+                      todayKey={todayKey}
+                      activities={activitiesByDate.get(day) ?? []}
+                      events={eventsByDate.get(day) ?? []}
+                      metrics={metricsByDate.get(day) ?? null}
+                      complianceByEvent={complianceByEvent}
+                      unitSystem={unitSystem}
+                      onSelectDay={onSelectDay}
+                    />
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
-        </section>
-      ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
