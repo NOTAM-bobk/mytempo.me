@@ -18,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Timer,
+  Workflow,
   X,
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
@@ -91,6 +92,7 @@ const TOP_TOOLS = [
 ] as const;
 
 const SOON_NAV = [
+  { href: "/automation", label: "Automation", icon: Workflow },
   { href: "/messages", label: "Messaging", icon: MessageSquare },
 ] as const;
 
@@ -112,6 +114,8 @@ export function AppShell({
   const mobileNavOpen = mobileNavPath === pathname;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const restoreMenuFocusRef = useRef(false);
 
   const navItems = [
     ...(providers.intervals ? INTERVALS_NAV : []),
@@ -139,10 +143,37 @@ export function AppShell({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
+    const focusableSelector =
+      'a[href], button:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setMobileNavPath(null);
-      menuButtonRef.current?.focus();
+      if (event.key === "Escape") {
+        restoreMenuFocusRef.current = true;
+        setMobileNavPath(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const container = drawerRef.current;
+      if (!container) return;
+      const focusable = Array.from(
+        container.querySelectorAll<HTMLElement>(focusableSelector),
+      ).filter((element) => element.getClientRects().length > 0);
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        return;
+      }
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || !container.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !container.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
@@ -151,22 +182,35 @@ export function AppShell({
     };
   }, [mobileNavOpen]);
 
-  function closeMobileNav() {
-    setMobileNavPath(null);
+  // The menu button sits in an inert container while the drawer is open, so
+  // focus returns only after the drawer closes and the page is interactive.
+  useEffect(() => {
+    if (mobileNavOpen || !restoreMenuFocusRef.current) return;
+    restoreMenuFocusRef.current = false;
     menuButtonRef.current?.focus();
+  }, [mobileNavOpen]);
+
+  function closeMobileNav() {
+    restoreMenuFocusRef.current = true;
+    setMobileNavPath(null);
   }
 
   const isCalendar = pathname === "/calendar";
 
   return (
     <div className="min-h-dvh bg-background">
-      <a href="#main" className="skip-link">
+      <a
+        href="#main"
+        className="skip-link"
+        inert={mobileNavOpen || undefined}
+      >
         Skip to content
       </a>
 
       <aside
         id="app-sidebar"
         aria-label="Sidebar"
+        inert={mobileNavOpen || undefined}
         className={cn(
           "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-outline bg-surface transition-[width] duration-200 ease-out md:flex",
           collapsed ? "w-[4.5rem]" : "w-56",
@@ -237,6 +281,7 @@ export function AppShell({
       </aside>
 
       <div
+        inert={mobileNavOpen || undefined}
         className={cn(
           "flex min-h-dvh flex-col transition-[padding-left] duration-200 ease-out",
           collapsed ? "md:pl-[4.5rem]" : "md:pl-56",
@@ -363,6 +408,7 @@ export function AppShell({
 
       <nav
         aria-label="Primary"
+        inert={mobileNavOpen || undefined}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-outline bg-[color-mix(in_oklab,var(--surface)_84%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         <ul
@@ -427,7 +473,10 @@ export function AppShell({
             onClick={closeMobileNav}
             className="backdrop-enter absolute inset-0 bg-[color-mix(in_oklab,var(--on-surface)_26%,transparent)] backdrop-blur-sm"
           />
-          <div className="drawer-enter absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-outline bg-[color-mix(in_oklab,var(--surface)_90%,transparent)] shadow-panel backdrop-blur-xl">
+          <div
+            ref={drawerRef}
+            className="drawer-enter absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-outline bg-[color-mix(in_oklab,var(--surface)_90%,transparent)] shadow-panel backdrop-blur-xl"
+          >
             <div className="flex h-14 shrink-0 items-center justify-between border-b border-outline pl-5 pr-3">
               <Brand href={homeHref} size={28} onClick={closeMobileNav} />
               <button
@@ -445,7 +494,7 @@ export function AppShell({
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+            <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-3 py-3">
               <SidebarNav items={drawerItems} onNavigate={closeMobileNav} />
 
               <div className="mt-4 border-t border-outline pt-3">
