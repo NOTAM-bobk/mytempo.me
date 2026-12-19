@@ -21,8 +21,16 @@ import {
   toPublicWellnessList,
 } from "@/lib/intervals/sanitize";
 import {
+  ACTIVITY_UPLOAD_MAX_BYTES,
+  ACTIVITY_UPLOAD_MAX_LABEL,
+  manualActivityWriteSchema,
+  toUpstreamManualActivityPayload,
+  validateActivityUploadFile,
+} from "@/lib/activity-upload";
+import {
   IntervalsRequestError,
   intervalsGet,
+  intervalsUpload,
   intervalsWrite,
 } from "@/lib/intervals/server";
 import {
@@ -56,6 +64,8 @@ type AuthResult =
   | { ok: false; response: NextResponse };
 
 const MAX_WRITE_BODY_LENGTH = 16_384;
+/** Multipart overhead on top of the largest accepted activity file. */
+const MAX_UPLOAD_BODY_LENGTH = ACTIVITY_UPLOAD_MAX_BYTES + 64 * 1024;
 
 async function authenticate(request: NextRequest): Promise<AuthResult> {
   let session: SessionPayload | null;
@@ -412,7 +422,265 @@ async function handleEventMutation(
   }
 }
 
+type ActivityAuth = { session: RouteSession } | { response: NextResponse };
+
+async function authorizeActivityWrite(
+  request: NextRequest,
+): Promise<ActivityAuth> {
+  if (!isSameOriginRequest(request)) {
+    return {
+      response: jsonError(403, "forbidden", "This request came from another site."),
+    };
+  }
+
+  const auth = await authenticate(request);
+  if (!auth.ok) return { response: auth.response };
+  const { session } = auth;
+
+  const readLimit = proxyRateLimiter.check(session.sid);
+  if (!readLimit.allowed) {
+    return { response: rateLimitResponse(readLimit.retryAfterSeconds) };
+  }
+  const writeLimit = eventWriteRateLimiter.check(session.sid);
+  if (!writeLimit.allowed) {
+    return { response: rateLimitResponse(writeLimit.retryAfterSeconds) };
+  }
+  return { session };
+}
+
+function isUploadedFile(value: FormDataEntryValue | null): value is File {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as File).name === "string" &&
+    typeof (value as File).size === "number" &&
+    typeof (value as File).arrayBuffer === "function"
+  );
+}
+
+function cleanUploadText(
+  value: FormDataEntryValue | null,
+  maxLength: number,
+  label: string,
+): { ok: true; value: string | null } | { ok: false; message: string } {
+  if (value === null) return { ok: true, value: null };
+  if (typeof value !== "string") {
+    return { ok: false, message: `The ${label} field must be text.` };
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > maxLength) {
+    return {
+      ok: false,
+      message: `Keep the ${label} to ${maxLength.toLocaleString("en-US")} characters or fewer.`,
+    };
+  }
+  return { ok: true, value: trimmed.length > 0 ? trimmed : null };
+}
+
+/**
+ * Read a multipart body with a hard byte cap, even when the request has no
+ * Content-Length header. Returns null when the body is too large or invalid.
+ */
+async function readLimitedFormData(
+  request: NextRequest,
+  maxBytes: number,
+): Promise<{ form: FormData } | { tooLarge: true } | null> {
+  const contentType = request.headers.get("content-type");
+  const body = request.body;
+  if (!contentType || !body) return null;
+
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { tooLarge: true };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    const form = await new Response(merged, {
+      headers: { "content-type": contentType },
+    }).formData();
+    return { form };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Upload an activity file (FIT, TCX, GPX, or ZIP) for the session athlete.
+ * The browser sends multipart form data; the file is forwarded to
+ * intervals.icu as multipart/form-data and the API key stays on the server.
+ */
+async function handleActivityUpload(
+  request: NextRequest,
+): Promise<NextResponse> {
+  if ([...request.nextUrl.searchParams.keys()].length > 0) {
+    return jsonError(404, "not_found", "This endpoint is not available.");
+  }
+  const authorized = await authorizeActivityWrite(request);
+  if ("response" in authorized) return authorized.response;
+  const { session } = authorized;
+
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.startsWith("multipart/form-data")) {
+    return jsonError(
+      415,
+      "validation_error",
+      "Upload an activity file as form data.",
+    );
+  }
+
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (
+    Number.isFinite(declaredLength) &&
+    declaredLength > MAX_UPLOAD_BODY_LENGTH
+  ) {
+    return jsonError(
+      413,
+      "validation_error",
+      `The file is too large. Use a file up to ${ACTIVITY_UPLOAD_MAX_LABEL}.`,
+      { field: "file" },
+    );
+  }
+
+  const parsedForm = await readLimitedFormData(
+    request,
+    MAX_UPLOAD_BODY_LENGTH,
+  );
+  if (parsedForm === null) {
+    return jsonError(
+      400,
+      "validation_error",
+      "Could not read the uploaded file.",
+      { field: "file" },
+    );
+  }
+  if ("tooLarge" in parsedForm) {
+    return jsonError(
+      413,
+      "validation_error",
+      `The file is too large. Use a file up to ${ACTIVITY_UPLOAD_MAX_LABEL}.`,
+      { field: "file" },
+    );
+  }
+  const { form } = parsedForm;
+
+  const fileEntry = form.get("file");
+  if (!isUploadedFile(fileEntry)) {
+    return jsonError(400, "validation_error", "Choose an activity file to upload.", {
+      field: "file",
+    });
+  }
+  const fileError = validateActivityUploadFile({
+    name: fileEntry.name,
+    size: fileEntry.size,
+  });
+  if (fileError) {
+    return jsonError(400, "validation_error", fileError, { field: "file" });
+  }
+
+  const name = cleanUploadText(form.get("name"), 160, "name");
+  if (!name.ok) {
+    return jsonError(400, "validation_error", name.message, { field: "name" });
+  }
+  const description = cleanUploadText(
+    form.get("description"),
+    1000,
+    "description",
+  );
+  if (!description.ok) {
+    return jsonError(400, "validation_error", description.message, {
+      field: "description",
+    });
+  }
+
+  const query: Record<string, string> = {};
+  if (name.value !== null) query.name = name.value;
+  if (description.value !== null) query.description = description.value;
+
+  try {
+    await intervalsUpload(
+      `/athlete/${session.athleteId}/activities`,
+      session.apiKey,
+      {
+        file: fileEntry,
+        filename: fileEntry.name,
+        query: Object.keys(query).length > 0 ? query : undefined,
+        signal: request.signal,
+      },
+    );
+    return noStoreJson({ ok: true });
+  } catch (error) {
+    return proxyErrorResponse(error);
+  }
+}
+
+/** Create a manual activity for the session athlete. */
+async function handleManualActivity(
+  request: NextRequest,
+): Promise<NextResponse> {
+  if ([...request.nextUrl.searchParams.keys()].length > 0) {
+    return jsonError(404, "not_found", "This endpoint is not available.");
+  }
+  const authorized = await authorizeActivityWrite(request);
+  if ("response" in authorized) return authorized.response;
+  const { session } = authorized;
+
+  const parsedBody = await readJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const parsed = manualActivityWriteSchema.safeParse(parsedBody.body);
+  if (!parsed.success) return validationFailure(parsed.error);
+
+  try {
+    const raw = await intervalsWrite(
+      "POST",
+      `/athlete/${session.athleteId}/activities/manual`,
+      session.apiKey,
+      {
+        signal: request.signal,
+        body: toUpstreamManualActivityPayload(parsed.data),
+      },
+    );
+    const activities = toPublicActivities(Array.isArray(raw) ? raw : [raw]);
+    if (!activities) throw new IntervalsRequestError("invalid_response");
+    return noStoreJson({ ok: true, activities });
+  } catch (error) {
+    return proxyErrorResponse(error);
+  }
+}
+
 export async function POST(request: NextRequest, context: RouteContext) {
+  const { path } = await context.params;
+  const isAthleteRoute =
+    path.length >= 3 &&
+    path[0] === "athlete" &&
+    path[1] === "0" &&
+    path[2] === "activities";
+  if (isAthleteRoute && path.length === 3) {
+    return handleActivityUpload(request);
+  }
+  if (isAthleteRoute && path.length === 4 && path[3] === "manual") {
+    return handleManualActivity(request);
+  }
   return handleEventMutation(request, context);
 }
 

@@ -35,12 +35,15 @@ export function Brand({
   href = "/calendar",
   size = 32,
   compact = false,
+  compactWordmarkOnMobile = false,
   className,
   onClick,
 }: {
   href?: string;
   size?: number;
   compact?: boolean;
+  /** Hide the wordmark below the sm breakpoint so phone headers have room. */
+  compactWordmarkOnMobile?: boolean;
   className?: string;
   onClick?: () => void;
 }) {
@@ -48,7 +51,7 @@ export function Brand({
     <Link
       href={href}
       onClick={onClick}
-      aria-label="Splitline calendar"
+      aria-label="mytempo.me home"
       className={cn(
         "inline-flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary",
         className,
@@ -56,8 +59,13 @@ export function Brand({
     >
       <BrandMark size={size} />
       {compact ? null : (
-        <span className="wordmark text-xl leading-none text-on-surface">
-          splitline
+        <span
+          className={cn(
+            "wordmark text-[1.15rem] leading-none text-on-surface sm:text-xl",
+            compactWordmarkOnMobile && "hidden sm:inline",
+          )}
+        >
+          mytempo.me
         </span>
       )}
     </Link>

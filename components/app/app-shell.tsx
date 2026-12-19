@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowUpRight,
   BatteryCharging,
   Bot,
   CalendarClock,
@@ -20,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
+import { TopBarSlotProvider } from "@/components/app/top-bar-slot";
 import { TopBarTools } from "@/components/app/top-bar-tools";
 import {
   isActivePath,
@@ -76,6 +76,7 @@ export function AppShell({
   const [mobileNavPath, setMobileNavPath] = useState<string | null>(null);
   const mobileNavOpen = mobileNavPath === pathname;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const [topBarSlotEl, setTopBarSlotEl] = useState<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const restoreMenuFocusRef = useRef(false);
@@ -86,16 +87,6 @@ export function AppShell({
   ];
   const drawerItems = [...navItems, ...CREATE_NAV];
   const accountPending = providers.intervals && isPending;
-  const external =
-    providers.intervals || !providers.garmin
-      ? {
-          href: "https://intervals.icu",
-          label: "Open intervals.icu",
-        }
-      : {
-          href: "https://connect.garmin.com",
-          label: "Open Garmin Connect",
-        };
 
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -158,6 +149,7 @@ export function AppShell({
   const isCalendar = pathname === "/calendar";
 
   return (
+    <TopBarSlotProvider value={topBarSlotEl}>
     <div className="min-h-dvh bg-background">
       <a
         href="#main"
@@ -178,7 +170,7 @@ export function AppShell({
       >
         <div
           className={cn(
-            "flex h-14 shrink-0 items-center border-b border-outline",
+            "flex shrink-0 items-center pb-1 pt-4",
             collapsed ? "justify-center px-2" : "px-5",
           )}
         >
@@ -187,7 +179,7 @@ export function AppShell({
 
         <div
           className={cn(
-            "min-h-0 flex-1 overflow-y-auto py-3",
+            "min-h-0 flex-1 overflow-y-auto pb-3 pt-2",
             collapsed ? "px-2" : "px-3",
           )}
         >
@@ -244,29 +236,27 @@ export function AppShell({
                 />
               )}
             </button>
-            <a
-              href={external.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={external.label}
-              title={external.label}
+            <div
+              title="Built By Sawyer Schulz."
               className={cn(
-                "flex h-12 items-center rounded-lg text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface",
+                "flex h-12 items-center rounded-lg text-xs font-medium text-muted",
                 collapsed
                   ? "justify-center px-0"
                   : "justify-between gap-2 px-2.5",
               )}
             >
-              {collapsed ? null : external.label}
-              <ArrowUpRight
-                aria-hidden="true"
-                className={cn(
-                  "shrink-0 transition-[width,height] duration-200",
-                  collapsed ? "size-5" : "size-3.5",
-                )}
-                strokeWidth={1.75}
-              />
-            </a>
+              {collapsed ? (
+                <span
+                  aria-hidden="true"
+                  className="text-[0.68rem] font-semibold tracking-wide"
+                >
+                  SS
+                </span>
+              ) : null}
+              <span className={cn("min-w-0 truncate", collapsed && "sr-only")}>
+                Built By Sawyer Schulz.
+              </span>
+            </div>
           </div>
         </div>
       </aside>
@@ -295,10 +285,20 @@ export function AppShell({
                 strokeWidth={1.75}
               />
             </button>
-            <Brand href={homeHref} size={26} className="md:hidden" />
+            <Brand
+              href={homeHref}
+              size={26}
+              compactWordmarkOnMobile
+              className="md:hidden"
+            />
           </div>
 
           <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2">
+            <div
+              id="top-bar-slot"
+              ref={setTopBarSlotEl}
+              className="contents"
+            />
             {hasVisibleTopBarTools(pathname, providers.intervals) ? (
               <>
                 <TopBarTools intervalsConnected={providers.intervals} />
@@ -440,23 +440,14 @@ export function AppShell({
             </div>
 
             <div className="shrink-0 border-t border-outline p-3">
-              <a
-                href={external.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface"
-              >
-                {external.label}
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0"
-                  strokeWidth={1.75}
-                />
-              </a>
+              <p className="flex items-center rounded-lg px-2.5 py-2 text-xs font-medium text-muted">
+                Built By Sawyer Schulz.
+              </p>
             </div>
           </div>
         </div>
       ) : null}
     </div>
+    </TopBarSlotProvider>
   );
 }
