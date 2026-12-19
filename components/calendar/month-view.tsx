@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import Link from "next/link";
 import { getDayItems, type DayItem } from "@/components/calendar/calendar-items";
 import { DayMetricsCell } from "@/components/calendar/day-metrics";
 import {
@@ -63,11 +64,9 @@ const STATE_DOT: Record<ComplianceState, string | null> = {
 function MonthActivityBar({
   activity,
   unitSystem,
-  onOpen,
 }: {
   activity: ActivitySummary;
   unitSystem: UnitSystem;
-  onOpen: () => void;
 }) {
   const group = getSportGroup(activity.type);
   const limited = activity.limited;
@@ -83,13 +82,12 @@ function MonthActivityBar({
   const metaText = limited
     ? "Limited data"
     : [time, duration, distance].filter(Boolean).join(", ");
-  const ariaLabel = `${activity.name}${metaText ? `, ${metaText}` : ""}. Open day details`;
+  const ariaLabel = `${activity.name}${metaText ? `, ${metaText}` : ""}. Open activity insights`;
   const shortMeta = limited ? "Limited" : duration;
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
+    <Link
+      href={`/activities/${encodeURIComponent(activity.id)}`}
       aria-label={ariaLabel}
       title={ariaLabel}
       style={sportStyle(SPORT_COLORS[group])}
@@ -132,7 +130,7 @@ function MonthActivityBar({
           ) : null}
         </span>
       </span>
-    </button>
+    </Link>
   );
 }
 
@@ -163,7 +161,7 @@ function MonthEventBar({
     : `, ${stateLabel.toLowerCase()}${
         percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
       }`;
-  const ariaLabel = `${event.name}${stateText}, ${metaText}. Open day details`;
+  const ariaLabel = `${event.name}${stateText}, ${metaText}. Open day insights`;
   const color = isNote ? "var(--sport-other)" : SPORT_COLORS[group];
   const dot = isNote ? null : STATE_DOT[state];
   const shortMeta = isNote ? "Note" : (time ?? "All day");
@@ -232,7 +230,7 @@ function MonthDayCell({
     items.length === 0
       ? "no sessions"
       : `${activityCount} completed, ${eventCount} planned`;
-  const ariaLabel = `Open ${formatDayLong(day)}, ${countLabel}`;
+  const ariaLabel = `Open day insights for ${formatDayLong(day)}, ${countLabel}`;
   const open = () => onSelectDay(day);
   const shown = items.slice(0, DESKTOP_VISIBLE_ITEMS);
   const hiddenDesktop = items.length - shown.length;
@@ -290,7 +288,6 @@ function MonthDayCell({
                 <MonthActivityBar
                   activity={item.activity}
                   unitSystem={unitSystem}
-                  onOpen={open}
                 />
               ) : isManageableEvent(item.event) ? (
                 <DraggableEventItem event={item.event} day={day}>

@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import {
-  ArrowUpRight,
   ChevronRight,
   HeartPulse,
   LoaderCircle,
@@ -179,9 +178,6 @@ function SheetActivityCard({
   const group = getSportGroup(activity.type);
   const limited = activity.limited;
   const time = getLocalTimeLabel(activity.startDateLocal);
-  const externalUrl = `https://intervals.icu/activities/${encodeURIComponent(
-    activity.id,
-  )}`;
 
   const metrics: { label: string; value: string }[] = [];
   if (!limited) {
@@ -220,19 +216,21 @@ function SheetActivityCard({
   }
 
   return (
-    <article
+    <Link
+      href={`/activities/${encodeURIComponent(activity.id)}`}
+      aria-label={`${activity.name}. Open activity insights`}
       className={cn(
-        "rounded-2xl border p-4",
+        "group block rounded-2xl border p-4 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
         limited
-          ? "border-dashed border-outline-strong bg-transparent"
-          : "border-outline bg-surface-muted/60",
+          ? "border-dashed border-outline-strong bg-transparent hover:bg-surface-muted/60"
+          : "border-outline bg-surface-muted/60 hover:border-outline-strong hover:bg-surface-muted",
       )}
     >
       <div className="flex items-start gap-3">
         <SportTile group={group} size="md" muted={limited} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h4 className="min-w-0 break-words text-[0.95rem] font-semibold text-on-surface">
+            <h4 className="min-w-0 break-words text-[0.95rem] font-semibold text-on-surface transition-colors group-hover:text-primary">
               {activity.name}
             </h4>
             {limited ? <LimitedBadge /> : null}
@@ -243,16 +241,10 @@ function SheetActivityCard({
               .join(" · ")}
           </p>
         </div>
-        <a
-          href={externalUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Open ${activity.name} in intervals.icu`}
-          title="Open in intervals.icu"
-          className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
-        >
-          <ArrowUpRight aria-hidden="true" className="size-4" />
-        </a>
+        <ChevronRight
+          aria-hidden="true"
+          className="mt-1 size-4 shrink-0 text-muted transition-colors group-hover:text-on-surface"
+        />
       </div>
 
       {limited ? (
@@ -278,14 +270,11 @@ function SheetActivityCard({
             </dl>
           ) : null}
 
-      <Link
-        href={`/activities/${encodeURIComponent(activity.id)}`}
-        className="mt-3 inline-flex items-center gap-1 rounded-md text-xs font-semibold text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-      >
-        View details
+      <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-secondary">
+        Open activity insights
         <ChevronRight aria-hidden="true" className="size-3.5" />
-      </Link>
-    </article>
+      </span>
+    </Link>
   );
 }
 
@@ -481,9 +470,12 @@ export function DaySheet({
         <div className="sheet-panel pointer-events-auto flex max-h-[88dvh] w-full max-w-[600px] flex-col overflow-hidden border border-outline bg-surface text-on-surface rounded-xl shadow-panel sm:max-h-[85dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
+              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                Day insights
+              </p>
               <h2
                 id="day-sheet-heading"
-                className="display-title text-[clamp(1.45rem,5vw,1.85rem)] text-on-surface"
+                className="display-title mt-0.5 text-[clamp(1.45rem,5vw,1.85rem)] text-on-surface"
               >
                 {formatDayLong(dateKey)}
               </h2>
@@ -496,7 +488,7 @@ export function DaySheet({
             <button
               type="button"
               onClick={() => dialogRef.current?.close()}
-              aria-label="Close day details"
+              aria-label="Close day insights"
               className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
             >
               <X aria-hidden="true" className="size-5" />
@@ -657,15 +649,9 @@ export function DaySheet({
                 Add event
               </button>
             ) : null}
-            <a
-              href="https://intervals.icu/calendar"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonClassName({ variant: "outline" })}
-            >
-              Open intervals.icu
-              <ArrowUpRight aria-hidden="true" className="size-4" />
-            </a>
+            <span className="mr-auto text-xs font-medium text-muted">
+              Built By Sawyer Schulz.
+            </span>
             <Link
               href={`/activities?from=${encodeURIComponent(
                 dateKey,
