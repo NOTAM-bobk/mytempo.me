@@ -24,9 +24,9 @@ const AI_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,79}$/;
 const ATHLETE_ID_PATTERN = /^i\d{1,12}$/;
 
 /**
- * The cookie is encrypted with this key by default, so the app works with no
- * hosting secrets. A deployment can set SESSION_SECRET (32+ characters) to use
- * its own key instead.
+ * Production deployments must set SESSION_SECRET (32+ characters) so cookies
+ * are encrypted with a private key. Local development and tests fall back to
+ * the built-in key so the app runs without hosting secrets.
  */
 const BUILT_IN_KEY_MATERIAL =
   "splitline.session.built-in-key.v1.2f6c1d8e4b9a7c3e5d0f9a1b6c8e2d4f";
@@ -115,9 +115,15 @@ export function sessionProviders(session: SessionPayload): ProviderStatus {
 
 function getKeyMaterial(): string {
   const configured = process.env.SESSION_SECRET?.trim();
-  return configured && configured.length >= MIN_OVERRIDE_SECRET_LENGTH
-    ? configured
-    : BUILT_IN_KEY_MATERIAL;
+  if (configured && configured.length >= MIN_OVERRIDE_SECRET_LENGTH) {
+    return configured;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SESSION_SECRET must be set to at least 32 characters in production.",
+    );
+  }
+  return BUILT_IN_KEY_MATERIAL;
 }
 
 function bytesToBase64Url(bytes: Uint8Array): string {
