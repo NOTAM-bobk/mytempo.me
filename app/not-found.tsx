@@ -12,7 +12,7 @@ export default function NotFound() {
         id="main"
         className="mx-auto flex w-full max-w-2xl flex-1 items-start px-5 pt-10 sm:px-6 sm:pt-14"
       >
-        <section className="w-full rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-6">
+        <section className="w-full rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <p className="tnum text-sm text-muted">404</p>
           <h1 className="display-title mt-2 text-3xl text-on-surface">
             This page does not exist

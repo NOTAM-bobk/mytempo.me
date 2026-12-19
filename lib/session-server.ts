@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import {
   SESSION_COOKIE_NAME,
   readSessionToken,
@@ -14,4 +15,25 @@ export async function readSessionFromCookies(): Promise<SessionPayload | null> {
   if (!token) return null;
 
   return readSessionToken(token);
+}
+
+export async function requireSession(): Promise<SessionPayload> {
+  const session = await readSessionFromCookies();
+  if (!session) redirect("/");
+  return session;
+}
+
+export type IntervalsSession = SessionPayload & {
+  apiKey: string;
+  athleteId: string;
+};
+
+/**
+ * Pages that read intervals.icu redirect to the home page when signed out,
+ * and to the Garmin recovery page when only Garmin is connected.
+ */
+export async function requireIntervalsSession(): Promise<IntervalsSession> {
+  const session = await requireSession();
+  if (!session.apiKey || !session.athleteId) redirect("/insights");
+  return session as IntervalsSession;
 }

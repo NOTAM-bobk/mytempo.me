@@ -18,10 +18,11 @@ async function fetchAthleteProfile(): Promise<AthleteProfile> {
   return data.athlete;
 }
 
-export function useAthleteProfile() {
+export function useAthleteProfile(enabled = true) {
   return useQuery<AthleteProfile, Error>({
     queryKey: athleteQueryKey,
     queryFn: fetchAthleteProfile,
+    enabled,
     staleTime: 5 * 60 * 1_000,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,

@@ -6,15 +6,15 @@
   color-scheme: light dark;
 
   /* Deep petrol and chalk surfaces, papaya actions, chlorine-aqua data. */
-  --background: light-dark(#eef4f1, #051317);
-  --surface: light-dark(#ffffff, #0a1c21);
-  --surface-muted: light-dark(#e8f0ec, #0f252b);
-  --surface-container: light-dark(#e2ece7, #132d34);
-  --surface-high: light-dark(#d5e3de, #1b3a42);
-  --surface-strong: light-dark(#c9dbd5, #22454e);
-  --on-surface: light-dark(#082026, #edf6f3);
-  --muted: light-dark(#455f64, #9cb6b3);
-  --faint: light-dark(#52696d, #8fa9a7);
+  --background: light-dark(#f1f4f2, #071316);
+  --surface: light-dark(#fdfefd, #0a1a1e);
+  --surface-muted: light-dark(#e9efec, #0f2328);
+  --surface-container: light-dark(#e2eae6, #132b31);
+  --surface-high: light-dark(#d6e1dc, #1a373e);
+  --surface-strong: light-dark(#cad8d2, #21424a);
+  --on-surface: light-dark(#0b1e22, #edf5f2);
+  --muted: light-dark(#486064, #9db5b2);
+  --faint: light-dark(#586d70, #8da6a4);
 
   --primary: light-dark(#b84212, #ff9a70);
   --primary-hover: light-dark(#9d350d, #ffab87);
@@ -137,10 +137,18 @@
 }
 
 @theme inline {
-  --font-sans: "Onest Variable", ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", sans-serif;
-  --font-display: "Anybody Variable", "Onest Variable", ui-sans-serif,
+  --font-sans: "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     sans-serif;
+  --font-display: "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    sans-serif;
+
+  /* Allo carries the display voice too, so hierarchy comes from size and
+     spacing instead of a second typeface. Tighter radii keep panels calm. */
+  --radius-4xl: 1.25rem;
+  --radius-3xl: 1rem;
+  --radius-2xl: 0.75rem;
+  --radius-xl: 0.625rem;
+  --radius-lg: 0.5rem;
 
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -179,15 +187,14 @@
   --color-lane-citron: var(--lane-citron);
   --color-on-lane: var(--on-lane);
 
-  --radius-4xl: 2rem;
   --shadow-lift: 0 1px 2px
-      light-dark(rgba(7, 20, 24, 0.04), rgba(0, 0, 0, 0.35)),
-    0 20px 50px -32px
-      light-dark(rgba(7, 20, 24, 0.28), rgba(0, 0, 0, 0.75));
-  --shadow-panel: 0 1px 0 light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.03))
+      light-dark(rgba(7, 20, 24, 0.04), rgba(0, 0, 0, 0.3)),
+    0 10px 28px -26px
+      light-dark(rgba(7, 20, 24, 0.3), rgba(0, 0, 0, 0.7));
+  --shadow-panel: 0 1px 0 light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.03))
       inset,
-    0 12px 32px -26px
-      light-dark(rgba(7, 20, 24, 0.3), rgba(0, 0, 0, 0.8));
+    0 8px 22px -24px
+      light-dark(rgba(7, 20, 24, 0.28), rgba(0, 0, 0, 0.7));
 }
 
 @layer base {
@@ -227,6 +234,10 @@
     list-style: none;
   }
 
+  summary::before {
+    content: none;
+  }
+
   summary::-webkit-details-marker {
     display: none;
   }
@@ -248,35 +259,35 @@
 @layer components {
   .display-hero {
     font-family: var(--font-display);
-    font-variation-settings: "wdth" 108, "wght" 670;
-    letter-spacing: -0.038em;
-    line-height: 0.98;
+    font-weight: 600;
+    letter-spacing: -0.032em;
+    line-height: 1;
   }
 
   .display-title {
     font-family: var(--font-display);
-    font-variation-settings: "wdth" 104, "wght" 630;
-    letter-spacing: -0.026em;
-    line-height: 1.08;
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    line-height: 1.12;
   }
 
   .display-number {
     font-family: var(--font-display);
-    font-variation-settings: "wdth" 108, "wght" 660;
+    font-weight: 600;
     letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
   }
 
   .wordmark {
     font-family: var(--font-display);
-    font-variation-settings: "wdth" 108, "wght" 690;
-    letter-spacing: -0.032em;
+    font-weight: 650;
+    letter-spacing: -0.028em;
   }
 
   .figure {
     font-family: var(--font-display);
-    font-variation-settings: "wdth" 106, "wght" 620;
-    letter-spacing: -0.015em;
+    font-weight: 560;
+    letter-spacing: -0.012em;
     font-variant-numeric: tabular-nums;
   }
 
