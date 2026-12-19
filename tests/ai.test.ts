@@ -14,6 +14,7 @@ import {
   aiConnectFailure,
 } from "@/lib/ai/errors";
 import type { SessionPayload } from "@/lib/session";
+import { aiBaseUrlSchema } from "@/lib/validation";
 
 const TODAY = "2026-12-19";
 const MCP_URL = "https://mcp.example.com/mcp";
@@ -45,6 +46,7 @@ const originalEnv = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  delete process.env.AI_ALLOW_LOCAL;
   for (const key of Object.keys(originalEnv) as (keyof typeof originalEnv)[]) {
     const value = originalEnv[key];
     if (value === undefined) delete process.env[key];
@@ -103,6 +105,54 @@ describe("AI config", () => {
     );
   });
 
+  it("blocks private, loopback, and non-HTTPS base URLs", async () => {
+    const blocked = [
+      "http://api.example.com/v1",
+      "https://localhost/v1",
+      "http://127.0.0.1:4040/v1",
+      "https://127.0.0.1/v1",
+      "https://[::ffff:127.0.0.1]/v1",
+      "https://10.0.0.5/v1",
+      "https://192.168.1.10/v1",
+      "https://metadata.google.internal/v1",
+      "https://api.example.com/v1?debug=1",
+    ];
+    for (const aiBaseUrl of blocked) {
+      expect(aiBaseUrlSchema.safeParse(aiBaseUrl).success, aiBaseUrl).toBe(
+        false,
+      );
+      let thrown: unknown;
+      try {
+        resolveAiConfig(
+          makeSession({ aiApiKey: "sk-session-123456", aiBaseUrl }),
+        );
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown, aiBaseUrl).toMatchObject({
+        name: "AiRequestError",
+        kind: "invalid_base_url",
+      });
+    }
+
+    process.env.AI_API_KEY = "sk-server-123456";
+    process.env.AI_BASE_URL = "http://169.254.169.254/latest";
+    expect(serverAiConfig()).toBeNull();
+
+    const fetchSpy = vi.fn();
+    await expect(
+      validateAiConnection(
+        { apiKey: "sk-test-123456", baseUrl: "https://[::ffff:127.0.0.1]/v1" },
+        { fetchImpl: fetchSpy as unknown as typeof fetch },
+      ),
+    ).rejects.toMatchObject({ kind: "invalid_base_url" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    process.env.AI_ALLOW_LOCAL = "1";
+    process.env.AI_BASE_URL = "http://127.0.0.1:4040/v1";
+    expect(serverAiConfig()?.baseUrl).toBe("http://127.0.0.1:4040/v1");
+  });
+
   it("validates a key against the models endpoint", async () => {
     const requests: { url: string; auth: string | null }[] = [];
     const okFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -154,6 +204,11 @@ describe("AI config", () => {
     });
     expect(aiConnectFailure(new AiRequestError("not_found", 404))).toMatchObject({
       status: 404,
+      code: "invalid_ai_base_url",
+      field: "baseUrl",
+    });
+    expect(aiConnectFailure(new AiRequestError("invalid_base_url"))).toMatchObject({
+      status: 400,
       code: "invalid_ai_base_url",
       field: "baseUrl",
     });
