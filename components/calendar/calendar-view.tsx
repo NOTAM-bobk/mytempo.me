@@ -41,6 +41,7 @@ import { MonthView } from "@/components/calendar/month-view";
 import { WeekView } from "@/components/calendar/week-view";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { saveCalendarOfflineSnapshot } from "@/lib/offline-snapshot";
 import { buttonClassName } from "@/components/ui/button";
 import {
   SegmentedControl,
@@ -230,7 +231,13 @@ function CalendarBodySkeleton({ view }: { view: CalendarViewMode }) {
   );
 }
 
-export function CalendarView({ providers }: { providers: ProviderStatus }) {
+export function CalendarView({
+  providers,
+  initialUploadOpen = false,
+}: {
+  providers: ProviderStatus;
+  initialUploadOpen?: boolean;
+}) {
   const todayKey = useTodayKey();
   const { preferences } = usePreferences();
   const unitSystem = useUnitSystem();
@@ -250,7 +257,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   );
   const [selectedDay, setSelectedDay] = useState<DateKey | null>(null);
   const [editor, setEditor] = useState<EventEditorTarget | null>(null);
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(initialUploadOpen);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mapOlderFrom, setMapOlderFrom] = useState<DateKey | null>(null);
   const topBarSlot = useTopBarSlot();
@@ -380,6 +387,24 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
 
   const activities = useMemo(() => data?.activities ?? [], [data]);
   const allEvents = useMemo(() => data?.events ?? [], [data]);
+
+  useEffect(() => {
+    if (!preferences.offlineSnapshot || !todayKey || !data || !covered) return;
+    void saveCalendarOfflineSnapshot({
+      today: todayKey,
+      activities,
+      events: allEvents,
+      unitSystem,
+    });
+  }, [
+    activities,
+    allEvents,
+    covered,
+    data,
+    preferences.offlineSnapshot,
+    todayKey,
+    unitSystem,
+  ]);
 
   const complianceByEvent = useMemo(() => {
     if (!todayKey) return new Map<string, EventCompliance>();

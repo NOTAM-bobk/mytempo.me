@@ -15,8 +15,9 @@ export default function PrivacyPage() {
       intro={
         <>
           mytempo.me reads your training data directly from the accounts you
-          connect. Only encrypted session cookies and local display preferences
-          are stored. There is no mytempo.me database.
+          connect. Only encrypted session cookies, local display preferences,
+          and an optional on-device offline snapshot are stored. There is no
+          mytempo.me database.
         </>
       }
     >
@@ -41,6 +42,13 @@ export default function PrivacyPage() {
             Display preferences, such as units, theme, accent color, week
             start, default calendar view, calendar display toggles, and
             sidebar state, stay in your browser&apos;s local storage.
+          </li>
+          <li>
+            If you turn on Offline snapshot in Settings, a read-only copy of
+            your latest calendar events, recent activities, and fitness
+            summary is saved in your browser&apos;s Cache Storage on this
+            device. It is off by default. Turning the setting off or signing
+            out removes it. It is never sent to mytempo.me or another provider.
           </li>
         </ul>
       </LegalSection>
@@ -76,10 +84,11 @@ export default function PrivacyPage() {
           If you connect Garmin, the server exchanges your Garmin Personal API
           key for a short-lived access token and calls Garmin Connect directly.
           That token is kept in memory only and is not stored. Garmin and
-          intervals.icu data are requested separately. Strava, Garmin automatic
-          sync, COROS, WHOOP, Apple Health, and Upload CSV are shown as coming
-          soon. They are not connected yet, and this page will describe each
-          one before it launches.
+          intervals.icu data are requested separately. Activity file upload
+          (FIT, TCX, GPX, or ZIP) and manual activity entry are sent to
+          intervals.icu. Strava, COROS, WHOOP, and Apple Health are shown as
+          coming soon. They are not connected yet, and this
+          page will describe each one before it launches.
         </p>
       </LegalSection>
 
@@ -103,10 +112,12 @@ export default function PrivacyPage() {
           snapshot are sent to the AI provider you configure. mytempo.me
           supports OpenAI, Google AI Studio (Gemini), Groq, OpenRouter, xAI,
           Mistral, DeepSeek, Together, Cerebras, and other OpenAI-compatible
-          APIs; OpenAI is the default. The snapshot includes up to 14 days of
-          recent intervals.icu activities, up to 7 days of wellness entries, up
-          to 14 days of planned events, today&apos;s date, your week start,
-          your units, and the names and schemas of available Garmin MCP tools.
+          APIs; OpenAI is the default. The snapshot includes up to 21 days of
+          recent intervals.icu activities, planned events, and wellness
+          entries, plus current fitness, fatigue, and form values,
+          today&apos;s date, your week start, your units, and the names and
+          schemas of available Garmin MCP tools. Actions that create or
+          schedule workouts are held until you confirm them in the chat.
           If you connect your own AI key, requests go to the base URL you
           enter. If the app operator sets a server AI key, session settings
           still win and other requests use the operator&apos;s provider. The AI

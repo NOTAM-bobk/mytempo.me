@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { runAiChat, type ChatMessage } from "@/lib/ai/chat";
+import { runAiChat } from "@/lib/ai/chat";
+import type { ChatStreamEvent } from "@/lib/ai/chat-events";
 import { resolveAiConfig } from "@/lib/ai/config";
 import { aiChatFailure } from "@/lib/ai/errors";
+import { encodeNdjsonEvent } from "@/lib/ai/ndjson";
 import {
   isValidDateKey,
   MAX_DATE_KEY,
@@ -49,13 +51,6 @@ const chatRequestSchema = z
     units: z.enum(["metric", "imperial"]).optional(),
   })
   .strict();
-
-function noStoreJson(payload: unknown): NextResponse {
-  const response = NextResponse.json(payload);
-  response.headers.set("Cache-Control", "no-store");
-  response.headers.set("Vary", "Cookie");
-  return response;
-}
 
 async function readJsonBody(
   request: NextRequest,
@@ -145,24 +140,61 @@ export async function POST(request: NextRequest) {
   const today: DateKey =
     parsed.data.today ?? new Date().toISOString().slice(0, 10);
   const units: UnitSystem = parsed.data.units ?? "metric";
+  const encoder = new TextEncoder();
 
-  try {
-    const result = await runAiChat({
-      messages: parsed.data.messages as ChatMessage[],
-      today,
-      weekStartsOn: parsed.data.weekStartsOn ?? 1,
-      units,
-      session,
-      signal: request.signal,
-    });
-    return noStoreJson(result);
-  } catch (error) {
-    const failure = aiChatFailure(error);
-    return jsonError(failure.status, failure.code, failure.message, {
-      headers:
-        failure.retryAfterSeconds !== undefined
-          ? { "Retry-After": String(failure.retryAfterSeconds) }
-          : undefined,
-    });
-  }
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        const send = (event: ChatStreamEvent) => {
+          if (request.signal.aborted) return;
+          try {
+            controller.enqueue(encoder.encode(encodeNdjsonEvent(event)));
+          } catch {
+            // The client closed the stream; there is nowhere left to write.
+          }
+        };
+        const result = await runAiChat(
+          {
+            messages: parsed.data.messages,
+            today,
+            weekStartsOn: parsed.data.weekStartsOn ?? 1,
+            units,
+            session,
+            signal: request.signal,
+          },
+          { onEvent: send },
+        );
+        send({ type: "done", result });
+      } catch (error) {
+        if (!request.signal.aborted) {
+          const failure = aiChatFailure(error);
+          try {
+            controller.enqueue(
+              encoder.encode(
+                encodeNdjsonEvent({ type: "error", error: failure }),
+              ),
+            );
+          } catch {
+            // The client closed the stream.
+          }
+        }
+      } finally {
+        try {
+          controller.close();
+        } catch {
+          // The stream was already cancelled by the client.
+        }
+      }
+    },
+  });
+
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store",
+      Vary: "Cookie",
+      "X-Accel-Buffering": "no",
+    },
+  });
 }

@@ -51,9 +51,25 @@ export default function CookiesPage() {
         <p>
           Display preferences stay in your browser&apos;s local storage, not in
           cookies. They include units, theme, accent color, week start, default
-          calendar view, calendar display toggles, and sidebar state. They
-          contain no training data or API keys. Clearing site data removes
-          them.
+          calendar view, calendar display toggles, sidebar state, and the
+          Offline snapshot switch. They contain no training data or API keys.
+          Clearing site data removes them.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Offline snapshot cache">
+        <p>
+          If you turn on Offline snapshot in Settings, mytempo.me saves a
+          read-only summary of your latest calendar and fitness data in your
+          browser&apos;s Cache Storage on this device. It uses a separate cache
+          named{" "}
+          <code className="font-mono text-[0.9em]">
+            mytempo-offline-data-v1
+          </code>
+          . It holds event and activity names, dates, short details, and
+          fitness, fatigue, and form values. It does not hold API keys or
+          session cookies. The service worker reads it only when you navigate
+          while offline. Turning the setting off or signing out removes it.
         </p>
       </LegalSection>
 
@@ -73,10 +89,11 @@ export default function CookiesPage() {
 
       <LegalSection title="Managing cookies">
         <p>
-          Sign out to remove the session cookie, or clear mytempo.me&apos;s
-          cookies and local storage from your browser settings at any time.
-          Clearing the session cookie signs you out, and you will need to enter
-          your keys again.
+          Sign out to remove the session cookie and any saved offline
+          snapshot, or clear mytempo.me&apos;s cookies, local storage, and
+          site data from your browser settings at any time. Clearing the
+          session cookie signs you out, and you will need to enter your keys
+          again.
         </p>
       </LegalSection>
     </LegalPage>

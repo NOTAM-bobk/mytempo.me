@@ -27,10 +27,13 @@ export default function TermsPage() {
           mytempo.me reads calendar events, activities, fitness, wellness, and
           training-zone data from intervals.icu and, when you connect it,
           Garmin. It can also send changes you make back to intervals.icu, such
-          as creating, editing, rescheduling, or deleting planned events.
-          Optional features let you connect a Garmin MCP server and your own AI
-          provider. mytempo.me is not affiliated with or endorsed by
-          intervals.icu, Garmin, or any other provider.
+          as creating, editing, rescheduling, or deleting planned events, and
+          upload activity files. Optional features let you connect a Garmin MCP
+          server and your own AI provider, add planned workouts to your
+          intervals.icu calendar, send workouts to Garmin Connect, and keep a
+          read-only offline snapshot on your device. mytempo.me is not
+          affiliated with or endorsed by intervals.icu, Garmin, or any other
+          provider.
         </p>
       </LegalSection>
 
@@ -99,7 +102,7 @@ export default function TermsPage() {
           You can stop using mytempo.me at any time by signing out. There is no
           mytempo.me database and no server-side account to delete; display
           preferences stay in your browser&apos;s local storage until you clear
-          the site data.
+          the site data. Signing out clears any saved offline snapshot.
         </p>
       </LegalSection>
     </LegalPage>

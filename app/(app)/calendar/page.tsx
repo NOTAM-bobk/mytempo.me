@@ -7,9 +7,23 @@ export const metadata: Metadata = {
   title: "Calendar",
 };
 
-export default async function CalendarPage() {
-  const session = await requireIntervalsSession();
+export default async function CalendarPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ upload?: string | string[] }>;
+}) {
+  const [session, params] = await Promise.all([
+    requireIntervalsSession(),
+    searchParams,
+  ]);
+  const upload = params.upload;
+  const initialUploadOpen =
+    upload === "1" || (Array.isArray(upload) && upload.includes("1"));
+
   return (
-    <CalendarView providers={providersFromSession(session)} />
+    <CalendarView
+      providers={providersFromSession(session)}
+      initialUploadOpen={initialUploadOpen}
+    />
   );
 }

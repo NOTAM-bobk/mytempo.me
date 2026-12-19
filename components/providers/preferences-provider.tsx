@@ -8,6 +8,7 @@ import {
   useMemo,
   useSyncExternalStore,
 } from "react";
+import { clearOfflineSnapshot } from "@/lib/offline-snapshot";
 import {
   DEFAULT_PREFERENCES,
   PREFERENCES_STORAGE_KEY,
@@ -118,6 +119,11 @@ export function PreferencesProvider({
   const setPreference = useCallback((patch: Partial<Preferences>) => {
     writePreferences({ ...getSnapshot(), ...patch });
   }, []);
+
+  useEffect(() => {
+    if (preferences.offlineSnapshot) return;
+    void clearOfflineSnapshot();
+  }, [preferences.offlineSnapshot]);
 
   useEffect(() => {
     applyAppearance(preferences.theme, preferences.accent);

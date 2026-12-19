@@ -10,6 +10,7 @@ import {
   type ButtonVariant,
 } from "@/components/ui/button";
 import { ApiClientError, apiJson } from "@/lib/api-client";
+import { clearOfflineSnapshot } from "@/lib/offline-snapshot";
 import { cn } from "@/lib/utils";
 
 export function SignOutButton({
@@ -37,6 +38,7 @@ export function SignOutButton({
       await apiJson<{ ok: true }>("/api/auth/disconnect", {
         method: "POST",
       });
+      await clearOfflineSnapshot();
       queryClient.clear();
       router.replace("/");
       router.refresh();

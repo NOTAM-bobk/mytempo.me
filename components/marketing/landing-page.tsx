@@ -9,7 +9,10 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
+import {
+  AvailableSources,
+  ComingSoonSources,
+} from "@/components/connect/coming-soon-sources";
 import { ConnectForm } from "@/components/connect/connect-form";
 import { LegalLinks } from "@/components/legal/legal-links";
 import { Brand } from "@/components/ui/brand";
@@ -82,7 +85,7 @@ const FEATURES: readonly Feature[] = [
     id: "ai",
     nav: "AI assistant",
     title: "An assistant that knows your week",
-    body: "Connect your own OpenAI-compatible AI provider and ask questions about recent activities, wellness, and planned events. Add an optional Garmin MCP server to let the assistant read Garmin data or create and schedule workouts you request.",
+    body: "Connect your own OpenAI-compatible AI provider and ask questions about recent activities, wellness, and planned events. Answers stream live, and you can stop them at any time. Add an optional Garmin MCP server to let the assistant read Garmin data or prepare workouts. Nothing is sent to Garmin Connect until you confirm it.",
     points: [
       "OpenAI, Gemini, Groq, OpenRouter, and more",
       "Uses your own API key and model",
@@ -188,7 +191,8 @@ export function LandingPage() {
 
               <ConnectForm />
 
-              <div className="mt-5 border-t border-outline pt-4">
+              <div className="mt-5 space-y-5 border-t border-outline pt-4">
+                <AvailableSources id="start-available" />
                 <ComingSoonSources id="start-coming-soon" />
               </div>
             </section>
@@ -282,7 +286,9 @@ export function LandingPage() {
               <p className="mt-1.5 max-w-[78ch] text-[0.85rem] leading-relaxed text-muted">
                 No database. No analytics, trackers, or ads. Activities and
                 wellness data are requested fresh from intervals.icu and
-                Garmin, and display preferences stay in your browser.{" "}
+                Garmin, and display preferences stay in your browser. An
+                optional offline snapshot can save a read-only summary on your
+                device.{" "}
                 <Link
                   href="/privacy"
                   className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 transition-colors hover:decoration-primary"

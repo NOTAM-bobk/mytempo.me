@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // The Worker name must match the Worker in the Cloudflare dashboard.
-  "name": "splitline",
+  "name": "mytempo",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-18",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],

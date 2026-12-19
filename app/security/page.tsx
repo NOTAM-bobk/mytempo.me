@@ -15,8 +15,8 @@ export default function SecurityPage() {
       intro={
         <>
           mytempo.me is built to hold as little as possible. Keys stay on the
-          server, and browser storage is limited to encrypted session cookies
-          and display preferences.
+          server, and browser storage is limited to encrypted session cookies,
+          display preferences, and an optional read-only offline snapshot.
         </>
       }
     >
@@ -53,7 +53,22 @@ export default function SecurityPage() {
           Responses are sanitized with the same allowlist used for reads. When
           you connect Garmin, the server exchanges your Garmin Personal API key
           for a short-lived access token and calls Garmin Connect directly;
-          that token is kept in memory only and is not stored.
+          that token is kept in memory only and is not stored. When the AI
+          assistant prepares a workout change, nothing is sent until you
+          confirm the action in the chat. Confirmed actions go through a
+          same-origin route with the same request limits.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Offline snapshot">
+        <p>
+          Offline snapshot is off by default. When you turn it on, a
+          read-only summary of your latest calendar and fitness data is kept
+          in a separate Cache Storage bucket on your device. It never includes
+          API keys or session cookies, and it is not sent anywhere. The
+          service worker shows it only on a failed offline navigation, as
+          plain HTML with no scripts and a strict content security policy.
+          Turning the setting off or signing out clears the snapshot.
         </p>
       </LegalSection>
 

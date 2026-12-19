@@ -308,7 +308,8 @@ function stubNetwork(options: StubOptions = {}) {
         {
           message: {
             role: "assistant",
-            content: "Created \"5 × 1 km intervals\" and scheduled it for 2026-12-22.",
+            content:
+              "I prepared \"5 × 1 km intervals\" for 2026-12-22. Confirm it below to send it to Garmin Connect.",
           },
         },
       ],
@@ -404,7 +405,7 @@ describe("AI chat loop", () => {
     { role: "user", content: "Create a 5 x 1 km interval run for Tuesday." },
   ];
 
-  it("calls the workout tool and returns the reply with actions", async () => {
+  it("prepares the workout tool as a pending action without calling it", async () => {
     const { modelRequests, toolCalls } = stubNetwork();
     const session = makeSession({
       garminMcpUrl: MCP_URL,
@@ -423,26 +424,23 @@ describe("AI chat loop", () => {
     });
 
     expect(result.reply).toBe(
-      'Created "5 × 1 km intervals" and scheduled it for 2026-12-22.',
+      'I prepared "5 × 1 km intervals" for 2026-12-22. Confirm it below to send it to Garmin Connect.',
     );
-    expect(result.actions).toEqual([
-      {
+    expect(result.actions).toEqual([]);
+    expect(result.pending).toEqual([
+      expect.objectContaining({
+        id: "pending-0-0",
         tool: "create_workout",
         label: "Create workout: 5 × 1 km intervals",
-        ok: true,
-        detail: JSON.stringify({ ok: true, workoutId: 501 }).slice(0, 240),
-      },
-    ]);
-    expect(toolCalls).toEqual([
-      {
-        name: "create_workout",
-        args: expect.objectContaining({
+        arguments: expect.objectContaining({
           name: "5 × 1 km intervals",
           sport: "running",
           schedule_date: "2026-12-22",
         }),
-      },
+      }),
     ]);
+    // Write tools never run inside the chat loop; the client confirms them.
+    expect(toolCalls).toEqual([]);
 
     expect(modelRequests).toHaveLength(2);
     const first = modelRequests[0] as {
@@ -467,7 +465,8 @@ describe("AI chat loop", () => {
     };
     const toolMessage = second.messages.find((message) => message.role === "tool");
     expect(toolMessage?.tool_call_id).toBe("call_1");
-    expect(toolMessage?.content).toContain("workoutId");
+    expect(toolMessage?.content).toContain("Waiting for athlete confirmation");
+    expect(toolMessage?.content).toContain("Nothing has been created");
   });
 
   it("tells the model when Garmin MCP is not connected and allows questions", async () => {
@@ -486,7 +485,11 @@ describe("AI chat loop", () => {
       session,
     });
 
-    expect(result).toEqual({ reply: "You trained well this week.", actions: [] });
+    expect(result).toEqual({
+      reply: "You trained well this week.",
+      actions: [],
+      pending: [],
+    });
     const first = modelRequests[0] as {
       tools?: unknown;
       messages: { content: string }[];
@@ -497,10 +500,10 @@ describe("AI chat loop", () => {
     expect(first.messages[0]?.content).toContain("imperial");
   });
 
-  it("reports a tool error to the model and records a failed action", async () => {
+  it("reports a read tool error to the model and records a failed action", async () => {
     const { modelRequests } = stubNetwork({
       toolResult: {
-        content: [{ type: "text", text: "Garmin Connect rejected the workout steps." }],
+        content: [{ type: "text", text: "Garmin Connect rejected the request." }],
         isError: true,
       },
       modelReplies: [
@@ -515,8 +518,8 @@ describe("AI chat loop", () => {
                     id: "call_9",
                     type: "function",
                     function: {
-                      name: "create_workout",
-                      arguments: "{\"name\":\"Bad workout\"}",
+                      name: "today",
+                      arguments: "{}",
                     },
                   },
                 ],
@@ -526,7 +529,7 @@ describe("AI chat loop", () => {
         },
         {
           choices: [
-            { message: { role: "assistant", content: "Garmin Connect could not create that workout." } },
+            { message: { role: "assistant", content: "Garmin Connect could not read that data." } },
           ],
         },
       ],
@@ -544,18 +547,19 @@ describe("AI chat loop", () => {
       }),
     });
 
-    expect(result.reply).toBe("Garmin Connect could not create that workout.");
+    expect(result.reply).toBe("Garmin Connect could not read that data.");
+    expect(result.pending).toEqual([]);
     expect(result.actions).toEqual([
       {
-        tool: "create_workout",
-        label: "Create workout: Bad workout",
+        tool: "today",
+        label: "Today",
         ok: false,
-        detail: "Garmin Connect rejected the workout steps.",
+        detail: "Garmin Connect rejected the request.",
       },
     ]);
     const second = modelRequests[1] as { messages: { role: string; content: string }[] };
     expect(second.messages.find((message) => message.role === "tool")?.content).toBe(
-      "Garmin Connect rejected the workout steps.",
+      "Garmin Connect rejected the request.",
     );
   });
 

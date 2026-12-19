@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -68,6 +68,7 @@ import {
 } from "@/lib/insights";
 import { SPORT_GROUPS } from "@/lib/sports";
 import type { UnitSystem } from "@/lib/units";
+import { saveFitnessOfflineSnapshot } from "@/lib/offline-snapshot";
 import { buildWellnessSeries } from "@/lib/wellness";
 import { cn } from "@/lib/utils";
 
@@ -270,6 +271,18 @@ export function FitnessView() {
     () => (today ? getLatestPmc(wellnessQuery.data ?? [], today) : null),
     [today, wellnessQuery.data],
   );
+
+  useEffect(() => {
+    if (!preferences.offlineSnapshot || !today) return;
+    if (wellnessQuery.isPending || wellnessQuery.isError) return;
+    void saveFitnessOfflineSnapshot(pmcSummary);
+  }, [
+    pmcSummary,
+    preferences.offlineSnapshot,
+    today,
+    wellnessQuery.isError,
+    wellnessQuery.isPending,
+  ]);
   const wellnessSeries = useMemo(
     () =>
       range

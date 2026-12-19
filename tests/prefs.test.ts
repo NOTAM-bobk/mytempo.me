@@ -22,6 +22,7 @@ describe("preferences", () => {
       calendarShowPlanned: true,
       calendarShowNotes: true,
       calendarShowMetrics: true,
+      offlineSnapshot: false,
     });
   });
 
@@ -37,6 +38,7 @@ describe("preferences", () => {
       calendarShowPlanned: true,
       calendarShowNotes: false,
       calendarShowMetrics: false,
+      offlineSnapshot: true,
     });
     expect(parsePreferences(stored)).toEqual({
       units: "imperial",
@@ -49,6 +51,7 @@ describe("preferences", () => {
       calendarShowPlanned: true,
       calendarShowNotes: false,
       calendarShowMetrics: false,
+      offlineSnapshot: true,
     });
   });
 
@@ -69,6 +72,7 @@ describe("preferences", () => {
       calendarShowPlanned: true,
       calendarShowNotes: true,
       calendarShowMetrics: true,
+      offlineSnapshot: false,
     });
   });
 

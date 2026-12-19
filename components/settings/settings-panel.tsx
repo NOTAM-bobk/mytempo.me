@@ -13,6 +13,7 @@ import {
   RemoveConnectionButton,
 } from "@/components/settings/connection-forms";
 import { AccentPicker } from "@/components/ui/accent-picker";
+import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import {
   SegmentedControl,
@@ -334,9 +335,29 @@ export function SettingsPanel({
         ) : null}
 
         <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
+          <h3 className="text-sm font-semibold text-on-surface">
+            Add activity
+          </h3>
+          <p className="mt-0.5 max-w-xl text-sm leading-relaxed text-muted">
+            Upload a FIT, TCX, GPX, or ZIP file to intervals.icu, or add a
+            manual session. Garmin Connect files work here too.
+          </p>
+          <Link
+            href="/calendar?upload=1"
+            className={buttonClassName({
+              variant: "outline",
+              size: "sm",
+              className: "mt-3",
+            })}
+          >
+            Upload or add activity
+          </Link>
+        </div>
+
+        <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
           <ComingSoonSources
             id="settings-coming-soon"
-            listClassName="lg:grid-cols-3"
+            listClassName="lg:grid-cols-2"
           />
         </div>
 
@@ -518,6 +539,27 @@ export function SettingsPanel({
                 checked={preferences.calendarShowMetrics}
                 onChange={(value) =>
                   setPreference({ calendarShowMetrics: value })
+                }
+              />
+            }
+          />
+
+          <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
+            <h3 className="text-sm font-semibold text-on-surface">
+              Offline and privacy
+            </h3>
+          </div>
+
+          <SettingRow
+            labelId="offline-snapshot-label"
+            title="Offline snapshot"
+            description="Save a read-only copy of your latest calendar and fitness summary on this device. When you are offline, the app shows this snapshot. It is off by default, and signing out clears it."
+            control={
+              <ToggleSwitch
+                labelledBy="offline-snapshot-label"
+                checked={preferences.offlineSnapshot}
+                onChange={(value) =>
+                  setPreference({ offlineSnapshot: value })
                 }
               />
             }

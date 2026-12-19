@@ -16,6 +16,7 @@ export const preferencesSchema = z.object({
   calendarShowPlanned: z.boolean().default(true),
   calendarShowNotes: z.boolean().default(true),
   calendarShowMetrics: z.boolean().default(true),
+  offlineSnapshot: z.boolean().default(false),
 });
 
 export type Preferences = z.infer<typeof preferencesSchema>;
@@ -37,6 +38,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   calendarShowPlanned: true,
   calendarShowNotes: true,
   calendarShowMetrics: true,
+  offlineSnapshot: false,
 };
 
 /** Swatch colours shown in the accent picker. */

@@ -16,6 +16,7 @@ import {
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
 import { inputClassName } from "@/components/ui/secret-input";
+import { useEventMutations } from "@/hooks/use-planning";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import { formatDayShort } from "@/lib/calendar-format";
@@ -36,7 +37,15 @@ import {
 } from "@/lib/garmin-mcp/workout-spec";
 import type { ProviderStatus } from "@/lib/providers";
 import { distanceUnitLabel } from "@/lib/units";
+import { buildWorkoutEventInput } from "@/lib/workout-planning";
 import { cn } from "@/lib/utils";
+
+type PlanTarget = "calendar" | "garmin";
+
+const TARGET_DESTINATION_OPTIONS: readonly SegmentedOption<PlanTarget>[] = [
+  { value: "calendar", label: "intervals.icu calendar" },
+  { value: "garmin", label: "Garmin Connect" },
+];
 
 const INTERVAL_MODE_OPTIONS: readonly SegmentedOption<WorkoutIntervalMode>[] = [
   { value: "time", label: "Time" },
@@ -153,6 +162,26 @@ function Group({
 export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
   const unitSystem = useUnitSystem();
   const distanceUnit = distanceUnitLabel(unitSystem);
+  const { createEvent } = useEventMutations();
+
+  const canUseCalendar = providers.intervals;
+  const canUseGarmin = providers.garminMcp;
+  const defaultTarget: PlanTarget | null = canUseCalendar
+    ? "calendar"
+    : canUseGarmin
+      ? "garmin"
+      : null;
+  const availableTargets: PlanTarget[] = [
+    ...(canUseCalendar ? (["calendar"] as const) : []),
+    ...(canUseGarmin ? (["garmin"] as const) : []),
+  ];
+  const [targetPreference, setTargetPreference] = useState<PlanTarget | null>(
+    null,
+  );
+  const target: PlanTarget | null =
+    targetPreference && availableTargets.includes(targetPreference)
+      ? targetPreference
+      : defaultTarget;
 
   const [form, setForm] = useState<WorkoutFormValues>(() =>
     defaultWorkoutForm(),
@@ -211,9 +240,22 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
     });
   }
 
+  function handleSubmitError(caught: unknown, fallback: string) {
+    if (caught instanceof ApiClientError) {
+      if (caught.field === "name" || caught.field === "scheduleDate") {
+        setErrors({ [caught.field]: caught.message });
+        focusField(caught.field);
+      } else {
+        setResult({ tone: "error", message: caught.message });
+      }
+    } else {
+      setResult({ tone: "error", message: fallback });
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isBusy) return;
+    if (isBusy || !target) return;
     setResult(null);
 
     const built = buildGarminWorkoutPlan(form, unitSystem);
@@ -225,6 +267,37 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
     }
 
     setErrors({});
+
+    if (target === "calendar") {
+      const eventInput = buildWorkoutEventInput(built.plan, unitSystem);
+      if (!eventInput.ok) {
+        if (eventInput.field === "name" || eventInput.field === "scheduleDate") {
+          setErrors({ [eventInput.field]: eventInput.message });
+          focusField(eventInput.field);
+        } else {
+          setResult({ tone: "error", message: eventInput.message });
+        }
+        return;
+      }
+      setIsBusy(true);
+      try {
+        await createEvent({ input: eventInput.input });
+        setLastPlan(built.plan);
+        setResult({
+          tone: "success",
+          message: `Added "${built.plan.name}" to your calendar for ${formatDayShort(
+            built.plan.scheduleDate!,
+          )}.`,
+        });
+        setForm((previous) => ({ ...previous, name: "", scheduleDate: "" }));
+      } catch (caught) {
+        handleSubmitError(caught, "Could not add the workout to your calendar. Try again.");
+      } finally {
+        setIsBusy(false);
+      }
+      return;
+    }
+
     setIsBusy(true);
     try {
       const data = await apiJson<{ ok: true; message: string }>(
@@ -238,19 +311,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
       setResult({ tone: "success", message: data.message });
       setForm((previous) => ({ ...previous, name: "", scheduleDate: "" }));
     } catch (caught) {
-      if (caught instanceof ApiClientError) {
-        if (caught.field === "name" || caught.field === "scheduleDate") {
-          setErrors({ [caught.field]: caught.message });
-          focusField(caught.field);
-        } else {
-          setResult({ tone: "error", message: caught.message });
-        }
-      } else {
-        setResult({
-          tone: "error",
-          message: "Could not create the workout. Try again.",
-        });
-      }
+      handleSubmitError(caught, "Could not create the workout. Try again.");
     } finally {
       setIsBusy(false);
     }
@@ -260,24 +321,52 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
     <div className="space-y-5 sm:space-y-6">
       <PageHeading
         title="Planning"
-        description="Build a structured workout and send it to Garmin Connect."
+        description="Build a structured workout and add it to your calendar or send it to Garmin Connect."
       />
 
-      {!providers.garminMcp ? (
+      {!target ? (
         <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <h2 className="text-base font-semibold text-on-surface">
-            Connect Garmin MCP
+            Connect an account to plan workouts
           </h2>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-            Connect a Garmin MCP server in Settings to give mytempo.me write
-            access to Garmin Connect.
+            Connect intervals.icu to add planned workouts to your calendar, or
+            connect Garmin MCP to send workouts to Garmin Connect. You can use
+            either one or both.
           </p>
           <Link href="/settings" className={buttonClassName({ className: "mt-4" })}>
             Open Settings
           </Link>
         </section>
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-5">
+          {availableTargets.length > 1 ? (
+            <section className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5">
+              <p
+                id="plan-target-label"
+                className="text-sm font-semibold text-on-surface"
+              >
+                Where should this workout go?
+              </p>
+              <div className="mt-3 max-w-md">
+                <SegmentedControl
+                  name="planTarget"
+                  labelledBy="plan-target-label"
+                  value={target}
+                  options={TARGET_DESTINATION_OPTIONS}
+                  onChange={setTargetPreference}
+                  disabled={isBusy}
+                />
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                {target === "calendar"
+                  ? "Saves a planned workout to intervals.icu. It needs a date."
+                  : "Creates the workout in Garmin Connect through your Garmin MCP server."}
+              </p>
+            </section>
+          ) : null}
+
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
           <form
             ref={formRef}
             onSubmit={handleSubmit}
@@ -343,8 +432,12 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
                     htmlFor="workout-scheduleDate"
                     error={errors.scheduleDate}
                     errorId={errorId("scheduleDate")}
-                    hint="Leave empty to save it in Garmin Connect without a date."
-                    optional
+                    hint={
+                      target === "calendar"
+                        ? "Workouts on your calendar need a date."
+                        : "Leave empty to save it in Garmin Connect without a date."
+                    }
+                    optional={target !== "calendar"}
                   >
                     <input
                       id="workout-scheduleDate"
@@ -360,7 +453,9 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
                       aria-invalid={errors.scheduleDate ? true : undefined}
                       aria-describedby={describedBy(
                         "scheduleDate",
-                        "Leave empty to save it in Garmin Connect without a date.",
+                        target === "calendar"
+                          ? "Workouts on your calendar need a date."
+                          : "Leave empty to save it in Garmin Connect without a date.",
                       )}
                       className={cn(
                         inputClassName(Boolean(errors.scheduleDate)),
@@ -793,7 +888,13 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
                     strokeWidth={1.75}
                   />
                 ) : null}
-                {isBusy ? "Creating workout..." : "Create workout"}
+                {isBusy
+                  ? target === "calendar"
+                    ? "Saving workout..."
+                    : "Creating workout..."
+                  : target === "calendar"
+                    ? "Add to calendar"
+                    : "Create workout"}
               </Button>
             </div>
           </form>
@@ -847,6 +948,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
               )}
             </section>
           </aside>
+          </div>
         </div>
       )}
     </div>
