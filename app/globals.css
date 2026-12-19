@@ -96,6 +96,44 @@
   --zone-7: #a8324a;
 }
 
+/* Accent themes change the primary family and the brand mark. Neutrals,
+   sport colours, and data colours stay the same. */
+:root[data-accent="teal"] {
+  --primary: light-dark(#0b6b60, #5fe0cc);
+  --primary-hover: light-dark(#085a50, #7eead9);
+  --on-primary: light-dark(#ffffff, #003731);
+  --primary-container: light-dark(#d3f3ee, #0b4a43);
+  --on-primary-container: light-dark(#04332d, #b6f0e6);
+  --brand: light-dark(#0f8578, #5fe0cc);
+}
+
+:root[data-accent="blue"] {
+  --primary: light-dark(#1d5fbf, #8ab8ff);
+  --primary-hover: light-dark(#174e9e, #a3c8ff);
+  --on-primary: light-dark(#ffffff, #0a2a5c);
+  --primary-container: light-dark(#dfeafb, #102c54);
+  --on-primary-container: light-dark(#0c2a57, #d6e5ff);
+  --brand: light-dark(#2f6fde, #8ab8ff);
+}
+
+:root[data-accent="violet"] {
+  --primary: light-dark(#6446b8, #c4a8ff);
+  --primary-hover: light-dark(#5539a3, #d3bcff);
+  --on-primary: light-dark(#ffffff, #2a1758);
+  --primary-container: light-dark(#ebe4fa, #2c1f52);
+  --on-primary-container: light-dark(#2a1758, #e8dfff);
+  --brand: light-dark(#7455cc, #c4a8ff);
+}
+
+:root[data-accent="rose"] {
+  --primary: light-dark(#b02a5b, #ff8fb3);
+  --primary-hover: light-dark(#96204c, #ffa6c2);
+  --on-primary: light-dark(#ffffff, #4d0a22);
+  --primary-container: light-dark(#fbe0ea, #4a1126);
+  --on-primary-container: light-dark(#52102a, #ffd9e6);
+  --brand: light-dark(#c23a70, #ff8fb3);
+}
+
 :root[data-theme="light"] {
   color-scheme: light;
 }
