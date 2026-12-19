@@ -17,7 +17,7 @@ const decoder = new TextDecoder();
 const INTERVALS_KEY_PATTERN = /^[\x21-\x7E]{8,256}$/;
 const GARMIN_KEY_PATTERN = /^[\x21-\x7E]{8,512}$/;
 const GARMIN_MCP_URL_PATTERN = /^https?:\/\/[\x21-\x7E]{1,290}$/;
-const GARMIN_MCP_TOKEN_PATTERN = /^[\x21-\x7E]{8,300}$/;
+const GARMIN_MCP_TOKEN_PATTERN = /^[\x21-\x7E]{8,2048}$/;
 const AI_API_KEY_PATTERN = /^[\x21-\x7E]{8,300}$/;
 const AI_BASE_URL_PATTERN = /^https?:\/\/[\x21-\x7E]{1,190}$/;
 const AI_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,79}$/;
@@ -113,7 +113,11 @@ export function sessionProviders(session: SessionPayload): ProviderStatus {
   return providersFromSession(session);
 }
 
-function getKeyMaterial(): string {
+/**
+ * Key material for session and short-lived OAuth state cookies. Production
+ * requires SESSION_SECRET; local runs use a built-in key.
+ */
+export function getKeyMaterial(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured && configured.length >= MIN_OVERRIDE_SECRET_LENGTH) {
     return configured;

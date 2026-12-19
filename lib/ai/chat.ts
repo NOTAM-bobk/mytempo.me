@@ -249,6 +249,7 @@ function buildSystemPrompt(args: {
   units: UnitSystem;
   snapshot: string | null;
   mcpConnected: boolean;
+  mcpWrite: boolean;
   mcpWarning: string | null;
 }): string {
   const pieces = [
@@ -259,7 +260,9 @@ function buildSystemPrompt(args: {
     'Use the athlete\'s units. Garmin workout pace targets use min/km, like "4:30".',
     "Keep replies short and plain. After you create a workout, name the workout, the sport, the main steps, and the scheduled date if any.",
     args.mcpConnected
-      ? "Garmin MCP is connected."
+      ? args.mcpWrite
+        ? "Garmin MCP is connected."
+        : "Garmin MCP is connected in read-only mode. You can read Garmin data and answer questions, but you cannot create or schedule workouts. Tell the athlete to connect Garmin Community MCP or MissingMCP to create workouts."
       : "Garmin MCP is not connected. You cannot create or schedule workouts. Tell the athlete to connect Garmin MCP in Settings.",
     `Today is ${args.today}. First day of week is ${
       args.weekStartsOn === 1 ? "Monday" : "Sunday"
@@ -471,6 +474,7 @@ export async function runAiChat(input: ChatRequestInput): Promise<ChatResult> {
   }
 
   const { definitions, bySafeName } = buildToolDefinitions(mcpTools);
+  const mcpWrite = mcpTools.some((tool) => isWorkoutCreateTool(tool.name));
   const modelMessages: OpenAiMessage[] = [
     {
       role: "system",
@@ -480,6 +484,7 @@ export async function runAiChat(input: ChatRequestInput): Promise<ChatResult> {
         units: input.units,
         snapshot,
         mcpConnected: Boolean(mcpConfig),
+        mcpWrite,
         mcpWarning,
       }),
     },
