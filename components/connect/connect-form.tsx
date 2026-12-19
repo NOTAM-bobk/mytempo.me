@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,7 +33,6 @@ const GARMIN_KEY_URL =
 
 export function ConnectForm() {
   const router = useRouter();
-  const queryClient = useQueryClient();
 
   const [mode, setMode] = useState<ProviderMode>("intervals");
   const [apiKey, setApiKey] = useState("");
@@ -152,9 +150,6 @@ export function ConnectForm() {
         body: JSON.stringify(parsed.data),
       });
 
-      // Drop any cached data from a previous connection before loading the
-      // new account through its API routes.
-      queryClient.clear();
       router.replace(parsed.data.apiKey ? "/calendar" : "/insights");
       router.refresh();
     } catch (error) {
