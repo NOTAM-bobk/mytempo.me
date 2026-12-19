@@ -113,6 +113,34 @@ export function useWellnessDay(dateKey: string | null) {
   });
 }
 
+export function heatmapActivitiesQueryKey(range: DateRange) {
+  return ["heatmap", "activities", range.from, range.to] as const;
+}
+
+/**
+ * Load activities for a map range that reaches further back than the calendar
+ * window. The current calendar activities stay visible while older data loads.
+ */
+export function useHeatmapActivities(range: DateRange | null) {
+  return useQuery<ActivitySummary[], Error>({
+    queryKey: range
+      ? heatmapActivitiesQueryKey(range)
+      : (["heatmap", "activities", "idle"] as const),
+    queryFn: async () => {
+      if (!range) return [];
+      const data = await apiJson<{ activities: ActivitySummary[] }>(
+        `/api/intervals/athlete/0/activities?${rangeQuery(range)}`,
+      );
+      return data.activities;
+    },
+    enabled: range !== null,
+    staleTime: 5 * 60 * 1_000,
+    placeholderData: keepPreviousData,
+    retry: shouldRetryApiQuery,
+    retryDelay: apiRetryDelay,
+  });
+}
+
 /** Garmin's insights route accepts at most 31 days per request. */
 const GARMIN_CHUNK_DAYS = 31;
 

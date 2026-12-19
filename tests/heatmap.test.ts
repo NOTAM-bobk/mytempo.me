@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  HEATMAP_OLDER_STEP_DAYS,
   MAX_HEATMAP_ACTIVITIES,
+  olderHeatmapStart,
   selectHeatmapActivities,
+  selectHeatmapActivitiesWithOlder,
 } from "@/lib/activity-heatmap";
 import type { ActivitySummary } from "@/lib/intervals/types";
 
@@ -75,5 +78,76 @@ describe("selectHeatmapActivities", () => {
     const snapshot = activities.map((item) => item.id);
     selectHeatmapActivities(activities, "2026-12-01", "2026-12-20");
     expect(activities.map((item) => item.id)).toEqual(snapshot);
+  });
+});
+
+describe("olderHeatmapStart", () => {
+  it("steps back 30 days by default", () => {
+    expect(HEATMAP_OLDER_STEP_DAYS).toBe(30);
+    expect(olderHeatmapStart("2026-12-01")).toBe("2026-11-01");
+    expect(olderHeatmapStart("2026-03-15")).toBe("2026-02-13");
+  });
+
+  it("clamps to the earliest allowed date", () => {
+    expect(olderHeatmapStart("2000-01-15")).toBe("2000-01-01");
+    expect(olderHeatmapStart("2026-12-01", 0)).toBe("2026-11-30");
+  });
+});
+
+describe("selectHeatmapActivitiesWithOlder", () => {
+  it("keeps older routes even when the visible period reaches the cap", () => {
+    const current = Array.from({ length: 45 }, (_, index) =>
+      activity(
+        `c${String(index).padStart(2, "0")}`,
+        `2026-12-${String(1 + (index % 20)).padStart(2, "0")}`,
+      ),
+    );
+    const older = [
+      activity("o1", "2026-11-20"),
+      activity("o2", "2026-11-05"),
+      activity("o3", "2026-10-20"),
+    ];
+    expect(
+      selectHeatmapActivitiesWithOlder(
+        current,
+        "2026-12-01",
+        "2026-12-20",
+        null,
+      ),
+    ).toHaveLength(MAX_HEATMAP_ACTIVITIES);
+
+    const withOlder = selectHeatmapActivitiesWithOlder(
+      [...current, ...older],
+      "2026-12-01",
+      "2026-12-20",
+      "2026-10-15",
+    );
+    expect(withOlder).toHaveLength(MAX_HEATMAP_ACTIVITIES + 3);
+    expect(withOlder.map((item) => item.id)).toContain("o3");
+    const stamps = withOlder.map((item) => item.startDateLocal ?? "");
+    expect(stamps).toEqual([...stamps].sort().reverse());
+  });
+
+  it("caps each 30-day older window separately", () => {
+    const november = Array.from({ length: 50 }, (_, index) =>
+      activity(
+        `n${String(index).padStart(2, "0")}`,
+        `2026-11-${String(1 + (index % 30)).padStart(2, "0")}`,
+      ),
+    );
+    const october = Array.from({ length: 5 }, (_, index) =>
+      activity(`o${index}`, `2026-10-${String(20 + index)}`),
+    );
+    const withOlder = selectHeatmapActivitiesWithOlder(
+      [...november, ...october],
+      "2026-12-01",
+      "2026-12-07",
+      "2026-10-15",
+    );
+    expect(withOlder).toHaveLength(45);
+    expect(withOlder.filter((item) => item.id.startsWith("n"))).toHaveLength(
+      MAX_HEATMAP_ACTIVITIES,
+    );
+    expect(withOlder.filter((item) => item.id.startsWith("o"))).toHaveLength(5);
   });
 });

@@ -1,5 +1,5 @@
-/* Splitline service worker: caches the offline page and static assets only. */
-const CACHE_NAME = "splitline-shell-v2";
+/* mytempo.me service worker: caches the offline page and static assets only. */
+const CACHE_NAME = "mytempo-shell-v3";
 const SHELL_URLS = [
   "/offline.html",
   "/offline.css",
@@ -34,7 +34,9 @@ self.addEventListener("activate", (event) => {
         Promise.all(
           keys
             .filter(
-              (key) => key.startsWith("splitline-") && key !== CACHE_NAME,
+              (key) =>
+                (key.startsWith("mytempo-") || key.startsWith("splitline-")) &&
+                key !== CACHE_NAME,
             )
             .map((key) => caches.delete(key)),
         ),

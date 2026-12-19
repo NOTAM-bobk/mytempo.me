@@ -31,7 +31,8 @@ const SCREEN_TOOL_MAP: readonly {
   prefix: string;
   tools: readonly TopBarToolId[];
 }[] = [
-  { prefix: "/calendar", tools: ["plan", "ai"] },
+  // The calendar fills the top bar slot with its own actions, so it does not
+  // list generic tools here.
   { prefix: "/activities", tools: ["splits", "convert", "predictor"] },
   {
     prefix: "/fitness",

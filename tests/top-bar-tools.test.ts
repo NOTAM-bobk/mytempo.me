@@ -8,7 +8,6 @@ import {
 
 describe("getScreenToolIds", () => {
   it("returns the extra tools for each screen", () => {
-    expect(getScreenToolIds("/calendar")).toEqual(["plan", "ai"]);
     expect(getScreenToolIds("/activities")).toEqual([
       "splits",
       "convert",
@@ -34,13 +33,14 @@ describe("getScreenToolIds", () => {
       "convert",
       "predictor",
     ]);
-    expect(getScreenToolIds("/calendar/")).toEqual(["plan", "ai"]);
+    expect(getScreenToolIds("/calendar/")).toEqual([]);
     expect(getScreenToolIds("/fitness?range=3m")).toEqual(
       getScreenToolIds("/fitness"),
     );
   });
 
   it("returns no tools on screens without extra tools", () => {
+    expect(getScreenToolIds("/calendar")).toEqual([]);
     expect(getScreenToolIds("/tools")).toEqual([]);
     expect(getScreenToolIds("/settings")).toEqual([]);
     expect(getScreenToolIds("/")).toEqual([]);
@@ -57,9 +57,13 @@ describe("getScreenToolIds", () => {
 
 describe("hasVisibleTopBarTools", () => {
   it("keeps plan and AI tools when intervals.icu is not connected", () => {
-    expect(hasVisibleTopBarTools("/calendar", false)).toBe(true);
     expect(hasVisibleTopBarTools("/planning", false)).toBe(true);
     expect(hasVisibleTopBarTools("/ai", false)).toBe(true);
+  });
+
+  it("hides generic tools on the calendar, which fills the top bar with its own actions", () => {
+    expect(hasVisibleTopBarTools("/calendar", false)).toBe(false);
+    expect(hasVisibleTopBarTools("/calendar", true)).toBe(false);
   });
 
   it("hides tool groups that need intervals.icu when disconnected", () => {
