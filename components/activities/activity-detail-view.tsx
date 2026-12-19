@@ -22,6 +22,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { ActivityAnalytics } from "@/components/activities/activity-analytics";
 import { ActivityChart } from "@/components/activities/activity-chart";
 import { ActivityIntervals } from "@/components/activities/activity-intervals";
 import { ActivityMap } from "@/components/activities/activity-map";
@@ -750,6 +751,14 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
               </div>
             </section>
           ) : null}
+
+          <ActivityAnalytics
+            detail={detail}
+            streams={streams}
+            group={group}
+            unitSystem={unitSystem}
+            streamsLoading={enabled && streamsQuery.isPending}
+          />
 
           {showStreamsSkeleton ? (
             <div
