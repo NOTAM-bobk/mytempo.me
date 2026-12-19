@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Activity,
   ArrowLeft,
   ArrowUpRight,
   CalendarDays,
@@ -17,8 +16,6 @@ import {
   HeartPulse,
   Link2,
   LoaderCircle,
-  Lock,
-  MapPin,
   RefreshCw,
   TrendingUp,
   Watch,
@@ -93,7 +90,7 @@ function ActivityDetailSkeleton() {
     >
       <span className="sr-only">Loading activity...</span>
       <div aria-hidden="true" className="space-y-6 sm:space-y-8">
-        <div className="rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-7">
+        <div className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-7">
           <div className="flex items-center justify-between gap-3">
             <Skeleton className="h-4 w-24" rounded="md" />
             <div className="flex gap-2">
@@ -116,7 +113,7 @@ function ActivityDetailSkeleton() {
             <Skeleton key={index} className="h-24" rounded="2xl" />
           ))}
         </div>
-        <div className="rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-6">
+        <div className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <Skeleton className="h-5 w-28" rounded="md" />
           <div className="mt-4 space-y-4">
             {Array.from({ length: 3 }, (_, index) => (
@@ -170,7 +167,7 @@ function IntervalsSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading laps"
-      className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
     >
       <span className="sr-only">Loading laps...</span>
       <div aria-hidden="true">
@@ -190,39 +187,28 @@ function NotFoundPanel() {
   return (
     <section
       aria-labelledby="activity-not-found"
-      className="rounded-3xl border border-outline bg-surface p-6 shadow-lift sm:p-8"
+      className="rounded-xl border border-outline bg-surface p-6 shadow-panel sm:p-8"
     >
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
-        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface-muted text-muted">
-          <MapPin aria-hidden="true" className="size-5" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-secondary">
-            Activity
-          </p>
-          <h1
-            id="activity-not-found"
-            className="display-title mt-1 text-[1.7rem] text-on-surface"
-          >
-            Activity not found
-          </h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-            This activity does not exist, or the connected intervals.icu
-            account cannot see it. It may have been deleted or belong to
-            another athlete.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link href="/activities" className={buttonClassName()}>
-              Back to activities
-            </Link>
-            <Link
-              href="/calendar"
-              className={buttonClassName({ variant: "outline" })}
-            >
-              Open calendar
-            </Link>
-          </div>
-        </div>
+      <h1
+        id="activity-not-found"
+        className="display-title text-[1.7rem] text-on-surface"
+      >
+        Activity not found
+      </h1>
+      <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
+        This activity does not exist or is not visible to the connected
+        intervals.icu account.
+      </p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Link href="/activities" className={buttonClassName()}>
+          Back to activities
+        </Link>
+        <Link
+          href="/calendar"
+          className={buttonClassName({ variant: "outline" })}
+        >
+          Open calendar
+        </Link>
       </div>
     </section>
   );
@@ -259,7 +245,7 @@ function ActivityNavCard({
     <Link
       href={`/activities/${encodeURIComponent(activity.id)}`}
       className={cn(
-        "group flex min-w-0 items-center gap-3 rounded-2xl border border-outline bg-surface p-4 shadow-lift transition-colors hover:bg-surface-muted",
+        "group flex min-w-0 items-center gap-3 border border-outline bg-surface p-4 rounded-xl shadow-panel transition-colors hover:bg-surface-muted",
         direction === "next" && "sm:flex-row-reverse sm:text-right",
       )}
     >
@@ -468,7 +454,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <header className="rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-7">
+      <header className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-7">
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
@@ -591,7 +577,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-xs font-medium text-secondary">
+                <p className="text-xs font-medium text-muted">
                   {sportLabel}
                 </p>
                 {detail.limited ? <LimitedBadge /> : null}
@@ -650,26 +636,20 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
       {detail.limited ? (
         <section
           aria-labelledby="limited-heading"
-          className="rounded-3xl border border-dashed border-outline-strong bg-surface p-6 shadow-lift sm:p-8"
+          className="rounded-xl border border-dashed border-outline-strong bg-surface p-6 shadow-panel sm:p-8"
         >
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
-            <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface-muted text-muted">
-              <Lock aria-hidden="true" className="size-5" />
-            </div>
-            <div className="min-w-0">
-              <h2
-                id="limited-heading"
-                className="display-title text-[1.5rem] text-on-surface"
-              >
-                Strava keeps this activity private
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-                intervals.icu only shares a limited entry for Strava
-                activities, so Splitline cannot show stats, streams, laps, or
-                zones. Open the activity in intervals.icu to see the full
-                session.
-              </p>
-              <div className="mt-5 flex flex-wrap gap-3">
+          <div className="min-w-0">
+            <h2
+              id="limited-heading"
+              className="display-title text-[1.5rem] text-on-surface"
+            >
+              Strava keeps this activity private
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+              intervals.icu shares only a limited entry for Strava
+              activities. Open it in intervals.icu to see the full session.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-3">
                 <a
                   href={externalUrl}
                   target="_blank"
@@ -686,7 +666,6 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                   Back to activities
                 </Link>
               </div>
-            </div>
           </div>
         </section>
       ) : (
@@ -696,7 +675,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
               {heroStats.map((stat) => (
                 <div
                   key={stat.label}
-                  className="min-w-0 rounded-2xl border border-outline bg-surface p-4 shadow-lift"
+                  className="min-w-0 border border-outline bg-surface p-4 rounded-xl shadow-panel"
                 >
                   <dt className="truncate text-xs font-medium text-muted">
                     {stat.label}
@@ -712,15 +691,12 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {statGroups.length > 0 ? (
             <section
               aria-labelledby="activity-stats-heading"
-              className="overflow-hidden rounded-3xl border border-outline bg-surface shadow-lift"
+              className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
             >
               <div className="px-5 pb-4 pt-5 sm:px-6">
-                <p className="text-xs font-medium text-secondary">
-                  Details
-                </p>
                 <h2
                   id="activity-stats-heading"
-                  className="display-title mt-1 text-[1.35rem] text-on-surface"
+                  className="display-title text-[1.35rem] text-on-surface"
                 >
                   Stats
                 </h2>
@@ -735,9 +711,10 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                       className="px-5 py-5 sm:px-6"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="grid size-7 place-items-center rounded-lg bg-surface-container text-secondary">
-                          <Icon aria-hidden="true" className="size-3.5" />
-                        </span>
+                        <Icon
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 text-muted"
+                        />
                         <h3
                           id={`stat-group-${statGroup.id}`}
                           className="text-sm font-semibold text-on-surface"
@@ -778,7 +755,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             <div
               aria-busy="true"
               aria-label="Loading stream charts"
-              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
             >
               <span className="sr-only">Loading stream charts...</span>
               <div aria-hidden="true">
@@ -799,7 +776,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           ) : showStreamsError ? (
             <section
               aria-label="Stream data error"
-              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
             >
               <SectionError
                 title="Stream data could not load"
@@ -811,23 +788,14 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           ) : hasStreams && streams ? (
             <section
               aria-labelledby="streams-heading"
-              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
             >
-              <div className="mb-4">
-                <p className="text-xs font-medium text-secondary">
-                  Streams
-                </p>
-                <h2
-                  id="streams-heading"
-                  className="display-title mt-1 text-[1.35rem] text-on-surface"
-                >
-                  Charts
-                </h2>
-                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                  Synced panels for every recorded metric. Hover or tap to
-                  inspect the same moment across charts and the map.
-                </p>
-              </div>
+              <h2
+                id="streams-heading"
+                className="display-title mb-4 text-[1.35rem] text-on-surface"
+              >
+                Stream charts
+              </h2>
               <ActivityChart
                 streams={streams}
                 group={group}
@@ -843,46 +811,29 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           ) : enabled ? (
             <section
               aria-label="No stream data"
-              className="rounded-3xl border border-dashed border-outline bg-surface/60 px-5 py-6 sm:px-6"
+              className="rounded-xl border border-dashed border-outline-strong bg-surface px-5 py-5 sm:px-6"
             >
-              <div className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-container text-muted">
-                  <Activity aria-hidden="true" className="size-4" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-on-surface">
-                    No stream data recorded
-                  </h2>
-                  <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                    This activity has no recorded streams, so charts, the route
-                    map, and splits are not available. The stats above come
-                    from the activity summary.
-                  </p>
-                </div>
-              </div>
+              <h2 className="text-sm font-semibold text-on-surface">
+                No stream data recorded
+              </h2>
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+                Charts, the route map, and splits are not available. Stats
+                above come from the activity summary.
+              </p>
             </section>
           ) : null}
 
           {enabled && streams && hasRoute ? (
             <section
               aria-labelledby="route-heading"
-              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
             >
-              <div className="mb-4">
-                <p className="text-xs font-medium text-secondary">
-                  Route
-                </p>
-                <h2
-                  id="route-heading"
-                  className="display-title mt-1 text-[1.35rem] text-on-surface"
-                >
-                  Map
-                </h2>
-                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                  Start and finish markers, with a cursor dot that follows the
-                  charts.
-                </p>
-              </div>
+              <h2
+                id="route-heading"
+                className="display-title mb-4 text-[1.35rem] text-on-surface"
+              >
+                Route
+              </h2>
               <ActivityMap
                 streams={streams}
                 cursorIndex={cursorIndex}
@@ -896,7 +847,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {showIntervalsError ? (
             <section
               aria-label="Laps error"
-              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
             >
               <SectionError
                 title="Laps could not load"
@@ -910,23 +861,15 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && intervals.length > 0 ? (
             <section
               aria-labelledby="intervals-heading"
-              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
             >
-              <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <p className="text-xs font-medium text-secondary">
-                    Laps
-                  </p>
-                  <h2
-                    id="intervals-heading"
-                    className="display-title mt-1 text-[1.35rem] text-on-surface"
-                  >
-                    Intervals
-                  </h2>
-                  <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                    Select a row to highlight it on the charts and map.
-                  </p>
-                </div>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2
+                  id="intervals-heading"
+                  className="display-title text-[1.35rem] text-on-surface"
+                >
+                  Intervals
+                </h2>
                 {safeSelectedIndex !== null ? (
                   <button
                     type="button"
@@ -950,23 +893,14 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && hasZones ? (
             <section
               aria-labelledby="zones-heading"
-              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
             >
-              <div className="mb-4">
-                <p className="text-xs font-medium text-secondary">
-                  Distribution
-                </p>
-                <h2
-                  id="zones-heading"
-                  className="display-title mt-1 text-[1.35rem] text-on-surface"
-                >
-                  Time in zones
-                </h2>
-                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                  Time and share of the session spent in each heart rate,
-                  power, and pace zone.
-                </p>
-              </div>
+              <h2
+                id="zones-heading"
+                className="display-title mb-4 text-[1.35rem] text-on-surface"
+              >
+                Time in zones
+              </h2>
               <ActivityZones
                 zoneSets={detail.zoneSets}
                 unitSystem={unitSystem}
@@ -978,24 +912,14 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && splits.length > 0 ? (
             <section
               aria-labelledby="splits-heading"
-              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
             >
-              <div className="mb-4">
-                <p className="text-xs font-medium text-secondary">
-                  Pace
-                </p>
-                <h2
-                  id="splits-heading"
-                  className="display-title mt-1 text-[1.35rem] text-on-surface"
-                >
-                  Splits
-                </h2>
-                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                  Per {unitSystem === "imperial" ? "mile" : "kilometre"} splits
-                  from the distance stream. The fastest split is highlighted,
-                  and partial splits are marked.
-                </p>
-              </div>
+              <h2
+                id="splits-heading"
+                className="display-title mb-4 text-[1.35rem] text-on-surface"
+              >
+                Splits
+              </h2>
               <ActivitySplits splits={splits} unitSystem={unitSystem} />
             </section>
           ) : null}
