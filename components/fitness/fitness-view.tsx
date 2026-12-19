@@ -11,7 +11,6 @@ import {
 import { ActivityZones } from "@/components/activities/activity-zones";
 import { PageHeading } from "@/components/app/page-heading";
 import CountUp from "@/components/reactbits/count-up";
-import SpotlightCard from "@/components/reactbits/spotlight-card";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { PmcChart } from "@/components/fitness/pmc-chart";
 import { SectionError } from "@/components/fitness/section-error";
@@ -82,7 +81,6 @@ function MetricCard({
   hint,
   status,
   statusClass,
-  explanation,
 }: {
   label: string;
   value: string;
@@ -91,16 +89,9 @@ function MetricCard({
   hint: string;
   status?: string;
   statusClass?: string;
-  explanation: string;
 }) {
   return (
-    <SpotlightCard
-      spotlightColor="var(--secondary)"
-      intensity={0.08}
-      borderGlow={0.35}
-      spotlightSize={240}
-      className="min-w-0 rounded-2xl border border-outline bg-surface p-4 shadow-lift"
-    >
+    <div className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-medium text-muted">{label}</p>
         {status ? (
@@ -130,8 +121,7 @@ function MetricCard({
         </p>
       )}
       <p className="tnum mt-1.5 text-xs font-medium text-muted">{hint}</p>
-      <p className="mt-2.5 text-xs leading-relaxed text-muted">{explanation}</p>
-    </SpotlightCard>
+    </div>
   );
 }
 
@@ -153,12 +143,12 @@ function FitnessSkeleton() {
             <Skeleton key={index} className="h-40" rounded="2xl" />
           ))}
         </div>
-        <div className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6">
+        <div className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6">
           <Skeleton className="h-5 w-48" rounded="md" />
           <Skeleton className="mt-2 h-3 w-72 max-w-full" rounded="md" />
           <Skeleton className="mt-5 h-[300px] w-full" rounded="2xl" />
         </div>
-        <div className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6">
+        <div className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6">
           <Skeleton className="h-5 w-40" rounded="md" />
           <Skeleton className="mt-2 h-3 w-64 max-w-full" rounded="md" />
           <Skeleton className="mt-5 h-[280px] w-full" rounded="2xl" />
@@ -299,11 +289,7 @@ export function FitnessView() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeading
-        title="Fitness"
-        description="See fitness, fatigue, and form move over time."
-        icon={Activity}
-      >
+      <PageHeading title="Fitness" description="Fitness, fatigue, and form over time.">
         <div className="flex items-center gap-2">
           <span id="fitness-range-label" className="sr-only">
             Date range
@@ -335,7 +321,7 @@ export function FitnessView() {
           </div>
           <div
             aria-hidden="true"
-            className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+            className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
           >
             <Skeleton className="h-5 w-48" rounded="md" />
             <Skeleton className="mt-2 h-3 w-72 max-w-full" rounded="md" />
@@ -345,7 +331,7 @@ export function FitnessView() {
       ) : wellnessQuery.isError ? (
         <section
           aria-label="Fitness data error"
-          className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+          className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
         >
           <SectionError
             title="Fitness data could not load"
@@ -357,12 +343,12 @@ export function FitnessView() {
       ) : !hasFitnessData ? (
         <section
           aria-label="No fitness data"
-          className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+          className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
         >
           <EmptyPanel
             icon={TrendingUp}
             title="No fitness data yet"
-            body="Fitness, fatigue, and form come from intervals.icu wellness data. Log activities and sync wellness in intervals.icu to see this chart."
+            body="Sync wellness data in intervals.icu to see this chart."
           >
             <a
               href="https://intervals.icu"
@@ -382,19 +368,13 @@ export function FitnessView() {
               label="Fitness"
               value={formatOneDecimal(pmcSummary?.ctl ?? null)}
               numeric={pmcSummary?.ctl ?? undefined}
-              hint={
-                pmcSummary
-                  ? `CTL · as of ${formatDayShort(pmcSummary.date)}`
-                  : "CTL"
-              }
-              explanation="Long-term training load. It rises with steady training and falls when you rest."
+              hint={pmcSummary ? `CTL · ${formatDayShort(pmcSummary.date)}` : "CTL"}
             />
             <MetricCard
               label="Fatigue"
               value={formatOneDecimal(pmcSummary?.atl ?? null)}
               numeric={pmcSummary?.atl ?? undefined}
               hint="ATL"
-              explanation="Short-term training load. It rises fast after hard days and drops with rest."
             />
             <MetricCard
               label="Form"
@@ -403,12 +383,11 @@ export function FitnessView() {
                   ? formatSigned(pmcSummary.form)
                   : "—"
               }
-              hint="TSB · fitness − fatigue"
+              hint="Fitness − fatigue"
               status={formState?.label}
               statusClass={
                 formState ? FORM_TONE_CLASS[formState.tone] : undefined
               }
-              explanation="Positive form means you are fresher. Negative form means you are carrying fatigue."
             />
             <MetricCard
               label="Ramp rate"
@@ -423,30 +402,21 @@ export function FitnessView() {
               statusClass={
                 rampState ? RAMP_TONE_CLASS[rampState.tone] : undefined
               }
-              explanation="How fast fitness is changing each week. Small, steady rises are easier to absorb."
             />
           </div>
 
           <section
             aria-labelledby="pmc-heading"
-            className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+            className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
           >
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-xs font-medium text-secondary">
-                  Trend
-                </p>
                 <h2
                   id="pmc-heading"
-                  className="display-title mt-1 text-[1.35rem] text-on-surface"
+                  className="display-title text-[1.35rem] text-on-surface"
                 >
-                  Performance management
+                  Fitness and form
                 </h2>
-                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                  {formBars
-                    ? "Fitness and fatigue over time. Form bars show whether you are fresher or more fatigued."
-                    : "Fitness and fatigue over time. The dashed form line shows whether you are fresher or more fatigued."}
-                </p>
               </div>
               <ul
                 aria-label="Chart legend"
@@ -499,7 +469,7 @@ export function FitnessView() {
                 <EmptyPanel
                   icon={TrendingUp}
                   title="No fitness data in this range"
-                  body="Choose a longer range to see older fitness, fatigue, and form values."
+                  body="Choose a longer range."
                 />
               </div>
             )}
@@ -509,22 +479,16 @@ export function FitnessView() {
 
       <section
         aria-labelledby="volume-heading"
-        className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
       >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-secondary">
-              Volume
-            </p>
             <h2
               id="volume-heading"
-              className="display-title mt-1 text-[1.35rem] text-on-surface"
+              className="display-title text-[1.35rem] text-on-surface"
             >
               Training volume
             </h2>
-            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-              Weekly or monthly time, distance, or load, stacked by sport.
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div>
@@ -577,7 +541,7 @@ export function FitnessView() {
             <EmptyPanel
               icon={Activity}
               title="No completed activities in this range"
-              body="Completed sessions with time, distance, or training load will appear here."
+              body="Completed sessions will appear here."
             >
               <Link
                 href="/activities"
@@ -599,11 +563,6 @@ export function FitnessView() {
                     unitSystem,
                   )}
                 </span>
-              </p>
-              <p className="text-xs text-muted">
-                {volumeSeries.granularity === "week"
-                  ? "Weekly totals"
-                  : "Monthly totals"}
               </p>
             </div>
             <VolumeChart
@@ -630,8 +589,7 @@ export function FitnessView() {
             </ul>
             {volumeSeries.autoMonthly ? (
               <p className="mt-2 text-xs leading-relaxed text-muted">
-                This range is longer than three years, so the chart uses
-                monthly totals.
+                Monthly totals are used for ranges over three years.
               </p>
             ) : null}
             <p className="sr-only">
@@ -649,22 +607,15 @@ export function FitnessView() {
 
       <section
         aria-labelledby="zones-heading"
-        className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
       >
         <div className="mb-4">
-          <p className="text-xs font-medium text-secondary">
-            Distribution
-          </p>
           <h2
             id="zones-heading"
-            className="display-title mt-1 text-[1.35rem] text-on-surface"
+            className="display-title text-[1.35rem] text-on-surface"
           >
             Time in zones
           </h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            Heart rate, power, and pace zones across the selected range. Zones
-            use each activity&apos;s own settings.
-          </p>
         </div>
 
         {zonesQuery.isPending ? (
@@ -688,7 +639,7 @@ export function FitnessView() {
           <EmptyPanel
             icon={HeartPulse}
             title="No zone data in this range"
-            body="Activities with heart rate, power, or pace zone times will add up here."
+            body="Activities with zone times will add up here."
           />
         ) : (
           <ActivityZones
@@ -699,10 +650,6 @@ export function FitnessView() {
         )}
       </section>
 
-      <p className="text-xs leading-relaxed text-muted">
-        Fitness and fatigue come from intervals.icu wellness data. Form is
-        fitness minus fatigue.
-      </p>
     </div>
   );
 }
