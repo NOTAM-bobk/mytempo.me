@@ -411,6 +411,7 @@ export function DaySheet({
   activities,
   events,
   metrics,
+  showWellness = true,
   complianceByEvent,
   onClose,
   onEditEvent,
@@ -420,6 +421,7 @@ export function DaySheet({
   activities: readonly ActivitySummary[];
   events: readonly CalendarEventSummary[];
   metrics?: DayMetrics | null;
+  showWellness?: boolean;
   complianceByEvent?: ReadonlyMap<string, EventCompliance>;
   onClose: () => void;
   onEditEvent?: (event: CalendarEventSummary) => void;
@@ -502,6 +504,7 @@ export function DaySheet({
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+            {showWellness ? (
             <section aria-labelledby="day-sheet-wellness">
               <div className="flex items-center gap-2">
                 <HeartPulse
@@ -571,6 +574,7 @@ export function DaySheet({
                 )}
               </div>
             </section>
+            ) : null}
 
             {hasContent ? (
               <div className="mt-6 space-y-6">
