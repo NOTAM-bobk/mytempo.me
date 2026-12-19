@@ -365,6 +365,6 @@ describe("activity CSV export", () => {
     );
     expect(
       getActivitiesExportFilename({ from: "2026-12-01", to: "2026-12-18" }),
-    ).toBe("splitline-activities-2026-12-01-to-2026-12-18.csv");
+    ).toBe("mytempo-activities-2026-12-01-to-2026-12-18.csv");
   });
 });

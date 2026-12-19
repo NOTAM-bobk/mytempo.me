@@ -132,11 +132,11 @@ export function LandingPage() {
               id="hero-heading"
               className="display-hero max-w-[11ch] text-balance text-[clamp(2.6rem,5.8vw,4.5rem)] text-on-surface"
             >
-              Your Data, Visulaized
+              Your Data, Visualized
             </h1>
 
             <p className="mt-6 max-w-[42ch] text-[1rem] leading-relaxed text-muted">
-              Splitline brings your intervals.icu calendar and Garmin recovery
+              mytempo.me brings your intervals.icu calendar and Garmin recovery
               into one calm workspace. Plan the week, dig into every session,
               and see the training load behind it.
             </p>
@@ -218,7 +218,7 @@ export function LandingPage() {
               Built for the whole week.
             </h2>
             <p className="max-w-[52ch] text-[0.95rem] leading-relaxed text-muted lg:justify-self-end">
-              Splitline is more than a calendar. Planning, session analysis,
+              mytempo.me is more than a calendar. Planning, session analysis,
               fitness and recovery trends, training tools, and an optional AI
               assistant live in one quiet workspace for endurance athletes.
             </p>
@@ -299,7 +299,7 @@ export function LandingPage() {
       <footer className="border-t border-outline">
         <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-3 px-5 py-5 text-xs leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <p className="max-w-[40rem]">
-            Splitline is an independent app. Not affiliated with intervals.icu
+            mytempo.me is an independent app. Not affiliated with intervals.icu
             or Garmin.
           </p>
           <LegalLinks className="-mx-2.5 shrink-0" />
