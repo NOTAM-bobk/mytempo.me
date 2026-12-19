@@ -47,6 +47,7 @@ import {
   calendarDataQueryKey,
   fetchCalendarData,
   useCalendarData,
+  useCalendarGarminDays,
 } from "@/hooks/use-calendar-data";
 import { useEventMutations } from "@/hooks/use-planning";
 import { useTodayKey } from "@/hooks/use-today-key";
@@ -74,8 +75,15 @@ import {
   MIN_DATE_KEY,
   type DateKey,
 } from "@/lib/date-keys";
+import {
+  mergeDayMetrics,
+  metricsFromGarmin,
+  metricsFromWellness,
+  type DayMetrics,
+} from "@/lib/day-metrics";
 import { ApiClientError } from "@/lib/api-client";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
+import type { ProviderStatus } from "@/lib/providers";
 import {
   buildComplianceMap,
   isManageableEvent,
@@ -178,7 +186,7 @@ function CalendarBodySkeleton({ view }: { view: CalendarViewMode }) {
             </div>
             <div className="mt-2 grid grid-cols-7 gap-1.5">
               {Array.from({ length: 35 }, (_, index) => (
-                <Skeleton key={index} className="h-20 sm:h-24" rounded="lg" />
+                <Skeleton key={index} className="h-40 sm:h-36" rounded="lg" />
               ))}
             </div>
           </>
@@ -200,7 +208,7 @@ function CalendarBodySkeleton({ view }: { view: CalendarViewMode }) {
   );
 }
 
-export function CalendarView() {
+export function CalendarView({ providers }: { providers: ProviderStatus }) {
   const todayKey = useTodayKey();
   const { preferences } = usePreferences();
   const unitSystem = useUnitSystem();
@@ -272,6 +280,37 @@ export function CalendarView() {
     isFetching,
     isPlaceholderData,
   } = useCalendarData(range);
+
+  // Day cards combine intervals wellness with Garmin daily totals (steps,
+  // floors, burned calories) when Garmin is connected. The visible range, not
+  // the fetch buffer, is enough for the cards.
+  const garminRange = useMemo<DateRange | null>(
+    () =>
+      providers.garmin && calendarWindow
+        ? { from: calendarWindow.visibleStart, to: calendarWindow.visibleEnd }
+        : null,
+    [calendarWindow, providers.garmin],
+  );
+  const { data: garminDays } = useCalendarGarminDays(
+    garminRange,
+    providers.garmin,
+  );
+
+  const metricsByDate = useMemo(() => {
+    const byDate = new Map<DateKey, DayMetrics>();
+    const add = (date: string, partial: Partial<DayMetrics> | null) => {
+      if (!partial || !isValidDateKey(date)) return;
+      const merged = mergeDayMetrics(byDate.get(date), partial);
+      if (merged) byDate.set(date, merged);
+    };
+    for (const day of data?.wellness ?? []) {
+      add(day.date, metricsFromWellness(day));
+    }
+    for (const day of garminDays ?? []) {
+      add(day.date, metricsFromGarmin(day));
+    }
+    return byDate;
+  }, [data?.wellness, garminDays]);
 
   // Warm the previous and next periods once the current one is loaded.
   useEffect(() => {
@@ -399,9 +438,14 @@ export function CalendarView() {
   const hasSportFilters = selectedSports.size > 0;
 
   const firstName = athlete ? getFirstName(athlete.name) : null;
-  const description = firstName
-    ? `${firstName}'s training week.`
-    : "Your training week.";
+  const description =
+    view === "week"
+      ? firstName
+        ? `${firstName}'s training week.`
+        : "Your training week."
+      : firstName
+        ? `${firstName}'s training calendar.`
+        : "Your training calendar.";
 
   const showBodyError = isError && !covered;
   const showBodySkeleton =
@@ -748,6 +792,7 @@ export function CalendarView() {
                       weekStartsOn={weekStartsOn}
                       activitiesByDate={activitiesByDate}
                       eventsByDate={eventsByDate}
+                      metricsByDate={metricsByDate}
                       visibleActivities={visibleActivities}
                       visibleEvents={visibleEvents}
                       complianceByEvent={complianceByEvent}
@@ -764,6 +809,7 @@ export function CalendarView() {
                       calendarWindow={calendarWindow}
                       activitiesByDate={activitiesByDate}
                       eventsByDate={eventsByDate}
+                      metricsByDate={metricsByDate}
                       visibleActivities={visibleActivities}
                       visibleEvents={visibleEvents}
                       complianceByEvent={complianceByEvent}
@@ -781,6 +827,7 @@ export function CalendarView() {
                       calendarWindow={calendarWindow}
                       activitiesByDate={activitiesByDate}
                       eventsByDate={eventsByDate}
+                      metricsByDate={metricsByDate}
                       visibleActivities={visibleActivities}
                       visibleEvents={visibleEvents}
                       complianceByEvent={complianceByEvent}
@@ -814,6 +861,7 @@ export function CalendarView() {
               dateKey={selectedDay}
               activities={activitiesByDate.get(selectedDay) ?? []}
               events={eventsByDate.get(selectedDay) ?? []}
+              metrics={metricsByDate.get(selectedDay) ?? null}
               complianceByEvent={complianceByEvent}
               onClose={() => setSelectedDay(null)}
               onEditEvent={openEditEditor}
