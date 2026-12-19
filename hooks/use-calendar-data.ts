@@ -3,6 +3,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import type { DateRange } from "@/lib/calendar";
+import { addDays } from "@/lib/date-keys";
+import type { GarminDay, GarminInsights } from "@/lib/garmin/types";
 import type {
   ActivitySummary,
   CalendarEventSummary,
@@ -15,6 +17,7 @@ export type CalendarData = {
   range: DateRange;
   activities: ActivitySummary[];
   events: CalendarEventSummary[];
+  wellness: WellnessDay[];
 };
 
 function rangeQuery(range: DateRange): string {
@@ -25,29 +28,43 @@ export function calendarDataQueryKey(range: DateRange) {
   return ["calendar", range.from, range.to] as const;
 }
 
+async function fetchCalendarWellness(query: string): Promise<WellnessDay[]> {
+  try {
+    const data = await apiJson<{ wellness: WellnessDay[] }>(
+      `/api/intervals/athlete/0/wellness?${query}`,
+    );
+    return data.wellness;
+  } catch {
+    // Wellness is optional context for day cards; sessions still load.
+    return [];
+  }
+}
+
 export async function fetchCalendarData(
   range: DateRange,
 ): Promise<CalendarData> {
   const query = rangeQuery(range);
-  const [activitiesResponse, eventsResponse] = await Promise.all([
+  const [activitiesResponse, eventsResponse, wellness] = await Promise.all([
     apiJson<{ activities: ActivitySummary[] }>(
       `/api/intervals/athlete/0/activities?${query}`,
     ),
     apiJson<{ events: CalendarEventSummary[] }>(
       `/api/intervals/athlete/0/events?${query}`,
     ),
+    fetchCalendarWellness(query),
   ]);
   return {
     range,
     activities: activitiesResponse.activities,
     events: eventsResponse.events,
+    wellness,
   };
 }
 
 /**
- * Fetch activities and events for the current view window (visible range
- * plus a one-week buffer). Previous data stays visible while the next window
- * loads so week and month navigation feel immediate.
+ * Fetch activities, events, and wellness for the current view window (visible
+ * range plus a one-week buffer). Previous data stays visible while the next
+ * window loads so week and month navigation feel immediate.
  */
 export function useCalendarData(range: DateRange | null) {
   return useQuery<CalendarData, Error>({
@@ -93,5 +110,68 @@ export function useWellnessDay(dateKey: string | null) {
     staleTime: 5 * 60 * 1_000,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,
+  });
+}
+
+/** Garmin's insights route accepts at most 31 days per request. */
+const GARMIN_CHUNK_DAYS = 31;
+
+function splitRange(range: DateRange): DateRange[] {
+  const chunks: DateRange[] = [];
+  let from = range.from;
+  while (from <= range.to) {
+    const candidate = addDays(from, GARMIN_CHUNK_DAYS - 1);
+    const to = candidate < range.to ? candidate : range.to;
+    chunks.push({ from, to });
+    from = addDays(to, 1);
+  }
+  return chunks;
+}
+
+export function garminCalendarDaysQueryKey(range: DateRange) {
+  return ["garmin", "calendar", range.from, range.to] as const;
+}
+
+async function fetchGarminCalendarDays(
+  range: DateRange,
+): Promise<GarminDay[]> {
+  const chunks = splitRange(range);
+  const responses = await Promise.all(
+    chunks.map((chunk) =>
+      apiJson<{ insights: GarminInsights }>(
+        `/api/garmin/insights?start=${encodeURIComponent(
+          chunk.from,
+        )}&end=${encodeURIComponent(chunk.to)}`,
+      ),
+    ),
+  );
+  const byDate = new Map<string, GarminDay>();
+  for (const response of responses) {
+    for (const day of response.insights.days) byDate.set(day.date, day);
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Garmin daily summaries for calendar day cards (steps, floors, calories).
+ * The visible month grid can span 42 days, so requests are split into 31-day
+ * chunks. A failure stays quiet: the calendar still works with intervals data.
+ */
+export function useCalendarGarminDays(
+  range: DateRange | null,
+  enabled: boolean,
+) {
+  return useQuery<GarminDay[], Error>({
+    queryKey: range
+      ? garminCalendarDaysQueryKey(range)
+      : (["garmin", "calendar", "idle"] as const),
+    queryFn: () => {
+      if (!range) throw new Error("No Garmin range selected.");
+      return fetchGarminCalendarDays(range);
+    },
+    enabled: enabled && range !== null,
+    staleTime: 5 * 60 * 1_000,
+    placeholderData: keepPreviousData,
+    retry: false,
   });
 }

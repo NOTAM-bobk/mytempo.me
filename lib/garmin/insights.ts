@@ -52,6 +52,8 @@ export function emptyGarminDay(date: string): GarminDay {
     date,
     steps: null,
     stepGoal: null,
+    floors: null,
+    calories: null,
     restingHeartRate: null,
     minHeartRate: null,
     maxHeartRate: null,
@@ -79,15 +81,32 @@ export function normalizeGarminSummary(raw: unknown): Partial<GarminDay> | null 
 
   const movement = asRecord(record.movement);
   const steps = asRecord(movement?.steps);
+  const floors = asRecord(movement?.floorsAscended);
+  const energy = asRecord(record.calories);
   const heartRate = asRecord(record.heartRate);
   const stress = asRecord(record.stress);
   const bodyBattery = asRecord(record.bodyBattery);
   const pulseOx = asRecord(record.pulseOx);
 
+  // Garmin v2 summaries split burned calories into active and resting parts.
+  // Older payloads keep a single total at the top level.
+  const burnedActive = asNumber(energy?.burnedActive);
+  const burnedResting = asNumber(energy?.burnedResting);
+  const burnedCalories =
+    burnedActive !== null || burnedResting !== null
+      ? (burnedActive ?? 0) + (burnedResting ?? 0)
+      : null;
+
   return {
     date,
     steps: asNumber(steps?.value),
     stepGoal: asNumber(steps?.goal),
+    floors:
+      asNumber(floors?.value) ?? asNumber(record.floorsAscended),
+    calories:
+      burnedCalories ??
+      asNumber(record.totalKilocalories) ??
+      asNumber(record.activeKilocalories),
     restingHeartRate: asNumber(heartRate?.restingValue),
     minHeartRate: asNumber(heartRate?.minValue),
     maxHeartRate: asNumber(heartRate?.maxValue),
