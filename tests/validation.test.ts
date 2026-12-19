@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aiBaseUrlSchema,
   apiKeySchema,
   athleteIdSchema,
   connectRequestSchema,
@@ -36,6 +37,31 @@ describe("API key validation", () => {
     expect(apiKeySchema.safeParse("two words here").success).toBe(false);
     expect(apiKeySchema.safeParse("key-with-é").success).toBe(false);
     expect(apiKeySchema.safeParse("x".repeat(257)).success).toBe(false);
+  });
+});
+
+describe("AI base URL validation", () => {
+  it("accepts a public HTTPS base URL", () => {
+    expect(aiBaseUrlSchema.parse(" https://api.openai.com/v1 ")).toBe(
+      "https://api.openai.com/v1",
+    );
+  });
+
+  it("rejects local, private, plain http, and query URLs", () => {
+    const invalid = [
+      "http://api.example.com/v1",
+      "http://localhost:4040/v1",
+      "https://127.0.0.1/v1",
+      "https://[::ffff:127.0.0.1]/v1",
+      "https://10.0.0.8/v1",
+      "https://192.168.1.5/v1",
+      "https://user:pass@api.example.com/v1",
+      "https://api.example.com/v1?x=1",
+      "ftp://api.example.com/v1",
+    ];
+    for (const value of invalid) {
+      expect(aiBaseUrlSchema.safeParse(value).success, value).toBe(false);
+    }
   });
 });
 

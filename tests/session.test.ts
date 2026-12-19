@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   SESSION_TTL_SECONDS,
   clearSessionCookieOptions,
@@ -11,6 +11,7 @@ const NOW = Date.UTC(2026, 11, 18, 12, 0, 0);
 const INPUT = { apiKey: "test-api-key-1234567890", athleteId: "i12345" };
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   delete process.env.SESSION_SECRET;
 });
 
@@ -111,6 +112,29 @@ describe("session token encryption", () => {
     const token = await createSessionToken(INPUT, NOW);
 
     delete process.env.SESSION_SECRET;
+    expect(await readSessionToken(token, NOW)).not.toBeNull();
+  });
+
+  it("refuses the built-in key in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    delete process.env.SESSION_SECRET;
+    await expect(createSessionToken(INPUT, NOW)).rejects.toThrow(
+      /SESSION_SECRET/,
+    );
+
+    process.env.SESSION_SECRET = "too-short";
+    await expect(createSessionToken(INPUT, NOW)).rejects.toThrow(
+      /SESSION_SECRET/,
+    );
+    expect(
+      await readSessionToken(
+        "v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAA",
+        NOW,
+      ),
+    ).toBeNull();
+
+    process.env.SESSION_SECRET = "a-production-secret-that-is-32-chars";
+    const token = await createSessionToken(INPUT, NOW);
     expect(await readSessionToken(token, NOW)).not.toBeNull();
   });
 });
