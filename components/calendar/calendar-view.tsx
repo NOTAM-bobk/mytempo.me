@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -20,13 +21,16 @@ import {
   ChevronRight,
   LoaderCircle,
   Map as MapIcon,
-  Plus,
   RefreshCw,
   X,
 } from "lucide-react";
 import { DataError } from "@/components/app/data-error";
+import { useTopBarSlot } from "@/components/app/top-bar-slot";
 import { ActivityHeatmap } from "@/components/calendar/activity-heatmap";
+import { ActivityUploadDialog } from "@/components/calendar/activity-upload-dialog";
 import { AgendaView } from "@/components/calendar/agenda-view";
+import { CalendarSearchDialog } from "@/components/calendar/calendar-search-dialog";
+import { CalendarTopBar } from "@/components/calendar/calendar-top-bar";
 import { EventDragPreview } from "@/components/calendar/calendar-dnd";
 import { DaySheet } from "@/components/calendar/day-sheet";
 import {
@@ -49,11 +53,16 @@ import {
   fetchCalendarData,
   useCalendarData,
   useCalendarGarminDays,
+  useHeatmapActivities,
 } from "@/hooks/use-calendar-data";
 import { useEventMutations } from "@/hooks/use-planning";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
-import { selectHeatmapActivities } from "@/lib/activity-heatmap";
+import {
+  olderHeatmapStart,
+  selectHeatmapActivities,
+  selectHeatmapActivitiesWithOlder,
+} from "@/lib/activity-heatmap";
 import {
   collectSportGroups,
   filterActivitiesBySports,
@@ -67,6 +76,7 @@ import {
 } from "@/lib/calendar";
 import {
   formatCalendarTitle,
+  formatDateRange,
   formatDayLong,
   formatDayShort,
 } from "@/lib/calendar-format";
@@ -240,6 +250,10 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   );
   const [selectedDay, setSelectedDay] = useState<DateKey | null>(null);
   const [editor, setEditor] = useState<EventEditorTarget | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [mapOlderFrom, setMapOlderFrom] = useState<DateKey | null>(null);
+  const topBarSlot = useTopBarSlot();
   const [notice, setNotice] = useState<{
     tone: "success" | "error";
     message: string;
@@ -261,6 +275,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   );
   const { createEvent, updateEvent, deleteEvent, rescheduleEvent } =
     useEventMutations();
+
 
   const weekStartsOn = preferences.firstDayOfWeek;
   const showActivities = preferences.calendarShowActivities;
@@ -442,14 +457,57 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
     [metricsByDate, showMetrics],
   );
 
+  const olderRange = useMemo<DateRange | null>(() => {
+    if (
+      screenMode !== "map" ||
+      !showActivities ||
+      !mapOlderFrom ||
+      !calendarWindow ||
+      mapOlderFrom >= calendarWindow.visibleStart
+    ) {
+      return null;
+    }
+    return { from: mapOlderFrom, to: calendarWindow.visibleEnd };
+  }, [calendarWindow, mapOlderFrom, screenMode, showActivities]);
+
+  const {
+    data: olderActivities,
+    isFetching: olderFetching,
+    isError: olderIsError,
+  } = useHeatmapActivities(olderRange);
+
+
+  const mapSourceActivities =
+    olderRange && olderActivities ? olderActivities : activities;
+  const mapRangeStart = olderRange
+    ? olderRange.from
+    : (calendarWindow?.visibleStart ?? null);
   const mapActivities = useMemo(() => {
     if (!calendarWindow || !showActivities) return [];
+    const filtered = filterActivitiesBySports(
+      mapSourceActivities,
+      selectedSports,
+    );
+    if (olderRange) {
+      return selectHeatmapActivitiesWithOlder(
+        filtered,
+        calendarWindow.visibleStart,
+        calendarWindow.visibleEnd,
+        olderRange.from,
+      );
+    }
     return selectHeatmapActivities(
-      visibleActivities,
+      filtered,
       calendarWindow.visibleStart,
       calendarWindow.visibleEnd,
     );
-  }, [calendarWindow, showActivities, visibleActivities]);
+  }, [
+    calendarWindow,
+    mapSourceActivities,
+    olderRange,
+    selectedSports,
+    showActivities,
+  ]);
 
   const activitiesByDate = useMemo(
     () => groupActivitiesByDate(visibleActivities),
@@ -480,6 +538,15 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
     anchorKey && calendarWindow
       ? formatCalendarTitle(view, anchorKey, weekStartsOn)
       : "";
+  const mapPeriodLabel =
+    olderRange && calendarWindow
+      ? formatDateRange(olderRange.from, calendarWindow.visibleEnd)
+      : periodTitle;
+  const mapDownloadName = calendarWindow
+    ? `mytempo-map-${
+        olderRange ? olderRange.from : calendarWindow.visibleStart
+      }-to-${calendarWindow.visibleEnd}.png`
+    : "mytempo-map.png";
   const periodUnit = view === "week" ? "week" : "month";
   const todayInView = Boolean(
     todayKey &&
@@ -494,6 +561,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
 
   function changeView(next: CalendarViewMode) {
     setViewOverride(next);
+    setMapOlderFrom(null);
   }
 
   function changeScreenMode(next: CalendarScreenMode) {
@@ -503,6 +571,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
 
   function shiftPeriod(direction: -1 | 1) {
     if (!anchorKey) return;
+    setMapOlderFrom(null);
     const next = shiftCalendarAnchor(view, anchorKey, direction);
     if (next < MIN_DATE_KEY) setAnchorOverride(MIN_DATE_KEY);
     else if (next > MAX_DATE_KEY) setAnchorOverride(MAX_DATE_KEY);
@@ -510,11 +579,13 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   }
 
   function goToToday() {
+    setMapOlderFrom(null);
     if (todayKey) setAnchorOverride(todayKey);
   }
 
   function handlePickDate(value: string) {
     if (!isValidDateKey(value)) return;
+    setMapOlderFrom(null);
     if (value < MIN_DATE_KEY) setAnchorOverride(MIN_DATE_KEY);
     else if (value > MAX_DATE_KEY) setAnchorOverride(MAX_DATE_KEY);
     else setAnchorOverride(value);
@@ -525,8 +596,38 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   }
 
   function openWeek(weekStart: DateKey) {
+    setMapOlderFrom(null);
     setAnchorOverride(weekStart);
     setViewOverride("week");
+  }
+
+  function handleRefresh() {
+    void queryClient.invalidateQueries({ queryKey: ["calendar"] });
+    void queryClient.invalidateQueries({ queryKey: ["garmin", "calendar"] });
+    void queryClient.invalidateQueries({ queryKey: ["heatmap", "activities"] });
+    void queryClient.invalidateQueries({ queryKey: ["wellness"] });
+  }
+
+  function handleLoadOlder() {
+    if (!calendarWindow) return;
+    const base =
+      mapOlderFrom && mapOlderFrom < calendarWindow.visibleStart
+        ? mapOlderFrom
+        : calendarWindow.visibleStart;
+    setMapOlderFrom(olderHeatmapStart(base));
+  }
+
+  function handleUploadDone(message: string) {
+    setUploadOpen(false);
+    showNotice("success", message);
+    void queryClient.invalidateQueries({ queryKey: ["calendar"] });
+    void queryClient.invalidateQueries({ queryKey: ["heatmap", "activities"] });
+  }
+
+  function handleSelectSearchDay(day: DateKey) {
+    setSearchOpen(false);
+    setAnchorOverride(day);
+    setSelectedDay(day);
   }
 
   function showNotice(tone: "success" | "error", message: string) {
@@ -668,6 +769,21 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
         </div>
       ) : null}
 
+      {topBarSlot && todayKey && anchorKey && calendarWindow
+        ? createPortal(
+            <CalendarTopBar
+              onUpload={() => setUploadOpen(true)}
+              onSearch={() => setSearchOpen(true)}
+              onRefresh={handleRefresh}
+              onAddEvent={() => openCreateEditor(anchorKey)}
+              refreshing={isFetching || olderFetching}
+              addDisabled={!anchorKey}
+              addEventButtonRef={addEventButtonRef}
+            />,
+            topBarSlot,
+          )
+        : null}
+
       {!todayKey || !anchorKey || !calendarWindow ? (
         <CalendarSkeleton />
       ) : (
@@ -739,27 +855,15 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
 
                 <div className="ml-auto flex flex-wrap items-center gap-2">
                   {screenMode === "calendar" ? (
-                    <>
-                      <SegmentedControl
-                        name="calendarView"
-                        value={view}
-                        options={VIEW_OPTIONS}
-                        onChange={changeView}
-                      />
-                      <button
-                        ref={addEventButtonRef}
-                        type="button"
-                        onClick={() => anchorKey && openCreateEditor(anchorKey)}
-                        disabled={!anchorKey}
-                        className={buttonClassName({ size: "sm" })}
-                      >
-                        <Plus aria-hidden="true" className="size-3.5" />
-                        Add event
-                      </button>
-                    </>
+                    <SegmentedControl
+                      name="calendarView"
+                      value={view}
+                      options={VIEW_OPTIONS}
+                      onChange={changeView}
+                    />
                   ) : (
                     <p className="tnum text-xs font-medium text-muted">
-                      {periodTitle}
+                      {mapPeriodLabel}
                     </p>
                   )}
                 </div>
@@ -836,7 +940,14 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                     <ActivityHeatmap
                       activities={mapActivities}
                       unitSystem={unitSystem}
-                      periodLabel={periodTitle}
+                      periodLabel={mapPeriodLabel}
+                      onLoadOlder={handleLoadOlder}
+                      loadingOlder={olderFetching && olderRange !== null}
+                      olderError={olderIsError}
+                      canLoadOlder={Boolean(
+                        mapRangeStart && mapRangeStart > MIN_DATE_KEY,
+                      )}
+                      downloadFilename={mapDownloadName}
                     />
                   ) : (
                     <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/50 p-4">
@@ -975,6 +1086,23 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                 setEditor(null);
                 showNotice("success", `Deleted "${deleted.name}".`);
               }}
+            />
+          ) : null}
+
+          {uploadOpen ? (
+            <ActivityUploadDialog
+              defaultDate={anchorKey}
+              onClose={() => setUploadOpen(false)}
+              onDone={handleUploadDone}
+            />
+          ) : null}
+
+          {searchOpen ? (
+            <CalendarSearchDialog
+              activities={visibleActivities}
+              events={visibleEvents}
+              onClose={() => setSearchOpen(false)}
+              onSelectDay={handleSelectSearchDay}
             />
           ) : null}
         </>
