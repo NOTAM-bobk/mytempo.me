@@ -51,8 +51,8 @@ export default function PrivacyPage() {
               </li>
               <li>
                 Display preferences, such as units, theme, accent color, week
-                start, default calendar view, and sidebar state, stay in your
-                browser&apos;s local storage.
+                start, default calendar view, calendar display toggles, and
+                sidebar state, stay in your browser&apos;s local storage.
               </li>
             </ul>
           </section>
@@ -113,10 +113,14 @@ export default function PrivacyPage() {
             <p className="mt-3 text-[0.95rem] leading-relaxed text-muted">
               When you add a Garmin MCP server, Splitline sends that server URL
               and access token to the server you choose to list its tools and
-              to create or schedule workouts you request. The MCP server is a
-              separate service with its own privacy practices. Only tools for
-              today&apos;s data, creating workouts, and scheduling workouts are
-              offered to the AI assistant.
+              to create or schedule workouts you request. For servers with a
+              browser sign-in, such as MissingMCP, the sign-in happens on that
+              server&apos;s own page and Splitline stores only the access token
+              it returns. The MCP server is a separate service with its own
+              privacy practices. Read-only servers let the AI assistant read
+              Garmin data. Only tools for the athlete&apos;s data, creating
+              workouts, and scheduling workouts are offered to the AI
+              assistant.
             </p>
           </section>
 
@@ -126,8 +130,11 @@ export default function PrivacyPage() {
             </h2>
             <p className="mt-3 text-[0.95rem] leading-relaxed text-muted">
               When you use the AI assistant, your chat messages and a training
-              snapshot are sent to the AI provider you configure (OpenAI by
-              default). The snapshot includes up to 14 days of recent
+              snapshot are sent to the AI provider you configure. Splitline
+              supports OpenAI, Google AI Studio (Gemini), Groq, OpenRouter,
+              xAI, Mistral, DeepSeek, Together, Cerebras, and other
+              OpenAI-compatible APIs; OpenAI is the default. The snapshot
+              includes up to 14 days of recent
               intervals.icu activities, up to 7 days of wellness entries, up
               to 14 days of planned events, today&apos;s date, your week start,
               your units, and the names and schemas of available Garmin MCP
