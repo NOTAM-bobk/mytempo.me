@@ -1,21 +1,12 @@
 import type { CSSProperties } from "react";
 import { getDayItems, type DayItem } from "@/components/calendar/calendar-items";
-import {
-  DayMetricsCell,
-  DayMetricsLegend,
-} from "@/components/calendar/day-metrics";
+import { DayMetricsCell } from "@/components/calendar/day-metrics";
 import {
   DraggableEventItem,
   useDayDropTarget,
 } from "@/components/calendar/calendar-dnd";
-import { WeeklyBreakdown } from "@/components/calendar/weekly-breakdown";
-import { Button } from "@/components/ui/button";
 import { SPORT_COLORS } from "@/components/ui/sport-mark";
-import {
-  getMonthGridDays,
-  summarizeWeeks,
-  type CalendarWindow,
-} from "@/lib/calendar";
+import { getMonthGridDays } from "@/lib/calendar";
 import {
   formatDayLong,
   formatDayNumber,
@@ -51,6 +42,10 @@ const WEEKDAY_NAMES = [
   "Fri",
   "Sat",
 ] as const;
+
+/** Items shown in a month cell on wide screens; small screens show two. */
+const DESKTOP_VISIBLE_ITEMS = 4;
+const MOBILE_VISIBLE_ITEMS = 2;
 
 type SportStyle = CSSProperties & { "--sport": string };
 
@@ -213,6 +208,7 @@ function MonthDayCell({
   day,
   inMonth,
   isToday,
+  isLastRow,
   items,
   metrics,
   complianceByEvent,
@@ -222,6 +218,7 @@ function MonthDayCell({
   day: DateKey;
   inMonth: boolean;
   isToday: boolean;
+  isLastRow: boolean;
   items: readonly DayItem[];
   metrics: DayMetrics | null;
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
@@ -237,15 +234,17 @@ function MonthDayCell({
       : `${activityCount} completed, ${eventCount} planned`;
   const ariaLabel = `Open ${formatDayLong(day)}, ${countLabel}`;
   const open = () => onSelectDay(day);
-  const shown = items.slice(0, 2);
-  const hiddenCount = items.length - shown.length;
+  const shown = items.slice(0, DESKTOP_VISIBLE_ITEMS);
+  const hiddenDesktop = items.length - shown.length;
+  const hiddenMobile = Math.max(0, items.length - MOBILE_VISIBLE_ITEMS);
 
   return (
     <section
       ref={setNodeRef}
       aria-label={formatDayLong(day)}
       className={cn(
-        "relative flex min-h-[10.5rem] min-w-0 flex-col border-r border-b border-outline [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0 sm:min-h-[9rem]",
+        "relative flex min-h-[10.5rem] min-w-0 flex-col border-r border-outline last:border-r-0",
+        isLastRow ? "border-b-0" : "border-b",
         inMonth ? "bg-surface" : "bg-surface-muted/50",
         isToday &&
           inMonth &&
@@ -278,45 +277,55 @@ function MonthDayCell({
 
       {items.length > 0 ? (
         <div className="pointer-events-none relative z-0 mt-0.5 flex min-w-0 flex-1 flex-col gap-1 px-1 pb-1.5 sm:px-2 sm:pb-2">
-          {shown.map((item) =>
-            item.kind === "activity" ? (
-              <MonthActivityBar
-                key={`activity-${item.activity.id}`}
-                activity={item.activity}
-                unitSystem={unitSystem}
-                onOpen={open}
-              />
-            ) : isManageableEvent(item.event) ? (
-              <DraggableEventItem
-                key={`event-${item.event.id}`}
-                event={item.event}
-                day={day}
-              >
+          {shown.map((item, index) => (
+            <div
+              key={
+                item.kind === "activity"
+                  ? `activity-${item.activity.id}`
+                  : `event-${item.event.id}`
+              }
+              className={cn("min-w-0", index >= MOBILE_VISIBLE_ITEMS && "hidden sm:block")}
+            >
+              {item.kind === "activity" ? (
+                <MonthActivityBar
+                  activity={item.activity}
+                  unitSystem={unitSystem}
+                  onOpen={open}
+                />
+              ) : isManageableEvent(item.event) ? (
+                <DraggableEventItem event={item.event} day={day}>
+                  <MonthEventBar
+                    event={item.event}
+                    compliance={complianceByEvent.get(item.event.id)}
+                    onOpen={open}
+                  />
+                </DraggableEventItem>
+              ) : (
                 <MonthEventBar
                   event={item.event}
                   compliance={complianceByEvent.get(item.event.id)}
                   onOpen={open}
                 />
-              </DraggableEventItem>
-            ) : (
-              <MonthEventBar
-                key={`event-${item.event.id}`}
-                event={item.event}
-                compliance={complianceByEvent.get(item.event.id)}
-                onOpen={open}
-              />
-            ),
-          )}
-          {hiddenCount > 0 ? (
+              )}
+            </div>
+          ))}
+          {hiddenMobile > 0 ? (
             <button
               type="button"
               onClick={open}
-              aria-label={`${hiddenCount} more on ${formatDayLong(day)}`}
-              className="pointer-events-auto relative z-10 w-fit rounded-sm px-0.5 text-left text-[0.66rem] font-medium leading-tight text-muted transition-colors hover:text-on-surface"
+              aria-label={`Show all ${items.length} items on ${formatDayLong(day)}`}
+              className={cn(
+                "pointer-events-auto relative z-10 w-fit rounded-sm px-0.5 text-left text-[0.66rem] font-medium leading-tight text-muted transition-colors hover:text-on-surface",
+                hiddenDesktop === 0 && "sm:hidden",
+              )}
             >
-              <span className="hidden sm:inline">+{hiddenCount} more</span>
+              {hiddenDesktop > 0 ? (
+                <span aria-hidden="true" className="hidden sm:inline">
+                  +{hiddenDesktop} more
+                </span>
+              ) : null}
               <span aria-hidden="true" className="sm:hidden">
-                +{hiddenCount}
+                +{hiddenMobile}
               </span>
             </button>
           ) : null}
@@ -339,149 +348,98 @@ export function MonthView({
   anchorKey,
   todayKey,
   weekStartsOn,
-  calendarWindow,
   activitiesByDate,
   eventsByDate,
   metricsByDate,
-  visibleActivities,
-  visibleEvents,
   complianceByEvent,
   unitSystem,
   onSelectDay,
-  onOpenWeek,
   onClearFilters,
-  onToday,
   hasSportFilters,
 }: {
   anchorKey: DateKey;
   todayKey: DateKey;
   weekStartsOn: 0 | 1;
-  calendarWindow: CalendarWindow;
   activitiesByDate: ReadonlyMap<DateKey, ActivitySummary[]>;
   eventsByDate: ReadonlyMap<DateKey, CalendarEventSummary[]>;
   metricsByDate: ReadonlyMap<DateKey, DayMetrics>;
-  visibleActivities: readonly ActivitySummary[];
-  visibleEvents: readonly CalendarEventSummary[];
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
-  onOpenWeek: (weekStart: DateKey) => void;
   onClearFilters: () => void;
-  onToday: () => void;
   hasSportFilters: boolean;
 }) {
   const days = getMonthGridDays(anchorKey, weekStartsOn);
   const anchorMonth = anchorKey.slice(0, 7);
-  const summaries = summarizeWeeks(
-    visibleActivities,
-    visibleEvents,
-    calendarWindow.weeks,
-  );
   const weekdayLabels = Array.from(
     { length: 7 },
     (_, index) => WEEKDAY_NAMES[(weekStartsOn + index) % 7],
   );
+  const weeks: DateKey[][] = [];
+  for (let index = 0; index < days.length; index += 7) {
+    weeks.push(days.slice(index, index + 7));
+  }
   const hasAnyItems = days.some(
     (day) =>
       (activitiesByDate.get(day)?.length ?? 0) +
         (eventsByDate.get(day)?.length ?? 0) >
       0,
   );
-  const hasMetrics = days.some((day) => metricsByDate.has(day));
-  const todayInView =
-    todayKey >= calendarWindow.visibleStart &&
-    todayKey <= calendarWindow.visibleEnd;
 
   return (
-    <>
-      <div className="grid grid-cols-7 border-b border-outline bg-surface-muted/40">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid shrink-0 grid-cols-7 border-b border-outline bg-surface-muted/40">
         {weekdayLabels.map((label) => (
           <span
             key={label}
-            className="py-2 text-center text-[0.68rem] font-medium text-muted"
+            className="py-1.5 text-center text-[0.68rem] font-medium text-muted"
           >
             {label}
           </span>
         ))}
       </div>
 
-      <div className="grid grid-cols-7">
-        {days.map((day) => {
-          const items = getDayItems(
-            activitiesByDate.get(day) ?? [],
-            eventsByDate.get(day) ?? [],
-          );
-          return (
-            <MonthDayCell
-              key={day}
-              day={day}
-              inMonth={day.slice(0, 7) === anchorMonth}
-              isToday={day === todayKey}
-              items={items}
-              metrics={metricsByDate.get(day) ?? null}
-              complianceByEvent={complianceByEvent}
-              unitSystem={unitSystem}
-              onSelectDay={onSelectDay}
-            />
-          );
-        })}
-      </div>
-
-      {hasAnyItems ? (
-        <>
-          <WeeklyBreakdown
-            summaries={summaries}
-            todayKey={todayKey}
-            unitSystem={unitSystem}
-            onOpenWeek={onOpenWeek}
-          />
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-outline px-4 py-2.5 text-[0.7rem] leading-relaxed text-muted sm:px-5">
-            {hasMetrics ? (
-              <DayMetricsLegend className="w-full xl:hidden" />
-            ) : null}
-            <span>
-              Filled bars are completed sessions. Dashed bars are planned.
-            </span>
-            {hasSportFilters ? (
-              <button
-                type="button"
-                onClick={onClearFilters}
-                className="font-medium text-on-surface underline decoration-outline-strong underline-offset-4 transition-colors hover:decoration-primary"
-              >
-                Clear sport filters
-              </button>
-            ) : null}
-          </div>
-        </>
-      ) : (
-        <div className="border-t border-outline px-4 py-8 text-center sm:px-5">
-          <p className="text-sm font-medium text-on-surface">
-            {hasSportFilters
-              ? "No sessions match these sports."
-              : "No sessions this month."}
-          </p>
-          <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted">
-            {hasSportFilters
-              ? "Clear the sport filter to see all sports."
-              : "Pick another month, or open any day to check its wellness entry."}
-          </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {hasSportFilters ? (
-              <Button variant="outline" size="sm" onClick={onClearFilters}>
-                Clear sport filters
-              </Button>
-            ) : null}
-            {!todayInView ? (
-              <Button size="sm" onClick={onToday}>
-                Go to today
-              </Button>
-            ) : null}
-          </div>
-          {hasMetrics ? (
-            <DayMetricsLegend className="mt-5 justify-center xl:hidden" />
-          ) : null}
+      {hasSportFilters && !hasAnyItems ? (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-outline px-3 py-1.5 text-xs text-muted sm:px-4">
+          <span>No sessions match these sports.</span>
+          <button
+            type="button"
+            onClick={onClearFilters}
+            className="rounded-md font-medium text-on-surface underline decoration-outline-strong underline-offset-4 transition-colors hover:decoration-primary"
+          >
+            Clear filters
+          </button>
         </div>
-      )}
-    </>
+      ) : null}
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-full flex-col">
+          {weeks.map((week, weekIndex) => (
+            <div key={week[0]} className="grid flex-1 grid-cols-7">
+              {week.map((day) => {
+                const items = getDayItems(
+                  activitiesByDate.get(day) ?? [],
+                  eventsByDate.get(day) ?? [],
+                );
+                return (
+                  <MonthDayCell
+                    key={day}
+                    day={day}
+                    inMonth={day.slice(0, 7) === anchorMonth}
+                    isToday={day === todayKey}
+                    isLastRow={weekIndex === weeks.length - 1}
+                    items={items}
+                    metrics={metricsByDate.get(day) ?? null}
+                    complianceByEvent={complianceByEvent}
+                    unitSystem={unitSystem}
+                    onSelectDay={onSelectDay}
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

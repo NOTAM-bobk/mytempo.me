@@ -1,16 +1,12 @@
 import type { CSSProperties } from "react";
 import { getDayItems } from "@/components/calendar/calendar-items";
-import {
-  DayMetricsCell,
-  DayMetricsLegend,
-} from "@/components/calendar/day-metrics";
+import { DayMetricsCell } from "@/components/calendar/day-metrics";
 import {
   DraggableEventItem,
   useDayDropTarget,
 } from "@/components/calendar/calendar-dnd";
-import { WeeklySummary } from "@/components/calendar/weekly-summary";
 import { SPORT_COLORS } from "@/components/ui/sport-mark";
-import { getWeekDays, summarizeWeek } from "@/lib/calendar";
+import { getWeekDays } from "@/lib/calendar";
 import {
   formatDayLong,
   formatDayNumber,
@@ -197,9 +193,7 @@ function WeekEventBlock({
               {event.name}
             </span>
             {dot ? (
-              <span
-                className={cn("size-1.5 shrink-0 rounded-full", dot)}
-              />
+              <span className={cn("size-1.5 shrink-0 rounded-full", dot)} />
             ) : null}
           </span>
           <span className="tnum mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.66rem] leading-none text-muted">
@@ -254,7 +248,7 @@ function WeekDayCell({
       ref={setNodeRef}
       aria-label={dayLabel}
       className={cn(
-        "group relative flex min-h-[10.5rem] min-w-0 flex-col border-r border-outline last:border-r-0 sm:min-h-[21rem]",
+        "group relative flex min-h-[12rem] min-w-0 flex-col border-r border-outline last:border-r-0 sm:min-h-[22rem]",
         isToday && "bg-[color-mix(in_oklab,var(--primary)_4%,transparent)]",
         isOver &&
           "bg-secondary-container/30 ring-2 ring-inset ring-secondary/60",
@@ -324,12 +318,9 @@ export function WeekView({
   activitiesByDate,
   eventsByDate,
   metricsByDate,
-  visibleActivities,
-  visibleEvents,
   complianceByEvent,
   unitSystem,
   onSelectDay,
-  onClearFilters,
   hasSportFilters,
 }: {
   anchorKey: DateKey;
@@ -338,36 +329,22 @@ export function WeekView({
   activitiesByDate: ReadonlyMap<DateKey, ActivitySummary[]>;
   eventsByDate: ReadonlyMap<DateKey, CalendarEventSummary[]>;
   metricsByDate: ReadonlyMap<DateKey, DayMetrics>;
-  visibleActivities: readonly ActivitySummary[];
-  visibleEvents: readonly CalendarEventSummary[];
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
-  onClearFilters: () => void;
   hasSportFilters: boolean;
 }) {
   const weekDays = getWeekDays(anchorKey, weekStartsOn);
-  const weekStart = weekDays[0] ?? anchorKey;
-  const summary = summarizeWeek(visibleActivities, visibleEvents, weekStart);
-  const hasMetrics = weekDays.some((day) => metricsByDate.has(day));
 
   return (
-    <>
-      <WeeklySummary
-        summary={summary}
-        activities={visibleActivities}
-        unitSystem={unitSystem}
-        hasSportFilters={hasSportFilters}
-        onClearFilters={onClearFilters}
-      />
-
-      <div className="grid grid-cols-7 border-b border-outline bg-surface-muted/40">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid shrink-0 grid-cols-7 border-b border-outline bg-surface-muted/40">
         {weekDays.map((day) => {
           const isToday = day === todayKey;
           return (
             <div
               key={day}
-              className="flex min-w-0 flex-col items-center gap-0.5 border-r border-outline px-1 py-2 last:border-r-0 sm:flex-row sm:items-baseline sm:justify-start sm:gap-1.5 sm:px-3"
+              className="flex min-w-0 flex-col items-center gap-0.5 border-r border-outline px-1 py-1.5 last:border-r-0 sm:flex-row sm:items-baseline sm:justify-start sm:gap-1.5 sm:px-3"
             >
               <span className="text-[0.65rem] font-medium leading-none text-muted sm:text-[0.7rem]">
                 {formatWeekdayShort(day)}
@@ -387,35 +364,26 @@ export function WeekView({
         })}
       </div>
 
-      <div className="grid grid-cols-7">
-        {weekDays.map((day) => (
-          <WeekDayCell
-            key={day}
-            day={day}
-            todayKey={todayKey}
-            activities={activitiesByDate.get(day) ?? []}
-            events={eventsByDate.get(day) ?? []}
-            metrics={metricsByDate.get(day) ?? null}
-            complianceByEvent={complianceByEvent}
-            unitSystem={unitSystem}
-            onSelectDay={onSelectDay}
-            hasSportFilters={hasSportFilters}
-          />
-        ))}
-      </div>
-
-      {hasMetrics ? (
-        <div className="border-t border-outline px-4 py-2.5 sm:px-5 xl:hidden">
-          <DayMetricsLegend />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-full flex-col">
+          <div className="grid flex-1 grid-cols-7">
+            {weekDays.map((day) => (
+              <WeekDayCell
+                key={day}
+                day={day}
+                todayKey={todayKey}
+                activities={activitiesByDate.get(day) ?? []}
+                events={eventsByDate.get(day) ?? []}
+                metrics={metricsByDate.get(day) ?? null}
+                complianceByEvent={complianceByEvent}
+                unitSystem={unitSystem}
+                onSelectDay={onSelectDay}
+                hasSportFilters={hasSportFilters}
+              />
+            ))}
+          </div>
         </div>
-      ) : null}
-
-      <p
-        aria-hidden="true"
-        className="border-t border-outline px-4 py-2.5 text-center text-[0.7rem] text-muted sm:hidden"
-      >
-        Swipe left or right to change week.
-      </p>
-    </>
+      </div>
+    </div>
   );
 }
