@@ -31,6 +31,7 @@ import {
   getEventTimeLabel,
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
+import type { DayMetrics } from "@/lib/day-metrics";
 import type {
   ActivitySummary,
   CalendarEventSummary,
@@ -55,52 +56,80 @@ import { cn } from "@/lib/utils";
 
 type WellnessItem = { label: string; value: string; hint?: string };
 
+const wholeNumber = new Intl.NumberFormat("en-US");
+
 function buildWellnessItems(
-  wellness: WellnessDay,
+  wellness: WellnessDay | null,
+  metrics: DayMetrics | null,
   unitSystem: UnitSystem,
 ): WellnessItem[] {
   const items: WellnessItem[] = [];
 
-  if (wellness.restingHeartRate !== null) {
+  const restingHeartRate =
+    metrics?.restingHeartRate ?? wellness?.restingHeartRate ?? null;
+  const hrv = metrics?.hrv ?? wellness?.hrv ?? null;
+  const sleepSeconds =
+    metrics?.sleepSeconds ?? wellness?.sleepSeconds ?? null;
+  const steps = metrics?.steps ?? wellness?.steps ?? null;
+  const floors = metrics?.floors ?? null;
+  const calories = metrics?.calories ?? null;
+
+  if (restingHeartRate !== null) {
     items.push({
       label: "Resting HR",
-      value: `${Math.round(wellness.restingHeartRate)} bpm`,
+      value: `${Math.round(restingHeartRate)} bpm`,
     });
   }
-  if (wellness.hrv !== null) {
-    items.push({ label: "HRV", value: `${Math.round(wellness.hrv)} ms` });
+  if (hrv !== null) {
+    items.push({ label: "HRV", value: `${Math.round(hrv)} ms` });
   }
-  if (wellness.sleepSeconds !== null) {
+  if (sleepSeconds !== null) {
     items.push({
       label: "Sleep",
-      value: formatDurationShort(wellness.sleepSeconds),
+      value: formatDurationShort(sleepSeconds),
       hint:
-        wellness.sleepScore !== null
+        wellness?.sleepScore !== null && wellness?.sleepScore !== undefined
           ? `Score ${Math.round(wellness.sleepScore)}`
           : undefined,
     });
   }
-  if (wellness.weightKg !== null) {
+  if (steps !== null) {
+    items.push({
+      label: "Steps",
+      value: wholeNumber.format(Math.round(steps)),
+    });
+  }
+  if (floors !== null) {
+    items.push({ label: "Floors", value: String(Math.round(floors)) });
+  }
+  if (calories !== null) {
+    items.push({
+      label: "Calories",
+      value: wholeNumber.format(Math.round(calories)),
+      hint: "kcal",
+    });
+  }
+  if (wellness && wellness.weightKg !== null) {
     items.push({
       label: "Weight",
       value: formatWeight(wellness.weightKg, unitSystem),
     });
   }
-  if (wellness.ctl !== null) {
+  if (wellness && wellness.ctl !== null) {
     items.push({
       label: "Fitness",
       value: wellness.ctl.toFixed(1),
       hint: "CTL",
     });
   }
-  if (wellness.atl !== null) {
+  if (wellness && wellness.atl !== null) {
     items.push({
       label: "Fatigue",
       value: wellness.atl.toFixed(1),
       hint: "ATL",
     });
   }
-  if (wellness.ctl !== null && wellness.atl !== null) {
+  if (wellness && wellness.ctl !== null && wellness.atl !== null) {
     const form = wellness.ctl - wellness.atl;
     items.push({
       label: "Form",
@@ -108,7 +137,7 @@ function buildWellnessItems(
       hint: "CTL − ATL",
     });
   }
-  if (wellness.readiness !== null) {
+  if (wellness && wellness.readiness !== null) {
     items.push({
       label: "Readiness",
       value: String(Math.round(wellness.readiness)),
@@ -381,6 +410,7 @@ export function DaySheet({
   dateKey,
   activities,
   events,
+  metrics,
   complianceByEvent,
   onClose,
   onEditEvent,
@@ -389,6 +419,7 @@ export function DaySheet({
   dateKey: string;
   activities: readonly ActivitySummary[];
   events: readonly CalendarEventSummary[];
+  metrics?: DayMetrics | null;
   complianceByEvent?: ReadonlyMap<string, EventCompliance>;
   onClose: () => void;
   onEditEvent?: (event: CalendarEventSummary) => void;
@@ -416,10 +447,14 @@ export function DaySheet({
     };
   }, []);
 
-  const wellnessItems =
-    wellness && !wellnessPending
-      ? buildWellnessItems(wellness, unitSystem)
-      : [];
+  const wellnessItems = buildWellnessItems(
+    wellness ?? null,
+    metrics ?? null,
+    unitSystem,
+  );
+  const hasMetrics = Boolean(metrics);
+  const wellnessSkeleton = wellnessPending && !hasMetrics;
+  const wellnessBlocked = wellnessIsError && !hasMetrics;
   const hasContent = activities.length > 0 || events.length > 0;
   const summaryBits = [
     activities.length > 0
@@ -481,9 +516,9 @@ export function DaySheet({
                 </h3>
               </div>
               <div className="mt-3">
-                {wellnessPending ? (
+                {wellnessSkeleton ? (
                   <WellnessSkeleton />
-                ) : wellnessIsError ? (
+                ) : wellnessBlocked ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-outline bg-surface-muted/60 px-4 py-3 text-sm text-muted">
                     <span>
                       Wellness could not load.{" "}
