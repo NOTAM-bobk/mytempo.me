@@ -3,15 +3,27 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { ArrowRight, LoaderCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, ArrowUpRight, ChevronDown, LoaderCircle } from "lucide-react";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import {
   SecretInput,
   inputClassName,
 } from "@/components/ui/secret-input";
 import { ApiClientError, apiJson } from "@/lib/api-client";
+import {
+  AI_PROVIDER_OPTIONS,
+  getAiProviderOption,
+  type AiProviderId,
+} from "@/lib/ai/providers";
+import {
+  GARMIN_MCP_PRESETS,
+  getGarminMcpPreset,
+  isOAuthGarminMcpUrl,
+  type GarminMcpPresetId,
+} from "@/lib/garmin-mcp/presets";
 import type { ProviderId } from "@/lib/providers";
+import { cn } from "@/lib/utils";
 import {
   aiApiKeySchema,
   aiBaseUrlSchema,
@@ -23,7 +35,8 @@ import {
   garminMcpUrlSchema,
 } from "@/lib/validation";
 
-const DEFAULT_MCP_URL = "https://mcp.garmincommunitymcp.com/mcp";
+const DEFAULT_MCP_PRESET = getGarminMcpPreset("community");
+const DEFAULT_MCP_URL = DEFAULT_MCP_PRESET.placeholderUrl;
 
 type FieldName =
   | "apiKey"
@@ -87,8 +100,12 @@ export function AddConnectionForm({ provider }: { provider: ProviderId }) {
   const [apiKey, setApiKey] = useState("");
   const [athleteId, setAthleteId] = useState("");
   const [garminApiKey, setGarminApiKey] = useState("");
-  const [mcpUrl, setMcpUrl] = useState(DEFAULT_MCP_URL);
+  const [mcpPresetId, setMcpPresetId] = useState<GarminMcpPresetId>("community");
+  const [mcpUrl, setMcpUrl] = useState(
+    DEFAULT_MCP_PRESET.url ?? DEFAULT_MCP_PRESET.placeholderUrl,
+  );
   const [mcpToken, setMcpToken] = useState("");
+  const [aiProvider, setAiProvider] = useState<AiProviderId>("openai");
   const [aiApiKey, setAiApiKey] = useState("");
   const [aiBaseUrl, setAiBaseUrl] = useState("");
   const [aiModel, setAiModel] = useState("");
@@ -96,10 +113,43 @@ export function AddConnectionForm({ provider }: { provider: ProviderId }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const mcpPreset = getGarminMcpPreset(mcpPresetId);
+  const customOAuthUrl =
+    mcpPreset.auth === "custom" && isOAuthGarminMcpUrl(mcpUrl);
+  const mcpUsesOAuth = mcpPreset.auth === "oauth" || customOAuthUrl;
+  const mcpUrlReadOnly =
+    mcpPreset.auth !== "custom" && mcpPreset.url !== null;
+  const showMcpToken =
+    (mcpPreset.auth === "token" || mcpPreset.auth === "custom") &&
+    !customOAuthUrl;
+  const aiOption = getAiProviderOption(aiProvider);
+
   function clearError(field: FieldName) {
     if (fieldErrors[field]) {
       setFieldErrors((current) => ({ ...current, [field]: undefined }));
     }
+  }
+
+  function selectMcpPreset(id: GarminMcpPresetId) {
+    const next = getGarminMcpPreset(id);
+    setMcpPresetId(id);
+    setMcpUrl(next.url ?? "");
+    setMcpToken("");
+    setFieldErrors({});
+    setFormError(null);
+  }
+
+  function selectAiProvider(id: AiProviderId) {
+    const next = getAiProviderOption(id);
+    setAiProvider(id);
+    setAiBaseUrl(next.baseUrl);
+    setAiModel(next.defaultModel);
+    setFieldErrors((current) => ({
+      ...current,
+      aiBaseUrl: undefined,
+      aiModel: undefined,
+    }));
+    setFormError(null);
   }
 
   useEffect(() => {
@@ -162,41 +212,58 @@ export function AddConnectionForm({ provider }: { provider: ProviderId }) {
       }
       if (!tokenResult.success) {
         nextErrors.token =
-          tokenResult.error.issues[0]?.message ?? "Check the access token.";
+          tokenResult.error.issues[0]?.message ?? "Check the access key.";
+      } else if (mcpPreset.auth === "token" && !tokenResult.data) {
+        nextErrors.token = "Paste the access key from Garmin Community MCP.";
       }
-      if (!urlResult.success || !tokenResult.success) {
+      if (!urlResult.success || nextErrors.url || nextErrors.token) {
         setFieldErrors(nextErrors);
         return;
       }
+      if (mcpUsesOAuth) {
+        // Browser sign-in uses the link styled as the submit button below.
+        return;
+      }
       payload = { provider: "garminMcp", url: urlResult.data };
-      if (tokenResult.data) payload.token = tokenResult.data;
+      if (showMcpToken && tokenResult.data) payload.token = tokenResult.data;
     } else {
       const keyResult = aiApiKeySchema.safeParse(aiApiKey);
-      const baseResult = aiBaseUrl.trim()
-        ? aiBaseUrlSchema.safeParse(aiBaseUrl)
-        : { success: true as const, data: undefined };
-      const modelResult = aiModel.trim()
-        ? aiModelSchema.safeParse(aiModel)
-        : { success: true as const, data: undefined };
+      const isCustom = aiProvider === "custom";
       if (!keyResult.success) {
         nextErrors.aiApiKey =
           keyResult.error.issues[0]?.message ?? "Check your AI API key.";
       }
-      if (!baseResult.success) {
-        nextErrors.aiBaseUrl =
-          baseResult.error.issues[0]?.message ?? "Check the base URL.";
+      let baseData: string | undefined;
+      if (aiBaseUrl.trim()) {
+        const baseResult = aiBaseUrlSchema.safeParse(aiBaseUrl);
+        if (!baseResult.success) {
+          nextErrors.aiBaseUrl =
+            baseResult.error.issues[0]?.message ?? "Check the base URL.";
+        } else {
+          baseData = baseResult.data;
+        }
+      } else if (isCustom) {
+        nextErrors.aiBaseUrl = "Enter the API base URL for this provider.";
       }
-      if (!modelResult.success) {
-        nextErrors.aiModel =
-          modelResult.error.issues[0]?.message ?? "Check the model name.";
+      let modelData: string | undefined;
+      if (aiModel.trim()) {
+        const modelResult = aiModelSchema.safeParse(aiModel);
+        if (!modelResult.success) {
+          nextErrors.aiModel =
+            modelResult.error.issues[0]?.message ?? "Check the model name.";
+        } else {
+          modelData = modelResult.data;
+        }
+      } else if (isCustom) {
+        nextErrors.aiModel = "Enter the model name for this provider.";
       }
-      if (!keyResult.success || !baseResult.success || !modelResult.success) {
+      if (!keyResult.success || nextErrors.aiApiKey || nextErrors.aiBaseUrl || nextErrors.aiModel) {
         setFieldErrors(nextErrors);
         return;
       }
       payload = { provider: "ai", apiKey: keyResult.data };
-      if (baseResult.data) payload.baseUrl = baseResult.data;
-      if (modelResult.data) payload.model = modelResult.data;
+      if (baseData) payload.baseUrl = baseData;
+      if (modelData) payload.model = modelData;
     }
 
     setFieldErrors({});
@@ -211,7 +278,12 @@ export function AddConnectionForm({ provider }: { provider: ProviderId }) {
     } catch (error) {
       if (error instanceof ApiClientError) {
         const localField = serverFieldToLocal(provider, error.field);
-        if (localField) {
+        if (
+          localField === "token" &&
+          (mcpPreset.auth === "url" || mcpUsesOAuth)
+        ) {
+          setFormError(error.message);
+        } else if (localField) {
           setFieldErrors({ [localField]: error.message });
         } else {
           setFormError(error.message);
@@ -355,198 +427,384 @@ export function AddConnectionForm({ provider }: { provider: ProviderId }) {
       ) : null}
 
       {provider === "garminMcp" ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="addGarminMcpUrl"
-              className="block text-sm font-medium text-on-surface"
-            >
-              Server URL
-            </label>
-            <input
-              id="addGarminMcpUrl"
-              name="url"
-              type="url"
-              inputMode="url"
-              value={mcpUrl}
-              onChange={(event) => {
-                setMcpUrl(event.target.value);
-                clearError("url");
-              }}
-              autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              placeholder={DEFAULT_MCP_URL}
-              disabled={isSubmitting}
-              aria-invalid={fieldErrors.url ? true : undefined}
-              aria-describedby={
-                fieldErrors.url ? "addGarminMcpUrl-error" : "addGarminMcpUrl-hint"
-              }
-              className={inputClassName(Boolean(fieldErrors.url), "mt-1.5")}
-            />
-            {fieldErrors.url ? (
-              <p id="addGarminMcpUrl-error" className="mt-1.5 text-sm text-error">
-                {fieldErrors.url}
+        <div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="addGarminMcpPreset"
+                className="block text-sm font-medium text-on-surface"
+              >
+                Server
+              </label>
+              <select
+                id="addGarminMcpPreset"
+                value={mcpPresetId}
+                onChange={(event) =>
+                  selectMcpPreset(event.target.value as GarminMcpPresetId)
+                }
+                disabled={isSubmitting}
+                className={cn(inputClassName(), "mt-1.5")}
+              >
+                {GARMIN_MCP_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:pt-[1.65rem]">
+              <p className="text-xs leading-relaxed text-muted">
+                {mcpPreset.description}
               </p>
-            ) : (
-              <p id="addGarminMcpUrl-hint" className="mt-1.5 text-xs text-muted">
-                Garmin Community MCP is one option. The server must offer a
-                workout create tool.
-              </p>
-            )}
+            </div>
           </div>
-          <div>
-            <label
-              htmlFor="addGarminMcpToken"
-              className="block text-sm font-medium text-on-surface"
-            >
-              Access token (optional)
-            </label>
-            <SecretInput
-              id="addGarminMcpToken"
-              name="token"
-              value={mcpToken}
-              onChange={(value) => {
-                setMcpToken(value);
-                clearError("token");
-              }}
-              placeholder="gm_live_..."
-              disabled={isSubmitting}
-              invalid={Boolean(fieldErrors.token)}
-              describedBy={
-                fieldErrors.token
-                  ? "addGarminMcpToken-error"
-                  : "addGarminMcpToken-hint"
-              }
-              className="mt-1.5"
-            />
-            {fieldErrors.token ? (
-              <p id="addGarminMcpToken-error" className="mt-1.5 text-sm text-error">
-                {fieldErrors.token}
+
+          <details className="group mt-3 rounded-lg border border-outline bg-surface-muted/40 px-3.5 py-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-on-surface [&::-webkit-details-marker]:hidden">
+              <span>How to connect {mcpPreset.name}</span>
+              <ChevronDown
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted transition-transform duration-150 group-open:rotate-180"
+                strokeWidth={1.75}
+              />
+            </summary>
+            <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-muted marker:text-muted">
+              {mcpPreset.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            {mcpPreset.linkUrl ? (
+              <a
+                href={mcpPreset.linkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline decoration-secondary/30 underline-offset-2 transition-colors hover:decoration-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                {mcpPreset.linkLabel ?? "Open server page"}
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0"
+                  strokeWidth={1.75}
+                />
+              </a>
+            ) : null}
+            {customOAuthUrl ? (
+              <p className="mt-3 rounded-md bg-surface px-2.5 py-2 text-xs leading-relaxed text-muted">
+                This URL is a MissingMCP server. It signs in with a browser
+                page, so Splitline opens the MissingMCP sign-in when you
+                connect.
               </p>
-            ) : (
-              <p id="addGarminMcpToken-hint" className="mt-1.5 text-xs text-muted">
-                Only if your server needs one. It stays in the encrypted
-                session.
+            ) : null}
+            {mcpPreset.note ? (
+              <p className="mt-3 rounded-md bg-surface px-2.5 py-2 text-xs leading-relaxed text-muted">
+                {mcpPreset.note}
               </p>
+            ) : null}
+          </details>
+
+          <div
+            className={cn(
+              "mt-3 grid gap-3",
+              showMcpToken && "sm:grid-cols-2",
             )}
+          >
+            <div>
+              <label
+                htmlFor="addGarminMcpUrl"
+                className="block text-sm font-medium text-on-surface"
+              >
+                Server URL
+              </label>
+              <input
+                id="addGarminMcpUrl"
+                name="url"
+                type="url"
+                inputMode="url"
+                value={mcpUrl}
+                onChange={(event) => {
+                  setMcpUrl(event.target.value);
+                  clearError("url");
+                }}
+                readOnly={mcpUrlReadOnly}
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder={mcpPreset.placeholderUrl || DEFAULT_MCP_URL}
+                disabled={isSubmitting}
+                aria-invalid={fieldErrors.url ? true : undefined}
+                aria-describedby={
+                  fieldErrors.url
+                    ? "addGarminMcpUrl-error"
+                    : "addGarminMcpUrl-hint"
+                }
+                className={inputClassName(
+                  Boolean(fieldErrors.url),
+                  cn(
+                    "mt-1.5",
+                    mcpUrlReadOnly && "bg-surface-muted/60 text-muted",
+                  ),
+                )}
+              />
+              {fieldErrors.url ? (
+                <p id="addGarminMcpUrl-error" className="mt-1.5 text-sm text-error">
+                  {fieldErrors.url}
+                </p>
+              ) : (
+                <p id="addGarminMcpUrl-hint" className="mt-1.5 text-xs text-muted">
+                  {mcpPreset.auth === "oauth"
+                    ? "MissingMCP signs in with OAuth. Select the button below to open the sign-in page."
+                    : mcpPreset.auth === "url"
+                      ? "Paste the private link from garminmcp.com. It works like a key, so keep it private. This server is read-only."
+                      : mcpPreset.auth === "custom"
+                        ? "Public HTTPS address of an MCP server. Read-only servers work for AI questions."
+                        : "Hosted Garmin MCP server. Add the access key next to it."}
+                </p>
+              )}
+            </div>
+            {showMcpToken ? (
+              <div>
+                <label
+                  htmlFor="addGarminMcpToken"
+                  className="block text-sm font-medium text-on-surface"
+                >
+                  {mcpPreset.auth === "token"
+                    ? "Access key"
+                    : "Access token (optional)"}
+                </label>
+                <SecretInput
+                  id="addGarminMcpToken"
+                  name="token"
+                  value={mcpToken}
+                  onChange={(value) => {
+                    setMcpToken(value);
+                    clearError("token");
+                  }}
+                  placeholder={
+                    mcpPreset.auth === "token"
+                      ? "gm_live_..."
+                      : "Optional access token"
+                  }
+                  disabled={isSubmitting}
+                  invalid={Boolean(fieldErrors.token)}
+                  describedBy={
+                    fieldErrors.token
+                      ? "addGarminMcpToken-error"
+                      : "addGarminMcpToken-hint"
+                  }
+                  className="mt-1.5"
+                />
+                {fieldErrors.token ? (
+                  <p
+                    id="addGarminMcpToken-error"
+                    className="mt-1.5 text-sm text-error"
+                  >
+                    {fieldErrors.token}
+                  </p>
+                ) : (
+                  <p
+                    id="addGarminMcpToken-hint"
+                    className="mt-1.5 text-xs text-muted"
+                  >
+                    {mcpPreset.auth === "token"
+                      ? "Create a key at garmincommunitymcp.com. It stays in the encrypted session."
+                      : "Only if your server needs one. It stays in the encrypted session."}
+                  </p>
+                )}
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
 
       {provider === "ai" ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label
-              htmlFor="addAiApiKey"
-              className="block text-sm font-medium text-on-surface"
-            >
-              AI API key
-            </label>
-            <SecretInput
-              id="addAiApiKey"
-              name="aiApiKey"
-              value={aiApiKey}
-              onChange={(value) => {
-                setAiApiKey(value);
-                clearError("aiApiKey");
-              }}
-              placeholder="Paste your API key"
-              disabled={isSubmitting}
-              invalid={Boolean(fieldErrors.aiApiKey)}
-              describedBy={
-                fieldErrors.aiApiKey ? "addAiApiKey-error" : "addAiApiKey-hint"
-              }
-              className="mt-1.5"
-            />
-            {fieldErrors.aiApiKey ? (
-              <p id="addAiApiKey-error" className="mt-1.5 text-sm text-error">
-                {fieldErrors.aiApiKey}
-              </p>
-            ) : (
-              <p id="addAiApiKey-hint" className="mt-1.5 text-xs text-muted">
-                Use an OpenAI or OpenAI-compatible key. It stays in this
-                session.
-              </p>
-            )}
-          </div>
+        <div>
           <div>
             <label
-              htmlFor="addAiBaseUrl"
+              htmlFor="addAiProvider"
               className="block text-sm font-medium text-on-surface"
             >
-              API base URL (optional)
+              Provider
             </label>
-            <input
-              id="addAiBaseUrl"
-              name="aiBaseUrl"
-              type="url"
-              inputMode="url"
-              value={aiBaseUrl}
-              onChange={(event) => {
-                setAiBaseUrl(event.target.value);
-                clearError("aiBaseUrl");
-              }}
-              autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              placeholder="https://api.openai.com/v1"
-              disabled={isSubmitting}
-              aria-invalid={fieldErrors.aiBaseUrl ? true : undefined}
-              aria-describedby={
-                fieldErrors.aiBaseUrl ? "addAiBaseUrl-error" : "addAiBaseUrl-hint"
+            <select
+              id="addAiProvider"
+              value={aiProvider}
+              onChange={(event) =>
+                selectAiProvider(event.target.value as AiProviderId)
               }
-              className={inputClassName(Boolean(fieldErrors.aiBaseUrl), "mt-1.5")}
-            />
-            {fieldErrors.aiBaseUrl ? (
-              <p id="addAiBaseUrl-error" className="mt-1.5 text-sm text-error">
-                {fieldErrors.aiBaseUrl}
-              </p>
-            ) : (
-              <p id="addAiBaseUrl-hint" className="mt-1.5 text-xs text-muted">
-                For another OpenAI-compatible provider.
-              </p>
-            )}
+              disabled={isSubmitting}
+              className={cn(inputClassName(), "mt-1.5")}
+            >
+              {AI_PROVIDER_OPTIONS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
           </div>
-          <div>
-            <label
-              htmlFor="addAiModel"
-              className="block text-sm font-medium text-on-surface"
-            >
-              Model (optional)
-            </label>
-            <input
-              id="addAiModel"
-              name="aiModel"
-              type="text"
-              value={aiModel}
-              onChange={(event) => {
-                setAiModel(event.target.value);
-                clearError("aiModel");
-              }}
-              autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              placeholder="gpt-4o-mini"
-              disabled={isSubmitting}
-              aria-invalid={fieldErrors.aiModel ? true : undefined}
-              aria-describedby={
-                fieldErrors.aiModel ? "addAiModel-error" : "addAiModel-hint"
-              }
-              className={inputClassName(Boolean(fieldErrors.aiModel), "mt-1.5")}
-            />
-            {fieldErrors.aiModel ? (
-              <p id="addAiModel-error" className="mt-1.5 text-sm text-error">
-                {fieldErrors.aiModel}
-              </p>
-            ) : (
-              <p id="addAiModel-hint" className="mt-1.5 text-xs text-muted">
-                Defaults to gpt-4o-mini.
-              </p>
-            )}
+
+          <details className="group mt-3 rounded-lg border border-outline bg-surface-muted/40 px-3.5 py-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-on-surface [&::-webkit-details-marker]:hidden">
+              <span>
+                How to get a key
+                {aiProvider === "custom" ? " and base URL" : "."}
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted transition-transform duration-150 group-open:rotate-180"
+                strokeWidth={1.75}
+              />
+            </summary>
+            <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-muted marker:text-muted">
+              {aiOption.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            {aiOption.keyUrl ? (
+              <a
+                href={aiOption.keyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline decoration-secondary/30 underline-offset-2 transition-colors hover:decoration-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                Open {aiOption.shortLabel} API keys
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0"
+                  strokeWidth={1.75}
+                />
+              </a>
+            ) : null}
+            <p className="mt-3 rounded-md bg-surface px-2.5 py-2 text-xs leading-relaxed text-muted">
+              The key stays in this encrypted session. It is sent only to the
+              API base URL you enter.
+            </p>
+          </details>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="addAiApiKey"
+                className="block text-sm font-medium text-on-surface"
+              >
+                API key
+              </label>
+              <SecretInput
+                id="addAiApiKey"
+                name="aiApiKey"
+                value={aiApiKey}
+                onChange={(value) => {
+                  setAiApiKey(value);
+                  clearError("aiApiKey");
+                }}
+                placeholder={`Paste your ${aiOption.shortLabel} API key`}
+                disabled={isSubmitting}
+                invalid={Boolean(fieldErrors.aiApiKey)}
+                describedBy={
+                  fieldErrors.aiApiKey ? "addAiApiKey-error" : "addAiApiKey-hint"
+                }
+                className="mt-1.5"
+              />
+              {fieldErrors.aiApiKey ? (
+                <p id="addAiApiKey-error" className="mt-1.5 text-sm text-error">
+                  {fieldErrors.aiApiKey}
+                </p>
+              ) : (
+                <p id="addAiApiKey-hint" className="mt-1.5 text-xs text-muted">
+                  Use a key from {aiOption.shortLabel}. It stays in this
+                  session.
+                </p>
+              )}
+            </div>
+            <div>
+              <label
+                htmlFor="addAiBaseUrl"
+                className="block text-sm font-medium text-on-surface"
+              >
+                API base URL
+              </label>
+              <input
+                id="addAiBaseUrl"
+                name="aiBaseUrl"
+                type="url"
+                inputMode="url"
+                value={aiBaseUrl}
+                onChange={(event) => {
+                  setAiBaseUrl(event.target.value);
+                  clearError("aiBaseUrl");
+                }}
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder={aiOption.baseUrl || "https://api.example.com/v1"}
+                disabled={isSubmitting}
+                aria-invalid={fieldErrors.aiBaseUrl ? true : undefined}
+                aria-describedby={
+                  fieldErrors.aiBaseUrl
+                    ? "addAiBaseUrl-error"
+                    : "addAiBaseUrl-hint"
+                }
+                className={inputClassName(
+                  Boolean(fieldErrors.aiBaseUrl),
+                  "mt-1.5",
+                )}
+              />
+              {fieldErrors.aiBaseUrl ? (
+                <p id="addAiBaseUrl-error" className="mt-1.5 text-sm text-error">
+                  {fieldErrors.aiBaseUrl}
+                </p>
+              ) : (
+                <p id="addAiBaseUrl-hint" className="mt-1.5 text-xs text-muted">
+                  {aiProvider === "custom"
+                    ? "The OpenAI-compatible base URL for this provider."
+                    : `Filled for ${aiOption.shortLabel}. You can change it.`}
+                </p>
+              )}
+            </div>
+            <div>
+              <label
+                htmlFor="addAiModel"
+                className="block text-sm font-medium text-on-surface"
+              >
+                Model
+              </label>
+              <input
+                id="addAiModel"
+                name="aiModel"
+                type="text"
+                value={aiModel}
+                onChange={(event) => {
+                  setAiModel(event.target.value);
+                  clearError("aiModel");
+                }}
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder={aiOption.defaultModel || "gpt-4o-mini"}
+                disabled={isSubmitting}
+                aria-invalid={fieldErrors.aiModel ? true : undefined}
+                aria-describedby={
+                  fieldErrors.aiModel ? "addAiModel-error" : "addAiModel-hint"
+                }
+                className={inputClassName(
+                  Boolean(fieldErrors.aiModel),
+                  "mt-1.5",
+                )}
+              />
+              {fieldErrors.aiModel ? (
+                <p id="addAiModel-error" className="mt-1.5 text-sm text-error">
+                  {fieldErrors.aiModel}
+                </p>
+              ) : (
+                <p id="addAiModel-hint" className="mt-1.5 text-xs text-muted">
+                  {aiProvider === "custom"
+                    ? "The model name that this provider uses."
+                    : `Defaults to ${aiOption.defaultModel}.`}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       ) : null}
@@ -557,19 +815,40 @@ export function AddConnectionForm({ provider }: { provider: ProviderId }) {
         </InlineAlert>
       ) : null}
 
-      <Button type="submit" disabled={isSubmitting} className="mt-4">
-        {isSubmitting ? (
-          <>
-            <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-            {PENDING_LABELS[provider]}
-          </>
-        ) : (
-          <>
-            {SUBMIT_LABELS[provider]}
-            <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.9} />
-          </>
-        )}
-      </Button>
+      {provider === "garminMcp" && mcpUsesOAuth ? (
+        <a
+          href={`/api/garmin-mcp/oauth/start?url=${encodeURIComponent(
+            mcpUrl.trim(),
+          )}`}
+          className={buttonClassName({ className: "mt-4" })}
+        >
+          {customOAuthUrl
+            ? "Continue to MissingMCP sign-in"
+            : `Connect with ${mcpPreset.name}`}
+          <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.9} />
+        </a>
+      ) : (
+        <Button type="submit" disabled={isSubmitting} className="mt-4">
+          {isSubmitting ? (
+            <>
+              <LoaderCircle
+                aria-hidden="true"
+                className="size-4 animate-spin"
+              />
+              {PENDING_LABELS[provider]}
+            </>
+          ) : (
+            <>
+              {SUBMIT_LABELS[provider]}
+              <ArrowRight
+                aria-hidden="true"
+                className="size-4"
+                strokeWidth={1.9}
+              />
+            </>
+          )}
+        </Button>
+      )}
     </form>
   );
 }
