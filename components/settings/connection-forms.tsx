@@ -491,7 +491,7 @@ export function AddConnectionForm({ provider }: { provider: ProviderId }) {
             {customOAuthUrl ? (
               <p className="mt-3 rounded-md bg-surface px-2.5 py-2 text-xs leading-relaxed text-muted">
                 This URL is a MissingMCP server. It signs in with a browser
-                page, so Splitline opens the MissingMCP sign-in when you
+                page, so mytempo.me opens the MissingMCP sign-in when you
                 connect.
               </p>
             ) : null}

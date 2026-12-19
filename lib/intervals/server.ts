@@ -76,7 +76,7 @@ async function intervalsRequest(
   method: "GET" | IntervalsWriteMethod,
   path: string,
   apiKey: string,
-  options: IntervalsGetOptions & { body?: unknown } = {},
+  options: IntervalsGetOptions & { body?: unknown; formData?: FormData } = {},
 ): Promise<unknown> {
   assertSafePath(path);
 
@@ -100,8 +100,10 @@ async function intervalsRequest(
     Authorization: basicAuthHeader(apiKey),
     Accept: "application/json",
   };
-  let body: string | undefined;
-  if (options.body !== undefined) {
+  let body: BodyInit | undefined;
+  if (options.formData !== undefined) {
+    body = options.formData;
+  } else if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(options.body);
   }
@@ -174,6 +176,32 @@ export function intervalsWrite(
   options: IntervalsWriteOptions = {},
 ): Promise<unknown> {
   return intervalsRequest(method, path, apiKey, options);
+}
+
+export type IntervalsUploadOptions = {
+  file: Blob;
+  filename: string;
+  query?: Record<string, string>;
+  signal?: AbortSignal;
+  fetchImpl?: FetchLike;
+  timeoutMs?: number;
+};
+
+/** Upload an activity file (FIT, TCX, GPX, or ZIP) as multipart form data. */
+export function intervalsUpload(
+  path: string,
+  apiKey: string,
+  options: IntervalsUploadOptions,
+): Promise<unknown> {
+  const formData = new FormData();
+  formData.append("file", options.file, options.filename);
+  return intervalsRequest("POST", path, apiKey, {
+    query: options.query,
+    signal: options.signal,
+    fetchImpl: options.fetchImpl,
+    timeoutMs: options.timeoutMs ?? 60_000,
+    formData,
+  });
 }
 
 export async function validateAthleteConnection(
