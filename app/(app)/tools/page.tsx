@@ -11,6 +11,7 @@ const TOOL_IDS: readonly ToolId[] = [
   "curves",
   "predictor",
   "splits",
+  "shoes",
   "convert",
   "form",
   "stamina",

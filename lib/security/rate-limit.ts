@@ -97,6 +97,12 @@ export const connectRateLimiter = new SlidingWindowRateLimiter(
   10 * 60_000,
 );
 
+/** Demo starts use their own bucket so they never spend real key attempts. */
+export const demoSessionLimiter = new SlidingWindowRateLimiter(
+  60,
+  10 * 60_000,
+);
+
 function firstHeaderValue(value: string | null): string | null {
   if (!value) return null;
   const first = value.split(",")[0]?.trim();

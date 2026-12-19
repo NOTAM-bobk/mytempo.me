@@ -7,6 +7,7 @@ import { CurveExplorer } from "@/components/tools/curve-explorer";
 import { DistanceConverter } from "@/components/tools/distance-converter";
 import { FormCalculator } from "@/components/tools/form-calculator";
 import { RacePredictor } from "@/components/tools/race-predictor";
+import { ShoeTracker } from "@/components/tools/shoe-tracker";
 import { SplitsCalculator } from "@/components/tools/splits-calculator";
 import { StaminaCalculator } from "@/components/tools/stamina-calculator";
 import { ZonesViewer } from "@/components/tools/zones-viewer";
@@ -17,6 +18,7 @@ const TOOL_OPTIONS = [
   { value: "curves", label: "Curves" },
   { value: "predictor", label: "Predictor" },
   { value: "splits", label: "Splits" },
+  { value: "shoes", label: "Shoes" },
   { value: "convert", label: "Convert" },
   { value: "form", label: "Form" },
   { value: "stamina", label: "Stamina" },
@@ -30,6 +32,7 @@ const TOOL_PANELS: Record<ToolId, () => React.JSX.Element> = {
   curves: CurveExplorer,
   predictor: RacePredictor,
   splits: SplitsCalculator,
+  shoes: ShoeTracker,
   convert: DistanceConverter,
   form: FormCalculator,
   stamina: StaminaCalculator,
@@ -48,7 +51,7 @@ export function ToolsView({
     <div className="space-y-6">
       <PageHeading
         title="Tools"
-        description="Zones, best efforts, race times, and training calculators."
+        description="Zones, shoe mileage, best efforts, race times, and training calculators."
       />
 
       <div
