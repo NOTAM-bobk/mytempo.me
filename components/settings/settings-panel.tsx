@@ -352,7 +352,7 @@ export function SettingsPanel({
         aria-labelledby="preferences-heading"
         className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
       >
-        <div className="px-5 pt-5 sm:px-6 sm:pt-5">
+        <div className="px-5 pt-5 sm:px-6 sm:pt-6">
           <h2
             id="preferences-heading"
             className="text-base font-semibold text-on-surface"
