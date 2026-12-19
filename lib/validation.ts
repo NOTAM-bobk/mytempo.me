@@ -156,7 +156,7 @@ export const addConnectionSchema = z.discriminatedUnion("provider", [
   }),
   z.object({
     provider: z.literal("ai"),
-    apiKey: apiAiKeySchemaPlaceholder,
+    apiKey: aiApiKeySchema,
     baseUrl: aiBaseUrlSchema.optional(),
     model: aiModelSchema.optional(),
   }),

@@ -112,12 +112,12 @@ export const DEFAULT_GARMIN_MCP_URL = GARMIN_COMMUNITY_MCP_URL;
 
 export function getGarminMcpPreset(id: GarminMcpPresetId): GarminMcpPreset {
   return (
-    GARMIN_MCP_PRESETS.find((preset) => preset.id === id) ?? GARMIN_MCP_PRESETS[0]!;
+    GARMIN_MCP_PRESETS.find((preset) => preset.id === id) ?? GARMIN_MCP_PRESETS[0]!
   );
 }
 
 /** True for hosts whose Garmin MCP server signs in with OAuth in a browser. */
-isOAuthGarminMcpUrl(value: string): boolean {
+export function isOAuthGarminMcpUrl(value: string): boolean {
   try {
     const host = new URL(value.trim()).hostname.toLowerCase();
     return host === "missingmcp.com" || host.endsWith(".missingmcp.com");
