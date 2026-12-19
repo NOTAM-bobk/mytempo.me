@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   ArrowUpRight,
@@ -12,9 +13,11 @@ import {
   Compass,
   HeartPulse,
   List,
+  Menu,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
+  X,
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
 import {
@@ -40,10 +43,13 @@ const GARMIN_NAV = [
   { href: "/insights", label: "Recovery", icon: BatteryCharging },
 ] as const;
 
+const CREATE_NAV = [
+  { href: "/ai", label: "AI", icon: Bot },
+  { href: "/planning", label: "Planning", icon: CalendarClock },
+] as const;
+
 const SOON_NAV = [
   { href: "/messages", label: "Messaging", icon: MessageSquare },
-  { href: "/planning", label: "Planning", icon: CalendarClock },
-  { href: "/ai", label: "AI", icon: Bot },
 ] as const;
 
 export function AppShell({
@@ -58,10 +64,18 @@ export function AppShell({
   const collapsed = preferences.sidebarCollapsed;
   const { data: athlete, isPending } = useAthleteProfile(providers.intervals);
   const homeHref = providers.intervals ? "/calendar" : "/insights";
+  // The drawer is tied to the path it opened on, so a route change closes it
+  // without an effect.
+  const [mobileNavPath, setMobileNavPath] = useState<string | null>(null);
+  const mobileNavOpen = mobileNavPath === pathname;
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
   const navItems = [
     ...(providers.intervals ? INTERVALS_NAV : []),
     ...(providers.garmin ? GARMIN_NAV : []),
   ];
+  const drawerItems = [...navItems, ...CREATE_NAV];
   const accountPending = providers.intervals && isPending;
   const external =
     providers.intervals || !providers.garmin
@@ -73,6 +87,31 @@ export function AppShell({
           href: "https://connect.garmin.com",
           label: "Open Garmin Connect",
         };
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    closeButtonRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMobileNavPath(null);
+      menuButtonRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileNavOpen]);
+
+  function closeMobileNav() {
+    setMobileNavPath(null);
+    menuButtonRef.current?.focus();
+  }
+
+  const isCalendar = pathname === "/calendar";
 
   return (
     <div className="min-h-dvh bg-background">
@@ -103,7 +142,7 @@ export function AppShell({
             collapsed ? "px-2" : "px-3",
           )}
         >
-          <SidebarNav items={navItems} collapsed={collapsed} />
+          <SidebarNav items={drawerItems} collapsed={collapsed} />
 
           <div
             className={cn(
@@ -155,7 +194,7 @@ export function AppShell({
           collapsed ? "md:pl-16" : "md:pl-56",
         )}
       >
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-outline bg-surface px-4 md:px-6">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-outline bg-surface px-4 md:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -182,6 +221,21 @@ export function AppShell({
                 />
               )}
             </button>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              onClick={() => setMobileNavPath(pathname)}
+              aria-label="Open menu"
+              aria-expanded={mobileNavOpen}
+              aria-controls="mobile-nav"
+              className="-ml-1 grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
+            >
+              <Menu
+                aria-hidden="true"
+                className="size-5"
+                strokeWidth={1.75}
+              />
+            </button>
             <Brand href={homeHref} size={26} className="md:hidden" />
           </div>
 
@@ -192,12 +246,25 @@ export function AppShell({
           />
         </header>
 
-        <main id="main" className="flex-1">
-          <div className="mx-auto w-full max-w-[1160px] px-4 pb-24 pt-5 sm:px-6 sm:pt-6 md:px-8 md:pb-12 md:pt-7">
-            <div key={pathname} className="page-enter">
+        <main
+          id="main"
+          className={cn("flex-1", isCalendar && "flex min-h-0 flex-col")}
+        >
+          {isCalendar ? (
+            <div
+              key={pathname}
+              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col p-1.5 sm:p-2 md:h-[calc(100dvh-3.5rem)] md:p-2.5"
+            >
               {children}
             </div>
-          </div>
+          ) : (
+            <div
+              key={pathname}
+              className="page-enter mx-auto w-full max-w-[1160px] px-4 pb-24 pt-5 sm:px-6 sm:pt-6 md:px-8 md:pb-12 md:pt-7"
+            >
+              {children}
+            </div>
+          )}
         </main>
       </div>
 
@@ -251,6 +318,69 @@ export function AppShell({
           })}
         </ul>
       </nav>
+
+      {mobileNavOpen ? (
+        <div
+          id="mobile-nav"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+          className="fixed inset-0 z-50 md:hidden"
+        >
+          <button
+            type="button"
+            aria-label="Close menu"
+            tabIndex={-1}
+            onClick={closeMobileNav}
+            className="absolute inset-0 bg-[color-mix(in_oklab,var(--on-surface)_32%,transparent)]"
+          />
+          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-outline bg-surface shadow-panel">
+            <div className="flex h-14 shrink-0 items-center justify-between border-b border-outline pl-5 pr-3">
+              <Brand href={homeHref} size={28} onClick={closeMobileNav} />
+              <button
+                ref={closeButtonRef}
+                type="button"
+                onClick={closeMobileNav}
+                aria-label="Close menu"
+                className="grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <X
+                  aria-hidden="true"
+                  className="size-4.5"
+                  strokeWidth={1.75}
+                />
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+              <SidebarNav items={drawerItems} onNavigate={closeMobileNav} />
+
+              <div className="mt-4 border-t border-outline pt-3">
+                <p className="px-2.5 pb-1.5 text-[0.68rem] font-medium text-muted">
+                  Coming soon
+                </p>
+                <SidebarSoonNav items={SOON_NAV} />
+              </div>
+            </div>
+
+            <div className="shrink-0 border-t border-outline p-3">
+              <a
+                href={external.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface"
+              >
+                {external.label}
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0"
+                  strokeWidth={1.75}
+                />
+              </a>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
