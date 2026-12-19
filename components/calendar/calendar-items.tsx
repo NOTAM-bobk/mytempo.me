@@ -54,7 +54,7 @@ export function getDayItems(
 }
 
 function loadText(value: number | null): string {
-  return value === null ? "\u2014" : String(Math.round(value));
+  return value === null ? "—" : String(Math.round(value));
 }
 
 export function ActivityChip({
