@@ -15,9 +15,14 @@ import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { PmcChart } from "@/components/fitness/pmc-chart";
 import { SectionError } from "@/components/fitness/section-error";
 import {
+  AdaptiveTips,
+  FitnessInsights,
+} from "@/components/fitness/training-insights";
+import {
   SPORT_COLOR_VAR,
   VolumeChart,
 } from "@/components/fitness/volume-chart";
+import { WellnessSection } from "@/components/fitness/wellness-view";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { buttonClassName } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -43,7 +48,6 @@ import {
   formatVolumeValue,
   getFitnessRange,
   getLatestPmc,
-  getWellnessFetchRange,
   shouldDrawPmcFormBars,
   VOLUME_GRANULARITY_OPTIONS,
   VOLUME_METRIC_OPTIONS,
@@ -55,8 +59,15 @@ import {
   type VolumeGranularity,
   type VolumeMetric,
 } from "@/lib/fitness";
+import {
+  buildAdaptiveTips,
+  buildFitnessInsights,
+  buildTrainingSnapshot,
+  getTrainingFetchRange,
+} from "@/lib/insights";
 import { SPORT_GROUPS } from "@/lib/sports";
 import type { UnitSystem } from "@/lib/units";
+import { buildWellnessSeries } from "@/lib/wellness";
 import { cn } from "@/lib/utils";
 
 const FORM_TONE_CLASS: Record<FormTone, string> = {
@@ -91,7 +102,7 @@ function MetricCard({
   statusClass?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel">
+    <div className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-medium text-muted">{label}</p>
         {status ? (
@@ -125,19 +136,15 @@ function MetricCard({
   );
 }
 
-function FitnessSkeleton() {
+function SummarySkeleton() {
   return (
     <div
       aria-busy="true"
-      aria-label="Loading fitness"
+      aria-label="Loading fitness and wellness"
       className="space-y-6 sm:space-y-8"
     >
-      <span className="sr-only">Loading fitness data...</span>
+      <span className="sr-only">Loading fitness and wellness data...</span>
       <div aria-hidden="true" className="space-y-6 sm:space-y-8">
-        <div>
-          <Skeleton className="h-8 w-32" rounded="md" />
-          <Skeleton className="mt-2.5 h-4 w-72 max-w-full" rounded="md" />
-        </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {Array.from({ length: 4 }, (_, index) => (
             <Skeleton key={index} className="h-40" rounded="2xl" />
@@ -148,11 +155,26 @@ function FitnessSkeleton() {
           <Skeleton className="mt-2 h-3 w-72 max-w-full" rounded="md" />
           <Skeleton className="mt-5 h-[300px] w-full" rounded="2xl" />
         </div>
-        <div className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6">
-          <Skeleton className="h-5 w-40" rounded="md" />
-          <Skeleton className="mt-2 h-3 w-64 max-w-full" rounded="md" />
-          <Skeleton className="mt-5 h-[280px] w-full" rounded="2xl" />
-        </div>
+      </div>
+    </div>
+  );
+}
+
+function PageSkeleton() {
+  return (
+    <div className="space-y-6 sm:space-y-8">
+      <div>
+        <Skeleton className="h-8 w-56" rounded="md" />
+        <Skeleton className="mt-2.5 h-4 w-72 max-w-full" rounded="md" />
+      </div>
+      <SummarySkeleton />
+      <div
+        aria-hidden="true"
+        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+      >
+        <Skeleton className="h-5 w-40" rounded="md" />
+        <Skeleton className="mt-2 h-3 w-64 max-w-full" rounded="md" />
+        <Skeleton className="mt-5 h-[280px] w-full" rounded="2xl" />
       </div>
     </div>
   );
@@ -227,12 +249,14 @@ export function FitnessView() {
     () => (today ? getFitnessRange(rangeId, today) : null),
     [rangeId, today],
   );
-  const wellnessFetchRange = useMemo(
-    () => (range ? getWellnessFetchRange(range) : null),
-    [range],
+  // The fetch covers the selected charts and the fixed 5-week insight
+  // windows, so tips stay stable when the range changes.
+  const trainingFetchRange = useMemo(
+    () => (today && range ? getTrainingFetchRange(range, today) : null),
+    [range, today],
   );
 
-  const wellnessQuery = useWellnessRange(wellnessFetchRange);
+  const wellnessQuery = useWellnessRange(trainingFetchRange);
   const activitiesQuery = useFitnessActivities(range);
   const zonesQuery = useActivityZones(range);
 
@@ -244,6 +268,32 @@ export function FitnessView() {
   const pmcSummary = useMemo(
     () => (today ? getLatestPmc(wellnessQuery.data ?? [], today) : null),
     [today, wellnessQuery.data],
+  );
+  const wellnessSeries = useMemo(
+    () =>
+      range
+        ? buildWellnessSeries(wellnessQuery.data ?? [], range, unitSystem)
+        : [],
+    [range, unitSystem, wellnessQuery.data],
+  );
+  const snapshot = useMemo(
+    () =>
+      today
+        ? buildTrainingSnapshot({
+            today,
+            wellness: wellnessQuery.data ?? [],
+            activities: activitiesQuery.data ?? [],
+          })
+        : null,
+    [activitiesQuery.data, today, wellnessQuery.data],
+  );
+  const insights = useMemo(
+    () => (snapshot ? buildFitnessInsights(snapshot) : []),
+    [snapshot],
+  );
+  const tips = useMemo(
+    () => (snapshot ? buildAdaptiveTips(snapshot) : []),
+    [snapshot],
   );
   const volumeSeries = useMemo(
     () =>
@@ -271,7 +321,7 @@ export function FitnessView() {
   );
 
   if (!today || !range) {
-    return <FitnessSkeleton />;
+    return <PageSkeleton />;
   }
 
   const todayMs = dateKeyToUtcMs(today);
@@ -283,13 +333,19 @@ export function FitnessView() {
   const formState = describeForm(pmcSummary?.form ?? null);
   const rampState = describeRampRate(pmcSummary?.rampRate ?? null);
   const hasFitnessData = pmcSummary !== null || pmcPoints.length > 0;
+  const hasWellnessSeries = wellnessSeries.some(
+    (item) => item.latest !== null,
+  );
   const formBars = shouldDrawPmcFormBars(pmcPoints.length);
   const hasVolume = Boolean(volumeSeries && volumeSeries.total > 0);
   const hasZones = zoneSets.length > 0;
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeading title="Fitness" description="Fitness, fatigue, and form over time.">
+      <PageHeading
+        title="Fitness & wellness"
+        description="Fitness, form, recovery, and daily wellness in one place."
+      >
         <div className="flex items-center gap-2">
           <span id="fitness-range-label" className="sr-only">
             Date range
@@ -305,181 +361,181 @@ export function FitnessView() {
       </PageHeading>
 
       {wellnessQuery.isPending ? (
-        <div
-          aria-busy="true"
-          aria-label="Loading fitness cards"
-          className="space-y-6 sm:space-y-8"
-        >
-          <span className="sr-only">Loading fitness cards...</span>
-          <div
-            aria-hidden="true"
-            className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-          >
-            {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-40" rounded="2xl" />
-            ))}
-          </div>
-          <div
-            aria-hidden="true"
-            className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
-          >
-            <Skeleton className="h-5 w-48" rounded="md" />
-            <Skeleton className="mt-2 h-3 w-72 max-w-full" rounded="md" />
-            <Skeleton className="mt-5 h-[300px] w-full" rounded="2xl" />
-          </div>
-        </div>
+        <SummarySkeleton />
       ) : wellnessQuery.isError ? (
         <section
           aria-label="Fitness data error"
           className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
         >
           <SectionError
-            title="Fitness data could not load"
+            title="Fitness and wellness data could not load"
             error={wellnessQuery.error}
             onRetry={() => void wellnessQuery.refetch()}
             isRetrying={wellnessQuery.isFetching}
           />
         </section>
-      ) : !hasFitnessData ? (
-        <section
-          aria-label="No fitness data"
-          className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
-        >
-          <EmptyPanel
-            icon={TrendingUp}
-            title="No fitness data yet"
-            body="Sync wellness data in intervals.icu to see this chart."
-          >
-            <a
-              href="https://intervals.icu"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonClassName({ variant: "outline", size: "sm" })}
-            >
-              Open intervals.icu
-              <ArrowUpRight aria-hidden="true" className="size-4" />
-            </a>
-          </EmptyPanel>
-        </section>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <MetricCard
-              label="Fitness"
-              value={formatOneDecimal(pmcSummary?.ctl ?? null)}
-              numeric={pmcSummary?.ctl ?? undefined}
-              hint={pmcSummary ? `CTL · ${formatDayShort(pmcSummary.date)}` : "CTL"}
-            />
-            <MetricCard
-              label="Fatigue"
-              value={formatOneDecimal(pmcSummary?.atl ?? null)}
-              numeric={pmcSummary?.atl ?? undefined}
-              hint="ATL"
-            />
-            <MetricCard
-              label="Form"
-              value={
-                pmcSummary?.form !== null && pmcSummary?.form !== undefined
-                  ? formatSigned(pmcSummary.form)
-                  : "—"
-              }
-              hint="Fitness − fatigue"
-              status={formState?.label}
-              statusClass={
-                formState ? FORM_TONE_CLASS[formState.tone] : undefined
-              }
-            />
-            <MetricCard
-              label="Ramp rate"
-              value={
-                pmcSummary?.rampRate !== null &&
-                pmcSummary?.rampRate !== undefined
-                  ? formatSigned(pmcSummary.rampRate)
-                  : "—"
-              }
-              hint="CTL per week"
-              status={rampState?.label}
-              statusClass={
-                rampState ? RAMP_TONE_CLASS[rampState.tone] : undefined
-              }
-            />
-          </div>
+          {tips.length > 0 ? <AdaptiveTips tips={tips} /> : null}
 
-          <section
-            aria-labelledby="pmc-heading"
-            className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
-          >
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2
-                  id="pmc-heading"
-                  className="display-title text-[1.35rem] text-on-surface"
-                >
-                  Fitness and form
-                </h2>
-              </div>
-              <ul
-                aria-label="Chart legend"
-                className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted"
+          {!hasFitnessData ? (
+            <section
+              aria-label="No fitness data"
+              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+            >
+              <EmptyPanel
+                icon={TrendingUp}
+                title="No fitness data yet"
+                body="Sync wellness data in intervals.icu to see fitness, form, and recovery."
               >
-                <li className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="h-0.5 w-4 rounded-full bg-[var(--chart-ctl)]"
-                  />
-                  Fitness
-                </li>
-                <li className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="h-0.5 w-4 rounded-full bg-[var(--chart-atl)]"
-                  />
-                  Fatigue
-                </li>
-                <li className="inline-flex items-center gap-1.5">
-                  {formBars ? (
-                    <span
-                      aria-hidden="true"
-                      className="size-2 rounded-sm bg-[var(--chart-form-positive)]"
-                    />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="h-0 w-4 border-t-2 border-dashed border-[var(--chart-tsb)]"
-                    />
-                  )}
-                  Form
-                </li>
-              </ul>
-            </div>
+                <a
+                  href="https://intervals.icu"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonClassName({ variant: "outline", size: "sm" })}
+                >
+                  Open intervals.icu
+                  <ArrowUpRight aria-hidden="true" className="size-4" />
+                </a>
+              </EmptyPanel>
+            </section>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <MetricCard
+                  label="Fitness"
+                  value={formatOneDecimal(pmcSummary?.ctl ?? null)}
+                  numeric={pmcSummary?.ctl ?? undefined}
+                  hint={
+                    pmcSummary
+                      ? `CTL · ${formatDayShort(pmcSummary.date)}`
+                      : "CTL"
+                  }
+                />
+                <MetricCard
+                  label="Fatigue"
+                  value={formatOneDecimal(pmcSummary?.atl ?? null)}
+                  numeric={pmcSummary?.atl ?? undefined}
+                  hint="ATL"
+                />
+                <MetricCard
+                  label="Form"
+                  value={
+                    pmcSummary?.form !== null && pmcSummary?.form !== undefined
+                      ? formatSigned(pmcSummary.form)
+                      : "—"
+                  }
+                  hint="Fitness − fatigue"
+                  status={formState?.label}
+                  statusClass={
+                    formState ? FORM_TONE_CLASS[formState.tone] : undefined
+                  }
+                />
+                <MetricCard
+                  label="Ramp rate"
+                  value={
+                    pmcSummary?.rampRate !== null &&
+                    pmcSummary?.rampRate !== undefined
+                      ? formatSigned(pmcSummary.rampRate)
+                      : "—"
+                  }
+                  hint="CTL per week"
+                  status={rampState?.label}
+                  statusClass={
+                    rampState ? RAMP_TONE_CLASS[rampState.tone] : undefined
+                  }
+                />
+              </div>
 
-            {pmcPoints.length > 0 ? (
-              <div className="mt-4">
-                <PmcChart
-                  points={pmcPoints}
-                  rangeStartMs={pmcRangeStartMs}
-                  todayMs={todayMs}
-                />
-                <p className="sr-only">
-                  {summarizePmc(pmcPoints, pmcSummary)}
-                </p>
-              </div>
-            ) : (
-              <div className="mt-4">
-                <EmptyPanel
-                  icon={TrendingUp}
-                  title="No fitness data in this range"
-                  body="Choose a longer range."
-                />
-              </div>
-            )}
-          </section>
+              <section
+                aria-labelledby="pmc-heading"
+                className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+              >
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2
+                      id="pmc-heading"
+                      className="display-title text-[1.35rem] text-on-surface"
+                    >
+                      Fitness and form
+                    </h2>
+                  </div>
+                  <ul
+                    aria-label="Chart legend"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted"
+                  >
+                    <li className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="h-0.5 w-4 rounded-full bg-[var(--chart-ctl)]"
+                      />
+                      Fitness
+                    </li>
+                    <li className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="h-0.5 w-4 rounded-full bg-[var(--chart-atl)]"
+                      />
+                      Fatigue
+                    </li>
+                    <li className="inline-flex items-center gap-1.5">
+                      {formBars ? (
+                        <span
+                          aria-hidden="true"
+                          className="size-2 rounded-sm bg-[var(--chart-form-positive)]"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="h-0 w-4 border-t-2 border-dashed border-[var(--chart-tsb)]"
+                        />
+                      )}
+                      Form
+                    </li>
+                  </ul>
+                </div>
+
+                {pmcPoints.length > 0 ? (
+                  <div className="mt-4">
+                    <PmcChart
+                      points={pmcPoints}
+                      rangeStartMs={pmcRangeStartMs}
+                      todayMs={todayMs}
+                    />
+                    <p className="sr-only">
+                      {summarizePmc(pmcPoints, pmcSummary)}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mt-4">
+                    <EmptyPanel
+                      icon={TrendingUp}
+                      title="No fitness data in this range"
+                      body="Choose a longer range."
+                    />
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+
+          {insights.length > 0 ? (
+            <FitnessInsights insights={insights} />
+          ) : null}
+
+          {hasWellnessSeries ? (
+            <WellnessSection
+              series={wellnessSeries}
+              range={range}
+              unitSystem={unitSystem}
+            />
+          ) : null}
         </>
       )}
 
       <section
         aria-labelledby="volume-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+        className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
       >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -607,7 +663,7 @@ export function FitnessView() {
 
       <section
         aria-labelledby="zones-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+        className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
       >
         <div className="mb-4">
           <h2
@@ -649,7 +705,6 @@ export function FitnessView() {
           />
         )}
       </section>
-
     </div>
   );
 }
