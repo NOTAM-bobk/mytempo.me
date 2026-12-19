@@ -26,7 +26,7 @@ import {
   type ComplianceState,
   type EventCompliance,
 } from "@/lib/planning";
-import { getSportGroup } from "@/lib/sports";
+import { SPORT_GROUPS, getSportGroup } from "@/lib/sports";
 import {
   formatDistanceShort,
   formatDurationShort,
@@ -96,35 +96,51 @@ function MonthActivityBar({
       <span
         aria-hidden="true"
         className={cn(
-          "block h-1.5 w-full rounded-full sm:hidden",
+          "flex min-w-0 items-center gap-0.5 overflow-hidden rounded-[5px] py-0.5 pl-0.5 pr-1 sm:hidden",
           limited
-            ? "border border-dashed border-[color:var(--sport)] bg-transparent"
-            : "bg-[color:color-mix(in_oklab,var(--sport)_80%,transparent)]",
+            ? "border border-dashed border-[color:color-mix(in_oklab,var(--sport)_60%,transparent)] bg-transparent"
+            : "bg-[color:color-mix(in_oklab,var(--sport)_16%,transparent)]",
         )}
-      />
+      >
+        <span
+          className={cn(
+            "h-3 w-1 shrink-0 rounded-full",
+            limited
+              ? "bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]"
+              : "bg-[color:var(--sport)]",
+          )}
+        />
+        <span className="truncate text-[0.55rem] font-semibold leading-tight text-on-surface">
+          {limited
+            ? "Limited"
+            : group === "other"
+              ? activity.name
+              : SPORT_GROUPS[group].shortLabel}
+        </span>
+      </span>
       <span
         aria-hidden="true"
         className={cn(
           "hidden min-w-0 overflow-hidden rounded-[5px] border sm:flex",
           limited
             ? "border-dashed border-[color:color-mix(in_oklab,var(--sport)_45%,transparent)] bg-transparent"
-            : "border-transparent bg-[color:color-mix(in_oklab,var(--sport)_9%,transparent)]",
+            : "border-transparent bg-[color:color-mix(in_oklab,var(--sport)_14%,transparent)]",
         )}
       >
         <span
           className={cn(
-            "w-[3px] shrink-0",
+            "w-1 shrink-0",
             limited
               ? "bg-[color:color-mix(in_oklab,var(--sport)_45%,transparent)]"
               : "bg-[color:var(--sport)]",
           )}
         />
         <span className="min-w-0 flex-1 px-1.5 py-1">
-          <span className="block truncate text-[0.7rem] font-medium leading-tight text-on-surface">
+          <span className="block truncate text-[0.72rem] font-semibold leading-tight text-on-surface">
             {activity.name}
           </span>
           {shortMeta ? (
-            <span className="tnum mt-0.5 block truncate text-[0.6rem] leading-tight text-muted">
+            <span className="tnum mt-0.5 block truncate text-[0.62rem] font-medium leading-tight text-muted">
               {shortMeta}
             </span>
           ) : null}
@@ -177,8 +193,17 @@ function MonthEventBar({
     >
       <span
         aria-hidden="true"
-        className="block h-1.5 w-full rounded-full border border-dashed border-[color:color-mix(in_oklab,var(--sport)_75%,transparent)] sm:hidden"
-      />
+        className="flex min-w-0 items-center gap-0.5 overflow-hidden rounded-[5px] border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] py-0.5 pl-0.5 pr-1 sm:hidden"
+      >
+        <span className="h-3 w-1 shrink-0 rounded-full bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
+        <span className="truncate text-[0.55rem] font-semibold leading-tight text-on-surface">
+          {isNote
+            ? "Note"
+            : group === "other"
+              ? event.name
+              : SPORT_GROUPS[group].shortLabel}
+        </span>
+      </span>
       <span
         aria-hidden="true"
         className="hidden min-w-0 overflow-hidden rounded-[5px] border border-dashed border-[color:color-mix(in_oklab,var(--sport)_45%,transparent)] sm:flex"
@@ -193,7 +218,7 @@ function MonthEventBar({
               <span className={cn("size-1.5 shrink-0 rounded-full", dot)} />
             ) : null}
           </span>
-          <span className="tnum mt-0.5 block truncate text-[0.6rem] leading-tight text-muted">
+          <span className="tnum mt-0.5 block truncate text-[0.62rem] font-medium leading-tight text-muted">
             {shortMeta}
           </span>
         </span>
@@ -205,6 +230,7 @@ function MonthEventBar({
 function MonthDayCell({
   day,
   inMonth,
+  isWeekend,
   isToday,
   isLastRow,
   items,
@@ -215,6 +241,7 @@ function MonthDayCell({
 }: {
   day: DateKey;
   inMonth: boolean;
+  isWeekend: boolean;
   isToday: boolean;
   isLastRow: boolean;
   items: readonly DayItem[];
@@ -241,12 +268,16 @@ function MonthDayCell({
       ref={setNodeRef}
       aria-label={formatDayLong(day)}
       className={cn(
-        "relative flex min-h-[10.5rem] min-w-0 flex-col border-r border-outline last:border-r-0",
+        "relative flex min-h-[5.75rem] min-w-0 flex-col border-r border-outline last:border-r-0 sm:min-h-[10.5rem]",
         isLastRow ? "border-b-0" : "border-b",
-        inMonth ? "bg-surface" : "bg-surface-muted/50",
+        inMonth
+          ? isWeekend
+            ? "bg-surface-muted/25"
+            : "bg-surface"
+          : "bg-surface-muted/50",
         isToday &&
           inMonth &&
-          "bg-[color-mix(in_oklab,var(--primary)_4%,transparent)]",
+          "bg-[color-mix(in_oklab,var(--primary)_7%,transparent)] ring-2 ring-inset ring-[color-mix(in_oklab,var(--primary)_45%,transparent)]",
         isOver &&
           "bg-secondary-container/30 ring-2 ring-inset ring-secondary/60",
       )}
@@ -257,7 +288,7 @@ function MonthDayCell({
         aria-label={ariaLabel}
         className="absolute inset-0 z-0 rounded-none focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
       />
-      <div className="pointer-events-none relative z-0 flex items-center px-1 pt-1.5 sm:px-2">
+      <div className="pointer-events-none relative z-0 flex items-center gap-1.5 px-1 pt-1.5 sm:px-2">
         <span
           aria-hidden="true"
           className={cn(
@@ -265,12 +296,20 @@ function MonthDayCell({
             isToday
               ? "bg-primary font-semibold text-on-primary"
               : inMonth
-                ? "font-medium text-on-surface"
-                : "text-muted",
+                ? "font-semibold text-on-surface"
+                : "font-medium text-faint",
           )}
         >
           {formatDayNumber(day)}
         </span>
+        {isToday ? (
+          <span
+            aria-hidden="true"
+            className="hidden text-[0.6rem] font-semibold uppercase tracking-[0.08em] text-primary sm:inline"
+          >
+            Today
+          </span>
+        ) : null}
       </div>
 
       {items.length > 0 ? (
@@ -330,7 +369,7 @@ function MonthDayCell({
       ) : null}
 
       {metrics ? (
-        <div className="pointer-events-none relative z-0 mt-auto px-1 pb-1.5 sm:px-2 sm:pb-2">
+        <div className="pointer-events-none relative z-0 mt-auto hidden px-1 pb-1.5 sm:block sm:px-2 sm:pb-2">
           <DayMetricsCell
             metrics={metrics}
             className="border-t border-outline/70 pt-1.5"
@@ -385,11 +424,11 @@ export function MonthView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid shrink-0 grid-cols-7 border-b border-outline bg-surface-muted/40">
+      <div className="grid shrink-0 grid-cols-7 border-b border-outline bg-surface-muted/60">
         {weekdayLabels.map((label) => (
           <span
             key={label}
-            className="py-1.5 text-center text-[0.68rem] font-medium text-muted"
+            className="py-2 text-center text-[0.66rem] font-semibold uppercase tracking-[0.09em] text-muted"
           >
             {label}
           </span>
@@ -418,11 +457,15 @@ export function MonthView({
                   activitiesByDate.get(day) ?? [],
                   eventsByDate.get(day) ?? [],
                 );
+                const weekdayNumber = new Date(
+                  `${day}T00:00:00Z`,
+                ).getUTCDay();
                 return (
                   <MonthDayCell
                     key={day}
                     day={day}
                     inMonth={day.slice(0, 7) === anchorMonth}
+                    isWeekend={weekdayNumber === 0 || weekdayNumber === 6}
                     isToday={day === todayKey}
                     isLastRow={weekIndex === weeks.length - 1}
                     items={items}

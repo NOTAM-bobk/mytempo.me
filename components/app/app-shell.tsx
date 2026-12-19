@@ -51,11 +51,11 @@ const GARMIN_NAV = [
 
 const CREATE_NAV = [
   { href: "/ai", label: "AI", icon: Bot },
+  { href: "/automation", label: "Automation", icon: Workflow },
   { href: "/planning", label: "Planning", icon: CalendarClock },
 ] as const;
 
 const SOON_NAV = [
-  { href: "/automation", label: "Automation", icon: Workflow },
   { href: "/messages", label: "Messaging", icon: MessageSquare },
 ] as const;
 
