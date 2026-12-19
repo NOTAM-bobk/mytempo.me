@@ -269,7 +269,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
             Connect Garmin MCP
           </h2>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-            Connect a Garmin MCP server in Settings to give Splitline write
+            Connect a Garmin MCP server in Settings to give mytempo.me write
             access to Garmin Connect.
           </p>
           <Link href="/settings" className={buttonClassName({ className: "mt-4" })}>
