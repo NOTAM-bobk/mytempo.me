@@ -99,6 +99,7 @@ export const WELLNESS_RANGE_FIELDS = [
   "sleepSecs",
   "sleepScore",
   "readiness",
+  "steps",
 ] as const;
 
 function isAllowedDate(value: string | null): value is string {

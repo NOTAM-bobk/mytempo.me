@@ -202,6 +202,7 @@ export type WellnessDay = {
   hrv: number | null;
   sleepSeconds: number | null;
   sleepScore: number | null;
+  steps: number | null;
   weightKg: number | null;
   ctl: number | null;
   atl: number | null;
