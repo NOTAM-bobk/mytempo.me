@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { StickyNote } from "lucide-react";
 import { ComplianceBadge } from "@/components/calendar/compliance-badge";
 import { LimitedBadge } from "@/components/ui/limited-badge";
@@ -60,12 +61,10 @@ function loadText(value: number | null): string {
 export function ActivityChip({
   activity,
   unitSystem,
-  onOpenDay,
   className,
 }: {
   activity: ActivitySummary;
   unitSystem: UnitSystem;
-  onOpenDay: () => void;
   className?: string;
 }) {
   const group = getSportGroup(activity.type);
@@ -84,12 +83,11 @@ export function ActivityChip({
   const details = [time, duration, distance].filter(Boolean).join(", ");
 
   return (
-    <button
-      type="button"
-      onClick={onOpenDay}
-      aria-label={`${activity.name}${details ? `, ${details}` : ""}, load ${load}. Open day details`}
+    <Link
+      href={`/activities/${encodeURIComponent(activity.id)}`}
+      aria-label={`${activity.name}${details ? `, ${details}` : ""}, load ${load}. Open activity insights`}
       className={cn(
-        "group flex w-full items-stretch overflow-hidden rounded-lg border bg-surface text-left transition-colors duration-150",
+        "group flex w-full items-stretch overflow-hidden rounded-lg border bg-surface text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
         limited
           ? "border-dashed border-outline-strong hover:bg-surface-muted/60"
           : "border-outline hover:border-outline-strong hover:bg-surface-muted/50",
@@ -134,7 +132,7 @@ export function ActivityChip({
           </span>
         </span>
       </span>
-    </button>
+    </Link>
   );
 }
 
@@ -184,7 +182,7 @@ export function PlannedEventChip({
       onClick={onOpenDay}
       aria-label={`${event.name}, ${ariaState}${
         meta.length ? `, ${meta.join(", ")}` : ""
-      }${isNote ? "" : `, load ${load}`}. Open day details`}
+      }${isNote ? "" : `, load ${load}`}. Open day insights`}
       className={cn(
         "flex w-full items-stretch overflow-hidden rounded-lg border border-dashed border-outline-strong bg-transparent text-left transition-colors duration-150 hover:bg-surface-muted/50",
         className,
