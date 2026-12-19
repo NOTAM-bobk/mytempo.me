@@ -13,6 +13,7 @@ import { PageHeading } from "@/components/app/page-heading";
 import CountUp from "@/components/reactbits/count-up";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { PmcChart } from "@/components/fitness/pmc-chart";
+import { ProgressionSection } from "@/components/fitness/progression-section";
 import { SectionError } from "@/components/fitness/section-error";
 import {
   AdaptiveTips,
@@ -518,6 +519,20 @@ export function FitnessView() {
               </section>
             </>
           )}
+
+          <ProgressionSection
+            wellness={wellnessQuery.data ?? []}
+            activities={activitiesQuery.data ?? []}
+            activitiesPending={activitiesQuery.isPending}
+            activitiesError={
+              activitiesQuery.isError ? activitiesQuery.error : null
+            }
+            onRetryActivities={() => void activitiesQuery.refetch()}
+            isRetryingActivities={activitiesQuery.isFetching}
+            range={range}
+            weekStartsOn={preferences.firstDayOfWeek}
+            unitSystem={unitSystem}
+          />
 
           {insights.length > 0 ? (
             <FitnessInsights insights={insights} />
