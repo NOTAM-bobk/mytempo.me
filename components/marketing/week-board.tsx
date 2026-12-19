@@ -1,161 +1,177 @@
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
-type Tone = "easy" | "tempo" | "hard" | "rest";
+type SportKey = "run" | "ride" | "swim" | "strength";
 
-type WeekBlock = {
-  tone: Tone;
-  heightClass: string;
+type Session = {
+  name: string;
+  meta: string;
+  sport: SportKey;
+  planned?: boolean;
 };
 
-type WeekDay = {
+type SampleDay = {
   day: string;
-  summary: string;
-  blocks: WeekBlock[];
+  date: string;
+  today?: boolean;
+  sessions: Session[];
 };
 
-const toneStyles: Record<Exclude<Tone, "rest">, string> = {
-  easy: "bg-data/40",
-  tempo: "bg-data/75",
-  hard: "bg-primary",
-};
-
-const SAMPLE_WEEK: WeekDay[] = [
+const SAMPLE_WEEK: SampleDay[] = [
   {
     day: "Mon",
-    summary: "45m",
-    blocks: [{ tone: "easy", heightClass: "h-16" }],
+    date: "8",
+    sessions: [{ name: "Easy run", meta: "45m", sport: "run" }],
   },
   {
     day: "Tue",
-    summary: "58m",
-    blocks: [
-      { tone: "hard", heightClass: "h-6" },
-      { tone: "easy", heightClass: "h-3" },
-      { tone: "hard", heightClass: "h-6" },
-      { tone: "easy", heightClass: "h-3" },
-      { tone: "hard", heightClass: "h-6" },
-      { tone: "easy", heightClass: "h-3" },
+    date: "9",
+    sessions: [
+      { name: "Intervals", meta: "52m", sport: "run", planned: true },
+      { name: "Strength", meta: "30m", sport: "strength" },
     ],
   },
-  {
-    day: "Wed",
-    summary: "Rest",
-    blocks: [{ tone: "rest", heightClass: "h-1" }],
-  },
+  { day: "Wed", date: "10", sessions: [] },
   {
     day: "Thu",
-    summary: "50m",
-    blocks: [{ tone: "tempo", heightClass: "h-24" }],
+    date: "11",
+    today: true,
+    sessions: [{ name: "Tempo", meta: "1h 30m", sport: "ride" }],
   },
   {
     day: "Fri",
-    summary: "40m",
-    blocks: [{ tone: "easy", heightClass: "h-14" }],
+    date: "12",
+    sessions: [{ name: "Swim", meta: "40m", sport: "swim" }],
   },
   {
     day: "Sat",
-    summary: "3h12",
-    blocks: [
-      { tone: "easy", heightClass: "h-4" },
-      { tone: "hard", heightClass: "h-36" },
-      { tone: "easy", heightClass: "h-3" },
-    ],
+    date: "13",
+    sessions: [{ name: "Long ride", meta: "3h 12m", sport: "ride" }],
   },
   {
     day: "Sun",
-    summary: "35m",
-    blocks: [{ tone: "easy", heightClass: "h-12" }],
+    date: "14",
+    sessions: [{ name: "Recovery", meta: "35m", sport: "run" }],
   },
 ];
 
-const legend = [
-  { label: "Easy", dotClass: "bg-data/40" },
-  { label: "Tempo", dotClass: "bg-data/75" },
-  { label: "Hard", dotClass: "bg-primary" },
+const WEEK_TOTALS = [
+  { label: "Time", value: "8h 4m" },
+  { label: "Distance", value: "165 km" },
+  { label: "Load", value: "443" },
 ];
 
-const WEEK_TOTALS = [
-  { label: "Time", value: "7h 0m" },
-  { label: "Distance", value: "181 km" },
-  { label: "Load", value: "412" },
-];
+type SportStyle = CSSProperties & { "--sport": string };
+
+function PreviewBlock({ session }: { session: Session }) {
+  const style: SportStyle = { "--sport": `var(--sport-${session.sport})` };
+  return (
+    <span className="block min-w-0" style={style}>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "block h-1.5 w-full rounded-full sm:hidden",
+          session.planned
+            ? "border border-dashed border-[color:var(--sport)] bg-transparent"
+            : "bg-[color:color-mix(in_oklab,var(--sport)_80%,transparent)]",
+        )}
+      />
+      <span
+        className={cn(
+          "hidden min-w-0 overflow-hidden rounded-[5px] border sm:flex",
+          session.planned
+            ? "border-dashed border-[color-mix(in_oklab,var(--sport)_45%,transparent)] bg-transparent"
+            : "border-transparent bg-[color-mix(in_oklab,var(--sport)_10%,transparent)]",
+        )}
+      >
+        <span
+          className={cn(
+            "w-[3px] shrink-0",
+            session.planned
+              ? "bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]"
+              : "bg-[color:var(--sport)]",
+          )}
+        />
+        <span className="min-w-0 flex-1 px-1.5 py-1">
+          <span className="block truncate text-[0.68rem] font-medium leading-tight text-on-surface">
+            {session.name}
+          </span>
+          <span className="tnum mt-0.5 block truncate text-[0.6rem] leading-tight text-muted">
+            {session.meta}
+          </span>
+        </span>
+      </span>
+    </span>
+  );
+}
 
 export function WeekBoard() {
   return (
     <figure
-      aria-label="Example training week preview"
-      className="w-full rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+      aria-label="Example training week in the Splitline calendar"
+      className="w-full overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
     >
-      <div className="flex items-start justify-between gap-4">
-        <h2 className="display-title text-[1.45rem] text-on-surface">
+      <div className="flex items-center justify-between gap-3 border-b border-outline px-4 py-2.5">
+        <span className="text-xs font-medium text-on-surface">
           A build week
-        </h2>
-        <span className="text-xs text-muted">Sample week</span>
+        </span>
+        <span className="text-[0.7rem] text-muted">Dec 8 – 14</span>
       </div>
 
-      <div className="mt-4 rounded-lg border border-outline bg-surface-muted/70 p-2.5 sm:p-3">
-        <div aria-hidden="true" className="grid grid-cols-7 gap-1.5 sm:gap-2">
-          {SAMPLE_WEEK.map((day, dayIndex) => (
-            <div key={day.day} className="flex min-w-0 flex-col">
-              <div className="flex h-44 flex-col justify-end gap-1 border-b border-outline pb-2">
-                {day.blocks.map((block, index) =>
-                  block.tone === "rest" ? (
-                    <div
-                      key={index}
-                      className="h-1 w-full rounded-full border border-dashed border-outline-strong"
-                    />
-                  ) : (
-                    <div
-                      key={index}
-                      style={{
-                        animationDelay: `${dayIndex * 55 + index * 35}ms`,
-                      }}
-                      className={cn(
-                        "bar-grow w-full rounded-[5px]",
-                        toneStyles[block.tone],
-                        block.heightClass,
-                      )}
-                    />
-                  ),
-                )}
-              </div>
-              <span className="tnum mt-2 text-center text-xs font-medium leading-tight text-on-surface">
-                {day.summary}
-              </span>
-              <span className="mt-0.5 text-center text-[0.7rem] leading-tight text-muted">
-                {day.day}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
-        {legend.map((item) => (
-          <span key={item.label} className="inline-flex items-center gap-1.5">
+      <div className="grid grid-cols-7 border-b border-outline bg-surface-muted/40">
+        {SAMPLE_WEEK.map((day) => (
+          <div
+            key={day.day}
+            className="flex min-w-0 flex-col items-center gap-0.5 border-r border-outline px-1 py-2 last:border-r-0 sm:flex-row sm:items-baseline sm:gap-1.5 sm:px-3"
+          >
+            <span className="text-[0.6rem] font-medium leading-none text-muted sm:text-[0.7rem]">
+              {day.day}
+            </span>
             <span
-              aria-hidden="true"
-              className={cn("size-2 rounded-[3px]", item.dotClass)}
-            />
-            {item.label}
-          </span>
+              className={cn(
+                "tnum grid size-5 place-items-center rounded-full text-[0.7rem] font-semibold leading-none sm:size-6 sm:text-[0.8rem]",
+                day.today ? "bg-primary text-on-primary" : "text-on-surface",
+              )}
+            >
+              {day.date}
+            </span>
+          </div>
         ))}
       </div>
 
-      <dl className="mt-4 grid grid-cols-3 gap-4 border-t border-outline pt-4">
-        {WEEK_TOTALS.map((total) => (
-          <div key={total.label}>
-            <dt className="text-xs text-muted">{total.label}</dt>
-            <dd className="figure mt-1 whitespace-nowrap text-lg text-on-surface sm:text-xl">
+      <div className="grid grid-cols-7">
+        {SAMPLE_WEEK.map((day) => (
+          <div
+            key={day.day}
+            className={cn(
+              "flex min-h-[8.5rem] min-w-0 flex-col gap-1 border-r border-outline p-1 last:border-r-0 sm:min-h-[10rem] sm:gap-1.5 sm:p-1.5",
+              day.today &&
+                "bg-[color-mix(in_oklab,var(--primary)_4%,transparent)]",
+            )}
+          >
+            {day.sessions.map((session) => (
+              <PreviewBlock key={session.name} session={session} />
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <dl className="grid grid-cols-3 border-t border-outline">
+        {WEEK_TOTALS.map((total, index) => (
+          <div
+            key={total.label}
+            className={cn(
+              "min-w-0 px-3 py-3 sm:px-4",
+              index < WEEK_TOTALS.length - 1 && "border-r border-outline",
+            )}
+          >
+            <dt className="text-[0.68rem] text-muted">{total.label}</dt>
+            <dd className="figure mt-1 truncate text-[0.95rem] text-on-surface">
               {total.value}
             </dd>
           </div>
         ))}
       </dl>
-
-      <figcaption className="mt-3 text-xs leading-relaxed text-muted">
-        Your own week appears here after you connect.
-      </figcaption>
     </figure>
   );
 }

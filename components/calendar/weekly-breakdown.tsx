@@ -19,10 +19,10 @@ function WeekStat({
 }) {
   return (
     <span className="block min-w-0">
-      <span className="block text-[0.62rem] font-semibold text-muted">
+      <span className="block text-[0.66rem] font-medium text-muted">
         {label}
       </span>
-      <span className="tnum mt-0.5 block truncate text-sm font-semibold text-on-surface">
+      <span className="tnum mt-0.5 block truncate text-[0.8125rem] font-medium text-on-surface">
         {value}
       </span>
       {hint ? (
@@ -50,13 +50,13 @@ export function WeeklyBreakdown({
 
   return (
     <div className="border-t border-outline">
-      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 px-4 pb-1 pt-4 sm:px-6 sm:pt-5">
-        <h3 className="display-title text-[1.3rem] text-on-surface">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 pb-2 pt-4 sm:px-5">
+        <h3 className="display-title text-[1.05rem] text-on-surface">
           Weekly totals
         </h3>
-        <p className="text-xs text-muted">Tap a week to open it</p>
+        <p className="text-[0.7rem] text-muted">Opens the week view</p>
       </div>
-      <ul className="mt-2 divide-y divide-outline border-t border-outline">
+      <ul className="divide-y divide-outline border-t border-outline">
         {summaries.map((summary) => {
           const weekEnd = addDays(summary.weekStart, 6);
           const isCurrentWeek =
@@ -70,15 +70,15 @@ export function WeeklyBreakdown({
               <button
                 type="button"
                 onClick={() => onOpenWeek(summary.weekStart)}
-                className="group grid w-full grid-cols-2 gap-x-3 gap-y-2.5 px-4 py-3.5 text-left transition-colors hover:bg-surface-muted sm:grid-cols-[minmax(0,1.15fr)_repeat(4,minmax(0,0.85fr))] sm:items-center sm:gap-4 sm:px-6"
+                className="group grid w-full grid-cols-2 gap-x-3 gap-y-2.5 px-4 py-3.5 text-left transition-colors hover:bg-surface-muted sm:grid-cols-[minmax(0,1.15fr)_repeat(4,minmax(0,0.85fr))] sm:items-center sm:gap-4 sm:px-5"
               >
                 <span className="col-span-2 block min-w-0 sm:col-span-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-on-surface">
+                  <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span className="text-[0.8125rem] font-medium text-on-surface">
                       {formatDateRange(summary.weekStart, weekEnd)}
                     </span>
                     {isCurrentWeek ? (
-                      <span className="rounded-full bg-secondary-container px-2 py-0.5 text-[0.65rem] font-medium leading-none text-on-secondary-container">
+                      <span className="text-[0.68rem] font-medium text-primary">
                         This week
                       </span>
                     ) : null}
@@ -86,7 +86,7 @@ export function WeeklyBreakdown({
                   <span className="mt-0.5 block text-xs text-muted">
                     {sessionLabel}
                     {summary.plannedCount > 0
-                      ? ` · ${summary.plannedCount} planned`
+                      ? `, ${summary.plannedCount} planned`
                       : ""}
                   </span>
                 </span>
@@ -126,7 +126,7 @@ export function WeeklyBreakdown({
                   value={String(Math.round(summary.load))}
                   hint={
                     summary.plannedLoad !== null
-                      ? `of ${Math.round(summary.plannedLoad)} planned`
+                      ? `of ${Math.round(summary.plannedLoad)}`
                       : undefined
                   }
                 />
