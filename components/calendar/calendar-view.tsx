@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   DndContext,
@@ -18,11 +19,13 @@ import {
   ChevronLeft,
   ChevronRight,
   LoaderCircle,
+  Map as MapIcon,
   Plus,
   RefreshCw,
   X,
 } from "lucide-react";
 import { DataError } from "@/components/app/data-error";
+import { ActivityHeatmap } from "@/components/calendar/activity-heatmap";
 import { AgendaView } from "@/components/calendar/agenda-view";
 import { EventDragPreview } from "@/components/calendar/calendar-dnd";
 import { DaySheet } from "@/components/calendar/day-sheet";
@@ -32,6 +35,7 @@ import {
 } from "@/components/calendar/event-editor";
 import { MonthView } from "@/components/calendar/month-view";
 import { WeekView } from "@/components/calendar/week-view";
+import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { buttonClassName } from "@/components/ui/button";
 import {
@@ -49,6 +53,7 @@ import {
 import { useEventMutations } from "@/hooks/use-planning";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
+import { selectHeatmapActivities } from "@/lib/activity-heatmap";
 import {
   collectSportGroups,
   filterActivitiesBySports,
@@ -95,6 +100,13 @@ const VIEW_OPTIONS: readonly SegmentedOption<CalendarViewMode>[] = [
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
   { value: "agenda", label: "Agenda" },
+];
+
+type CalendarScreenMode = "calendar" | "map";
+
+const SCREEN_MODE_OPTIONS: readonly SegmentedOption<CalendarScreenMode>[] = [
+  { value: "calendar", label: "Calendar" },
+  { value: "map", label: "Map" },
 ];
 
 // Drag is pointer and touch only; keyboard users reschedule in the event
@@ -220,6 +232,7 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   const [viewOverride, setViewOverride] = useState<CalendarViewMode | null>(
     null,
   );
+  const [screenMode, setScreenMode] = useState<CalendarScreenMode>("calendar");
   const view = viewOverride ?? preferences.defaultCalendarView;
   const anchorKey = anchorOverride ?? todayKey;
   const [selectedSports, setSelectedSports] = useState<Set<SportGroupId>>(
@@ -429,6 +442,15 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
     [metricsByDate, showMetrics],
   );
 
+  const mapActivities = useMemo(() => {
+    if (!calendarWindow || !showActivities) return [];
+    return selectHeatmapActivities(
+      visibleActivities,
+      calendarWindow.visibleStart,
+      calendarWindow.visibleEnd,
+    );
+  }, [calendarWindow, showActivities, visibleActivities]);
+
   const activitiesByDate = useMemo(
     () => groupActivitiesByDate(visibleActivities),
     [visibleActivities],
@@ -472,6 +494,11 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
 
   function changeView(next: CalendarViewMode) {
     setViewOverride(next);
+  }
+
+  function changeScreenMode(next: CalendarScreenMode) {
+    setScreenMode(next);
+    if (next === "map") setSelectedDay(null);
   }
 
   function shiftPeriod(direction: -1 | 1) {
@@ -651,6 +678,16 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
           >
             <div className="border-b border-outline">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:px-4">
+                <SegmentedControl
+                  name="calendarMode"
+                  value={screenMode}
+                  options={SCREEN_MODE_OPTIONS}
+                  onChange={changeScreenMode}
+                />
+                <span
+                  aria-hidden="true"
+                  className="hidden h-5 w-px bg-outline sm:block"
+                />
                 <div className="flex min-w-0 flex-wrap items-center gap-1">
                   <button
                     type="button"
@@ -701,22 +738,30 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                 </div>
 
                 <div className="ml-auto flex flex-wrap items-center gap-2">
-                  <SegmentedControl
-                    name="calendarView"
-                    value={view}
-                    options={VIEW_OPTIONS}
-                    onChange={changeView}
-                  />
-                  <button
-                    ref={addEventButtonRef}
-                    type="button"
-                    onClick={() => anchorKey && openCreateEditor(anchorKey)}
-                    disabled={!anchorKey}
-                    className={buttonClassName({ size: "sm" })}
-                  >
-                    <Plus aria-hidden="true" className="size-3.5" />
-                    Add event
-                  </button>
+                  {screenMode === "calendar" ? (
+                    <>
+                      <SegmentedControl
+                        name="calendarView"
+                        value={view}
+                        options={VIEW_OPTIONS}
+                        onChange={changeView}
+                      />
+                      <button
+                        ref={addEventButtonRef}
+                        type="button"
+                        onClick={() => anchorKey && openCreateEditor(anchorKey)}
+                        disabled={!anchorKey}
+                        className={buttonClassName({ size: "sm" })}
+                      >
+                        <Plus aria-hidden="true" className="size-3.5" />
+                        Add event
+                      </button>
+                    </>
+                  ) : (
+                    <p className="tnum text-xs font-medium text-muted">
+                      {periodTitle}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -763,7 +808,58 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
               </div>
             ) : null}
 
-            {showBodyError ? (
+            {screenMode === "map" ? (
+              showBodyError ? (
+                <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+                  <DataError
+                    title="Could not load your activities for the map"
+                    error={error}
+                    onRetry={() => void refetch()}
+                    isRetrying={isFetching}
+                  />
+                </div>
+              ) : showBodySkeleton ? (
+                <div
+                  aria-busy="true"
+                  aria-label="Loading activity map"
+                  className="min-h-0 flex-1 p-3 sm:p-4"
+                >
+                  <span className="sr-only">Loading map data...</span>
+                  <Skeleton
+                    className="h-[420px] w-full sm:h-[520px]"
+                    rounded="2xl"
+                  />
+                </div>
+              ) : (
+                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+                  {showActivities ? (
+                    <ActivityHeatmap
+                      activities={mapActivities}
+                      unitSystem={unitSystem}
+                      periodLabel={periodTitle}
+                    />
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/50 p-4">
+                      <EmptyPanel
+                        icon={MapIcon}
+                        title="Activities are hidden"
+                        body="Turn activities on in Settings → Calendar display to see your routes and heatmap."
+                      >
+                        <Link
+                          href="/settings"
+                          className={buttonClassName({
+                            variant: "outline",
+                            size: "sm",
+                          })}
+                        >
+                          Open settings
+                        </Link>
+                      </EmptyPanel>
+                    </div>
+                  )}
+                </div>
+              )
+            ) : showBodyError ? (
               <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
                 <DataError
                   title="Could not load your calendar"
