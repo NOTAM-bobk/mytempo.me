@@ -2,6 +2,8 @@ export type GarminDay = {
   date: string;
   steps: number | null;
   stepGoal: number | null;
+  floors: number | null;
+  calories: number | null;
   restingHeartRate: number | null;
   minHeartRate: number | null;
   maxHeartRate: number | null;

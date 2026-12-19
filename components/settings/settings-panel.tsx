@@ -11,6 +11,7 @@ import {
   AddConnectionForm,
   RemoveConnectionButton,
 } from "@/components/settings/connection-forms";
+import { AccentPicker } from "@/components/ui/accent-picker";
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -294,6 +295,20 @@ export function SettingsPanel({ providers }: { providers: ProviderStatus }) {
                 value={preferences.theme}
                 options={THEME_OPTIONS}
                 onChange={(value) => setPreference({ theme: value })}
+              />
+            }
+          />
+
+          <SettingRow
+            labelId="accent-label"
+            title="Accent color"
+            description="Buttons, highlights, and focus rings."
+            control={
+              <AccentPicker
+                name="accent"
+                labelledBy="accent-label"
+                value={preferences.accent}
+                onChange={(value) => setPreference({ accent: value })}
               />
             }
           />
