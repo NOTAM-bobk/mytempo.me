@@ -12,7 +12,7 @@ import type { ActivitySummary } from "@/lib/intervals/types";
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import {
   formatDistanceShort,
-  formatDurationShort,
+  formatDu\u0072ation,
   type UnitSystem,
 } from "@/lib/units";
 import { cn } from "@/lib/utils";
@@ -58,7 +58,7 @@ export function ActivityRow({
       label: "Time",
       value:
         activity.movingTimeSeconds !== null
-          ? formatDurationShort(activity.movingTimeSeconds)
+          ? formatDu\u0072ation(activity.movingTimeSeconds)
           : "—",
     });
     metrics.push({
