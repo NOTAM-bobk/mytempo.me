@@ -10,12 +10,16 @@ import {
   CalendarClock,
   CalendarDays,
   Compass,
+  FileBarChart,
+  LayoutDashboard,
   List,
+  ListChecks,
   Menu,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   TrendingUp,
+  UserRound,
   Workflow,
   X,
 } from "lucide-react";
@@ -47,6 +51,23 @@ const INTERVALS_NAV = [
 
 const GARMIN_NAV = [
   { href: "/insights", label: "Recovery", icon: BatteryCharging },
+] as const;
+
+const TRAINING_NAV = [
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  {
+    href: "/training-list",
+    label: "Training catalog",
+    shortLabel: "Training",
+    icon: ListChecks,
+  },
+  {
+    href: "/reports",
+    label: "Progress reports",
+    shortLabel: "Reports",
+    icon: FileBarChart,
+  },
+  { href: "/profile", label: "Profile", icon: UserRound },
 ] as const;
 
 const CREATE_NAV = [
@@ -84,7 +105,7 @@ export function AppShell({
     ...(providers.intervals ? INTERVALS_NAV : []),
     ...(providers.garmin ? GARMIN_NAV : []),
   ];
-  const drawerItems = [...navItems, ...CREATE_NAV];
+  const drawerItems = [...navItems, ...TRAINING_NAV, ...CREATE_NAV];
   const accountPending = providers.intervals && isPending;
   const external =
     providers.intervals || !providers.garmin
