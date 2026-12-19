@@ -18,7 +18,7 @@ export default function AppError({
         description="This screen could not load."
         icon={TriangleAlert}
       />
-      <section className="rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-6">
+      <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
         <div className="flex items-start gap-3.5">
           <TriangleAlert
             aria-hidden="true"

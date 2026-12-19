@@ -27,7 +27,7 @@ export function DataError({
     <section
       aria-label={title}
       className={cn(
-        "rounded-3xl border border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-surface p-6 shadow-lift sm:p-8",
+        "rounded-xl border border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-surface p-6 shadow-panel sm:p-8",
         className,
       )}
     >

@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import "@fontsource-variable/anybody/wdth.css";
-import "@fontsource-variable/onest/index.css";
+import "allo-font/friendly";
 import "uplot/dist/uPlot.min.css";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
@@ -16,7 +15,7 @@ export const metadata: Metadata = {
     template: "%s · Splitline",
   },
   description:
-    "A fast, phone-first training dashboard for intervals.icu. See your calendar, activities, fitness, and wellness in one place.",
+    "A calm training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, and recovery in one place.",
   applicationName: "Splitline",
   robots: { index: false, follow: false },
   icons: {
@@ -44,8 +43,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#eef4f1" },
-    { media: "(prefers-color-scheme: dark)", color: "#051317" },
+    { media: "(prefers-color-scheme: light)", color: "#f1f4f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#071316" },
   ],
 };
 
