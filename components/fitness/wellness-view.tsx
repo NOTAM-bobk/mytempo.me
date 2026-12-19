@@ -73,7 +73,7 @@ export function WellnessSection({
           const rolling =
             item.rolling !== null
               ? formatWellnessValue(item.id, item.rolling, unitSystem)
-              : "\u2014";
+              : "—";
           return (
             <div
               key={item.id}
@@ -112,7 +112,7 @@ export function WellnessSection({
           const rolling =
             item.rolling !== null
               ? formatWellnessValue(item.id, item.rolling, unitSystem)
-              : "\u2014";
+              : "—";
           return (
             <section
               key={item.id}
