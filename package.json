@@ -2,7 +2,7 @@
   "name": "training-dashboard",
   "version": "0.1.0",
   "private": true,
-  "description": "mytempo.me — a mobile-first training dashboard for intervals.icu.",
+  "description": "mytempo.me \u2014 a mobile-first training dashboard for intervals.icu.",
   "engines": {
     "node": ">=22.19.0"
   },
@@ -15,7 +15,8 @@
     "test": "vitest run",
     "build:worker": "opennextjs-cloudflare build",
     "preview:worker": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy:worker": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+    "deploy:worker": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "postinstall": "node scripts/workers-ci-build.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",
