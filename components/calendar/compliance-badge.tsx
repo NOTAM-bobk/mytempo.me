@@ -33,7 +33,7 @@ export function ComplianceBadge({
     return (
       <span
         className={cn(
-          "inline-flex shrink-0 items-center rounded-full border border-outline-strong px-2 py-0.5 text-[0.62rem] font-semibold uppercase leading-none tracking-[0.08em] text-muted",
+          "inline-flex shrink-0 items-center rounded-md border border-outline bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-muted",
           compact && "px-1.5 text-[0.56rem]",
           className,
         )}
@@ -50,15 +50,15 @@ export function ComplianceBadge({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.62rem] font-semibold uppercase leading-none tracking-[0.06em]",
-        compact && "px-1.5 text-[0.56rem] tracking-[0.04em]",
+        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.65rem] font-medium leading-none",
+        compact && "px-1.5 text-[0.56rem]",
         STATE_TONES[state],
         className,
       )}
     >
       {label}
       {showPercent ? (
-        <span className="tnum font-bold normal-case tracking-normal">
+        <span className="tnum font-semibold">
           {percent}%
         </span>
       ) : null}

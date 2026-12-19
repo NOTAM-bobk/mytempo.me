@@ -95,8 +95,8 @@ export function ActivityChip({
       className={cn(
         "group flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors duration-150",
         limited
-          ? "border-dashed border-outline-strong bg-transparent hover:bg-surface-container/50"
-          : "border-outline bg-surface-container/45 hover:border-outline-strong hover:bg-surface-container",
+          ? "border-dashed border-outline-strong bg-transparent hover:bg-surface-muted"
+          : "border-outline bg-surface-container/45 hover:border-outline-strong hover:bg-surface-muted",
         className,
       )}
     >
@@ -130,7 +130,7 @@ export function ActivityChip({
         </span>
       </span>
       <span className="shrink-0 text-right">
-        <span className="block text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-muted">
+        <span className="block text-[0.62rem] font-semibold text-muted">
           Load
         </span>
         <span className="tnum block text-sm font-semibold text-on-surface">
@@ -187,7 +187,7 @@ export function PlannedEventChip({
         meta.length ? `, ${meta.join(", ")}` : ""
       }${isNote ? "" : `, load ${load}`}. Open day details`}
       className={cn(
-        "flex w-full items-center gap-3 rounded-2xl border border-dashed border-outline-strong bg-transparent px-3 py-2.5 text-left transition-colors duration-150 hover:bg-surface-container/50",
+        "flex w-full items-center gap-3 rounded-2xl border border-dashed border-outline-strong bg-transparent px-3 py-2.5 text-left transition-colors duration-150 hover:bg-surface-muted",
         className,
       )}
     >
@@ -239,7 +239,7 @@ export function PlannedEventChip({
 
       {!isNote ? (
         <span className="shrink-0 text-right">
-          <span className="block text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-muted">
+          <span className="block text-[0.62rem] font-semibold text-muted">
             Load
           </span>
           <span className="tnum block text-sm font-semibold text-on-surface">

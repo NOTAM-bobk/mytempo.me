@@ -27,12 +27,12 @@ export function DataError({
     <section
       aria-label={title}
       className={cn(
-        "rounded-[2rem] border border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-surface p-6 shadow-lift sm:p-8",
+        "rounded-3xl border border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-surface p-6 shadow-lift sm:p-8",
         className,
       )}
     >
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
-        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-error-container text-on-error-container">
+        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-error-surface text-on-error-surface">
           <TriangleAlert aria-hidden="true" className="size-5" />
         </div>
         <div className="min-w-0">

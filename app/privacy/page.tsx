@@ -16,7 +16,7 @@ export default function PrivacyPage() {
         <Brand href="/" size={34} />
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           Home
@@ -25,7 +25,7 @@ export default function PrivacyPage() {
 
       <main
         id="main"
-        className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-4 sm:px-6 sm:pt-8"
+        className="page-enter mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-4 sm:px-6 sm:pt-8"
       >
         <p className="text-sm font-semibold text-secondary">Privacy</p>
         <h1 className="display-title mt-3 text-[clamp(2.4rem,8vw,3.6rem)] text-on-surface">
@@ -39,7 +39,7 @@ export default function PrivacyPage() {
         </p>
 
         <div className="mt-8 space-y-4">
-          <section className="rounded-[1.75rem] border border-outline bg-surface p-6">
+          <section className="rounded-3xl border border-outline bg-surface p-6 shadow-panel">
             <h2 className="display-title text-xl text-on-surface">
               What Splitline stores
             </h2>
@@ -57,7 +57,7 @@ export default function PrivacyPage() {
             </ul>
           </section>
 
-          <section className="rounded-[1.75rem] border border-outline bg-surface p-6">
+          <section className="rounded-3xl border border-outline bg-surface p-6 shadow-panel">
             <h2 className="display-title text-xl text-on-surface">
               What Splitline does not do
             </h2>
@@ -72,7 +72,7 @@ export default function PrivacyPage() {
             </ul>
           </section>
 
-          <section className="rounded-[1.75rem] border border-outline bg-surface p-6">
+          <section className="rounded-3xl border border-outline bg-surface p-6 shadow-panel">
             <h2 className="display-title text-xl text-on-surface">
               How data moves
             </h2>
@@ -89,7 +89,7 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section className="rounded-[1.75rem] border border-outline bg-surface p-6">
+          <section className="rounded-3xl border border-outline bg-surface p-6 shadow-panel">
             <h2 className="display-title text-xl text-on-surface">
               Garmin and other providers
             </h2>

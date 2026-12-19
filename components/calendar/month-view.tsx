@@ -94,8 +94,8 @@ function MonthActivityItem({
       className={cn(
         "flex w-full min-w-0 flex-col rounded-lg border px-1.5 py-1 text-left transition-colors",
         limited
-          ? "border-dashed border-outline-strong bg-transparent hover:bg-surface-container/60"
-          : "border-outline bg-surface-container/55 hover:border-outline-strong hover:bg-surface-container",
+          ? "border-dashed border-outline-strong bg-transparent hover:bg-surface-muted"
+          : "border-outline bg-surface-container/55 hover:border-outline-strong hover:bg-surface-muted",
       )}
     >
       <span className="flex min-w-0 items-center gap-1">
@@ -154,7 +154,7 @@ function MonthEventItem({
       type="button"
       onClick={onOpen}
       title={title}
-      className="flex w-full min-w-0 flex-col rounded-lg border border-dashed border-outline-strong bg-transparent px-1.5 py-1 text-left transition-colors hover:bg-surface-container/60"
+      className="flex w-full min-w-0 flex-col rounded-lg border border-dashed border-outline-strong bg-transparent px-1.5 py-1 text-left transition-colors hover:bg-surface-muted"
     >
       <span className="flex min-w-0 items-center gap-1">
         {isNote ? (
@@ -238,7 +238,7 @@ function MonthDayCell({
         type="button"
         onClick={open}
         aria-label={ariaLabel}
-        className="flex h-full w-full flex-col items-center px-1 pb-2 pt-2 transition-colors hover:bg-surface-container/60 xl:hidden"
+        className="flex h-full w-full flex-col items-center px-1 pb-2 pt-2 transition-colors hover:bg-surface-muted xl:hidden"
       >
         {dayNumber}
         {items.length > 0 ? (
@@ -284,7 +284,7 @@ function MonthDayCell({
           type="button"
           onClick={open}
           aria-label={ariaLabel}
-          className="flex size-7 shrink-0 items-center justify-center self-start rounded-full transition-colors hover:bg-surface-container"
+          className="flex size-7 shrink-0 items-center justify-center self-start rounded-full transition-colors hover:bg-surface-muted"
         >
           {dayNumber}
         </button>
@@ -395,7 +395,7 @@ export function MonthView({
         {weekdayLabels.map((label) => (
           <span
             key={label}
-            className="py-2 text-center text-[0.66rem] font-semibold uppercase tracking-[0.1em] text-muted"
+            className="py-2 text-center text-[0.66rem] font-semibold text-muted"
           >
             {label}
           </span>

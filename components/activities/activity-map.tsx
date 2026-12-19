@@ -245,7 +245,7 @@ export function ActivityMap({
 
   if (!hasRoute) {
     return (
-      <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-outline bg-surface-container/30 px-5 py-8 text-center">
+      <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-outline bg-surface-muted/60 px-5 py-8 text-center">
         <MapPin aria-hidden="true" className="size-6 text-muted" />
         <p className="mt-3 text-sm font-semibold text-on-surface">
           No GPS route recorded
@@ -258,7 +258,7 @@ export function ActivityMap({
   }
 
   return (
-    <div className="activity-map relative overflow-hidden rounded-2xl border border-outline bg-surface-container/40">
+    <div className="activity-map relative overflow-hidden rounded-2xl border border-outline bg-surface-muted/60">
       <div
         ref={containerRef}
         role="region"
@@ -292,7 +292,7 @@ export function ActivityMap({
                 setStatus("loading");
                 setRetryKey((value) => value + 1);
               }}
-              className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full border border-outline px-3.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container"
+              className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
             >
               <RefreshCw aria-hidden="true" className="size-3.5" />
               Try again

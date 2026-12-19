@@ -889,7 +889,7 @@ export function ActivityChart({
             <div className="flex items-center gap-2">
               <span
                 id={xAxisLabelId}
-                className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted"
+                className="text-xs font-medium text-muted"
               >
                 X axis
               </span>
@@ -920,7 +920,7 @@ export function ActivityChart({
           type="button"
           onClick={() => applyZoom(null)}
           disabled={!zoom}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-outline px-3.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container disabled:pointer-events-none disabled:opacity-45"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-45"
         >
           <RotateCcw aria-hidden="true" className="size-3.5" />
           Reset zoom
@@ -941,7 +941,7 @@ export function ActivityChart({
         {activeIndex !== null ? (
           <>
             <span className="inline-flex items-baseline gap-1.5">
-              <span className="text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-muted">
+              <span className="text-xs font-medium text-muted">
                 Time
               </span>
               <span className="tnum text-sm font-semibold text-on-surface">
@@ -950,7 +950,7 @@ export function ActivityChart({
             </span>
             {readoutDistance ? (
               <span className="inline-flex items-baseline gap-1.5">
-                <span className="text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-muted">
+                <span className="text-xs font-medium text-muted">
                   Distance
                 </span>
                 <span className="tnum text-sm font-semibold text-on-surface">
@@ -968,7 +968,7 @@ export function ActivityChart({
                   className="chart-dot size-2 self-center rounded-full"
                   data-series={panel.id}
                 />
-                <span className="text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-muted">
+                <span className="text-xs font-medium text-muted">
                   {panel.title}
                 </span>
                 <span className="tnum text-sm font-semibold text-on-surface">
@@ -997,7 +997,7 @@ export function ActivityChart({
         aria-label="Activity stream charts"
         aria-describedby={summaryId}
         onKeyDown={handleKeyDown}
-        className="mt-4 space-y-4 rounded-2xl outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--primary)]"
+        className="mt-4 space-y-4 rounded-2xl outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
       >
         {panels.map((panel, index) => (
           <div key={panel.id}>
@@ -1012,7 +1012,7 @@ export function ActivityChart({
                   {panel.title}
                 </span>
               </div>
-              <span className="text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-muted">
+              <span className="text-xs font-medium text-muted">
                 {panel.unit}
               </span>
             </div>

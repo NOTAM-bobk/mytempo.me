@@ -14,7 +14,7 @@ export function EmptyPanel({
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-outline bg-surface-container/25 px-5 py-6">
+    <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/50 px-5 py-6">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-container text-muted">
           <Icon aria-hidden="true" className="size-4" />

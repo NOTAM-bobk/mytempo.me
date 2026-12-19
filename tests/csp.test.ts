@@ -19,9 +19,13 @@ describe("buildCsp", () => {
     expect(csp).toContain(
       "script-src 'self' 'nonce-TEST_NONCE' 'strict-dynamic'",
     );
-    expect(csp).not.toContain("'unsafe-inline'");
+    const directives = csp.split("; ");
+    expect(directives).toContain(
+      "script-src 'self' 'nonce-TEST_NONCE' 'strict-dynamic'",
+    );
     expect(csp).not.toContain("'unsafe-eval'");
-    expect(csp).toContain("style-src 'self' 'nonce-TEST_NONCE'");
+    expect(directives).toContain("style-src 'self' 'nonce-TEST_NONCE'");
+    expect(directives).toContain("style-src-attr 'unsafe-inline'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("form-action 'self'");

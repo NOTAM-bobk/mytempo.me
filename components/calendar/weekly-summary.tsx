@@ -26,7 +26,7 @@ function SummaryStat({
   hint?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-outline bg-surface px-4 py-3">
+    <div className="min-w-0 rounded-2xl border border-outline bg-surface px-4 py-3.5 shadow-panel">
       <dt className="text-xs font-medium text-muted">{label}</dt>
       <dd className="display-number tnum mt-1 truncate text-[1.35rem] text-on-surface sm:text-[1.5rem]">
         {value}
@@ -66,7 +66,7 @@ function PlannedProgress({
         className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-high"
       >
         <div
-          className="h-full rounded-full bg-secondary"
+          className="bar-grow-x h-full rounded-full bg-secondary"
           style={{ width: `${width}%` }}
         />
       </div>
@@ -134,18 +134,19 @@ export function WeeklySummary({
   return (
     <section
       aria-label="Weekly summary"
-      className="border-y border-outline bg-surface-container/25 px-4 py-5 sm:px-6 sm:py-6"
+      className="border-y border-outline bg-surface-muted/50 px-4 py-5 sm:px-6 sm:py-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div>
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+          <p className="text-xs font-medium text-secondary">
             Weekly summary
           </p>
           <h3 className="display-title mt-1 text-[1.3rem] text-on-surface sm:text-[1.45rem]">
             {formatWeekLabel(summary.weekStart)}
           </h3>
         </div>
-        <span className="rounded-full bg-surface-container px-3 py-1 text-xs font-semibold text-muted">
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-outline bg-surface px-2.5 py-1 text-xs font-medium text-on-surface shadow-panel">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-secondary" />
           {sessionLabel}
         </span>
       </div>
@@ -185,7 +186,7 @@ export function WeeklySummary({
       </dl>
 
       {hasPlannedBlock ? (
-        <div className="mt-4 rounded-2xl border border-outline bg-surface p-4">
+        <div className="mt-4 rounded-2xl border border-outline bg-surface p-4 shadow-panel">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-semibold text-on-surface">
               Planned vs completed

@@ -67,7 +67,7 @@ export function ActivityIntervals({
           map.
         </caption>
         <thead>
-          <tr className="bg-surface-container/60 text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-muted">
+          <tr className="bg-surface-container/60 text-xs font-medium text-muted">
             <th scope="col" className="w-14 px-4 py-3">
               #
             </th>
@@ -121,7 +121,7 @@ export function ActivityIntervals({
                   "border-t border-outline transition-colors",
                   selected
                     ? "bg-primary-container/45"
-                    : "cursor-pointer hover:bg-surface-container/45",
+                    : "cursor-pointer hover:bg-surface-muted/45",
                 )}
               >
                 <th scope="row" className="px-4 py-3 align-middle">

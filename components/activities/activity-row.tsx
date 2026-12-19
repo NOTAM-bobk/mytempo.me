@@ -21,10 +21,12 @@ export function ActivityRow({
   activity,
   unitSystem,
   todayKey,
+  index = 0,
 }: {
   activity: ActivitySummary;
   unitSystem: UnitSystem;
   todayKey: string;
+  index?: number;
 }) {
   const group = getSportGroup(activity.type);
   const limited = activity.limited;
@@ -71,7 +73,10 @@ export function ActivityRow({
   }
 
   return (
-    <li className="group relative flex items-start gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-container/40 sm:gap-4 sm:px-5">
+    <li
+      style={{ animationDelay: `${Math.min(index, 8) * 28}ms` }}
+      className="row-enter group relative flex items-start gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-muted/60 sm:gap-4 sm:px-5"
+    >
       <Link
         href={`/activities/${encodeURIComponent(activity.id)}`}
         aria-label={`View details for ${activity.name}`}
@@ -83,7 +88,7 @@ export function ActivityRow({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <p className="min-w-0 break-words text-[0.97rem] font-semibold leading-snug text-on-surface">
+              <p className="min-w-0 break-words text-[0.97rem] font-semibold leading-snug text-on-surface transition-colors duration-150 group-hover:text-primary">
                 {activity.name}
               </p>
               {limited ? <LimitedBadge /> : null}
@@ -105,7 +110,7 @@ export function ActivityRow({
 
           <div className="relative z-20 flex shrink-0 items-start gap-0.5">
             <div className="pt-0.5 text-right">
-              <span className="block text-[0.6rem] font-semibold uppercase tracking-[0.12em] text-muted">
+              <span className="block text-[0.7rem] font-medium text-muted">
                 Load
               </span>
               <span className="tnum block text-base font-semibold leading-tight text-on-surface">
@@ -118,7 +123,7 @@ export function ActivityRow({
               rel="noopener noreferrer"
               aria-label={`Open ${activity.name} in intervals.icu (opens in a new tab)`}
               title="Open in intervals.icu"
-              className="-mr-2 -mt-1.5 grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+              className="-mr-2 -mt-1.5 grid size-9 place-items-center rounded-xl text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
             >
               <ArrowUpRight aria-hidden="true" className="size-4" />
             </a>
@@ -126,7 +131,7 @@ export function ActivityRow({
         </div>
 
         {limited ? (
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-dashed border-outline px-3 py-2.5 text-xs leading-relaxed text-muted">
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-dashed border-outline-strong px-3 py-2.5 text-xs leading-relaxed text-muted">
             <span>Strava does not share this activity&apos;s details with apps.</span>
             <a
               href={externalUrl}
@@ -141,7 +146,7 @@ export function ActivityRow({
         ) : (
           <dl
             className={cn(
-              "mt-3 grid gap-2 sm:gap-3",
+              "mt-3 grid gap-2 rounded-xl border border-outline/70 bg-surface-muted/40 px-3 py-2.5 sm:gap-3",
               metrics.length === 4
                 ? "grid-cols-2 sm:grid-cols-4"
                 : "grid-cols-3",
@@ -149,7 +154,7 @@ export function ActivityRow({
           >
             {metrics.map((metric) => (
               <div key={metric.label} className="min-w-0">
-                <dt className="truncate text-[0.6rem] font-semibold uppercase tracking-[0.1em] text-muted">
+                <dt className="truncate text-[0.7rem] font-medium text-muted">
                   {metric.label}
                 </dt>
                 <dd className="tnum mt-0.5 truncate text-xs font-semibold text-on-surface sm:text-sm">

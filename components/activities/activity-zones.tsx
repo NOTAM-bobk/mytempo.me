@@ -71,7 +71,7 @@ export function ActivityZones({
           <section
             key={`${set.kind}-${set.paceUnit ?? "default"}`}
             aria-label={`${title} zones`}
-            className="rounded-2xl border border-outline bg-surface-container/25 p-4"
+            className="rounded-2xl border border-outline bg-surface-muted/50 p-4"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h3 className="text-sm font-semibold text-on-surface">

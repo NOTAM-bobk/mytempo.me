@@ -261,7 +261,7 @@ export function CurveExplorer() {
                   Key {kind === "power" ? "power" : "pace"} efforts
                 </caption>
                 <thead>
-                  <tr className="border-b border-outline text-[0.62rem] uppercase tracking-[0.1em] text-muted">
+                  <tr className="border-b border-outline text-[0.62rem] text-muted">
                     <th scope="col" className="py-2 pr-2 font-semibold">
                       Effort
                     </th>
@@ -364,11 +364,11 @@ export function CurveExplorer() {
   return (
     <section
       aria-labelledby="curve-explorer-heading"
-      className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+      className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
     >
       <div className="flex flex-col gap-4">
         <div>
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+          <p className="text-xs font-medium text-secondary">
             Curve explorer
           </p>
           <h2
@@ -387,7 +387,7 @@ export function CurveExplorer() {
           <div>
             <span
               id="curve-kind-label"
-              className="block text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted"
+              className="block text-xs font-medium text-muted"
             >
               Curve
             </span>
@@ -403,7 +403,7 @@ export function CurveExplorer() {
           <div>
             <span
               id="curve-range-label"
-              className="block text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted"
+              className="block text-xs font-medium text-muted"
             >
               Period
             </span>

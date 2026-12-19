@@ -110,7 +110,7 @@ function CalendarSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading calendar"
-      className="overflow-hidden rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+      className="overflow-hidden rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
     >
       <span className="sr-only">Loading your calendar...</span>
       <div aria-hidden="true">
@@ -561,7 +561,7 @@ export function CalendarView() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeading title="Calendar" description={description}>
+      <PageHeading title="Calendar" description={description} icon={CalendarDays}>
         <button
           ref={addEventButtonRef}
           type="button"
@@ -580,8 +580,8 @@ export function CalendarView() {
           className={cn(
             "flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm",
             notice.tone === "error"
-              ? "border-error/35 bg-error-container/70 text-on-error-container"
-              : "border-secondary/35 bg-secondary-container/60 text-on-secondary-container",
+              ? "border-[color-mix(in_oklab,var(--error)_30%,transparent)] bg-error-surface text-on-error-surface"
+              : "border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft text-on-surface",
           )}
         >
           <span className="min-w-0 break-words pt-1">{notice.message}</span>
@@ -589,7 +589,7 @@ export function CalendarView() {
             type="button"
             onClick={() => setNotice(null)}
             aria-label="Dismiss message"
-            className="grid size-8 shrink-0 place-items-center rounded-full transition-colors hover:bg-black/5"
+            className="grid size-8 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface/40"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
@@ -602,7 +602,7 @@ export function CalendarView() {
         <>
           <section
             aria-label="Training calendar"
-            className="overflow-hidden rounded-[2rem] border border-outline bg-surface shadow-lift"
+            className="overflow-hidden rounded-3xl border border-outline bg-surface shadow-lift"
           >
             <div className="flex flex-col gap-4 p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -611,7 +611,7 @@ export function CalendarView() {
                     type="button"
                     onClick={() => shiftPeriod(-1)}
                     aria-label={`Previous ${periodUnit}`}
-                    className="grid size-10 shrink-0 place-items-center rounded-full border border-outline text-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+                    className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
                   >
                     <ChevronLeft aria-hidden="true" className="size-5" />
                   </button>
@@ -625,7 +625,7 @@ export function CalendarView() {
                     type="button"
                     onClick={() => shiftPeriod(1)}
                     aria-label={`Next ${periodUnit}`}
-                    className="grid size-10 shrink-0 place-items-center rounded-full border border-outline text-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+                    className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
                   >
                     <ChevronRight aria-hidden="true" className="size-5" />
                   </button>
@@ -636,7 +636,7 @@ export function CalendarView() {
                     type="button"
                     onClick={goToToday}
                     disabled={todayInView}
-                    className="inline-flex h-10 items-center justify-center rounded-full border border-outline px-4 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container disabled:pointer-events-none disabled:opacity-50"
+                    className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-50"
                   >
                     Today
                   </button>
@@ -653,7 +653,7 @@ export function CalendarView() {
                       min={MIN_DATE_KEY}
                       max={MAX_DATE_KEY}
                       onChange={(event) => handlePickDate(event.target.value)}
-                      className="tnum h-10 w-[11.5rem] rounded-full border border-outline bg-surface pl-9 pr-3 text-sm font-medium text-on-surface transition-colors hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                      className="tnum h-10 w-[11.5rem] rounded-xl border border-outline-strong bg-surface pl-9 pr-3 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     />
                   </label>
                 </div>
@@ -684,7 +684,7 @@ export function CalendarView() {
                 <div>
                   <p
                     id="calendar-sport-filter-label"
-                    className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted"
+                    className="text-xs font-medium text-muted"
                   >
                     Sport
                   </p>
@@ -709,7 +709,7 @@ export function CalendarView() {
                   type="button"
                   onClick={() => void refetch()}
                   disabled={isFetching}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50 disabled:opacity-60"
                 >
                   {isFetching ? (
                     <LoaderCircle

@@ -16,10 +16,10 @@ export function BrandMark({
       aria-hidden="true"
       className={cn("shrink-0", className)}
     >
-      <rect width="64" height="64" rx="14" fill="var(--brand)" />
-      <rect x="15" y="34" width="8" height="15" rx="2" fill="var(--on-brand)" />
-      <rect x="28" y="24" width="8" height="25" rx="2" fill="var(--on-brand)" />
-      <rect x="41" y="15" width="8" height="34" rx="2" fill="var(--on-brand)" />
+      <rect width="64" height="64" rx="15" fill="var(--brand)" />
+      <rect x="15" y="35" width="8" height="14" rx="2.5" fill="var(--on-brand)" />
+      <rect x="28" y="25" width="8" height="24" rx="2.5" fill="var(--on-brand)" />
+      <rect x="41" y="15" width="8" height="34" rx="2.5" fill="var(--on-brand)" />
     </svg>
   );
 }

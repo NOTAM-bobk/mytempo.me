@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ArrowUpRight, HeartPulse } from "lucide-react";
 import { DataError } from "@/components/app/data-error";
 import { PageHeading } from "@/components/app/page-heading";
+import SpotlightCard from "@/components/reactbits/spotlight-card";
 import { EmptyStage } from "@/components/app/empty-stage";
 import { WellnessTrendChart } from "@/components/fitness/wellness-trend-chart";
 import { buttonClassName } from "@/components/ui/button";
@@ -46,7 +47,7 @@ function WellnessResultsSkeleton() {
           {Array.from({ length: 4 }, (_, index) => (
             <div
               key={index}
-              className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-5"
+              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-5"
             >
               <Skeleton className="h-5 w-32" rounded="md" />
               <Skeleton className="mt-2 h-3 w-48 max-w-full" rounded="md" />
@@ -120,6 +121,7 @@ export function WellnessView() {
       <PageHeading
         title="Wellness"
         description="Daily readiness signals without the noise."
+        icon={HeartPulse}
       >
         <div className="flex items-center gap-2">
           <span id="wellness-range-label" className="sr-only">
@@ -173,9 +175,13 @@ export function WellnessView() {
                   ? formatWellnessValue(item.id, item.rolling, unitSystem)
                   : "—";
               return (
-                <div
+                <SpotlightCard
                   key={item.id}
-                  className="min-w-0 rounded-2xl border border-outline bg-surface p-4 shadow-lift"
+                  spotlightColor={definition.color}
+                  intensity={0.07}
+                  borderGlow={0.3}
+                  spotlightSize={220}
+                  className="row-enter min-w-0 rounded-2xl border border-outline bg-surface p-4 shadow-lift"
                 >
                   <div className="flex items-center gap-2">
                     <span
@@ -183,7 +189,7 @@ export function WellnessView() {
                       className="size-2 shrink-0 rounded-full"
                       style={{ backgroundColor: definition.color }}
                     />
-                    <dt className="truncate text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+                    <dt className="truncate text-xs font-medium text-muted">
                       {definition.label}
                     </dt>
                   </div>
@@ -199,7 +205,7 @@ export function WellnessView() {
                       {rolling}
                     </span>
                   </dd>
-                </div>
+                </SpotlightCard>
               );
             })}
           </dl>
@@ -222,11 +228,11 @@ export function WellnessView() {
                 <section
                   key={item.id}
                   aria-labelledby={`wellness-trend-${item.id}`}
-                  className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-5"
+                  className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                     <div className="min-w-0">
-                      <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+                      <p className="text-xs font-medium text-muted">
                         {definition.description}
                       </p>
                       <h2

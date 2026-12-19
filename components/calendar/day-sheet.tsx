@@ -196,7 +196,7 @@ function SheetActivityCard({
         "rounded-2xl border p-4",
         limited
           ? "border-dashed border-outline-strong bg-transparent"
-          : "border-outline bg-surface-container/30",
+          : "border-outline bg-surface-muted/60",
       )}
     >
       <div className="flex items-start gap-3">
@@ -220,7 +220,7 @@ function SheetActivityCard({
           rel="noopener noreferrer"
           aria-label={`Open ${activity.name} in intervals.icu`}
           title="Open in intervals.icu"
-          className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+          className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
         >
           <ArrowUpRight aria-hidden="true" className="size-4" />
         </a>
@@ -238,7 +238,7 @@ function SheetActivityCard({
                   key={metric.label}
                   className="min-w-0 rounded-xl bg-surface px-3 py-2"
                 >
-                  <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-muted">
+                  <dt className="text-[0.62rem] font-semibold text-muted">
                     {metric.label}
                   </dt>
                   <dd className="tnum mt-0.5 truncate text-sm font-semibold text-on-surface">
@@ -319,7 +319,7 @@ function SheetEventCard({
             <h4 className="min-w-0 break-words text-[0.95rem] font-semibold text-on-surface">
               {event.name}
             </h4>
-            <span className="rounded-full border border-outline-strong px-2 py-0.5 text-[0.62rem] font-semibold uppercase leading-none tracking-[0.08em] text-muted">
+            <span className="rounded-md border border-outline bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-muted">
               {formatEventCategory(event.category)}
             </span>
             {!isNote && complianceForEvent ? (
@@ -366,7 +366,7 @@ function SheetEventCard({
           <button
             type="button"
             onClick={onEdit}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-outline px-3.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
           >
             <Pencil aria-hidden="true" className="size-3.5" />
             Edit event
@@ -444,7 +444,7 @@ export function DaySheet({
         <div className="sheet-panel pointer-events-auto flex max-h-[88dvh] w-full max-w-[600px] flex-col overflow-hidden rounded-t-[1.75rem] border border-outline bg-surface text-on-surface shadow-lift sm:max-h-[85dvh] sm:rounded-[1.75rem]">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+              <p className="text-xs font-medium text-secondary">
                 Day sheet
               </p>
               <h2
@@ -463,7 +463,7 @@ export function DaySheet({
               type="button"
               onClick={() => dialogRef.current?.close()}
               aria-label="Close day details"
-              className="grid size-10 shrink-0 place-items-center rounded-full border border-outline text-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
@@ -487,7 +487,7 @@ export function DaySheet({
                 {wellnessPending ? (
                   <WellnessSkeleton />
                 ) : wellnessIsError ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-outline bg-surface-container/40 px-4 py-3 text-sm text-muted">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-outline bg-surface-muted/60 px-4 py-3 text-sm text-muted">
                     <span>
                       Wellness could not load.{" "}
                       {wellnessError instanceof Error
@@ -498,7 +498,7 @@ export function DaySheet({
                       type="button"
                       onClick={() => void refetchWellness()}
                       disabled={wellnessFetching}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-outline px-3 py-1.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-outline px-3 py-1.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-60"
                     >
                       {wellnessFetching ? (
                         <LoaderCircle
@@ -518,7 +518,7 @@ export function DaySheet({
                         key={item.label}
                         className="min-w-0 rounded-2xl bg-surface-container/55 px-3.5 py-3"
                       >
-                        <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-muted">
+                        <dt className="text-xs font-medium text-muted">
                           {item.label}
                         </dt>
                         <dd className="tnum mt-1 truncate text-base font-semibold text-on-surface">
@@ -615,7 +615,7 @@ export function DaySheet({
               <button
                 type="button"
                 onClick={() => onAddEvent(dateKey)}
-                className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-full border border-outline px-4 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container"
+                className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted"
               >
                 <Plus aria-hidden="true" className="size-4" />
                 Add event

@@ -43,7 +43,7 @@ export const SPORT_TONES: Record<SportGroupId, SportTone> = {
     chipActive:
       "border-[color-mix(in_oklab,var(--sport-run)_45%,transparent)] bg-[color-mix(in_oklab,var(--sport-run)_12%,transparent)] text-on-surface",
     chipIdle:
-      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-run)_35%,transparent)] hover:bg-surface-container hover:text-on-surface",
+      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-run)_35%,transparent)] hover:bg-surface-muted hover:text-on-surface",
   },
   ride: {
     text: "text-[color:var(--sport-ride)]",
@@ -54,7 +54,7 @@ export const SPORT_TONES: Record<SportGroupId, SportTone> = {
     chipActive:
       "border-[color-mix(in_oklab,var(--sport-ride)_45%,transparent)] bg-[color-mix(in_oklab,var(--sport-ride)_12%,transparent)] text-on-surface",
     chipIdle:
-      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-ride)_35%,transparent)] hover:bg-surface-container hover:text-on-surface",
+      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-ride)_35%,transparent)] hover:bg-surface-muted hover:text-on-surface",
   },
   swim: {
     text: "text-[color:var(--sport-swim)]",
@@ -65,7 +65,7 @@ export const SPORT_TONES: Record<SportGroupId, SportTone> = {
     chipActive:
       "border-[color-mix(in_oklab,var(--sport-swim)_45%,transparent)] bg-[color-mix(in_oklab,var(--sport-swim)_12%,transparent)] text-on-surface",
     chipIdle:
-      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-swim)_35%,transparent)] hover:bg-surface-container hover:text-on-surface",
+      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-swim)_35%,transparent)] hover:bg-surface-muted hover:text-on-surface",
   },
   strength: {
     text: "text-[color:var(--sport-strength)]",
@@ -76,7 +76,7 @@ export const SPORT_TONES: Record<SportGroupId, SportTone> = {
     chipActive:
       "border-[color-mix(in_oklab,var(--sport-strength)_45%,transparent)] bg-[color-mix(in_oklab,var(--sport-strength)_12%,transparent)] text-on-surface",
     chipIdle:
-      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-strength)_35%,transparent)] hover:bg-surface-container hover:text-on-surface",
+      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-strength)_35%,transparent)] hover:bg-surface-muted hover:text-on-surface",
   },
   walk: {
     text: "text-[color:var(--sport-walk)]",
@@ -87,7 +87,7 @@ export const SPORT_TONES: Record<SportGroupId, SportTone> = {
     chipActive:
       "border-[color-mix(in_oklab,var(--sport-walk)_45%,transparent)] bg-[color-mix(in_oklab,var(--sport-walk)_12%,transparent)] text-on-surface",
     chipIdle:
-      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-walk)_35%,transparent)] hover:bg-surface-container hover:text-on-surface",
+      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-walk)_35%,transparent)] hover:bg-surface-muted hover:text-on-surface",
   },
   other: {
     text: "text-[color:var(--sport-other)]",
@@ -98,7 +98,7 @@ export const SPORT_TONES: Record<SportGroupId, SportTone> = {
     chipActive:
       "border-[color-mix(in_oklab,var(--sport-other)_45%,transparent)] bg-[color-mix(in_oklab,var(--sport-other)_14%,transparent)] text-on-surface",
     chipIdle:
-      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-other)_35%,transparent)] hover:bg-surface-container hover:text-on-surface",
+      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-other)_35%,transparent)] hover:bg-surface-muted hover:text-on-surface",
   },
 };
 

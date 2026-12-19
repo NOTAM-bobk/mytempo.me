@@ -33,17 +33,17 @@ export function SportFilter({
       role="group"
       aria-label={labelledBy ? undefined : "Filter by sport"}
       aria-labelledby={labelledBy}
-      className={cn("flex flex-wrap items-center gap-2", className)}
+      className={cn("flex flex-wrap items-center gap-1.5", className)}
     >
       <button
         type="button"
         aria-pressed={selected.size === 0}
         onClick={() => onChange(new Set())}
         className={cn(
-          "inline-flex h-9 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors duration-150",
+          "inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150",
           selected.size === 0
-            ? "border-transparent bg-primary-container text-on-primary-container"
-            : "border-outline bg-transparent text-muted hover:bg-surface-container hover:text-on-surface",
+            ? "border-outline-strong bg-surface text-on-surface shadow-panel"
+            : "border-outline bg-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
         )}
       >
         All
@@ -58,7 +58,7 @@ export function SportFilter({
             aria-pressed={active}
             onClick={() => toggle(group)}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors duration-150",
+              "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150",
               active ? SPORT_TONES[group].chipActive : SPORT_TONES[group].chipIdle,
             )}
           >

@@ -59,7 +59,7 @@ function WeekDayRow({
         "grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2.5 rounded-2xl border p-2.5 transition-colors sm:grid-cols-[4.75rem_minmax(0,1fr)] sm:gap-4 sm:p-3",
         isToday
           ? "border-[color-mix(in_oklab,var(--primary)_38%,var(--outline))] bg-primary-container/20"
-          : "border-outline bg-surface-container/20",
+          : "border-outline bg-surface-muted/50",
         isOver &&
           "border-secondary bg-secondary-container/35 ring-2 ring-secondary/45",
       )}
@@ -68,9 +68,9 @@ function WeekDayRow({
         type="button"
         onClick={() => onSelectDay(day)}
         aria-label={`Open ${dayLabel}`}
-        className="flex flex-col items-center gap-0.5 self-start rounded-xl px-1 py-1.5 text-center transition-colors hover:bg-surface-container"
+        className="flex flex-col items-center gap-0.5 self-start rounded-xl px-1 py-1.5 text-center transition-colors hover:bg-surface-muted"
       >
-        <span className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+        <span className="text-xs font-medium text-muted">
           {formatWeekdayShort(day)}
         </span>
         <span
@@ -128,7 +128,7 @@ function WeekDayRow({
           <button
             type="button"
             onClick={() => onSelectDay(day)}
-            className="flex min-h-12 flex-1 items-center justify-between gap-2 rounded-2xl border border-dashed border-outline px-3 text-left text-sm text-muted transition-colors hover:bg-surface-container/60 hover:text-on-surface"
+            className="flex min-h-12 flex-1 items-center justify-between gap-2 rounded-2xl border border-dashed border-outline px-3 text-left text-sm text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
           >
             <span>
               {hasSportFilters ? "No matching sessions" : "Rest day"}

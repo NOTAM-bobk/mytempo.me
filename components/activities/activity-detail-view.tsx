@@ -93,7 +93,7 @@ function ActivityDetailSkeleton() {
     >
       <span className="sr-only">Loading activity...</span>
       <div aria-hidden="true" className="space-y-6 sm:space-y-8">
-        <div className="rounded-[2rem] border border-outline bg-surface p-5 shadow-lift sm:p-7">
+        <div className="rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-7">
           <div className="flex items-center justify-between gap-3">
             <Skeleton className="h-4 w-24" rounded="md" />
             <div className="flex gap-2">
@@ -116,7 +116,7 @@ function ActivityDetailSkeleton() {
             <Skeleton key={index} className="h-24" rounded="2xl" />
           ))}
         </div>
-        <div className="rounded-[2rem] border border-outline bg-surface p-5 shadow-lift sm:p-6">
+        <div className="rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-6">
           <Skeleton className="h-5 w-28" rounded="md" />
           <div className="mt-4 space-y-4">
             {Array.from({ length: 3 }, (_, index) => (
@@ -152,7 +152,7 @@ function SectionError({
         type="button"
         onClick={onRetry}
         disabled={isRetrying}
-        className="inline-flex items-center gap-1.5 rounded-full border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container disabled:opacity-60"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50 disabled:opacity-60"
       >
         {isRetrying ? (
           <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
@@ -170,7 +170,7 @@ function IntervalsSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading laps"
-      className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+      className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
     >
       <span className="sr-only">Loading laps...</span>
       <div aria-hidden="true">
@@ -190,14 +190,14 @@ function NotFoundPanel() {
   return (
     <section
       aria-labelledby="activity-not-found"
-      className="rounded-[2rem] border border-outline bg-surface p-6 shadow-lift sm:p-8"
+      className="rounded-3xl border border-outline bg-surface p-6 shadow-lift sm:p-8"
     >
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
-        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface-container text-muted">
+        <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface-muted text-muted">
           <MapPin aria-hidden="true" className="size-5" />
         </div>
         <div className="min-w-0">
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+          <p className="text-xs font-medium text-secondary">
             Activity
           </p>
           <h1
@@ -259,7 +259,7 @@ function ActivityNavCard({
     <Link
       href={`/activities/${encodeURIComponent(activity.id)}`}
       className={cn(
-        "group flex min-w-0 items-center gap-3 rounded-2xl border border-outline bg-surface p-4 shadow-lift transition-colors hover:bg-surface-container",
+        "group flex min-w-0 items-center gap-3 rounded-2xl border border-outline bg-surface p-4 shadow-lift transition-colors hover:bg-surface-muted",
         direction === "next" && "sm:flex-row-reverse sm:text-right",
       )}
     >
@@ -275,7 +275,7 @@ function ActivityNavCard({
         />
       )}
       <span className="min-w-0 flex-1">
-        <span className="block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+        <span className="block text-xs font-medium text-muted">
           {direction === "previous" ? "Previous activity" : "Next activity"}
         </span>
         <span className="mt-1 block truncate text-sm font-semibold text-on-surface">
@@ -468,12 +468,12 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <header className="rounded-[2rem] border border-outline bg-surface p-5 shadow-lift sm:p-7">
+      <header className="rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-7">
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               href="/activities"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
             >
               <ArrowLeft aria-hidden="true" className="size-4" />
               Activities
@@ -591,14 +591,14 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+                <p className="text-xs font-medium text-secondary">
                   {sportLabel}
                 </p>
                 {detail.limited ? <LimitedBadge /> : null}
                 {badges.map((badge) => (
                   <span
                     key={badge}
-                    className="rounded-full border border-outline px-2 py-0.5 text-[0.62rem] font-semibold uppercase leading-none tracking-[0.08em] text-muted"
+                    className="rounded-md border border-outline bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-muted"
                   >
                     {badge}
                   </span>
@@ -650,10 +650,10 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
       {detail.limited ? (
         <section
           aria-labelledby="limited-heading"
-          className="rounded-[2rem] border border-dashed border-outline-strong bg-surface p-6 shadow-lift sm:p-8"
+          className="rounded-3xl border border-dashed border-outline-strong bg-surface p-6 shadow-lift sm:p-8"
         >
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
-            <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface-container text-muted">
+            <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface-muted text-muted">
               <Lock aria-hidden="true" className="size-5" />
             </div>
             <div className="min-w-0">
@@ -698,7 +698,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                   key={stat.label}
                   className="min-w-0 rounded-2xl border border-outline bg-surface p-4 shadow-lift"
                 >
-                  <dt className="truncate text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+                  <dt className="truncate text-xs font-medium text-muted">
                     {stat.label}
                   </dt>
                   <dd className="display-number mt-1.5 break-words text-[clamp(1.3rem,4.5vw,1.8rem)] leading-tight text-on-surface">
@@ -712,10 +712,10 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {statGroups.length > 0 ? (
             <section
               aria-labelledby="activity-stats-heading"
-              className="overflow-hidden rounded-[2rem] border border-outline bg-surface shadow-lift"
+              className="overflow-hidden rounded-3xl border border-outline bg-surface shadow-lift"
             >
               <div className="px-5 pb-4 pt-5 sm:px-6">
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+                <p className="text-xs font-medium text-secondary">
                   Details
                 </p>
                 <h2
@@ -751,7 +751,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                             key={item.label}
                             className="min-w-0 rounded-2xl bg-surface-container/45 px-3.5 py-3"
                           >
-                            <dt className="truncate text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-muted">
+                            <dt className="truncate text-[0.62rem] font-semibold text-muted">
                               {item.label}
                             </dt>
                             <dd className="mt-1">
@@ -778,7 +778,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             <div
               aria-busy="true"
               aria-label="Loading stream charts"
-              className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
             >
               <span className="sr-only">Loading stream charts...</span>
               <div aria-hidden="true">
@@ -799,7 +799,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           ) : showStreamsError ? (
             <section
               aria-label="Stream data error"
-              className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
             >
               <SectionError
                 title="Stream data could not load"
@@ -811,10 +811,10 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           ) : hasStreams && streams ? (
             <section
               aria-labelledby="streams-heading"
-              className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
             >
               <div className="mb-4">
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+                <p className="text-xs font-medium text-secondary">
                   Streams
                 </p>
                 <h2
@@ -843,7 +843,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           ) : enabled ? (
             <section
               aria-label="No stream data"
-              className="rounded-[2rem] border border-dashed border-outline bg-surface/60 px-5 py-6 sm:px-6"
+              className="rounded-3xl border border-dashed border-outline bg-surface/60 px-5 py-6 sm:px-6"
             >
               <div className="flex items-start gap-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-container text-muted">
@@ -866,10 +866,10 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && streams && hasRoute ? (
             <section
               aria-labelledby="route-heading"
-              className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
             >
               <div className="mb-4">
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+                <p className="text-xs font-medium text-secondary">
                   Route
                 </p>
                 <h2
@@ -896,7 +896,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {showIntervalsError ? (
             <section
               aria-label="Laps error"
-              className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
             >
               <SectionError
                 title="Laps could not load"
@@ -910,11 +910,11 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && intervals.length > 0 ? (
             <section
               aria-labelledby="intervals-heading"
-              className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
             >
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+                  <p className="text-xs font-medium text-secondary">
                     Laps
                   </p>
                   <h2
@@ -931,7 +931,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                   <button
                     type="button"
                     onClick={handleClearHighlight}
-                    className="inline-flex h-9 items-center rounded-full border border-outline px-3.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container"
+                    className="inline-flex h-9 items-center rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
                   >
                     Clear highlight
                   </button>
@@ -950,10 +950,10 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && hasZones ? (
             <section
               aria-labelledby="zones-heading"
-              className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
             >
               <div className="mb-4">
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+                <p className="text-xs font-medium text-secondary">
                   Distribution
                 </p>
                 <h2
@@ -978,10 +978,10 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && splits.length > 0 ? (
             <section
               aria-labelledby="splits-heading"
-              className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
             >
               <div className="mb-4">
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+                <p className="text-xs font-medium text-secondary">
                   Pace
                 </p>
                 <h2

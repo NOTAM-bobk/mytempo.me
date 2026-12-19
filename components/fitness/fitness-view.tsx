@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { ActivityZones } from "@/components/activities/activity-zones";
 import { PageHeading } from "@/components/app/page-heading";
+import CountUp from "@/components/reactbits/count-up";
+import SpotlightCard from "@/components/reactbits/spotlight-card";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { PmcChart } from "@/components/fitness/pmc-chart";
 import { SectionError } from "@/components/fitness/section-error";
@@ -75,6 +77,8 @@ const RAMP_TONE_CLASS: Record<RampTone, string> = {
 function MetricCard({
   label,
   value,
+  numeric,
+  decimals = 1,
   hint,
   status,
   statusClass,
@@ -82,21 +86,27 @@ function MetricCard({
 }: {
   label: string;
   value: string;
+  numeric?: number;
+  decimals?: number;
   hint: string;
   status?: string;
   statusClass?: string;
   explanation: string;
 }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-outline bg-surface p-4 shadow-lift">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
-          {label}
-        </p>
+    <SpotlightCard
+      spotlightColor="var(--secondary)"
+      intensity={0.08}
+      borderGlow={0.35}
+      spotlightSize={240}
+      className="min-w-0 rounded-2xl border border-outline bg-surface p-4 shadow-lift"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs font-medium text-muted">{label}</p>
         {status ? (
           <span
             className={cn(
-              "rounded-full px-2 py-0.5 text-[0.6rem] font-semibold uppercase leading-none tracking-wide",
+              "rounded-md px-1.5 py-1 text-[0.65rem] font-medium leading-none",
               statusClass,
             )}
           >
@@ -104,12 +114,24 @@ function MetricCard({
           </span>
         ) : null}
       </div>
-      <p className="display-number mt-2 text-[clamp(1.65rem,5vw,2.1rem)] leading-none text-on-surface">
-        {value}
-      </p>
+      {numeric !== undefined ? (
+        <CountUp
+          to={numeric}
+          from={0}
+          decimals={decimals}
+          duration={1.1}
+          easing="easeOut"
+          trigger="view"
+          className="display-number mt-2 block text-[clamp(1.65rem,5vw,2.1rem)] leading-none text-on-surface"
+        />
+      ) : (
+        <p className="display-number mt-2 text-[clamp(1.65rem,5vw,2.1rem)] leading-none text-on-surface">
+          {value}
+        </p>
+      )}
       <p className="tnum mt-1.5 text-xs font-medium text-muted">{hint}</p>
       <p className="mt-2.5 text-xs leading-relaxed text-muted">{explanation}</p>
-    </div>
+    </SpotlightCard>
   );
 }
 
@@ -131,12 +153,12 @@ function FitnessSkeleton() {
             <Skeleton key={index} className="h-40" rounded="2xl" />
           ))}
         </div>
-        <div className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6">
+        <div className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6">
           <Skeleton className="h-5 w-48" rounded="md" />
           <Skeleton className="mt-2 h-3 w-72 max-w-full" rounded="md" />
           <Skeleton className="mt-5 h-[300px] w-full" rounded="2xl" />
         </div>
-        <div className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6">
+        <div className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6">
           <Skeleton className="h-5 w-40" rounded="md" />
           <Skeleton className="mt-2 h-3 w-64 max-w-full" rounded="md" />
           <Skeleton className="mt-5 h-[280px] w-full" rounded="2xl" />
@@ -280,6 +302,7 @@ export function FitnessView() {
       <PageHeading
         title="Fitness"
         description="See fitness, fatigue, and form move over time."
+        icon={Activity}
       >
         <div className="flex items-center gap-2">
           <span id="fitness-range-label" className="sr-only">
@@ -312,7 +335,7 @@ export function FitnessView() {
           </div>
           <div
             aria-hidden="true"
-            className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+            className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
           >
             <Skeleton className="h-5 w-48" rounded="md" />
             <Skeleton className="mt-2 h-3 w-72 max-w-full" rounded="md" />
@@ -322,7 +345,7 @@ export function FitnessView() {
       ) : wellnessQuery.isError ? (
         <section
           aria-label="Fitness data error"
-          className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+          className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
         >
           <SectionError
             title="Fitness data could not load"
@@ -334,7 +357,7 @@ export function FitnessView() {
       ) : !hasFitnessData ? (
         <section
           aria-label="No fitness data"
-          className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+          className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
         >
           <EmptyPanel
             icon={TrendingUp}
@@ -358,6 +381,7 @@ export function FitnessView() {
             <MetricCard
               label="Fitness"
               value={formatOneDecimal(pmcSummary?.ctl ?? null)}
+              numeric={pmcSummary?.ctl ?? undefined}
               hint={
                 pmcSummary
                   ? `CTL · as of ${formatDayShort(pmcSummary.date)}`
@@ -368,6 +392,7 @@ export function FitnessView() {
             <MetricCard
               label="Fatigue"
               value={formatOneDecimal(pmcSummary?.atl ?? null)}
+              numeric={pmcSummary?.atl ?? undefined}
               hint="ATL"
               explanation="Short-term training load. It rises fast after hard days and drops with rest."
             />
@@ -404,11 +429,11 @@ export function FitnessView() {
 
           <section
             aria-labelledby="pmc-heading"
-            className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+            className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
           >
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+                <p className="text-xs font-medium text-secondary">
                   Trend
                 </p>
                 <h2
@@ -484,11 +509,11 @@ export function FitnessView() {
 
       <section
         aria-labelledby="volume-heading"
-        className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+        className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
       >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+            <p className="text-xs font-medium text-secondary">
               Volume
             </p>
             <h2
@@ -624,10 +649,10 @@ export function FitnessView() {
 
       <section
         aria-labelledby="zones-heading"
-        className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+        className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
       >
         <div className="mb-4">
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+          <p className="text-xs font-medium text-secondary">
             Distribution
           </p>
           <h2

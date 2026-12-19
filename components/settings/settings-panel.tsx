@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { LoaderCircle, RefreshCw } from "lucide-react";
+import { LoaderCircle, RefreshCw, Settings } from "lucide-react";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { PageHeading } from "@/components/app/page-heading";
 import { SignOutButton } from "@/components/app/sign-out-button";
@@ -107,11 +107,12 @@ export function SettingsPanel() {
       <PageHeading
         title="Settings"
         description="Your account and the preferences saved on this device."
+        icon={Settings}
       />
 
       <section
         aria-labelledby="account-heading"
-        className="rounded-2xl border border-outline bg-surface p-5 sm:p-6"
+        className="rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-6"
       >
         <h2 id="account-heading" className="text-base font-semibold text-on-surface">
           Account
@@ -179,7 +180,7 @@ export function SettingsPanel() {
 
       <section
         aria-labelledby="preferences-heading"
-        className="overflow-hidden rounded-2xl border border-outline bg-surface"
+        className="overflow-hidden rounded-3xl border border-outline bg-surface shadow-lift"
       >
         <div className="px-5 pt-5 sm:px-6 sm:pt-6">
           <h2
@@ -211,7 +212,7 @@ export function SettingsPanel() {
                   <button
                     type="button"
                     onClick={() => setPreference({ units: null })}
-                    className="rounded-md text-xs font-medium text-muted underline decoration-outline-strong underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:decoration-primary"
+                    className="rounded-md text-xs font-medium text-secondary underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline"
                   >
                     Use profile default
                   </button>
@@ -275,7 +276,7 @@ export function SettingsPanel() {
 
       <section
         aria-labelledby="preview-heading"
-        className="rounded-2xl border border-outline bg-surface p-5 sm:p-6"
+        className="rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-6"
       >
         <div className="flex items-baseline justify-between gap-4">
           <h2

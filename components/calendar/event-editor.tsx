@@ -329,7 +329,7 @@ export function EventEditor({
         <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[620px] flex-col overflow-hidden rounded-t-[1.75rem] border border-outline bg-surface text-on-surface shadow-lift sm:max-h-[88dvh] sm:rounded-[1.75rem]">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+              <p className="text-xs font-medium text-secondary">
                 Calendar
               </p>
               <h2
@@ -349,7 +349,7 @@ export function EventEditor({
               onClick={requestClose}
               disabled={isBusy}
               aria-label="Close event editor"
-              className="grid size-10 shrink-0 place-items-center rounded-full border border-outline text-muted transition-colors hover:bg-surface-container hover:text-on-surface disabled:opacity-50"
+              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface disabled:opacity-50"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
@@ -510,7 +510,7 @@ export function EventEditor({
                   <div className="hidden sm:block" aria-hidden="true" />
                 )}
 
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-outline bg-surface-container/30 px-3.5 py-3 text-sm sm:col-span-2">
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-outline bg-surface-muted/60 px-3.5 py-3 text-sm sm:col-span-2">
                   <input
                     type="checkbox"
                     name="allDay"
@@ -722,7 +722,7 @@ export function EventEditor({
                       autoFocus
                       onClick={() => setConfirmingDelete(false)}
                       disabled={isBusy}
-                      className="h-8 rounded-full border border-outline bg-surface px-3 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container disabled:opacity-50"
+                      className="h-8 rounded-lg border border-outline-strong bg-surface px-3 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-50"
                     >
                       Keep
                     </button>
@@ -758,7 +758,7 @@ export function EventEditor({
                 type="button"
                 onClick={requestClose}
                 disabled={isBusy}
-                className="inline-flex h-10 items-center justify-center rounded-full border border-outline px-4 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container disabled:opacity-50"
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-50"
               >
                 Cancel
               </button>

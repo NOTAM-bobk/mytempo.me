@@ -26,7 +26,7 @@ export function SectionError({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-error-container/60 px-4 py-3 text-sm text-on-error-container"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-error-surface px-4 py-3 text-sm text-on-error-container"
     >
       <span>
         <span className="font-semibold">{title}.</span> {error.message}
@@ -34,7 +34,7 @@ export function SectionError({
       {needsReconnect ? (
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 rounded-full border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50"
         >
           Reconnect
         </Link>
@@ -43,7 +43,7 @@ export function SectionError({
           type="button"
           onClick={onRetry}
           disabled={isRetrying}
-          className="inline-flex items-center gap-1.5 rounded-full border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50 disabled:opacity-60"
         >
           {isRetrying ? (
             <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />

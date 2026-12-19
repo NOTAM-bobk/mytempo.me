@@ -1,6 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MotionConfig } from "motion/react";
 import { useState } from "react";
 import { ServiceWorkerRegister } from "@/components/app/service-worker-register";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
@@ -22,7 +23,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <PreferencesProvider>{children}</PreferencesProvider>
+      <PreferencesProvider>
+        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      </PreferencesProvider>
       <ServiceWorkerRegister />
     </QueryClientProvider>
   );

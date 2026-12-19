@@ -19,7 +19,7 @@ function WeekStat({
 }) {
   return (
     <span className="block min-w-0">
-      <span className="block text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-muted">
+      <span className="block text-[0.62rem] font-semibold text-muted">
         {label}
       </span>
       <span className="tnum mt-0.5 block truncate text-sm font-semibold text-on-surface">
@@ -70,7 +70,7 @@ export function WeeklyBreakdown({
               <button
                 type="button"
                 onClick={() => onOpenWeek(summary.weekStart)}
-                className="group grid w-full grid-cols-2 gap-x-3 gap-y-2.5 px-4 py-3.5 text-left transition-colors hover:bg-surface-container/50 sm:grid-cols-[minmax(0,1.15fr)_repeat(4,minmax(0,0.85fr))] sm:items-center sm:gap-4 sm:px-6"
+                className="group grid w-full grid-cols-2 gap-x-3 gap-y-2.5 px-4 py-3.5 text-left transition-colors hover:bg-surface-muted sm:grid-cols-[minmax(0,1.15fr)_repeat(4,minmax(0,0.85fr))] sm:items-center sm:gap-4 sm:px-6"
               >
                 <span className="col-span-2 block min-w-0 sm:col-span-1">
                   <span className="flex flex-wrap items-center gap-2">
@@ -78,7 +78,7 @@ export function WeeklyBreakdown({
                       {formatDateRange(summary.weekStart, weekEnd)}
                     </span>
                     {isCurrentWeek ? (
-                      <span className="rounded-full bg-secondary-container px-2 py-0.5 text-[0.6rem] font-semibold uppercase leading-none tracking-wide text-on-secondary-container">
+                      <span className="rounded-full bg-secondary-container px-2 py-0.5 text-[0.65rem] font-medium leading-none text-on-secondary-container">
                         This week
                       </span>
                     ) : null}

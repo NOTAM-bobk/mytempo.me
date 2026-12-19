@@ -49,7 +49,7 @@ export function ActivitySplits({
           fastest split is highlighted, and partial splits are marked.
         </caption>
         <thead className="sticky top-0 z-10 bg-surface-container">
-          <tr className="text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-muted">
+          <tr className="text-xs font-medium text-muted">
             <th scope="col" className="w-14 px-4 py-3">
               #
             </th>
@@ -103,13 +103,13 @@ export function ActivitySplits({
                       {label}
                     </span>
                     {split.isFastest ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-tertiary-container px-2 py-0.5 text-[0.62rem] font-semibold uppercase leading-none tracking-[0.08em] text-on-tertiary-container">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-tertiary-container px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-on-tertiary-container">
                         <Zap aria-hidden="true" className="size-2.5" />
                         Fastest
                       </span>
                     ) : null}
                     {split.isPartial ? (
-                      <span className="rounded-full border border-outline px-2 py-0.5 text-[0.62rem] font-semibold uppercase leading-none tracking-[0.08em] text-muted">
+                      <span className="rounded-md border border-outline bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-muted">
                         Partial
                       </span>
                     ) : null}

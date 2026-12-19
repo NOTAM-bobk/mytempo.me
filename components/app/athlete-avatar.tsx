@@ -20,7 +20,7 @@ export function AthleteAvatar({
     <span
       aria-hidden="true"
       className={cn(
-        "grid shrink-0 place-items-center rounded-full bg-surface-strong font-medium text-on-surface",
+        "grid shrink-0 place-items-center rounded-full bg-surface-container font-medium text-on-surface ring-1 ring-outline",
         sizeClasses[size],
         className,
       )}

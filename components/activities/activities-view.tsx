@@ -67,7 +67,7 @@ function FiltersSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading activity filters"
-      className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+      className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
     >
       <span className="sr-only">Loading filters...</span>
       <div aria-hidden="true">
@@ -97,7 +97,7 @@ function ListSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading activities"
-      className="overflow-hidden rounded-[2rem] border border-outline bg-surface shadow-lift"
+      className="overflow-hidden rounded-3xl border border-outline bg-surface shadow-lift"
     >
       <span className="sr-only">Loading activities...</span>
       <div aria-hidden="true" className="divide-y divide-outline">
@@ -313,11 +313,12 @@ export function ActivitiesView({
       <PageHeading
         title="Activities"
         description="Search and review every session. Filter by sport or date, then sort by what matters."
+        icon={List}
       />
 
       <section
         aria-label="Activity filters"
-        className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+        className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
       >
         <div className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
@@ -333,14 +334,14 @@ export function ActivitiesView({
                 placeholder="Search by activity name"
                 aria-label="Search activities by name"
                 autoComplete="off"
-                className="h-11 w-full rounded-2xl border border-outline bg-background/60 pl-10 pr-10 text-sm text-on-surface placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                className="h-11 w-full rounded-xl border border-outline-strong bg-surface pl-10 pr-10 text-sm text-on-surface placeholder:text-muted transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               />
               {search ? (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
                   aria-label="Clear search"
-                  className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+                  className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>
@@ -356,7 +357,7 @@ export function ActivitiesView({
               <select
                 value={sort}
                 onChange={(event) => setSort(parseSort(event.target.value))}
-                className="h-11 w-full appearance-none rounded-2xl border border-outline bg-background/60 pl-10 pr-9 text-sm font-medium text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                className="h-11 w-full appearance-none rounded-xl border border-outline-strong bg-surface pl-10 pr-9 text-sm font-medium text-on-surface transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 {ACTIVITY_SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -374,7 +375,7 @@ export function ActivitiesView({
           <div>
             <p
               id="activity-range-label"
-              className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted"
+              className="text-xs font-medium text-muted"
             >
               Date range
             </p>
@@ -392,10 +393,10 @@ export function ActivitiesView({
                     aria-pressed={active}
                     onClick={() => selectRangeMode(option.value)}
                     className={cn(
-                      "inline-flex h-9 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors",
+                      "inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150",
                       active
-                        ? "border-transparent bg-primary-container text-on-primary-container"
-                        : "border-outline bg-transparent text-muted hover:bg-surface-container hover:text-on-surface",
+                        ? "border-outline-strong bg-surface text-on-surface shadow-panel"
+                        : "border-outline bg-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
                     )}
                   >
                     {option.label}
@@ -416,7 +417,7 @@ export function ActivitiesView({
                     min={MIN_DATE_KEY}
                     max={todayKey}
                     onChange={(event) => handleCustomFrom(event.target.value)}
-                    className="tnum h-11 w-full rounded-2xl border border-outline bg-background/60 px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                    className="tnum h-11 w-full rounded-xl border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   />
                 </label>
                 <label className="block min-w-0">
@@ -429,7 +430,7 @@ export function ActivitiesView({
                     min={MIN_DATE_KEY}
                     max={todayKey}
                     onChange={(event) => handleCustomTo(event.target.value)}
-                    className="tnum h-11 w-full rounded-2xl border border-outline bg-background/60 px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                    className="tnum h-11 w-full rounded-xl border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   />
                 </label>
               </div>
@@ -442,7 +443,7 @@ export function ActivitiesView({
             <div>
               <p
                 id="activity-sport-label"
-                className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted"
+                className="text-xs font-medium text-muted"
               >
                 Sport
               </p>
@@ -498,7 +499,7 @@ export function ActivitiesView({
             <button
               type="button"
               onClick={resetFilters}
-              className="rounded-md text-xs font-semibold text-secondary underline-offset-4 hover:underline"
+              className="rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline"
             >
               Clear filters
             </button>
@@ -516,7 +517,7 @@ export function ActivitiesView({
             type="button"
             onClick={() => void refetch()}
             disabled={isFetching}
-            className="inline-flex items-center gap-1.5 rounded-full border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50 disabled:opacity-60"
           >
             {isFetching ? (
               <LoaderCircle
@@ -543,7 +544,7 @@ export function ActivitiesView({
       ) : totalCount === 0 ? (
         <section
           aria-label="No activities"
-          className="flex flex-col items-center rounded-[2rem] border border-outline bg-surface px-5 py-10 text-center shadow-lift sm:px-8 sm:py-12"
+          className="flex flex-col items-center rounded-3xl border border-outline bg-surface px-5 py-10 text-center shadow-lift sm:px-8 sm:py-12"
         >
           <div className="grid size-14 place-items-center rounded-2xl bg-primary-container text-on-primary-container">
             <List aria-hidden="true" className="size-6" />
@@ -602,14 +603,15 @@ export function ActivitiesView({
         <>
           <ul
             aria-label="Activities"
-            className="divide-y divide-outline overflow-hidden rounded-[2rem] border border-outline bg-surface shadow-lift"
+            className="divide-y divide-outline overflow-hidden rounded-3xl border border-outline bg-surface shadow-lift"
           >
-            {filtered.slice(0, visibleCount).map((activity) => (
+            {filtered.slice(0, visibleCount).map((activity, index) => (
               <ActivityRow
                 key={activity.id}
                 activity={activity}
                 unitSystem={unitSystem}
                 todayKey={todayKey}
+                index={index}
               />
             ))}
           </ul>

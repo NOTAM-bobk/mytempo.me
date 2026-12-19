@@ -119,9 +119,9 @@ export function RacePredictor() {
   } else {
     content = (
       <div>
-        <div className="rounded-2xl border border-outline bg-surface-container/25 p-4">
+        <div className="rounded-2xl border border-outline bg-surface-muted/50 p-4">
           <fieldset>
-            <legend className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted">
+            <legend className="text-xs font-medium text-muted">
               Base effort
             </legend>
             <p className="mt-1 text-xs leading-relaxed text-muted">
@@ -146,7 +146,7 @@ export function RacePredictor() {
                     />
                     <span
                       className={cn(
-                        "block rounded-full border px-3 py-1.5 text-xs font-medium leading-none transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary",
+                        "block rounded-lg border px-3 py-1.5 text-xs font-medium leading-none transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary",
                         checked
                           ? "border-primary bg-primary-container text-on-primary-container"
                           : "border-outline bg-surface text-muted hover:text-on-surface",
@@ -162,7 +162,7 @@ export function RacePredictor() {
 
           <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-outline pt-4 sm:grid-cols-3">
             <div>
-              <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-muted">
+              <dt className="text-xs font-medium text-muted">
                 Best effort
               </dt>
               <dd className="tnum mt-1 text-sm font-semibold text-on-surface">
@@ -170,7 +170,7 @@ export function RacePredictor() {
               </dd>
             </div>
             <div>
-              <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-muted">
+              <dt className="text-xs font-medium text-muted">
                 Pace
               </dt>
               <dd className="tnum mt-1 text-sm font-semibold text-on-surface">
@@ -178,7 +178,7 @@ export function RacePredictor() {
               </dd>
             </div>
             <div>
-              <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-muted">
+              <dt className="text-xs font-medium text-muted">
                 Distance
               </dt>
               <dd className="tnum mt-1 text-sm font-semibold text-on-surface">
@@ -208,12 +208,12 @@ export function RacePredictor() {
                 className="min-w-0 rounded-2xl border border-outline bg-surface p-4 shadow-lift"
               >
                 <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-                  <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+                  <dt className="text-xs font-medium text-muted">
                     {prediction.label}
                   </dt>
                   <span
                     className={cn(
-                      "shrink-0 rounded-full px-2 py-0.5 text-[0.6rem] font-semibold uppercase leading-none tracking-wide",
+                      "shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-medium leading-none",
                       prediction.isAnchor
                         ? "bg-secondary-container text-on-secondary-container"
                         : "bg-surface-container text-muted",
@@ -250,11 +250,11 @@ export function RacePredictor() {
   return (
     <section
       aria-labelledby="race-predictor-heading"
-      className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+      className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+          <p className="text-xs font-medium text-secondary">
             Race predictor
           </p>
           <h2
@@ -271,7 +271,7 @@ export function RacePredictor() {
         <div className="shrink-0">
           <span
             id="race-range-label"
-            className="block text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted"
+            className="block text-xs font-medium text-muted"
           >
             Recent period
           </span>

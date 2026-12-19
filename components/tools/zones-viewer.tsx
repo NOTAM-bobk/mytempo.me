@@ -38,7 +38,7 @@ function ZonesSkeleton() {
         {Array.from({ length: 2 }, (_, index) => (
           <div
             key={index}
-            className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+            className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
           >
             <Skeleton className="h-6 w-40" rounded="md" />
             <Skeleton className="mt-2 h-3 w-64 max-w-full" rounded="md" />
@@ -60,8 +60,8 @@ function ZonesSkeleton() {
 
 function ThresholdChip({ label, value }: { label: string; value: string }) {
   return (
-    <div className="inline-flex items-baseline gap-1.5 rounded-full border border-outline bg-surface-container/40 px-3 py-1.5">
-      <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-muted">
+    <div className="inline-flex items-baseline gap-1.5 rounded-lg border border-outline bg-surface-muted/60 px-3 py-1.5">
+      <dt className="text-xs font-medium text-muted">
         {label}
       </dt>
       <dd className="tnum text-xs font-semibold text-on-surface">{value}</dd>
@@ -84,7 +84,7 @@ function ZoneList({
   return (
     <section
       aria-label={`${title} zones`}
-      className="rounded-2xl border border-outline bg-surface-container/25 p-4"
+      className="rounded-2xl border border-outline bg-surface-muted/50 p-4"
     >
       <div className="flex items-start gap-2.5">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-container text-secondary">
@@ -173,11 +173,11 @@ function SportZoneCard({
   return (
     <section
       aria-labelledby={`zone-group-${group.id}`}
-      className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+      className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-secondary">
+          <p className="text-xs font-medium text-secondary">
             Sport settings
           </p>
           <h2
@@ -193,7 +193,7 @@ function SportZoneCard({
           ) : null}
         </div>
         {group.other ? (
-          <span className="rounded-full border border-outline px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.08em] text-muted">
+          <span className="rounded-md border border-outline bg-surface-muted px-2 py-1 text-xs font-medium text-muted">
             Other sports
           </span>
         ) : null}
@@ -253,7 +253,7 @@ export function ZonesViewer() {
     return (
       <section
         aria-label="Training zones error"
-        className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+        className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
       >
         <SectionError
           title="Training zones could not load"
@@ -270,7 +270,7 @@ export function ZonesViewer() {
     return (
       <section
         aria-label="No training zones"
-        className="rounded-[2rem] border border-outline bg-surface p-4 shadow-lift sm:p-6"
+        className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
       >
         <EmptyPanel
           icon={Gauge}

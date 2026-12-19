@@ -100,7 +100,7 @@ function AgendaDay({
             {formatDayShort(day, day.slice(0, 4) !== todayKey.slice(0, 4))}
           </span>
           {isToday ? (
-            <span className="rounded-full bg-primary-container px-2 py-0.5 text-[0.62rem] font-semibold uppercase leading-none tracking-wide text-on-primary-container">
+            <span className="rounded-md bg-primary-container px-1.5 py-1 text-[0.68rem] font-medium leading-none text-on-primary-container">
               Today
             </span>
           ) : null}
@@ -254,9 +254,9 @@ export function AgendaView({
           key={weekStart}
           aria-label={formatDateRange(groupStart, groupEnd)}
         >
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 bg-surface-container/30 px-4 py-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 bg-surface-muted/60 px-4 py-3.5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-[0.66rem] font-semibold uppercase tracking-[0.12em] text-muted">
+              <p className="text-[0.66rem] font-semibold text-muted">
                 {formatDateRange(groupStart, groupEnd)}
               </p>
               <div className="tnum mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:gap-x-4">
@@ -299,7 +299,7 @@ export function AgendaView({
             <button
               type="button"
               onClick={() => onOpenWeek(weekStart)}
-              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-outline px-3.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container"
+              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
             >
               Open week
               <ChevronRight aria-hidden="true" className="size-3.5" />

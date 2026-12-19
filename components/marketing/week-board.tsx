@@ -74,28 +74,33 @@ const legend = [
   { label: "Hard", dotClass: "bg-primary" },
 ];
 
+const WEEK_TOTALS = [
+  { label: "Time", value: "7h 0m" },
+  { label: "Distance", value: "181 km" },
+  { label: "Load", value: "412" },
+];
+
 export function WeekBoard() {
   return (
     <figure
       aria-label="Example training week preview"
-      className="rounded-2xl border border-outline bg-surface p-5"
+      className="w-full rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-6"
     >
-      <div className="flex items-baseline justify-between gap-4">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-sm text-muted">Example week</p>
-          <h2 className="mt-0.5 text-xl font-semibold tracking-[-0.01em] text-on-surface">
+          <p className="text-xs font-medium text-secondary">Example week</p>
+          <h2 className="display-title mt-1 text-[1.45rem] text-on-surface">
             Build week
           </h2>
         </div>
-        <span className="text-xs text-faint">Sample data</span>
+        <span className="rounded-md border border-outline bg-surface-muted px-1.5 py-1 text-[0.68rem] font-medium leading-none text-muted">
+          Sample data
+        </span>
       </div>
 
-      <div className="mt-4 rounded-xl border border-outline bg-surface-muted px-2 pt-2 pb-2 sm:px-3">
-        <div
-          aria-hidden="true"
-          className="grid grid-cols-7 gap-1.5 sm:gap-2"
-        >
-          {SAMPLE_WEEK.map((day) => (
+      <div className="mt-4 rounded-2xl border border-outline bg-surface-muted/70 p-2.5 sm:p-3">
+        <div aria-hidden="true" className="grid grid-cols-7 gap-1.5 sm:gap-2">
+          {SAMPLE_WEEK.map((day, dayIndex) => (
             <div key={day.day} className="flex min-w-0 flex-col">
               <div className="flex h-44 flex-col justify-end gap-1 border-b border-outline pb-2">
                 {day.blocks.map((block, index) =>
@@ -107,8 +112,11 @@ export function WeekBoard() {
                   ) : (
                     <div
                       key={index}
+                      style={{
+                        animationDelay: `${dayIndex * 55 + index * 35}ms`,
+                      }}
                       className={cn(
-                        "w-full rounded",
+                        "bar-grow w-full rounded-[5px]",
                         toneStyles[block.tone],
                         block.heightClass,
                       )}
@@ -119,7 +127,7 @@ export function WeekBoard() {
               <span className="tnum mt-2 text-center text-xs font-medium leading-tight text-on-surface">
                 {day.summary}
               </span>
-              <span className="text-center text-xs leading-tight text-muted">
+              <span className="mt-0.5 text-center text-[0.7rem] leading-tight text-muted">
                 {day.day}
               </span>
             </div>
@@ -132,7 +140,7 @@ export function WeekBoard() {
           <span key={item.label} className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className={cn("size-2 rounded-sm", item.dotClass)}
+              className={cn("size-2 rounded-[3px]", item.dotClass)}
             />
             {item.label}
           </span>
@@ -140,24 +148,14 @@ export function WeekBoard() {
       </div>
 
       <dl className="mt-4 grid grid-cols-3 gap-4 border-t border-outline pt-4">
-        <div>
-          <dt className="text-xs text-muted">Time</dt>
-          <dd className="figure mt-1 whitespace-nowrap text-lg text-on-surface sm:text-xl">
-            7h 0m
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted">Distance</dt>
-          <dd className="figure mt-1 whitespace-nowrap text-lg text-on-surface sm:text-xl">
-            181 km
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted">Load</dt>
-          <dd className="figure mt-1 whitespace-nowrap text-lg text-on-surface sm:text-xl">
-            412
-          </dd>
-        </div>
+        {WEEK_TOTALS.map((total) => (
+          <div key={total.label}>
+            <dt className="text-xs text-muted">{total.label}</dt>
+            <dd className="figure mt-1 whitespace-nowrap text-lg text-on-surface sm:text-xl">
+              {total.value}
+            </dd>
+          </div>
+        ))}
       </dl>
 
       <figcaption className="mt-3 text-xs leading-relaxed text-muted">

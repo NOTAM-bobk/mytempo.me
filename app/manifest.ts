@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/calendar",
     scope: "/",
     display: "standalone",
-    background_color: "#f3f7f4",
-    theme_color: "#0d1e23",
+    background_color: "#eef4f1",
+    theme_color: "#051317",
     categories: ["health", "fitness", "sports"],
     icons: [
       {

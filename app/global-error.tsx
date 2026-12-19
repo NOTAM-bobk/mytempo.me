@@ -8,10 +8,10 @@ export default function GlobalError({
 }) {
   return (
     <html lang="en">
-      <body className="min-h-dvh bg-[#0c1517] font-sans text-[#e9efec] antialiased">
+      <body className="min-h-dvh bg-[#051317] font-sans text-[#edf6f3] antialiased">
         <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center px-5 py-12">
           <p className="wordmark text-xl leading-none">splitline</p>
-          <h1 className="mt-4 text-2xl font-semibold tracking-[-0.02em]">
+          <h1 className="mt-4 text-3xl font-semibold tracking-[-0.02em]">
             The app could not start
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#9badaa]">

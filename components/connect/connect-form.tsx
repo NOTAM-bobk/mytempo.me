@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { ApiClientError, apiJson } from "@/lib/api-client";
@@ -19,7 +19,7 @@ type FieldErrors = {
 };
 
 const inputClass =
-  "h-10 w-full rounded-[10px] border bg-surface px-3 text-sm text-on-surface placeholder:text-faint transition-colors duration-150 focus:outline-none focus:ring-2 disabled:opacity-60";
+  "h-11 w-full rounded-xl border bg-surface px-3.5 text-sm text-on-surface placeholder:text-faint transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2 disabled:opacity-60";
 
 export function ConnectForm() {
   const router = useRouter();
@@ -156,7 +156,7 @@ export function ConnectForm() {
               aria-describedby={
                 fieldErrors.apiKey ? "apiKey-error" : "apiKey-hint"
               }
-              className={`${inputClass} pr-10 ${
+              className={`${inputClass} pr-11 ${
                 fieldErrors.apiKey
                   ? "border-error focus:border-error focus:ring-error/20"
                   : "border-outline-strong focus:border-primary focus:ring-primary/25"
@@ -168,7 +168,7 @@ export function ConnectForm() {
               aria-label={showKey ? "Hide API key" : "Show API key"}
               aria-pressed={showKey}
               disabled={isSubmitting}
-              className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface disabled:opacity-50"
+              className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface disabled:opacity-50"
             >
               {showKey ? (
                 <EyeOff aria-hidden="true" className="size-4" strokeWidth={1.75} />
@@ -254,7 +254,10 @@ export function ConnectForm() {
             Checking your account...
           </>
         ) : (
-          "Connect account"
+          <>
+            Connect account
+            <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.9} />
+          </>
         )}
       </Button>
     </form>
