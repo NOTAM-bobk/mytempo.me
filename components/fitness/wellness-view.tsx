@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { ArrowUpRight, HeartPulse } from "lucide-react";
 import { DataError } from "@/components/app/data-error";
 import { PageHeading } from "@/components/app/page-heading";
-import SpotlightCard from "@/components/reactbits/spotlight-card";
 import { EmptyStage } from "@/components/app/empty-stage";
 import { WellnessTrendChart } from "@/components/fitness/wellness-trend-chart";
 import { buttonClassName } from "@/components/ui/button";
@@ -47,7 +46,7 @@ function WellnessResultsSkeleton() {
           {Array.from({ length: 4 }, (_, index) => (
             <div
               key={index}
-              className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-5"
+              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
             >
               <Skeleton className="h-5 w-32" rounded="md" />
               <Skeleton className="mt-2 h-3 w-48 max-w-full" rounded="md" />
@@ -118,11 +117,7 @@ export function WellnessView() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeading
-        title="Wellness"
-        description="Daily readiness signals without the noise."
-        icon={HeartPulse}
-      >
+      <PageHeading title="Wellness" description="Daily readings from intervals.icu.">
         <div className="flex items-center gap-2">
           <span id="wellness-range-label" className="sr-only">
             Date range
@@ -151,7 +146,7 @@ export function WellnessView() {
           icon={HeartPulse}
           label="Wellness"
           title="No wellness data in this range"
-          body="Choose a longer range. Wellness data such as HRV, resting heart rate, sleep, and weight comes from intervals.icu after a connected device syncs it. Splitline shows it read-only."
+          body="Choose a longer range, or sync wellness data in intervals.icu."
         >
           <a
             href="https://intervals.icu"
@@ -165,9 +160,8 @@ export function WellnessView() {
         </EmptyStage>
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-outline bg-outline shadow-panel sm:grid-cols-3 lg:grid-cols-5">
             {activeSeries.map((item) => {
-              const definition = getWellnessMetric(item.id);
               const latest = item.latest;
               if (!latest || latest.value === null) return null;
               const rolling =
@@ -175,37 +169,23 @@ export function WellnessView() {
                   ? formatWellnessValue(item.id, item.rolling, unitSystem)
                   : "—";
               return (
-                <SpotlightCard
-                  key={item.id}
-                  spotlightColor={definition.color}
-                  intensity={0.07}
-                  borderGlow={0.3}
-                  spotlightSize={220}
-                  className="row-enter min-w-0 rounded-2xl border border-outline bg-surface p-4 shadow-lift"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: definition.color }}
-                    />
-                    <dt className="truncate text-xs font-medium text-muted">
-                      {definition.label}
-                    </dt>
-                  </div>
-                  <dd className="display-number mt-2 break-words text-[clamp(1.4rem,4.5vw,1.8rem)] leading-none text-on-surface">
+                <div key={item.id} className="row-enter min-w-0 bg-surface p-4">
+                  <dt className="truncate text-xs text-muted">
+                    {getWellnessMetric(item.id).label}
+                  </dt>
+                  <dd className="display-number mt-1.5 break-words text-[1.5rem] leading-none text-on-surface">
                     {formatWellnessValue(item.id, latest.value, unitSystem)}
                   </dd>
-                  <dd className="mt-1.5 text-[0.68rem] text-muted">
+                  <dd className="mt-1.5 text-xs text-muted">
                     {formatDayShort(latest.date)}
                   </dd>
-                  <dd className="tnum mt-2 text-xs text-muted">
+                  <dd className="tnum mt-1.5 text-xs text-muted">
                     7-day avg{" "}
                     <span className="font-semibold text-on-surface">
                       {rolling}
                     </span>
                   </dd>
-                </SpotlightCard>
+                </div>
               );
             })}
           </dl>
@@ -228,16 +208,13 @@ export function WellnessView() {
                 <section
                   key={item.id}
                   aria-labelledby={`wellness-trend-${item.id}`}
-                  className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-5"
+                  className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-muted">
-                        {definition.description}
-                      </p>
                       <h2
                         id={`wellness-trend-${item.id}`}
-                        className="display-title mt-0.5 text-[1.25rem] text-on-surface"
+                        className="display-title text-[1.25rem] text-on-surface"
                       >
                         {definition.label}
                       </h2>
@@ -293,10 +270,6 @@ export function WellnessView() {
             })}
           </div>
 
-          <p className="text-xs leading-relaxed text-muted">
-            Wellness data is read-only in Splitline. It comes from
-            intervals.icu and your connected devices.
-          </p>
         </>
       )}
     </div>

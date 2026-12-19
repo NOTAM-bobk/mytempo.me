@@ -137,14 +137,9 @@ export function WeeklySummary({
       className="border-y border-outline bg-surface-muted/50 px-4 py-5 sm:px-6 sm:py-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div>
-          <p className="text-xs font-medium text-secondary">
-            Weekly summary
-          </p>
-          <h3 className="display-title mt-1 text-[1.3rem] text-on-surface sm:text-[1.45rem]">
-            {formatWeekLabel(summary.weekStart)}
-          </h3>
-        </div>
+        <h3 className="display-title text-[1.3rem] text-on-surface sm:text-[1.45rem]">
+          {formatWeekLabel(summary.weekStart)}
+        </h3>
         <span className="inline-flex items-center gap-1.5 rounded-lg border border-outline bg-surface px-2.5 py-1 text-xs font-medium text-on-surface shadow-panel">
           <span aria-hidden="true" className="size-1.5 rounded-full bg-secondary" />
           {sessionLabel}
