@@ -9,6 +9,8 @@ export type SidebarNavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Tooltip text shown when the sidebar is collapsed. */
+  description?: string;
 };
 
 export function isActivePath(pathname: string, href: string): boolean {
@@ -42,7 +44,9 @@ export function SidebarNav({
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 aria-label={collapsed ? item.label : undefined}
-                title={collapsed ? item.label : undefined}
+                title={
+                  collapsed ? (item.description ?? item.label) : undefined
+                }
                 className={cn(
                   "group flex items-center gap-2.5 rounded-lg text-[0.8125rem] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                   collapsed ? "h-12 justify-center px-0" : "h-9 px-2.5",

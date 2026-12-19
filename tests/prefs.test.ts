@@ -23,6 +23,8 @@ describe("preferences", () => {
       calendarShowNotes: true,
       calendarShowMetrics: true,
       offlineSnapshot: false,
+      progressEnabled: true,
+      progressInlineBadges: false,
     });
   });
 
@@ -39,6 +41,8 @@ describe("preferences", () => {
       calendarShowNotes: false,
       calendarShowMetrics: false,
       offlineSnapshot: true,
+      progressEnabled: false,
+      progressInlineBadges: true,
     });
     expect(parsePreferences(stored)).toEqual({
       units: "imperial",
@@ -52,6 +56,8 @@ describe("preferences", () => {
       calendarShowNotes: false,
       calendarShowMetrics: false,
       offlineSnapshot: true,
+      progressEnabled: false,
+      progressInlineBadges: true,
     });
   });
 
@@ -73,6 +79,8 @@ describe("preferences", () => {
       calendarShowNotes: true,
       calendarShowMetrics: true,
       offlineSnapshot: false,
+      progressEnabled: true,
+      progressInlineBadges: false,
     });
   });
 

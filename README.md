@@ -38,8 +38,9 @@
 | **Workout planning** | Build a structured workout once, then save it as a dated intervals.icu calendar event or send it to Garmin Connect through your Garmin MCP server. |
 | **AI assistant** | Ask about recent training, plans, wellness, or a workout idea. Answers stream with tool progress and can be stopped. Optional Garmin MCP tools can read Garmin data and prepare workouts; workout writes wait for your explicit confirmation. |
 | **Training tools** | Explore zones, power and pace curves, race predictions, splits, shoe mileage, distance conversions, form, stamina, and age-related calculators. |
+| **Progress** | Opt in to weekly compliance, a five-axis athlete profile radar with a share card, training quests, six discipline badges, silent PRs, and XP ranks. Rest days, easy days, and recovery swaps earn full credit; nothing rewards extra volume. Device-local and off by one settings switch. |
 | **Offline & installable** | Install the PWA. Static assets and an offline page are available; an optional, read-only snapshot can keep a short calendar and fitness summary on your device. |
-| **Settings** | Choose units, theme, accent, week start, calendar defaults and visibility, offline snapshot, provider connections, and your AI key. |
+| **Settings** | Choose units, theme, accent, week start, calendar defaults and visibility, Progress toggles, offline snapshot, provider connections, and your AI key. |
 
 ### A quick look at the data flow
 
@@ -60,6 +61,19 @@ flowchart LR
 ```
 
 There is **no mytempo.me training database**: connected-provider data is requested as needed. Your browser calls same-origin app routes; provider credentials stay server-side in an encrypted session cookie.
+
+## Progress hub
+
+The **Progress** page (`/progress`) is an opt-in progression hub for your own training habits. It is not a leaderboard, and it never rewards overtraining, rigid workout streaks, or extra volume.
+
+- **Opt in and out:** Progress appears in the sidebar (and the phone tab bar) when intervals.icu or Garmin Connect is connected. Settings → Preferences adds **Enable Progress & Achievements** (on by default) and **Inline calendar badges** (off by default). Turning Progress off hides the nav item and the calendar pill, and keeps the device-local history. The collapsed sidebar tooltip reads “Compliance, Athlete Profile, Quests & Achievements”.
+- **Weekly compliance:** Monday weeks are scored from 40% session completion (with a smart recovery swap on low-readiness days), 25% duration adherence (±15% = 100, ±30% = 75, ±50% = 40, beyond = 10), 25% zone discipline (easy days reward zone 2 and penalize too hard or too easy days), and 10% rest-day compliance. Weights rebalance across the parts that have data. Weeks with no planned sessions use a consistency and recovery fallback instead of a 0% score, and weeks with no data show a dash.
+- **Rest and recovery first:** Honored rest days, easy or Zone 2 sessions kept on target, and recovery swaps on low-readiness days earn full credit and XP. Low readiness comes from Garmin HRV status, HRV below the personal baseline, sleep score under 50, or intervals.icu wellness readiness at 40 or below.
+- **Athlete profile radar:** Five axes (endurance, threshold, VO2 max, consistency, recovery) scored 0–100 from the last weeks of data, with 30-day deltas, hover, tap, and keyboard explanations, and a clear note when Garmin is not connected. **Share Card** draws a PNG on the device for download or copy; nothing is uploaded.
+- **Quests:** Start an **8-Week Base**, **12-Week Build**, or **Race Taper** quest from the quest banner. Race Taper binds the next race from the calendar automatically. Each quest shows milestones, progress, and the next step; the active quest is stored locally.
+- **Achievements and silent PRs:** Six badges (Actually Rested, Zero Ego Day, Negative Split, Recovery Streak, Taper Master, Consistency Anchor) with locked progress bars, criteria, unlock dates, and XP rewards. Silent PRs cover power or pace at low heart rate, fastest 5K block inside a normal run, lowest 7-day resting heart rate, and aerobic efficiency on easy rides and runs, each linked to its activity when available.
+- **XP and ranks:** An auditable XP history logs every award: planned sessions +50 (at most two per day), easy-day discipline +25, rest days +40, smart swaps +35, 80%+ weeks +150, badges +75–200, and silent PRs +100–150. Seven ranks run from Starter to Endurance Strategist, and each needs both XP and a number of completed weeks at 80% or higher.
+- **Private by design:** All Progress maths runs in the browser from the existing intervals.icu and Garmin proxy routes. Garmin summaries load in two 31-day chunks. The ledger lives in `localStorage` (`splitline:progress:v1`) and keeps one-time badge and PR unlock dates when older data leaves the 24-week window. The calendar pill is opt-in and calls the same Monday week score.
 
 ## Get started
 

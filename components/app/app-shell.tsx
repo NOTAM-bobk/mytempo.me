@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  Award,
   BatteryCharging,
   Bot,
   CalendarClock,
@@ -45,6 +46,15 @@ const INTERVALS_NAV = [
   { href: "/tools", label: "Tools", icon: Compass },
 ] as const;
 
+const PROGRESS_NAV = [
+  {
+    href: "/progress",
+    label: "Progress",
+    icon: Award,
+    description: "Compliance, Athlete Profile, Quests & Achievements",
+  },
+] as const;
+
 const GARMIN_NAV = [
   { href: "/insights", label: "Recovery", icon: BatteryCharging },
 ] as const;
@@ -81,9 +91,14 @@ export function AppShell({
   const drawerRef = useRef<HTMLDivElement>(null);
   const restoreMenuFocusRef = useRef(false);
 
+  const progressNav =
+    preferences.progressEnabled && (providers.intervals || providers.garmin)
+      ? PROGRESS_NAV
+      : [];
   const navItems = [
     ...(providers.intervals ? INTERVALS_NAV : []),
     ...(providers.garmin ? GARMIN_NAV : []),
+    ...progressNav,
   ];
   const drawerItems = [...navItems, ...CREATE_NAV];
   const accountPending = providers.intervals && isPending;

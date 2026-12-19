@@ -160,7 +160,7 @@ export function garminCalendarDaysQueryKey(range: DateRange) {
   return ["garmin", "calendar", range.from, range.to] as const;
 }
 
-async function fetchGarminCalendarDays(
+export async function fetchGarminCalendarDays(
   range: DateRange,
 ): Promise<GarminDay[]> {
   const chunks = splitRange(range);

@@ -39,6 +39,7 @@ import {
 } from "@/components/calendar/event-editor";
 import { MonthView } from "@/components/calendar/month-view";
 import { WeekView } from "@/components/calendar/week-view";
+import { ProgressWeekPill } from "@/components/progress/progress-week-pill";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { saveCalendarOfflineSnapshot } from "@/lib/offline-snapshot";
@@ -879,6 +880,9 @@ export function CalendarView({
                 </div>
 
                 <div className="ml-auto flex flex-wrap items-center gap-2">
+                  {preferences.progressEnabled ? (
+                    <ProgressWeekPill providers={providers} />
+                  ) : null}
                   {screenMode === "calendar" ? (
                     <SegmentedControl
                       name="calendarView"

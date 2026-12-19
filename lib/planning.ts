@@ -348,16 +348,23 @@ function targetDifference(
   return Infinity;
 }
 
+export type ComplianceLink = {
+  compliance: EventCompliance;
+  /** Activities paired or matched to the event, in assignment order. */
+  activities: ActivitySummary[];
+};
+
 /**
- * Map every compliance-capable event to its state. Explicit intervals.icu
- * pairings win. Remaining activities are assigned once, to the closest
- * same-day, same-sport event, so two events never claim one session.
+ * Map every compliance-capable event to its state and matched activities.
+ * Explicit intervals.icu pairings win. Remaining activities are assigned once,
+ * to the closest same-day, same-sport event, so two events never claim one
+ * session.
  */
-export function buildComplianceMap(
+export function buildComplianceLinks(
   events: readonly CalendarEventSummary[],
   activities: readonly ActivitySummary[],
   todayKey: DateKey,
-): Map<string, EventCompliance> {
+): Map<string, ComplianceLink> {
   const complianceEvents = events.filter(isComplianceEvent);
   const byId = new Map(complianceEvents.map((event) => [event.id, event]));
   const linked = new Map<string, ActivitySummary[]>();
@@ -423,12 +430,34 @@ export function buildComplianceMap(
     usedActivities.add(pair.activity.id);
   }
 
-  const result = new Map<string, EventCompliance>();
+  const result = new Map<string, ComplianceLink>();
   for (const event of complianceEvents) {
-    result.set(
-      event.id,
-      computeEventCompliance(event, linked.get(event.id) ?? [], todayKey),
-    );
+    const linkedActivities = linked.get(event.id) ?? [];
+    result.set(event.id, {
+      compliance: computeEventCompliance(event, linkedActivities, todayKey),
+      activities: linkedActivities,
+    });
+  }
+  return result;
+}
+
+/**
+ * Map every compliance-capable event to its state. Explicit intervals.icu
+ * pairings win. Remaining activities are assigned once, to the closest
+ * same-day, same-sport event, so two events never claim one session.
+ */
+export function buildComplianceMap(
+  events: readonly CalendarEventSummary[],
+  activities: readonly ActivitySummary[],
+  todayKey: DateKey,
+): Map<string, EventCompliance> {
+  const result = new Map<string, EventCompliance>();
+  for (const [eventId, link] of buildComplianceLinks(
+    events,
+    activities,
+    todayKey,
+  )) {
+    result.set(eventId, link.compliance);
   }
   return result;
 }

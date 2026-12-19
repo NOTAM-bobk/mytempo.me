@@ -546,6 +546,47 @@ export function SettingsPanel({
 
           <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
             <h3 className="text-sm font-semibold text-on-surface">
+              Progress
+            </h3>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+              Turn consistent training and recovery into XP, badges, quests,
+              and a private athlete profile. Everything stays on this device.
+            </p>
+          </div>
+
+          <SettingRow
+            labelId="progress-enabled-label"
+            title="Enable Progress & Achievements"
+            description="Show Progress in the sidebar and track weekly compliance, XP, badges, and quests. History stays on this device when off."
+            control={
+              <ToggleSwitch
+                labelledBy="progress-enabled-label"
+                checked={preferences.progressEnabled}
+                onChange={(value) =>
+                  setPreference({ progressEnabled: value })
+                }
+              />
+            }
+          />
+
+          <SettingRow
+            labelId="progress-inline-label"
+            title="Inline calendar badges"
+            description="Show a small weekly score pill in the calendar toolbar."
+            control={
+              <ToggleSwitch
+                labelledBy="progress-inline-label"
+                checked={preferences.progressInlineBadges}
+                disabled={!preferences.progressEnabled}
+                onChange={(value) =>
+                  setPreference({ progressInlineBadges: value })
+                }
+              />
+            }
+          />
+
+          <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
+            <h3 className="text-sm font-semibold text-on-surface">
               Offline and privacy
             </h3>
           </div>
