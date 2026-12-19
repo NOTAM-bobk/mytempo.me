@@ -45,6 +45,80 @@ export const garminApiKeySchema = z
     "The Garmin API key can only contain letters, numbers, and symbols.",
   );
 
+export const garminMcpUrlSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter your Garmin MCP server URL.")
+  .max(300, "That URL is too long.")
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      if (url.username || url.password || url.hash) return false;
+      if (url.protocol === "https:") return true;
+      if (url.protocol === "http:") {
+        return (
+          url.hostname === "localhost" ||
+          url.hostname === "127.0.0.1" ||
+          url.hostname === "[::1]"
+        );
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }, "Enter the full server URL, like https://mcp.garmincommunitymcp.com/mcp.");
+
+export const garminMcpTokenSchema = z
+  .string()
+  .trim()
+  .min(8, "Enter the access token from your Garmin MCP server.")
+  .max(300, "That token is too long.")
+  .regex(
+    API_KEY_PATTERN,
+    "The token can only contain letters, numbers, and symbols.",
+  )
+  .optional();
+
+export const aiApiKeySchema = z
+  .string()
+  .trim()
+  .min(8, "Enter your AI API key.")
+  .max(300, "That API key is too long. Check that you copied only the key.")
+  .regex(API_KEY_PATTERN, "The API key can only contain letters, numbers, and symbols.");
+
+export const aiBaseUrlSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter the API base URL.")
+  .max(200, "That URL is too long.")
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      if (url.username || url.password || url.hash || url.search) return false;
+      if (url.protocol === "https:") return true;
+      if (url.protocol === "http:") {
+        return (
+          url.hostname === "localhost" ||
+          url.hostname === "127.0.0.1" ||
+          url.hostname === "[::1]"
+        );
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }, "Enter the API base URL, like https://api.openai.com/v1.");
+
+export const aiModelSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter a model name.")
+  .max(80, "That model name is too long.")
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9._:\/-]*$/,
+    "Use letters, numbers, dots, dashes, colons, or slashes for the model name.",
+  );
+
 export const connectRequestSchema = z
   .object({
     apiKey: apiKeySchema.optional(),
@@ -86,12 +160,23 @@ export const addConnectionSchema = z.discriminatedUnion("provider", [
     provider: z.literal("garmin"),
     garminApiKey: garminApiKeySchema,
   }),
+  z.object({
+    provider: z.literal("garminMcp"),
+    url: garminMcpUrlSchema,
+    token: garminMcpTokenSchema,
+  }),
+  z.object({
+    provider: z.literal("ai"),
+    apiKey: aiApiKeySchema,
+    baseUrl: aiBaseUrlSchema.optional(),
+    model: aiModelSchema.optional(),
+  }),
 ]);
 
 export type AddConnectionRequest = z.infer<typeof addConnectionSchema>;
 
 export const removeConnectionSchema = z.object({
-  provider: z.enum(["intervals", "garmin"]),
+  provider: z.enum(["intervals", "garmin", "garminMcp", "ai"]),
 });
 
 export function firstFieldError(error: z.ZodError, field: string): string | null {

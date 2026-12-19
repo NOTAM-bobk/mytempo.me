@@ -82,6 +82,15 @@ export const proxyRateLimiter = new SlidingWindowRateLimiter(120, 60_000);
 /** Calendar edits are tighter: 30 creates, updates, or deletes per session per minute. */
 export const eventWriteRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
 
+/** AI chat requests are limited per session: 20 messages per minute. */
+export const aiRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
+
+/** Garmin MCP workout writes are limited per session: 20 per minute. */
+export const workoutWriteRateLimiter = new SlidingWindowRateLimiter(
+  20,
+  60_000,
+);
+
 /** Connection attempts are limited per client IP. */
 export const connectRateLimiter = new SlidingWindowRateLimiter(
   10,
