@@ -1,16 +1,27 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { Footprints, Pencil, Plus, Trash2 } from "lucide-react";
-import { EmptyPanel } from "@/components/fitness/empty-panel";
-import { SectionError } from "@/components/fitness/section-error";
+import Link from "next/link";
+import {
+  BellRing,
+  Check,
+  Footprints,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InlineAlert } from "@/components/ui/inline-alert";
 import { inputClassName } from "@/components/ui/secret-input";
-import { useTodayKey } from "@/hooks/use-today-key";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useRecentRunActivities, useShoes } from "@/hooks/use-shoes";
+import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { getActivityDateKey } from "@/lib/calendar";
-import { formatActivityDate } from "@/lib/calendar-format";
+import { formatDayShort } from "@/lib/calendar-format";
 import {
   autoAssignShoe,
   buildShoeInput,
@@ -20,20 +31,20 @@ import {
   isManualAssignment,
   paceSecondsToInput,
   perKmPaceToDisplay,
-  resolveShoeForActivity,
   shoeDistanceInput,
   type Shoe,
   type ShoePaceRule,
-  type ShoeStatus,
+  type ShoeStat,
 } from "@/lib/shoes";
 import {
+  distanceUnitLabel,
   formatDistanceShort,
-  formatDurationShort,
-  type UnitSystem,
+  formatPace,
 } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
-type ShoeDraft = {
+type Draft = {
+  id: string | null;
   name: string;
   starting: string;
   alert: string;
@@ -42,586 +53,792 @@ type ShoeDraft = {
   pace: string;
 };
 
-type FormError = {
-  field: "name" | "starting" | "alert" | "pace";
-  message: string;
-} | null;
+type FormError = { message: string; field?: string };
 
-const STATUS_STYLES: Record<
-  ShoeStatus,
-  { label: string; badge: string; bar: string }
-> = {
-  ok: {
-    label: "On track",
-    badge: "bg-secondary-container text-on-secondary-container",
-    bar: "bg-secondary",
-  },
-  near: {
-    label: "Near alert",
-    badge: "bg-[var(--lane-citron)] text-[var(--on-lane)]",
-    bar: "bg-[var(--lane-papaya)]",
-  },
-  alert: {
-    label: "Replace soon",
-    badge: "bg-error-surface text-on-error-surface",
-    bar: "bg-error",
-  },
+const STATUS_LABEL: Record<ShoeStat["status"], string> = {
+  ok: "On track",
+  near: "Near alert",
+  alert: "Alert",
 };
 
-function defaultDraft(units: UnitSystem): ShoeDraft {
-  return {
-    name: "",
-    starting: "",
-    alert: units === "imperial" ? "400" : "650",
-    autoAssign: true,
-    paceRule: "any",
-    pace: "",
-  };
-}
+const STATUS_PILL: Record<ShoeStat["status"], string> = {
+  ok: "bg-secondary-container/60 text-on-secondary-container",
+  near: "bg-primary-container text-on-primary-container",
+  alert: "bg-error-container text-on-error-container",
+};
 
-function draftFromShoe(shoe: Shoe, units: UnitSystem): ShoeDraft {
-  return {
-    name: shoe.name,
-    starting: shoeDistanceInput(shoe.startingMeters, units),
-    alert: shoeDistanceInput(shoe.alertMeters, units),
-    autoAssign: shoe.autoAssign,
-    paceRule: shoe.paceRule,
-    pace:
-      shoe.paceSecondsPerKm !== null
-        ? paceSecondsToInput(perKmPaceToDisplay(shoe.paceSecondsPerKm, units))
-        : "",
-  };
-}
+const STATUS_BAR: Record<ShoeStat["status"], string> = {
+  ok: "bg-secondary",
+  near: "bg-primary",
+  alert: "bg-error",
+};
+
+const labelClassName = "block text-sm font-medium text-on-surface";
+const fieldHintClassName = "mt-1.5 text-xs text-muted";
 
 export function ShoeTracker() {
-  const unitSystem = useUnitSystem();
-  const today = useTodayKey();
   const { state, addShoe, updateShoe, deleteShoe, setActivityShoe } = useShoes();
-  const { shoes, assignments } = state;
-  const runsQuery = useRecentRunActivities(shoes.length > 0);
-  const activities = runsQuery.activities;
-
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<ShoeDraft>(() => defaultDraft(unitSystem));
-  const [error, setError] = useState<FormError>(null);
-
-  const distanceUnit = unitSystem === "imperial" ? "mi" : "km";
+  const hasShoes = state.shoes.length > 0;
+  const {
+    activities: runs,
+    isPending,
+    isError,
+    error,
+    isFetching,
+    refetch,
+  } = useRecentRunActivities(hasShoes);
+  const unitSystem = useUnitSystem();
+  const todayKey = useTodayKey();
+  const unitLabel = distanceUnitLabel(unitSystem);
 
   const stats = useMemo(
-    () => computeShoeStats(shoes, assignments, activities, { today }),
-    [shoes, assignments, activities, today],
+    () =>
+      computeShoeStats(state.shoes, state.assignments, runs, {
+        today: todayKey,
+      }),
+    [state.shoes, state.assignments, runs, todayKey],
   );
-  const recentRuns = useMemo(() => activities.slice(0, 12), [activities]);
+
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [formError, setFormError] = useState<FormError | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const alertShoes = state.shoes.filter(
+    (shoe) => stats[shoe.id]?.status === "alert",
+  );
+  const nearShoes = state.shoes.filter(
+    (shoe) => stats[shoe.id]?.status === "near",
+  );
+  const totalRunsCounted = state.shoes.reduce(
+    (sum, shoe) => sum + (stats[shoe.id]?.activityCount ?? 0),
+    0,
+  );
 
   function openAdd() {
-    setEditingId(null);
-    setDraft(defaultDraft(unitSystem));
-    setError(null);
-    setFormOpen(true);
+    setFormError(null);
+    setStatusMessage(null);
+    setConfirmDeleteId(null);
+    setDraft({
+      id: null,
+      name: "",
+      starting: "0",
+      alert: unitSystem === "imperial" ? "400" : "650",
+      autoAssign: true,
+      paceRule: "any",
+      pace: "",
+    });
+    window.setTimeout(() => {
+      document
+        .getElementById("shoe-form")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("shoe-name")?.focus({ preventScroll: true });
+    }, 0);
   }
 
   function openEdit(shoe: Shoe) {
-    setEditingId(shoe.id);
-    setDraft(draftFromShoe(shoe, unitSystem));
-    setError(null);
-    setFormOpen(true);
+    setFormError(null);
+    setStatusMessage(null);
+    setConfirmDeleteId(null);
+    setDraft({
+      id: shoe.id,
+      name: shoe.name,
+      starting: shoeDistanceInput(shoe.startingMeters, unitSystem),
+      alert: shoeDistanceInput(shoe.alertMeters, unitSystem),
+      autoAssign: shoe.autoAssign,
+      paceRule: shoe.paceRule,
+      pace:
+        shoe.paceRule !== "any" && shoe.paceSecondsPerKm !== null
+          ? paceSecondsToInput(
+              perKmPaceToDisplay(shoe.paceSecondsPerKm, unitSystem),
+            )
+          : "",
+    });
+    window.setTimeout(() => {
+      document
+        .getElementById("shoe-form")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("shoe-name")?.focus({ preventScroll: true });
+    }, 0);
   }
 
-  function closeForm() {
-    setFormOpen(false);
-    setEditingId(null);
-    setError(null);
+  function closeDraft() {
+    setDraft(null);
+    setFormError(null);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = buildShoeInput(draft, unitSystem);
+    if (!draft) return;
+    const result = buildShoeInput(
+      {
+        name: draft.name,
+        starting: draft.starting,
+        alert: draft.alert,
+        autoAssign: draft.autoAssign,
+        paceRule: draft.paceRule,
+        pace: draft.pace,
+      },
+      unitSystem,
+    );
     if (!result.ok) {
-      setError({ field: result.field, message: result.error });
+      setFormError({ message: result.error, field: result.field });
       return;
     }
-    if (editingId) updateShoe(editingId, result.input);
-    else addShoe(result.input);
-    closeForm();
+    if (draft.id) {
+      updateShoe(draft.id, result.input);
+      setStatusMessage(`Updated ${result.input.name}.`);
+    } else {
+      addShoe(result.input);
+      setStatusMessage(`Added ${result.input.name}.`);
+    }
+    setDraft(null);
+    setFormError(null);
   }
 
-  function handleRemove(shoe: Shoe) {
-    if (
-      !window.confirm(
-        `Remove ${shoe.name}? Its mileage and run assignments will be removed too.`,
-      )
-    ) {
-      return;
-    }
-    if (editingId === shoe.id) closeForm();
+  function handleDelete(shoe: Shoe) {
     deleteShoe(shoe.id);
+    setConfirmDeleteId(null);
+    if (draft?.id === shoe.id) setDraft(null);
+    setStatusMessage(`Deleted ${shoe.name}.`);
   }
 
   return (
-    <div className="space-y-4">
-      <section
-        aria-labelledby="shoes-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-container text-on-primary-container"
+    <div className="space-y-6">
+      <section aria-labelledby="shoe-tracker-heading" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h2
+              id="shoe-tracker-heading"
+              className="display-title text-[1.35rem] text-on-surface"
             >
-              <Footprints className="size-5" strokeWidth={1.75} />
-            </span>
-            <div className="min-w-0">
-              <h2
-                id="shoes-heading"
-                className="display-title text-[1.35rem] text-on-surface"
-              >
-                Shoe tracker
-              </h2>
-              <p className="mt-0.5 text-sm text-muted">
-                Track mileage for each pair and get a warning before it wears
-                out. Shoes stay in this browser.
-              </p>
-            </div>
+              Shoe mileage
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+              Add each pair you run in. Track mileage from your running
+              activities, pick a pace rule for each shoe, and get an alert at
+              your set mileage.
+            </p>
           </div>
-          {formOpen ? null : (
-            <Button type="button" size="sm" onClick={openAdd}>
-              <Plus aria-hidden="true" className="size-4" />
-              Add shoe
-            </Button>
-          )}
+          <Button size="sm" onClick={openAdd} disabled={draft !== null}>
+            <Plus aria-hidden="true" className="size-3.5" strokeWidth={2} />
+            Add shoe
+          </Button>
         </div>
 
-        {formOpen ? (
-          <form
-            onSubmit={handleSubmit}
-            noValidate
-            className="mt-5 rounded-xl border border-outline bg-surface-muted/40 p-4"
+        {statusMessage ? (
+          <p
+            role="status"
+            className="flex items-center gap-2 rounded-lg border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-surface px-3.5 py-2.5 text-sm text-on-surface"
           >
-            <h3 className="text-sm font-semibold text-on-surface">
-              {editingId ? "Edit shoe" : "New shoe"}
-            </h3>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="shoe-name"
-                  className="block text-sm font-medium text-on-surface"
-                >
-                  Name
-                </label>
-                <input
-                  id="shoe-name"
-                  type="text"
-                  value={draft.name}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      name: event.target.value,
-                    }))
-                  }
-                  placeholder="Daily trainer"
-                  autoComplete="off"
-                  aria-invalid={
-                    error?.field === "name" ? true : undefined
-                  }
-                  aria-describedby={error ? "shoe-form-error" : undefined}
-                  className={inputClassName(error?.field === "name", "mt-1.5")}
-                />
-              </div>
+            <Check
+              aria-hidden="true"
+              className="size-4 shrink-0 text-secondary"
+              strokeWidth={2}
+            />
+            {statusMessage}
+          </p>
+        ) : null}
 
-              <div>
-                <label
-                  htmlFor="shoe-starting"
-                  className="block text-sm font-medium text-on-surface"
+        {alertShoes.length > 0 || nearShoes.length > 0 ? (
+          <div className="space-y-2">
+            {alertShoes.map((shoe) => {
+              const stat = stats[shoe.id];
+              if (!stat) return null;
+              return (
+                <div
+                  key={shoe.id}
+                  role="status"
+                  className="flex items-start gap-2.5 rounded-xl border border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-error-container/50 px-4 py-3 text-sm text-on-error-container"
                 >
-                  Starting mileage ({distanceUnit})
+                  <TriangleAlert
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0"
+                    strokeWidth={1.9}
+                  />
+                  <p className="min-w-0 leading-relaxed">
+                    <span className="font-semibold">{shoe.name}</span> reached
+                    its alert mileage ({formatShoeDistance(stat.totalMeters, unitSystem)}{" "}
+                    of {formatShoeDistance(shoe.alertMeters, unitSystem)}). Time
+                    to rotate or raise the alert.
+                  </p>
+                </div>
+              );
+            })}
+            {nearShoes.map((shoe) => {
+              const stat = stats[shoe.id];
+              if (!stat) return null;
+              return (
+                <div
+                  key={shoe.id}
+                  role="status"
+                  className="flex items-start gap-2.5 rounded-xl border border-[color-mix(in_oklab,var(--primary)_30%,transparent)] bg-primary-container/30 px-4 py-3 text-sm text-on-surface"
+                >
+                  <BellRing
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-primary"
+                    strokeWidth={1.9}
+                  />
+                  <p className="min-w-0 leading-relaxed">
+                    <span className="font-semibold">{shoe.name}</span> is at{" "}
+                    {Math.round(stat.progress * 100)}% of its alert mileage (
+                    {formatShoeDistance(stat.totalMeters, unitSystem)} of{" "}
+                    {formatShoeDistance(shoe.alertMeters, unitSystem)}).
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {hasShoes ? (
+          <dl className="grid grid-cols-3 gap-3">
+            <div className="rounded-xl border border-outline bg-surface px-4 py-3 shadow-panel">
+              <dt className="text-xs font-medium text-muted">Shoes</dt>
+              <dd className="display-number tnum mt-1 text-lg text-on-surface">
+                {state.shoes.length}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-outline bg-surface px-4 py-3 shadow-panel">
+              <dt className="text-xs font-medium text-muted">Runs counted</dt>
+              <dd className="display-number tnum mt-1 text-lg text-on-surface">
+                {totalRunsCounted}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-outline bg-surface px-4 py-3 shadow-panel">
+              <dt className="text-xs font-medium text-muted">Alerts</dt>
+              <dd className="display-number tnum mt-1 text-lg text-on-surface">
+                {alertShoes.length > 0
+                  ? `${alertShoes.length} reached`
+                  : nearShoes.length > 0
+                    ? `${nearShoes.length} near`
+                    : "None"}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
+      </section>
+
+      {draft ? (
+        <section
+          id="shoe-form"
+          aria-labelledby="shoe-form-heading"
+          className="scroll-mt-20 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2
+                id="shoe-form-heading"
+                className="display-title text-[1.35rem] text-on-surface"
+              >
+                {draft.id ? "Edit shoe" : "Add shoe"}
+              </h2>
+              <p className={fieldHintClassName}>
+                Distances are in {unitSystem === "imperial" ? "miles" : "kilometres"}.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={closeDraft}
+              aria-label="Close shoe form"
+              className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSave} noValidate className="mt-5 space-y-5">
+            <div>
+              <label htmlFor="shoe-name" className={labelClassName}>
+                Shoe name
+              </label>
+              <input
+                id="shoe-name"
+                type="text"
+                value={draft.name}
+                onChange={(event) =>
+                  setDraft({ ...draft, name: event.target.value })
+                }
+                maxLength={80}
+                placeholder="Pegasus 41 — daily trainer"
+                aria-invalid={
+                  formError?.field === "name" ? true : undefined
+                }
+                className={inputClassName(
+                  formError?.field === "name",
+                  "mt-1.5",
+                )}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="shoe-starting" className={labelClassName}>
+                  Starting mileage ({unitLabel})
                 </label>
                 <input
                   id="shoe-starting"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min="0"
-                  step="any"
                   value={draft.starting}
                   onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      starting: event.target.value,
-                    }))
+                    setDraft({ ...draft, starting: event.target.value })
                   }
                   placeholder="0"
                   aria-invalid={
-                    error?.field === "starting" ? true : undefined
+                    formError?.field === "starting" ? true : undefined
                   }
-                  aria-describedby={error ? "shoe-form-error" : undefined}
                   className={inputClassName(
-                    error?.field === "starting",
+                    formError?.field === "starting",
                     "mt-1.5",
                   )}
                 />
+                <p className={fieldHintClassName}>
+                  Distance already on the shoe before today.
+                </p>
               </div>
-
               <div>
-                <label
-                  htmlFor="shoe-alert"
-                  className="block text-sm font-medium text-on-surface"
-                >
-                  Alert mileage ({distanceUnit})
+                <label htmlFor="shoe-alert" className={labelClassName}>
+                  Alert at mileage ({unitLabel})
                 </label>
                 <input
                   id="shoe-alert"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min="0"
-                  step="any"
                   value={draft.alert}
                   onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      alert: event.target.value,
-                    }))
+                    setDraft({ ...draft, alert: event.target.value })
                   }
-                  aria-invalid={error?.field === "alert" ? true : undefined}
-                  aria-describedby={error ? "shoe-form-error" : undefined}
-                  className={inputClassName(error?.field === "alert", "mt-1.5")}
+                  placeholder={unitSystem === "imperial" ? "400" : "650"}
+                  aria-invalid={
+                    formError?.field === "alert" ? true : undefined
+                  }
+                  className={inputClassName(
+                    formError?.field === "alert",
+                    "mt-1.5",
+                  )}
                 />
+                <p className={fieldHintClassName}>
+                  You get an alert when total mileage reaches this value.
+                </p>
               </div>
-
-              <div className="sm:col-span-2">
-                <label className="flex items-start gap-2.5 text-sm text-on-surface">
-                  <input
-                    type="checkbox"
-                    checked={draft.autoAssign}
-                    onChange={(event) =>
-                      setDraft((current) => ({
-                        ...current,
-                        autoAssign: event.target.checked,
-                      }))
-                    }
-                    className="mt-0.5 size-4 shrink-0 rounded border-outline-strong accent-primary"
-                  />
-                  <span>
-                    Assign runs to this shoe automatically
-                    <span className="mt-0.5 block text-xs text-muted">
-                      Turn this off to pick this shoe by hand on each run.
-                    </span>
-                  </span>
-                </label>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="shoe-pace-rule"
-                  className="block text-sm font-medium text-on-surface"
-                >
-                  Match pace
-                </label>
-                <select
-                  id="shoe-pace-rule"
-                  value={draft.paceRule}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      paceRule: event.target.value as ShoePaceRule,
-                    }))
-                  }
-                  className={inputClassName(false, "mt-1.5")}
-                >
-                  <option value="any">Every run</option>
-                  <option value="faster">Runs faster than</option>
-                  <option value="slower">Runs slower than</option>
-                </select>
-              </div>
-
-              {draft.paceRule === "any" ? null : (
-                <div>
-                  <label
-                    htmlFor="shoe-pace"
-                    className="block text-sm font-medium text-on-surface"
-                  >
-                    Pace threshold (per {distanceUnit})
-                  </label>
-                  <input
-                    id="shoe-pace"
-                    type="text"
-                    inputMode="decimal"
-                    value={draft.pace}
-                    onChange={(event) =>
-                      setDraft((current) => ({
-                        ...current,
-                        pace: event.target.value,
-                      }))
-                    }
-                    placeholder="5:00"
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-invalid={error?.field === "pace" ? true : undefined}
-                    aria-describedby={
-                      error?.field === "pace"
-                        ? "shoe-form-error"
-                        : "shoe-pace-hint"
-                    }
-                    className={inputClassName(
-                      error?.field === "pace",
-                      "mt-1.5 tnum",
-                    )}
-                  />
-                  <p id="shoe-pace-hint" className="mt-1 text-xs text-muted">
-                    Enter a time like 5:00 or 4:30.
-                  </p>
-                </div>
-              )}
             </div>
 
-            {error ? (
-              <p
-                id="shoe-form-error"
-                role="alert"
-                className="mt-3 text-sm font-medium text-error"
-              >
-                {error.message}
-              </p>
+            <fieldset className="space-y-3 rounded-lg border border-outline bg-surface-muted/40 p-4">
+              <legend className="px-1 text-sm font-medium text-on-surface">
+                Automatic counting
+              </legend>
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={draft.autoAssign}
+                  onChange={(event) =>
+                    setDraft({ ...draft, autoAssign: event.target.checked })
+                  }
+                  className="mt-0.5 accent-[var(--primary)]"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-on-surface">
+                    Count every matching running activity
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                    New runs join this shoe automatically. Manual choices on an
+                    activity always win.
+                  </span>
+                </span>
+              </label>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="shoe-pace-rule" className={labelClassName}>
+                    Pace rule
+                  </label>
+                  <select
+                    id="shoe-pace-rule"
+                    value={draft.paceRule}
+                    onChange={(event) => {
+                      const paceRule = event.target.value as ShoePaceRule;
+                      setDraft({
+                        ...draft,
+                        paceRule,
+                        pace:
+                          paceRule !== "any" && !draft.pace
+                            ? unitSystem === "imperial"
+                              ? "8:00"
+                              : "5:00"
+                            : draft.pace,
+                      });
+                    }}
+                    className={inputClassName(false, "mt-1.5")}
+                  >
+                    <option value="any">Every run (any pace)</option>
+                    <option value="faster">Only runs faster than</option>
+                    <option value="slower">Only runs slower than</option>
+                  </select>
+                </div>
+                {draft.paceRule !== "any" ? (
+                  <div>
+                    <label htmlFor="shoe-pace" className={labelClassName}>
+                      Pace threshold (per {unitLabel})
+                    </label>
+                    <input
+                      id="shoe-pace"
+                      type="text"
+                      inputMode="decimal"
+                      value={draft.pace}
+                      onChange={(event) =>
+                        setDraft({ ...draft, pace: event.target.value })
+                      }
+                      placeholder={unitSystem === "imperial" ? "8:00" : "5:00"}
+                      aria-invalid={
+                        formError?.field === "pace" ? true : undefined
+                      }
+                      className={inputClassName(
+                        formError?.field === "pace",
+                        "mt-1.5",
+                      )}
+                    />
+                    <p className={fieldHintClassName}>
+                      Use min:sec, like{" "}
+                      {unitSystem === "imperial" ? "8:00" : "5:00"}.
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            </fieldset>
+
+            {formError ? (
+              <InlineAlert tone="error">{formError.message}</InlineAlert>
             ) : null}
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button type="submit" size="sm">
-                {editingId ? "Save shoe" : "Add shoe"}
+            <div className="flex flex-wrap items-center gap-2 border-t border-outline pt-4">
+              <Button type="submit" size="md">
+                {draft.id ? "Save shoe" : "Add shoe"}
               </Button>
-              <Button type="button" variant="outline" size="sm" onClick={closeForm}>
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={closeDraft}
+              >
                 Cancel
               </Button>
             </div>
           </form>
-        ) : null}
+        </section>
+      ) : null}
 
-        {shoes.length === 0 ? (
-          formOpen ? null : (
-            <div className="mt-5">
-              <EmptyPanel
-                icon={Footprints}
-                title="No shoes yet"
-                body="Add a pair to track its mileage. The tracker counts running activities from the last year and warns you near the alert mileage."
-              >
-                <Button type="button" size="sm" onClick={openAdd}>
-                  <Plus aria-hidden="true" className="size-4" />
-                  Add your first shoe
-                </Button>
-              </EmptyPanel>
-            </div>
-          )
-        ) : (
-          <ul className="mt-5 grid gap-3 lg:grid-cols-2">
-            {shoes.map((shoe) => {
+      {hasShoes ? (
+        <section aria-labelledby="shoe-cards-heading" className="space-y-3">
+          <h2 id="shoe-cards-heading" className="sr-only">
+            Your shoes
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {state.shoes.map((shoe) => {
               const stat = stats[shoe.id];
               if (!stat) return null;
-              const style = STATUS_STYLES[stat.status];
               const percent = Math.min(
                 100,
                 Math.max(0, Math.round(stat.progress * 100)),
               );
+              const confirming = confirmDeleteId === shoe.id;
               return (
-                <li
+                <article
                   key={shoe.id}
-                  className="rounded-xl border border-outline bg-surface-muted/40 p-4"
+                  className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="break-words text-sm font-semibold text-on-surface">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-container text-muted">
+                        <Footprints
+                          aria-hidden="true"
+                          className="size-4"
+                          strokeWidth={1.75}
+                        />
+                      </span>
+                      <h3 className="min-w-0 break-words text-[0.95rem] font-semibold text-on-surface">
                         {shoe.name}
                       </h3>
-                      <p className="mt-0.5 text-xs text-muted">
-                        {describeShoeAuto(shoe, unitSystem)}
-                      </p>
                     </div>
                     <span
                       className={cn(
-                        "shrink-0 rounded-full px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wide",
-                        style.badge,
+                        "shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide",
+                        STATUS_PILL[stat.status],
                       )}
                     >
-                      {style.label}
+                      {STATUS_LABEL[stat.status]}
                     </span>
                   </div>
 
+                  <div className="mt-4 flex items-baseline gap-2">
+                    <p className="display-number tnum text-[1.7rem] leading-none text-on-surface">
+                      {formatShoeDistance(stat.totalMeters, unitSystem)}
+                    </p>
+                    <p className="tnum text-xs text-muted">
+                      of {formatShoeDistance(shoe.alertMeters, unitSystem)} alert
+                    </p>
+                  </div>
+
                   <div
+                    className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-surface-container"
                     role="progressbar"
-                    aria-label={`${shoe.name} mileage toward alert`}
+                    aria-label={`${shoe.name} mileage to alert`}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={percent}
-                    className="mt-3 h-2 overflow-hidden rounded-full bg-surface-strong"
                   >
-                    <div
-                      className={cn("h-full rounded-full", style.bar)}
-                      style={{ width: `${percent}%` }}
+                    <span
+                      className={cn(
+                        "block h-full rounded-full",
+                        STATUS_BAR[stat.status],
+                      )}
+                      style={{ width: `${Math.max(percent, 2)}%` }}
                     />
                   </div>
+                  <p className="tnum mt-1.5 text-xs text-muted">
+                    {stat.remainingMeters > 0
+                      ? `${formatShoeDistance(stat.remainingMeters, unitSystem)} left before the alert`
+                      : `Over the alert by ${formatShoeDistance(Math.abs(stat.remainingMeters), unitSystem)}`}
+                  </p>
 
-                  <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                    <div>
-                      <dt className="text-muted">Total</dt>
-                      <dd className="tnum mt-0.5 font-semibold text-on-surface">
-                        {formatShoeDistance(stat.totalMeters, unitSystem)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted">Runs</dt>
-                      <dd className="tnum mt-0.5 font-semibold text-on-surface">
+                  <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-outline/70 pt-3 text-xs">
+                    <div className="min-w-0">
+                      <dt className="text-muted">Runs counted</dt>
+                      <dd className="tnum mt-0.5 font-medium text-on-surface">
                         {stat.activityCount}
                       </dd>
                     </div>
-                    <div>
-                      <dt className="text-muted">Alert at</dt>
-                      <dd className="tnum mt-0.5 font-semibold text-on-surface">
-                        {formatShoeDistance(shoe.alertMeters, unitSystem)}
+                    <div className="min-w-0">
+                      <dt className="text-muted">Started at</dt>
+                      <dd className="tnum mt-0.5 font-medium text-on-surface">
+                        {formatShoeDistance(shoe.startingMeters, unitSystem)}
                       </dd>
                     </div>
                   </dl>
-
-                  <p
-                    className={cn(
-                      "mt-2 text-xs",
-                      stat.status === "ok" ? "text-muted" : "text-on-surface",
-                    )}
-                  >
-                    {stat.remainingMeters > 0
-                      ? `${formatShoeDistance(
-                          stat.remainingMeters,
-                          unitSystem,
-                        )} left before the alert.`
-                      : `${formatShoeDistance(
-                          Math.abs(stat.remainingMeters),
-                          unitSystem,
-                        )} past the alert.`}
+                  <p className="mt-2 text-xs leading-relaxed text-muted">
+                    {describeShoeAuto(shoe, unitSystem)}
                   </p>
 
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEdit(shoe)}
-                    >
-                      <Pencil aria-hidden="true" className="size-3.5" />
-                      Edit
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleRemove(shoe)}
-                    >
-                      <Trash2 aria-hidden="true" className="size-3.5" />
-                      Remove
-                    </Button>
+                  <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                    {confirming ? (
+                      <>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => handleDelete(shoe)}
+                        >
+                          Delete shoe
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Keep
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEdit(shoe)}
+                        >
+                          <Pencil
+                            aria-hidden="true"
+                            className="size-3.5"
+                            strokeWidth={1.8}
+                          />
+                          Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setConfirmDeleteId(shoe.id)}
+                        >
+                          <Trash2
+                            aria-hidden="true"
+                            className="size-3.5"
+                            strokeWidth={1.8}
+                          />
+                          Delete
+                        </Button>
+                      </>
+                    )}
                   </div>
-                </li>
+                </article>
               );
             })}
-          </ul>
-        )}
-      </section>
+          </div>
+        </section>
+      ) : null}
 
-      {shoes.length > 0 ? (
+      {!hasShoes && !draft ? (
         <section
-          aria-labelledby="shoe-runs-heading"
-          className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+          aria-labelledby="shoe-empty-heading"
+          className="rounded-xl border border-dashed border-outline-strong bg-surface px-5 py-8 text-center shadow-panel"
         >
+          <span className="mx-auto grid size-11 place-items-center rounded-xl bg-surface-container text-muted">
+            <Footprints
+              aria-hidden="true"
+              className="size-5"
+              strokeWidth={1.75}
+            />
+          </span>
           <h2
-            id="shoe-runs-heading"
-            className="text-base font-semibold text-on-surface"
+            id="shoe-empty-heading"
+            className="display-title mt-3 text-[1.15rem] text-on-surface"
           >
-            Recent runs
+            Track your shoe mileage
           </h2>
-          <p className="mt-0.5 text-sm text-muted">
-            Choose which shoe counts for each run. Auto follows the pace rules
-            above. A manual choice stays on that run.
+          <p className="mx-auto mt-1 max-w-lg text-sm leading-relaxed text-muted">
+            Add a pair with its starting mileage and alert mileage. Choose
+            every run, or only runs faster or slower than a set pace. You can
+            change the shoe on any run later.
           </p>
+          <div className="mt-4">
+            <Button size="sm" onClick={openAdd}>
+              <Plus aria-hidden="true" className="size-3.5" strokeWidth={2} />
+              Add your first shoe
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
-          {runsQuery.isError && runsQuery.error ? (
-            <div className="mt-4">
-              <SectionError
-                title="Could not load your runs"
-                error={runsQuery.error}
-                onRetry={() => void runsQuery.refetch()}
-                isRetrying={runsQuery.isFetching}
-              />
+      {hasShoes ? (
+        <section aria-labelledby="shoe-runs-heading" className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2
+                id="shoe-runs-heading"
+                className="display-title text-[1.25rem] text-on-surface"
+              >
+                Recent runs
+              </h2>
+              <p className="mt-0.5 text-xs text-muted">
+                Change the shoe for any run here. Manual choices override the
+                pace rule.
+              </p>
             </div>
-          ) : runsQuery.isPending ? (
-            <p
-              className="mt-4 text-sm text-muted"
-              role="status"
-              aria-live="polite"
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refetch()}
+              disabled={isFetching}
             >
-              Loading recent runs...
-            </p>
-          ) : recentRuns.length === 0 ? (
-            <p className="mt-4 text-sm text-muted">
-              No running activities from the last year yet. New runs will show
-              up here as they sync.
+              <RefreshCw
+                aria-hidden="true"
+                className={cn("size-3.5", isFetching && "animate-spin")}
+                strokeWidth={1.8}
+              />
+              Refresh
+            </Button>
+          </div>
+
+          {isPending ? (
+            <div
+              aria-busy="true"
+              aria-label="Loading runs"
+              className="space-y-2 rounded-xl border border-outline bg-surface p-4 shadow-panel"
+            >
+              <span className="sr-only">Loading recent runs...</span>
+              {Array.from({ length: 4 }, (_, index) => (
+                <Skeleton key={index} className="h-12 w-full" rounded="lg" />
+              ))}
+            </div>
+          ) : isError ? (
+            <InlineAlert tone="error">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span>
+                  Could not load runs.{" "}
+                  {error instanceof Error ? error.message : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void refetch()}
+                  className="rounded-md text-xs font-medium underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
+                >
+                  Try again
+                </button>
+              </div>
+            </InlineAlert>
+          ) : runs.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-outline-strong bg-surface px-4 py-5 text-sm text-muted">
+              No running activities in the last year. Sync or upload a run to
+              start counting mileage.
             </p>
           ) : (
-            <ul className="mt-4 divide-y divide-outline rounded-xl border border-outline">
-              {recentRuns.map((activity) => {
+            <ul className="divide-y divide-outline overflow-hidden rounded-xl border border-outline bg-surface shadow-panel">
+              {runs.slice(0, 25).map((activity) => {
                 const day = getActivityDateKey(activity);
-                const manual = isManualAssignment(assignments, activity.id);
-                const assignedId = assignments[activity.id];
-                const auto = autoAssignShoe(shoes, activity);
-                const effective = resolveShoeForActivity(
-                  shoes,
-                  assignments,
-                  activity,
+                const distance =
+                  activity.distanceMeters !== null
+                    ? formatDistanceShort(activity.distanceMeters, unitSystem)
+                    : null;
+                const pace =
+                  activity.averageSpeedMps !== null
+                    ? formatPace(1000 / activity.averageSpeedMps, unitSystem)
+                    : null;
+                const meta = [
+                  day ? formatDayShort(day) : null,
+                  distance,
+                  pace,
+                ].filter(Boolean) as string[];
+                const manual = isManualAssignment(
+                  state.assignments,
+                  activity.id,
                 );
+                const assignedId = state.assignments[activity.id];
+                const auto = autoAssignShoe(state.shoes, activity);
                 const selectValue = manual
                   ? assignedId &&
-                    shoes.some((shoe) => shoe.id === assignedId)
+                    state.shoes.some((shoe) => shoe.id === assignedId)
                     ? assignedId
                     : ""
                   : "auto";
-                const dateLabel = day
-                  ? today
-                    ? formatActivityDate(day, today)
-                    : day
-                  : null;
-                const meta = [
-                  dateLabel,
-                  activity.distanceMeters !== null
-                    ? formatDistanceShort(activity.distanceMeters, unitSystem)
-                    : null,
-                  activity.movingTimeSeconds !== null
-                    ? formatDurationShort(activity.movingTimeSeconds)
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ");
-                const selectId = `run-shoe-${activity.id}`;
                 return (
                   <li
                     key={activity.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-on-surface">
-                        {activity.name}
+                    <div className="min-w-0 flex-1 basis-48">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Link
+                          href={`/activities/${encodeURIComponent(activity.id)}`}
+                          className="min-w-0 break-words text-sm font-medium text-on-surface transition-colors hover:text-primary"
+                        >
+                          {activity.name}
+                        </Link>
+                        {manual ? (
+                          <span className="rounded-full bg-surface-container px-1.5 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wide text-muted">
+                            Manual
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="tnum mt-0.5 text-xs text-muted">
+                        {meta.join(" · ")}
                       </p>
-                      {meta ? (
-                        <p className="mt-0.5 truncate text-xs text-muted">
-                          {meta}
-                        </p>
-                      ) : null}
                     </div>
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       {manual ? (
-                        <span className="shrink-0 rounded-full bg-primary-container/50 px-1.5 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wide text-on-primary-container">
-                          Manual
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActivityShoe(activity.id, undefined)
+                          }
+                          className="rounded-md px-1.5 py-1 text-[0.68rem] font-medium text-muted underline-offset-2 transition-colors hover:text-on-surface hover:underline"
+                        >
+                          Use auto
+                        </button>
                       ) : null}
-                      <label htmlFor={selectId} className="sr-only">
+                      <label
+                        htmlFor={`shoe-for-${activity.id}`}
+                        className="sr-only"
+                      >
                         Shoe for {activity.name}
                       </label>
                       <select
-                        id={selectId}
+                        id={`shoe-for-${activity.id}`}
                         value={selectValue}
                         onChange={(event) => {
                           const value = event.target.value;
@@ -633,27 +850,19 @@ export function ShoeTracker() {
                             setActivityShoe(activity.id, value);
                           }
                         }}
-                        className={inputClassName(
-                          false,
-                          "h-9 w-auto min-w-44 py-0 text-xs",
-                        )}
+                        className={inputClassName(false, "h-8 w-auto min-w-36 py-0 text-xs")}
                       >
                         <option value="auto">
                           Auto — {auto ? auto.name : "none"}
                         </option>
                         <option value="">No shoe</option>
-                        {shoes.map((shoe) => (
+                        {state.shoes.map((shoe) => (
                           <option key={shoe.id} value={shoe.id}>
                             {shoe.name}
                           </option>
                         ))}
                       </select>
                     </div>
-                    {effective ? (
-                      <p className="w-full text-[0.68rem] text-muted">
-                        Counts toward {effective.name}.
-                      </p>
-                    ) : null}
                   </li>
                 );
               })}
@@ -661,6 +870,11 @@ export function ShoeTracker() {
           )}
         </section>
       ) : null}
+
+      <p className="text-xs leading-relaxed text-muted">
+        Shoes, rules, and manual choices are stored in this browser. Only
+        running activities from the last year are counted toward mileage.
+      </p>
     </div>
   );
 }

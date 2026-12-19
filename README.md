@@ -1,75 +1,124 @@
-# mytempo.me
+<div align="center">
+  <img src="./docs/mytempo-mascot.svg" alt="mytempo — a cheerful cheetah mascot in a teal headband" width="720" />
+  <h1>mytempo.me</h1>
+  <p><strong>Your training, your tempo.</strong><br />A calm, private home for the week behind every finish line.</p>
+  <p>
+    <a href="https://mytempo.me">Open mytempo.me</a> ·
+    <a href="#get-started">Get started</a> ·
+    <a href="#privacy-by-design">Privacy by design</a>
+  </p>
+</div>
 
-A mobile-first training dashboard for endurance athletes. mytempo.me reads your training from [intervals.icu](https://intervals.icu) and, when you connect it, Garmin Connect. It gives you one place to see your calendar, activities, fitness, wellness, and training zones, plan workouts, and ask an AI assistant about your training.
+<p align="center">
+  <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" alt="Next.js 16" />
+  <img src="https://img.shields.io/badge/React-19-149eca?logo=react" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Node.js-22.19%2B-339933?logo=nodedotjs&logoColor=white" alt="Node.js 22.19 or newer" />
+  <img src="https://img.shields.io/badge/Private_by_default-no_database-0aa98f" alt="Private by default, no database" />
+</p>
 
-There is no mytempo.me database. Your keys stay on the server in an encrypted session cookie, and training data is requested fresh from the providers you connect.
+> **The short version:** mytempo.me brings your [intervals.icu](https://intervals.icu) training and optional Garmin Connect recovery data into one mobile-friendly dashboard. Plan, explore, and understand your training without handing your provider keys to the browser or storing your training in a mytempo.me database.
 
-## What works
+## A week at your tempo
 
-- **Calendar and activities.** Week, month, and agenda views with planned workouts, completed activities, notes, and races in start order. Weekly totals, planned vs completed progress, sport filtering, search, and drag or menu rescheduling.
-- **Activity detail.** Stats, charts, route map, intervals, zones, and splits for each activity. You can upload a FIT, TCX, GPX, or ZIP file or add a manual session; both are saved to intervals.icu.
-- **Fitness and wellness.** Fitness, fatigue, and form (PMC), ramp rate, volume, zone distribution, race predictions, wellness trends, and adaptive tips.
-- **Unified planning.** Build a structured workout once, then choose where it goes:
-  - **intervals.icu calendar** saves a planned workout event on a date you pick.
-  - **Garmin Connect** creates the workout through your Garmin MCP server, with a date if you want one.
-- **AI v2 assistant.** Ask about your training or ask for a workout. Answers stream live with tool progress and a Stop button. The assistant can read your recent activities, plans, wellness, and Garmin MCP tools. Any action that creates or schedules a workout is held and shown as a card. Nothing is sent to Garmin Connect until you press **Confirm**.
-- **Garmin Connect wellness and activity sync** through your Garmin Personal API key, plus **Garmin MCP** for optional AI and workout write access. Strava, COROS, WHOOP, and Apple Health are shown as coming soon.
-- **Offline and PWA support.** The app is installable and has a service worker for the offline page and static assets. You can turn on **Offline snapshot** in Settings to save a read-only copy of your latest calendar and fitness summary on your device. It is off by default, is cleared when you turn the setting off or sign out, and is shown only on a failed offline navigation as plain HTML with no scripts.
-- **Settings.** Units, theme, accent color, week start, default calendar view, calendar toggles, offline snapshot, intervals.icu, Garmin, Garmin MCP, and your own AI provider key.
+<div align="center">
+  <img src="./docs/training-week.svg" alt="Illustrative weekly training volume bars and a fitness trend line; sample data, not an athlete's records" width="840" />
+</div>
 
-## Stack
+*A little context goes a long way: glance at the week, then zoom into the session.*
 
-- Next.js 16 (App Router) and React 19
-- TypeScript, Tailwind CSS v4, and a small set of UI primitives
-- TanStack Query for client data
-- Zod for request and AI argument validation
-- Vitest for unit tests
-- OpenNext for Cloudflare Workers; `next build` for Vercel
+## What you can do
 
-Requires Node.js 22.19 or newer.
+| Area | The useful bits |
+| --- | --- |
+| **Calendar** | Week, month, and agenda views; planned workouts, activities, notes, and races; weekly totals; sport filters and search; drag or menu rescheduling; planned-versus-completed progress. |
+| **Activities** | Search and filter your sessions. Inspect stats, interactive charts, route maps, intervals, zones, splits, and best efforts. Upload FIT, TCX, GPX, or ZIP files, or add a manual session—both save to intervals.icu. |
+| **Fitness** | Follow fitness (CTL), fatigue (ATL), and form (TSB), ramp rate, training volume, time in zones, and race predictions. See trends by sport and choose a time range from six weeks to all time. |
+| **Wellness & recovery** | Bring in Garmin wellness and activity data to see HRV, resting heart rate, sleep, weight, and readiness alongside training. Wellness trends and adaptive tips add context; metrics without data stay out of the way. |
+| **Workout planning** | Build a structured workout once, then save it as a dated intervals.icu calendar event or send it to Garmin Connect through your Garmin MCP server. |
+| **AI assistant** | Ask about recent training, plans, wellness, or a workout idea. Answers stream with tool progress and can be stopped. Optional Garmin MCP tools can read Garmin data and prepare workouts; workout writes wait for your explicit confirmation. |
+| **Training tools** | Explore zones, power and pace curves, race predictions, splits, shoe mileage, distance conversions, form, stamina, and age-related calculators. |
+| **Offline & installable** | Install the PWA. Static assets and an offline page are available; an optional, read-only snapshot can keep a short calendar and fitness summary on your device. |
+| **Settings** | Choose units, theme, accent, week start, calendar defaults and visibility, offline snapshot, provider connections, and your AI key. |
 
-## Local development
+### A quick look at the data flow
+
+```mermaid
+flowchart LR
+    athlete[Athlete's browser]
+    tempo[mytempo.me<br/>Next.js app]
+    intervals[intervals.icu]
+    garmin[Garmin Connect<br/>optional]
+    ai[Chosen AI provider<br/>optional]
+    mcp[Garmin MCP server<br/>optional]
+
+    athlete <-->|Encrypted session cookie| tempo
+    tempo <-->|Fresh training data| intervals
+    tempo <-->|Wellness and activities| garmin
+    tempo <-->|Assistant requests| ai
+    tempo <-->|Optional tools and workout writes| mcp
+```
+
+There is **no mytempo.me training database**: connected-provider data is requested as needed. Your browser calls same-origin app routes; provider credentials stay server-side in an encrypted session cookie.
+
+## Get started
+
+### What you need
+
+- Node.js **22.19 or newer**
+- An [intervals.icu](https://intervals.icu) account for calendar, activity, and fitness data
+- Optionally, a Garmin Personal API key for Garmin wellness and activity data
+- Optionally, an AI provider key for the assistant
+
+### Run it locally
 
 ```bash
-cp .env.example .env.local   # optionally set SESSION_SECRET
+git clone https://github.com/NOTAM-bobk/mytempo.me.git
+cd mytempo.me
 npm ci
+cp .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open [http://localhost:3000](http://localhost:3000). Add your provider connections in the app. For a real deployment, set your own `SESSION_SECRET` before connecting accounts.
 
-| Command | Purpose |
+### Commands
+
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | Start the Next.js dev server |
-| `npm run typecheck` | TypeScript check with no emit |
-| `npm run lint` | ESLint with Next.js and TypeScript rules |
-| `npm test` | Run Vitest unit tests |
-| `npm run build` | Production Next.js build (Vercel uses this) |
-| `npm run build:worker` | Build the Cloudflare Worker output into `.open-next/` |
-| `npm run preview:worker` | Build and preview locally in the Workers runtime |
-| `npm run deploy:worker` | Build and deploy to Cloudflare (needs Wrangler auth) |
+| `npm run dev` | Start the Next.js development server |
+| `npm run typecheck` | TypeScript check, without emitting files |
+| `npm run lint` | Run ESLint |
+| `npm test` | Run the Vitest unit tests |
+| `npm run build` | Create the production Next.js build (Vercel) |
+| `npm run build:worker` | Build the Cloudflare Workers output in `.open-next/` |
+| `npm run preview:worker` | Build and preview in the Workers runtime |
+| `npm run deploy:worker` | Build and deploy to Cloudflare (requires Wrangler authentication) |
 
-### Environment variables
+## Configuration
 
-| Variable | Use |
+Copy `.env.example` to `.env.local` for Next.js development. Values below are server-side unless identified as local-testing-only.
+
+| Variable | Purpose |
 | --- | --- |
-| `SESSION_SECRET` | Encrypts the session cookie. Use 32+ random characters in production. If it is unset, the app falls back to a built-in key so it still starts with no hosting secrets; set your own value for any real deployment. Changing it signs everyone out. |
-| `AI_PROVIDER`, `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` | Optional server AI key. When set, every athlete gets the AI assistant by default until they add their own key in Settings. `AI_PROVIDER` can be `openai`, `google`, `groq`, `openrouter`, `xai`, `mistral`, `deepseek`, `together`, `cerebras`, or `custom`. |
-| `GEMINI_API_KEY` | Google AI Studio (Gemini) server key. Get it from [Google AI Studio](https://aistudio.google.com/apikey). When it is the only AI key set, the app uses Gemini with the default model `gemini-2.5-flash`. Set `AI_PROVIDER=google` if you also set another provider key. The aliases `GOOGLE_AI_API_KEY` and `GOOGLE_API_KEY` also work. |
-| `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `TOGETHER_API_KEY`, `CEREBRAS_API_KEY` | Provider-specific server keys. If `AI_PROVIDER` is not set, the first provider with a key is used. |
-| `INTERVALS_API_BASE_URL` | Local testing only. Points the server at a mock intervals.icu API. Leave unset in production. |
-| `GARMIN_MCP_ALLOW_LOCAL`, `AI_ALLOW_LOCAL` | Local testing only. Allow localhost provider or MCP URLs. Leave unset in production. |
-| `ALLOWED_DEV_ORIGINS` | Local testing only. Extra comma-separated hostnames accepted by the dev origin check. |
+| `SESSION_SECRET` | Encrypts the session cookie. Use at least 32 random characters in production; generate one with `openssl rand -base64 32`. If unset, a built-in fallback lets the app start, but set your own before real use. Changing it signs everyone out. |
+| `AI_PROVIDER`, `AI_API_KEY` | Optional shared AI provider and key. A configured server key enables the assistant by default until an athlete adds their own key in Settings. Providers: `openai`, `google`, `groq`, `openrouter`, `xai`, `mistral`, `deepseek`, `together`, `cerebras`, or `custom`. |
+| `AI_BASE_URL`, `AI_MODEL` | Optional AI endpoint and model overrides. |
+| `GEMINI_API_KEY` | Google AI Studio key. If it is the only AI key configured, Gemini is used with `gemini-2.5-flash` by default. Set `AI_PROVIDER=google` when using it alongside another provider key. `GOOGLE_AI_API_KEY` and `GOOGLE_API_KEY` are also accepted aliases. |
+| `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `TOGETHER_API_KEY`, `CEREBRAS_API_KEY` | Provider-specific server keys. If `AI_PROVIDER` is unset, the first available configured provider is used. |
+| `INTERVALS_API_BASE_URL` | **Local testing only:** point the server at a mock intervals.icu API. Leave unset in production. |
+| `GARMIN_MCP_ALLOW_LOCAL`, `AI_ALLOW_LOCAL` | **Local testing only:** allow localhost provider or MCP URLs. Leave unset in production. |
+| `ALLOWED_DEV_ORIGINS` | **Local testing only:** extra comma-separated hostnames allowed by the development origin check. |
 
-Never put real API keys in a mock server or in `NEXT_PUBLIC_` variables.
+Never put real API keys in a mock server or in `NEXT_PUBLIC_` variables. For local Cloudflare Worker previews, copy `.dev.vars.example` to `.dev.vars`; do not commit `.dev.vars`.
 
 ## Deploy
 
 ### Vercel
 
 1. Import the repository in Vercel.
-2. Keep the default Next.js preset. Build command: `npm run build`. Install command: `npm ci`.
-3. Add `SESSION_SECRET` in **Project Settings** → **Environment Variables** for Production, Preview, and Development. Add server AI variables if you want a shared AI key, for example `GEMINI_API_KEY` for Google AI Studio.
+2. Keep the default Next.js preset; set the install command to `npm ci` and build command to `npm run build`.
+3. Add `SESSION_SECRET` under **Project Settings → Environment Variables** for Production, Preview, and Development. Add server-side AI variables if you want to provide a shared AI key.
 4. Deploy.
 
 ### Cloudflare Workers
@@ -78,65 +127,72 @@ The Worker name in `wrangler.jsonc` is `mytempo`.
 
 1. Install dependencies with `npm ci`.
 2. Create a KV-free OpenNext Worker in the Cloudflare dashboard, or connect the repository through Workers Builds.
-3. If you connect through Workers Builds, use:
-   - **Worker name:** `mytempo`
-   - **Production branch:** `main`
-   - **Build command:** leave empty. On Workers Builds, `bun install` runs `scripts/workers-ci-build.mjs`, which runs `opennextjs-cloudflare build` only when `WORKERS_CI=1`. `npx wrangler deploy` hands off to OpenNext's deploy step, which uploads that build. If you set the Build command to `npx opennextjs-cloudflare build` instead, add the build variable `SKIP_WORKERS_CI_BUILD=1` so it does not build twice.
-   - **Deploy command:** `npx wrangler deploy`
-4. Add a runtime secret named `SESSION_SECRET` in the Worker under **Settings** → **Variables and Secrets**. Add any server AI variables you want, for example `GEMINI_API_KEY` for Google AI Studio. Redeploy if Cloudflare asks for it.
+3. For Workers Builds, use Worker name `mytempo` and production branch `main`. Leave the build command empty: `scripts/workers-ci-build.mjs` runs `opennextjs-cloudflare build` when `WORKERS_CI=1`, and `npx wrangler deploy` runs the OpenNext deploy step. If you set the build command to `npx opennextjs-cloudflare build`, also set build variable `SKIP_WORKERS_CI_BUILD=1` to avoid building twice.
+4. Add `SESSION_SECRET` as a runtime secret in **Settings → Variables and Secrets**. Add any shared AI variables you want, then redeploy if prompted.
 5. For local Worker testing, copy `.dev.vars.example` to `.dev.vars`.
 
-`SESSION_SECRET` is read at request time, so it does not need to be present in the build step. Add it to preview settings as well.
+`SESSION_SECRET` is read at request time, so it is not required in the build step. Configure it for previews as well.
 
 #### Custom domain
 
-1. Add the domain to Cloudflare and point the registrar at the Cloudflare nameservers.
-2. Open the `mytempo` Worker, then **Settings** → **Domains & Routes** → **Add** → **Custom domain**.
-3. Set **SSL/TLS** to **Full (strict)** and turn on **Always Use HTTPS**.
-4. Keep the DNS record proxied. A DNS-only `CNAME` to `workers.dev` will not get a certificate for a custom hostname.
-5. Check that `/manifest.webmanifest`, `/sw.js`, and `/offline.html` return 200, and that the app can be installed.
+1. Add your domain to Cloudflare and point the registrar to the Cloudflare nameservers.
+2. In the `mytempo` Worker, open **Settings → Domains & Routes → Add → Custom domain**.
+3. Set SSL/TLS to **Full (strict)** and enable **Always Use HTTPS**.
+4. Keep the DNS record proxied; a DNS-only CNAME to `workers.dev` will not provide a certificate for a custom hostname.
+5. Confirm `/manifest.webmanifest`, `/sw.js`, and `/offline.html` return HTTP 200 and that the app can be installed.
 
-## Security and privacy
+## Privacy by design
 
-- **Encrypted session cookies only.** Credentials live in an AES-256-GCM token in an httpOnly, SameSite=Lax cookie that is Secure in production and expires after 30 days or on sign out. Cookie names keep their legacy `splitline_session` and `splitline_mcp_oauth` values so existing sessions keep working. The key is derived with HKDF-SHA-256 from `SESSION_SECRET`, or from a built-in fallback when it is unset.
-- **Keys never reach the browser.** Browser code calls only mytempo.me's same-origin `/api/...` routes. Keys are never put in URLs, `localStorage`, logs, Cache Storage, or `NEXT_PUBLIC_` variables.
-- **Strict proxy allowlist.** Intervals routes allow only fixed read paths and validated date ranges, plus event writes and activity uploads with strict schemas. Write bodies must be JSON, at most 16 KB, and reject unknown fields. Everything else returns 404.
-- **Response cleaning.** The server builds fresh allowlisted objects for every intervals response. API keys, email addresses, notes, external IDs, raw workout documents, and unrelated wellness fields are removed before data reaches the browser.
-- **Security headers.** Production uses a nonce-based Content Security Policy with `strict-dynamic`, plus HSTS, frame denial, a referrer policy, and a permissions policy. The service worker renders offline snapshots as static HTML with no scripts and a strict CSP.
-- **Rate limits.** Auth, AI chat, AI confirmation, Garmin MCP tools, activity upload, and plan writes have server-side rate limits.
-- **AI confirmation.** AI write tools never run inside the chat loop. The server returns a pending action, and the client calls `/api/ai/confirm` only after you confirm. The confirmation route re-checks the tool allowlist and session before executing.
-- **Offline snapshot is opt-in.** It holds a short read-only summary of calendar and fitness data in a separate Cache Storage bucket (`mytempo-offline-data-v1`) on your device, never API keys or session cookies. Turning the setting off or signing out clears it.
-- **No database, no tracking.** No analytics, ads, or third-party scripts.
+- **Encrypted session cookies:** provider credentials are stored in an AES-256-GCM token in an httpOnly, SameSite=Lax cookie, Secure in production, and removed on sign-out or after 30 days. Cookie names retain the legacy `splitline_session` and `splitline_mcp_oauth` values so existing sessions keep working. The key is derived with HKDF-SHA-256 from `SESSION_SECRET` (or the built-in fallback when unset).
+- **Keys stay server-side:** the browser calls only same-origin `/api/...` routes. Keys are not placed in URLs, `localStorage`, logs, Cache Storage, or `NEXT_PUBLIC_` variables.
+- **Restricted data proxy:** intervals routes permit fixed read paths and validated date ranges, plus schema-checked event writes and activity uploads. Write bodies must be JSON, are limited to 16 KB, and reject unknown fields; other paths return 404.
+- **Response cleaning:** the server creates fresh allowlisted objects from intervals responses. API keys, email addresses, notes, external IDs, raw workout documents, and unrelated wellness fields are stripped before data reaches the browser.
+- **Security headers and rate limits:** production uses a nonce-based Content Security Policy with `strict-dynamic`, HSTS, frame denial, a referrer policy, and a permissions policy. Auth, AI chat and confirmation, Garmin MCP tools, uploads, and plan writes have server-side rate limits.
+- **AI writes require a confirmation:** write tools do not run inside the chat loop. The app presents a pending action and calls `/api/ai/confirm` only after you confirm; the server checks the allowlist and session again before execution.
+- **Offline means read-only:** the opt-in snapshot stores a short calendar and fitness summary in a separate on-device Cache Storage bucket (`mytempo-offline-data-v1`), never credentials or session cookies. It is cleared when disabled or when you sign out. The offline page is static HTML with no scripts and a strict CSP.
+- **No database, analytics, ads, or third-party scripts.**
 
-See `/privacy`, `/cookies`, `/security`, and `/terms` in the app for the user-facing details. OpenStreetMap receives map tile requests with your IP address. AI messages go to the provider you configure. Garmin MCP requests go to the server you add.
+Read the [Privacy](https://mytempo.me/privacy), [Cookies](https://mytempo.me/cookies), [Security](https://mytempo.me/security), and [Terms](https://mytempo.me/terms) pages for user-facing details. OpenStreetMap receives map-tile requests with your IP address; AI messages go to the provider you configure; Garmin MCP requests go to the server you add.
+
+## Stack & project map
+
+- **App:** Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4
+- **Data and validation:** TanStack Query, Zod
+- **Charts and maps:** Recharts, uPlot, Leaflet / OpenStreetMap
+- **Tests:** Vitest
+- **Hosting:** OpenNext for Cloudflare Workers; standard Next.js build for Vercel
+
+```text
+app/                     Routes, same-origin API handlers, and legal pages
+  (app)/                 Calendar, activities, fitness, wellness, planning, AI, settings
+  api/                   Provider proxies, auth, Garmin, AI chat and confirmation
+components/              Calendar, activities, charts, planning, AI, settings, and UI
+hooks/                   Client data hooks
+lib/                     Provider clients, validation, session crypto, AI, and offline logic
+public/                  Service worker, offline page, manifest assets, and icons
+scripts/                 Cloudflare Workers Builds helper
+tests/                   Vitest unit tests
+```
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on pushes and pull requests using the lockfile:
+`.github/workflows/ci.yml` runs for pushes to `main` and pull requests. It uses Node.js 22 and runs:
 
 1. `npm ci`
 2. `npm run typecheck`
 3. `npm run lint`
 4. `npm test`
 5. `npm run build`
+6. `npm run build:worker`
 
-## Project layout
+## In progress & important notes
 
-```text
-app/                     Next.js routes and API handlers
-  (app)/                 Signed-in pages: calendar, activities, fitness, wellness, zones, planning, ai, settings
-  api/                   Same-origin proxies, auth, Garmin, AI chat and confirmation
-  privacy, cookies, security, terms
-components/              UI by area (calendar, activities, fitness, planning, ai, settings, marketing, legal)
-hooks/                   Client data hooks (planning, calendar, fitness, intervals)
-lib/                     Pure helpers, validation, session crypto, providers, AI, Garmin MCP, offline snapshot
-public/                  Service worker, offline page, icons, manifest assets, map marker
-scripts/                 Workers Builds postinstall helper
-tests/                   Vitest unit tests
-```
+- Garmin wellness and activity data work through a Garmin Personal API key; Garmin MCP is optional for AI tools and workout writes. Automatic Garmin Connect sync is not connected.
+- Strava, COROS, WHOOP, and Apple Health are not connected yet.
+- The offline snapshot is a read-only summary, not a fully offline calendar; cached information can be stale.
+- AI output can be wrong or incomplete. It is not medical or coaching advice.
+- mytempo.me is an independent app, not affiliated with intervals.icu or Garmin.
 
-## Limits and roadmap
-
-- Garmin Connect automatic sync, Strava, COROS, WHOOP, and Apple Health automation are not connected yet. Garmin Connect wellness and activity data work today through your Garmin Personal API key. Activity upload works today through intervals.icu.
-- The offline snapshot is a read-only summary, not a full offline calendar. Cached data can be out of date.
-- AI answers can be wrong or incomplete and are not medical or coaching advice.
+<div align="center">
+  <sub>Made for the miles, the rest days, and everything in between. 🐆</sub>
+</div>

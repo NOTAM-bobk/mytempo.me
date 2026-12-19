@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 390" role="img" aria-labelledby="title desc">
+  <title id="title">A week in motion</title>
+  <desc id="desc">An illustrative seven-day training chart with workout-volume bars and a rising fitness trend line. All values are fictional and for illustration only.</desc>
+  <rect x="1" y="1" width="998" height="388" rx="28" fill="#f7faf6" stroke="#dfe8df" stroke-width="2"/>
+  <text x="44" y="54" fill="#18332e" font-family="system-ui,sans-serif" font-size="22" font-weight="700">A week in motion</text>
+  <text x="44" y="82" fill="#64756f" font-family="system-ui,sans-serif" font-size="13">Illustrative training volume and fitness trend · not athlete data</text>
+  <g stroke="#dfe8df" stroke-width="1">
+    <path d="M86 132H944"/><path d="M86 190H944"/><path d="M86 248H944"/><path d="M86 306H944"/>
+  </g>
+  <g fill="#64756f" font-family="system-ui,sans-serif" font-size="12">
+    <text x="49" y="136">High</text><text x="55" y="194">Mid</text><text x="58" y="252">Low</text><text x="63" y="310">Rest</text>
+  </g>
+  <g fill="#09b69c">
+    <rect x="135" y="241" width="58" height="65" rx="10"/>
+    <rect x="250" y="202" width="58" height="104" rx="10"/>
+    <rect x="365" y="270" width="58" height="36" rx="10"/>
+    <rect x="480" y="170" width="58" height="136" rx="10"/>
+    <rect x="595" y="228" width="58" height="78" rx="10"/>
+    <rect x="710" y="258" width="58" height="48" rx="10"/>
+    <rect x="825" y="286" width="58" height="20" rx="10" opacity=".45"/>
+  </g>
+  <path d="M164 220C216 214 245 206 279 198S362 191 394 184s65-20 115-27 82-6 115-12 74 1 115-2 79 4 115 0" fill="none" stroke="#f4a925" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#fff9e8" stroke="#e69a16" stroke-width="4">
+    <circle cx="164" cy="220" r="7"/><circle cx="279" cy="198" r="7"/><circle cx="394" cy="184" r="7"/><circle cx="509" cy="157" r="7"/><circle cx="624" cy="145" r="7"/><circle cx="739" cy="143" r="7"/><circle cx="854" cy="143" r="7"/>
+  </g>
+  <g fill="#64756f" font-family="system-ui,sans-serif" font-size="13" text-anchor="middle">
+    <text x="164" y="337">Mon</text><text x="279" y="337">Tue</text><text x="394" y="337">Wed</text><text x="509" y="337">Thu</text><text x="624" y="337">Fri</text><text x="739" y="337">Sat</text><text x="854" y="337">Sun</text>
+  </g>
+  <g font-family="system-ui,sans-serif" font-size="12">
+    <rect x="662" y="43" width="12" height="12" rx="3" fill="#09b69c"/><text x="681" y="54" fill="#64756f">Training volume</text>
+    <path d="M815 49h22" stroke="#f4a925" stroke-width="3"/><circle cx="826" cy="49" r="4" fill="#fff9e8" stroke="#e69a16" stroke-width="2"/><text x="844" y="54" fill="#64756f">Fitness trend</text>
+  </g>
+</svg>

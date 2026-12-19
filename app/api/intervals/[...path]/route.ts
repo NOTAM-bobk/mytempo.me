@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { ZodError } from "zod";
+import { buildDemoProxyPayload, demoTodayKey } from "@/lib/demo/data";
 import { jsonError } from "@/lib/http";
 import { proxyFailure } from "@/lib/intervals/errors";
 import {
@@ -92,6 +93,15 @@ async function authenticate(request: NextRequest): Promise<AuthResult> {
     };
   }
 
+  // Demo sessions never reach upstream. The placeholder credentials only keep
+  // the route types simple; every handler checks `session.demo` first.
+  if (session.demo) {
+    return {
+      ok: true,
+      session: { ...session, apiKey: "demo-mode", athleteId: "i0" },
+    };
+  }
+
   if (!session.apiKey || !session.athleteId) {
     return {
       ok: false,
@@ -128,6 +138,14 @@ function rateLimitResponse(retryAfterSeconds: number): NextResponse {
     "rate_limited",
     "Too many requests. Wait a few seconds, then try again.",
     { headers: { "Retry-After": String(retryAfterSeconds) } },
+  );
+}
+
+function demoReadOnlyResponse(): NextResponse {
+  return jsonError(
+    403,
+    "demo_read_only",
+    "Demo mode is read-only. Connect your account to make changes.",
   );
 }
 
@@ -220,6 +238,17 @@ export async function GET(request: NextRequest, context: RouteContext) {
   );
   if (!target) {
     return jsonError(404, "not_found", "This endpoint is not available.");
+  }
+
+  if (session.demo) {
+    const payload = buildDemoProxyPayload(
+      target,
+      session.demoDate ?? demoTodayKey(),
+    );
+    if (!payload) {
+      return jsonError(404, "not_found", "This endpoint is not available.");
+    }
+    return noStoreJson(payload);
   }
 
   try {
@@ -334,6 +363,7 @@ async function handleEventMutation(
   const auth = await authenticate(request);
   if (!auth.ok) return auth.response;
   const { session } = auth;
+  if (session.demo) return demoReadOnlyResponse();
 
   const readLimit = proxyRateLimiter.check(session.sid);
   if (!readLimit.allowed) return rateLimitResponse(readLimit.retryAfterSeconds);
@@ -539,6 +569,7 @@ async function handleActivityUpload(
   const authorized = await authorizeActivityWrite(request);
   if ("response" in authorized) return authorized.response;
   const { session } = authorized;
+  if (session.demo) return demoReadOnlyResponse();
 
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.startsWith("multipart/form-data")) {
@@ -644,6 +675,7 @@ async function handleManualActivity(
   const authorized = await authorizeActivityWrite(request);
   if ("response" in authorized) return authorized.response;
   const { session } = authorized;
+  if (session.demo) return demoReadOnlyResponse();
 
   const parsedBody = await readJsonBody(request);
   if (!parsedBody.ok) return parsedBody.response;
