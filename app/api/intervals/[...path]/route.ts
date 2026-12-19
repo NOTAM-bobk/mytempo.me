@@ -49,8 +49,10 @@ type RouteContext = {
   params: Promise<{ path: string[] }>;
 };
 
+type RouteSession = SessionPayload & { apiKey: string; athleteId: string };
+
 type AuthResult =
-  | { ok: true; session: SessionPayload }
+  | { ok: true; session: RouteSession }
   | { ok: false; response: NextResponse };
 
 const MAX_WRITE_BODY_LENGTH = 16_384;
@@ -80,7 +82,18 @@ async function authenticate(request: NextRequest): Promise<AuthResult> {
     };
   }
 
-  return { ok: true, session };
+  if (!session.apiKey || !session.athleteId) {
+    return {
+      ok: false,
+      response: jsonError(
+        409,
+        "intervals_not_connected",
+        "Connect intervals.icu to use this page.",
+      ),
+    };
+  }
+
+  return { ok: true, session: session as RouteSession };
 }
 
 function proxyErrorResponse(error: unknown): NextResponse {
