@@ -109,8 +109,8 @@ The app deploys to Cloudflare Workers through the OpenNext adapter. The Worker n
    - **Worker name:** `splitline` (if you must use another name, change `"name"` in `wrangler.jsonc` to match first).
    - **Production branch:** `main`
    - **Root directory:** leave empty or `/`
-   - **Build command:** `npx opennextjs-cloudflare build`
-   - **Deploy command:** `npx opennextjs-cloudflare deploy`
+   - **Build command:** leave empty; `wrangler.jsonc` runs the OpenNext build before deploy.
+   - **Deploy command:** `npx wrangler deploy`
    - **Preview command:** leave the default, or use `npx opennextjs-cloudflare preview`.
 4. Save and deploy.
 5. Add the runtime secret: open the `splitline` Worker, then **Settings** → **Variables and Secrets** → **Add**. Choose **Secret**, set the name to `SESSION_SECRET`, paste your value, and save. Redeploy if Cloudflare asks you to so the running Worker gets the new secret.
