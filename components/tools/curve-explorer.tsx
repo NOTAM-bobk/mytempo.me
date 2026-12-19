@@ -344,19 +344,12 @@ export function CurveExplorer() {
               </table>
             </div>
             {showComparison ? (
-              <p className="mt-2 text-[0.68rem] leading-relaxed text-muted">
-                Change compares the main period with the comparison period.
-                Positive means more power or faster pace.
+              <p className="mt-2 text-xs text-muted">
+                Positive change means more power or faster pace.
               </p>
             ) : null}
           </div>
         ) : null}
-
-        <p className="mt-4 text-[0.68rem] leading-relaxed text-muted">
-          Curves come from intervals.icu best-effort data. Power curves use
-          rides; pace curves use runs. Pace curves use elapsed time, so stops
-          inside an effort count.
-        </p>
       </div>
     );
   }
@@ -364,24 +357,15 @@ export function CurveExplorer() {
   return (
     <section
       aria-labelledby="curve-explorer-heading"
-      className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
     >
       <div className="flex flex-col gap-4">
-        <div>
-          <p className="text-xs font-medium text-secondary">
-            Curve explorer
-          </p>
-          <h2
-            id="curve-explorer-heading"
-            className="display-title mt-1 text-[1.35rem] text-on-surface"
-          >
-            Power and pace curves
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            See your best power by duration or best pace by distance, and
-            compare two periods.
-          </p>
-        </div>
+        <h2
+          id="curve-explorer-heading"
+          className="display-title text-[1.35rem] text-on-surface"
+        >
+          Power and pace curves
+        </h2>
 
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
           <div>
