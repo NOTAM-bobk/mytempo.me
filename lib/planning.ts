@@ -475,7 +475,7 @@ const MAX_DISTANCE_METERS = 1_000_000;
 const MAX_LOAD = 10_000;
 const SPORT_PATTERN = /^[A-Za-z][A-Za-z0-9 _-]{0,59}$/;
 const LOCAL_DATE_TIME_PATTERN =
-  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/;
+  /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/;
 
 export function normalizeLocalDateTimeValue(value: string): string | null {
   const trimmed = value.trim();
