@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { buildDemoGarminInsights } from "@/lib/demo/garmin";
 import { garminProxyFailure } from "@/lib/garmin/errors";
 import {
   fetchGarminInsights,
@@ -12,13 +13,6 @@ export async function GET(request: NextRequest) {
   const session = await readSessionFromCookies();
   if (!session) {
     return jsonError(401, "reauth_required", "Connect an account to continue.");
-  }
-  if (!session.garminApiKey) {
-    return jsonError(
-      409,
-      "garmin_not_connected",
-      "Add a Garmin API key in Settings to see recovery data.",
-    );
   }
 
   const start = request.nextUrl.searchParams.get("start")?.trim() ?? "";
@@ -38,6 +32,23 @@ export async function GET(request: NextRequest) {
       "rate_limited",
       "Too many requests. Wait a few seconds, then try again.",
       { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
+
+  if (session.demo) {
+    const response = NextResponse.json({
+      insights: buildDemoGarminInsights(start, end, session.demoDate),
+    });
+    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("Vary", "Cookie");
+    return response;
+  }
+
+  if (!session.garminApiKey) {
+    return jsonError(
+      409,
+      "garmin_not_connected",
+      "Add a Garmin API key in Settings to see recovery data.",
     );
   }
 

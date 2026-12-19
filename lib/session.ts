@@ -24,9 +24,9 @@ const AI_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,79}$/;
 const ATHLETE_ID_PATTERN = /^i\d{1,12}$/;
 
 /**
- * Production deployments must set SESSION_SECRET (32+ characters) so cookies
- * are encrypted with a private key. Local development and tests fall back to
- * the built-in key so the app runs without hosting secrets.
+ * Set SESSION_SECRET (32+ characters) on real deployments so cookies are
+ * encrypted with a private key. When it is missing, the app falls back to the
+ * built-in key so sign-in still works, and logs a warning in production.
  */
 const BUILT_IN_KEY_MATERIAL =
   "splitline.session.built-in-key.v1.2f6c1d8e4b9a7c3e5d0f9a1b6c8e2d4f";
@@ -114,17 +114,20 @@ export function sessionProviders(session: SessionPayload): ProviderStatus {
 }
 
 /**
- * Key material for session and short-lived OAuth state cookies. Production
- * requires SESSION_SECRET; local runs use a built-in key.
+ * Key material for session and short-lived OAuth state cookies. Uses
+ * SESSION_SECRET when it is set to 32+ characters, otherwise the built-in key.
  */
+let warnedAboutBuiltInKey = false;
+
 export function getKeyMaterial(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured && configured.length >= MIN_OVERRIDE_SECRET_LENGTH) {
     return configured;
   }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error(
-      "SESSION_SECRET must be set to at least 32 characters in production.",
+  if (process.env.NODE_ENV === "production" && !warnedAboutBuiltInKey) {
+    warnedAboutBuiltInKey = true;
+    console.warn(
+      "SESSION_SECRET is not set to 32+ characters. Using the built-in session key. Add a SESSION_SECRET secret to this deployment.",
     );
   }
   return BUILT_IN_KEY_MATERIAL;
