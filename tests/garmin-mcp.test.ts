@@ -136,6 +136,15 @@ describe("Garmin MCP URL guard", () => {
       "https://10.0.0.5/mcp",
       "https://172.20.1.1/mcp",
       "https://[::1]/mcp",
+      "https://[::]/mcp",
+      "https://[::ffff:127.0.0.1]/mcp",
+      "https://[::ffff:10.0.0.5]/mcp",
+      "https://[fe80::1]/mcp",
+      "https://[fd12:3456::1]/mcp",
+      "https://[64:ff9b::7f00:1]/mcp",
+      "https://localhost./mcp",
+      "https://metadata.google.internal/mcp",
+      "https://169.254.169.254/latest",
       "https://user:pass@mcp.example.com/mcp",
       "https://mcp.example.com/mcp#frag",
       "ftp://mcp.example.com/mcp",
@@ -143,6 +152,19 @@ describe("Garmin MCP URL guard", () => {
     ]) {
       expect(() => normalizeGarminMcpUrl(url), url).toThrowError(GarminMcpError);
     }
+  });
+
+  it("blocks IPv4-mapped IPv6 addresses as blocked URLs and allows public IPv6", () => {
+    delete process.env.GARMIN_MCP_ALLOW_LOCAL;
+    try {
+      normalizeGarminMcpUrl("https://[::ffff:127.0.0.1]/mcp");
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toMatchObject({ kind: "blocked_url" });
+    }
+    expect(normalizeGarminMcpUrl("https://[2606:4700:4700::1111]/mcp")).toBe(
+      "https://[2606:4700:4700::1111]/mcp",
+    );
   });
 
   it("allows local URLs only with the local development flag", () => {
