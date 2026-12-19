@@ -29,15 +29,18 @@ export function Brand({
   size = 32,
   compact = false,
   className,
+  onClick,
 }: {
   href?: string;
   size?: number;
   compact?: boolean;
   className?: string;
+  onClick?: () => void;
 }) {
   return (
     <Link
       href={href}
+      onClick={onClick}
       aria-label="Splitline calendar"
       className={cn(
         "inline-flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary",

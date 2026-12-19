@@ -91,7 +91,13 @@ function ProviderStatusPill({ connected }: { connected: boolean }) {
   );
 }
 
-export function SettingsPanel({ providers }: { providers: ProviderStatus }) {
+export function SettingsPanel({
+  providers,
+  aiSource,
+}: {
+  providers: ProviderStatus;
+  aiSource: "session" | "server" | null;
+}) {
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
   const {
@@ -137,7 +143,8 @@ export function SettingsPanel({ providers }: { providers: ProviderStatus }) {
             Connections
           </h2>
           <p className="mt-1 text-sm text-muted">
-            Read-only access. Keys stay in the encrypted session cookie.
+            Keys stay in the encrypted session cookie. Garmin MCP adds workout
+            write access.
           </p>
         </div>
 
@@ -216,6 +223,59 @@ export function SettingsPanel({ providers }: { providers: ProviderStatus }) {
               ) : null}
             </div>
           </li>
+
+          <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-on-surface">
+                Garmin MCP
+              </p>
+              <p className="mt-0.5 text-sm text-muted">
+                Create and schedule workouts in Garmin Connect
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {providers.garminMcp ? (
+                <Link
+                  href="/planning"
+                  className="rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline"
+                >
+                  Open Planning
+                </Link>
+              ) : null}
+              <ProviderStatusPill connected={providers.garminMcp} />
+              {providers.garminMcp ? (
+                <RemoveConnectionButton provider="garminMcp" />
+              ) : null}
+            </div>
+          </li>
+
+          <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-on-surface">
+                AI assistant
+              </p>
+              <p className="mt-0.5 text-sm text-muted">
+                Chat to plan and create workouts
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {providers.ai ? (
+                <Link
+                  href="/ai"
+                  className="rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline"
+                >
+                  Open AI
+                </Link>
+              ) : null}
+              {aiSource === "server" ? (
+                <span className="text-xs text-muted">Set by server</span>
+              ) : null}
+              <ProviderStatusPill connected={providers.ai} />
+              {aiSource === "session" ? (
+                <RemoveConnectionButton provider="ai" />
+              ) : null}
+            </div>
+          </li>
         </ul>
 
         {missingProvider ? (
@@ -231,6 +291,31 @@ export function SettingsPanel({ providers }: { providers: ProviderStatus }) {
                 : "Connect both accounts to see your calendar and sessions."}
             </p>
             <AddConnectionForm provider={missingProvider} />
+          </div>
+        ) : null}
+
+        {!providers.garminMcp ? (
+          <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
+            <h3 className="text-sm font-semibold text-on-surface">
+              Add Garmin MCP
+            </h3>
+            <p className="mt-0.5 text-sm text-muted">
+              Connect a Garmin MCP server that offers a workout create tool.
+              Splitline checks the server before it saves the connection.
+            </p>
+            <AddConnectionForm provider="garminMcp" />
+          </div>
+        ) : null}
+
+        {!providers.ai ? (
+          <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
+            <h3 className="text-sm font-semibold text-on-surface">
+              Add AI key
+            </h3>
+            <p className="mt-0.5 text-sm text-muted">
+              Use your own OpenAI-compatible key to ask the AI for workouts.
+            </p>
+            <AddConnectionForm provider="ai" />
           </div>
         ) : null}
 

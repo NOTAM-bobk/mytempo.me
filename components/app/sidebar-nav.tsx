@@ -20,10 +20,12 @@ export function SidebarNav({
   items,
   collapsed = false,
   className,
+  onNavigate,
 }: {
   items: readonly SidebarNavItem[];
   collapsed?: boolean;
   className?: string;
+  onNavigate?: () => void;
 }) {
   const pathname = usePathname();
 
@@ -37,6 +39,7 @@ export function SidebarNav({
             <li key={item.href}>
               <Link
                 href={item.href}
+                onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 aria-label={collapsed ? item.label : undefined}
                 title={collapsed ? item.label : undefined}
