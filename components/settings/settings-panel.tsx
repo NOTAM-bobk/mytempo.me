@@ -312,7 +312,7 @@ export function SettingsPanel({
             </h3>
             <p className="mt-0.5 text-sm text-muted">
               Choose Garmin Community MCP, MissingMCP, or Garmin MCP for a
-              private read-only link. Splitline checks the server before it
+              private read-only link. mytempo.me checks the server before it
               saves the connection.
             </p>
             <AddConnectionForm provider="garminMcp" />
@@ -326,7 +326,7 @@ export function SettingsPanel({
             </h3>
             <p className="mt-0.5 text-sm text-muted">
               Use a key from Google AI Studio, Groq, OpenAI, or another
-              provider. When the server has its own AI key, Splitline uses it
+              provider. When the server has its own AI key, mytempo.me uses it
               by default and you do not need to add one here.
             </p>
             <AddConnectionForm provider="ai" />
@@ -352,7 +352,7 @@ export function SettingsPanel({
         aria-labelledby="preferences-heading"
         className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
       >
-        <div className="px-5 pt-5 sm:px-6 sm:pt-6">
+        <div className="px-5 pt-5 sm:px-6 sm:pt-5">
           <h2
             id="preferences-heading"
             className="text-base font-semibold text-on-surface"

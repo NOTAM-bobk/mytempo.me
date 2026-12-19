@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import Link from "next/link";
 import { getDayItems } from "@/components/calendar/calendar-items";
 import { DayMetricsCell } from "@/components/calendar/day-metrics";
 import {
@@ -51,11 +52,9 @@ const STATE_DOT: Record<ComplianceState, string | null> = {
 function WeekActivityBlock({
   activity,
   unitSystem,
-  onOpen,
 }: {
   activity: ActivitySummary;
   unitSystem: UnitSystem;
-  onOpen: () => void;
 }) {
   const group = getSportGroup(activity.type);
   const limited = activity.limited;
@@ -71,12 +70,11 @@ function WeekActivityBlock({
   const metaText = limited
     ? "Limited data"
     : [time, duration, distance].filter(Boolean).join(", ");
-  const ariaLabel = `${activity.name}${metaText ? `, ${metaText}` : ""}. Open day details`;
+  const ariaLabel = `${activity.name}${metaText ? `, ${metaText}` : ""}. Open activity insights`;
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
+    <Link
+      href={`/activities/${encodeURIComponent(activity.id)}`}
       aria-label={ariaLabel}
       title={ariaLabel}
       style={sportStyle(SPORT_COLORS[group])}
@@ -127,7 +125,7 @@ function WeekActivityBlock({
           </span>
         </span>
       </span>
-    </button>
+    </Link>
   );
 }
 
@@ -165,7 +163,7 @@ function WeekEventBlock({
     : `, ${stateLabel.toLowerCase()}${
         percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
       }`;
-  const ariaLabel = `${event.name}${stateText}, ${metaText}. Open day details`;
+  const ariaLabel = `${event.name}${stateText}, ${metaText}. Open day insights`;
   const color = isNote ? "var(--sport-other)" : SPORT_COLORS[group];
   const dot = isNote ? null : STATE_DOT[state];
 
@@ -257,7 +255,7 @@ function WeekDayCell({
       <button
         type="button"
         onClick={() => onSelectDay(day)}
-        aria-label={`Open ${dayLabel}`}
+        aria-label={`Open day insights for ${dayLabel}`}
         className="absolute inset-0 z-0 rounded-none focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
       />
       <div className="pointer-events-none relative z-0 flex flex-1 flex-col gap-1 px-1 pb-2 pt-2 sm:gap-1.5 sm:px-2 sm:pb-3 sm:pt-2.5">
@@ -268,7 +266,6 @@ function WeekDayCell({
                 key={`activity-${item.activity.id}`}
                 activity={item.activity}
                 unitSystem={unitSystem}
-                onOpen={() => onSelectDay(day)}
               />
             ) : isManageableEvent(item.event) ? (
               <DraggableEventItem

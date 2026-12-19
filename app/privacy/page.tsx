@@ -3,7 +3,8 @@ import { LegalPage, LegalSection } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Privacy",
-  description: "How Splitline handles your accounts and training data.",
+  description: "How mytempo.me handles your accounts and training data.",
+  alternates: { canonical: "/privacy" },
 };
 
 export default function PrivacyPage() {
@@ -13,13 +14,13 @@ export default function PrivacyPage() {
       currentPath="/privacy"
       intro={
         <>
-          Splitline reads your training data directly from the accounts you
+          mytempo.me reads your training data directly from the accounts you
           connect. Only encrypted session cookies and local display preferences
-          are stored. There is no Splitline database.
+          are stored. There is no mytempo.me database.
         </>
       }
     >
-      <LegalSection title="What Splitline stores">
+      <LegalSection title="What mytempo.me stores">
         <ul className="list-disc space-y-2 pl-5">
           <li>
             An encrypted, httpOnly, SameSite=Lax cookie holds the credentials
@@ -44,7 +45,7 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
-      <LegalSection title="What Splitline does not do">
+      <LegalSection title="What mytempo.me does not do">
         <ul className="list-disc space-y-2 pl-5">
           <li>No analytics, trackers, ads, or third-party scripts.</li>
           <li>
@@ -60,7 +61,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="How data moves">
         <p>
-          Your browser calls only Splitline&apos;s own API routes. The server
+          Your browser calls only mytempo.me&apos;s own API routes. The server
           decrypts your session cookie and sends the matching key to
           intervals.icu or Garmin Connect for the requested data. The raw keys
           stay on the server. For intervals.icu, fields such as the email
@@ -84,11 +85,11 @@ export default function PrivacyPage() {
 
       <LegalSection title="Garmin MCP (optional)">
         <p>
-          When you add a Garmin MCP server, Splitline sends that server URL and
+          When you add a Garmin MCP server, mytempo.me sends that server URL and
           access token to the server you choose to list its tools and to create
           or schedule workouts you request. For servers with a browser sign-in,
           such as MissingMCP, the sign-in happens on that server&apos;s own page
-          and Splitline stores only the access token it returns. The MCP server
+          and mytempo.me stores only the access token it returns. The MCP server
           is a separate service with its own privacy practices. Read-only
           servers let the AI assistant read Garmin data. Only tools for the
           athlete&apos;s data, creating workouts, and scheduling workouts are
@@ -99,7 +100,7 @@ export default function PrivacyPage() {
       <LegalSection title="AI assistant (optional)">
         <p>
           When you use the AI assistant, your chat messages and a training
-          snapshot are sent to the AI provider you configure. Splitline
+          snapshot are sent to the AI provider you configure. mytempo.me
           supports OpenAI, Google AI Studio (Gemini), Groq, OpenRouter, xAI,
           Mistral, DeepSeek, Together, Cerebras, and other OpenAI-compatible
           APIs; OpenAI is the default. The snapshot includes up to 14 days of
