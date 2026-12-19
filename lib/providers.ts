@@ -10,16 +10,18 @@ type SessionProviders = {
   garminApiKey?: string;
   garminMcpUrl?: string;
   aiApiKey?: string;
+  demo?: boolean;
 };
 
 export function providersFromSession(
   session: SessionProviders | null | undefined,
 ): ProviderStatus {
+  const demo = session?.demo === true;
   return {
-    intervals: Boolean(session?.apiKey && session?.athleteId),
-    garmin: Boolean(session?.garminApiKey),
-    garminMcp: Boolean(session?.garminMcpUrl),
-    ai: Boolean(session?.aiApiKey || hasServerAiKey()),
+    intervals: demo || Boolean(session?.apiKey && session?.athleteId),
+    garmin: demo || Boolean(session?.garminApiKey),
+    garminMcp: !demo && Boolean(session?.garminMcpUrl),
+    ai: demo || Boolean(session?.aiApiKey || hasServerAiKey()),
   };
 }
 

@@ -24,9 +24,9 @@ const AI_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,79}$/;
 const ATHLETE_ID_PATTERN = /^i\d{1,12}$/;
 
 /**
- * Set SESSION_SECRET (32+ characters) on real deployments so cookies are
- * encrypted with a private key. When it is missing, the app falls back to the
- * built-in key so sign-in still works, and logs a warning in production.
+ * Production deployments must set SESSION_SECRET (32+ characters) so cookies
+ * are encrypted with a private key. Local development and tests fall back to
+ * the built-in key so the app runs without hosting secrets.
  */
 const BUILT_IN_KEY_MATERIAL =
   "splitline.session.built-in-key.v1.2f6c1d8e4b9a7c3e5d0f9a1b6c8e2d4f";
@@ -44,6 +44,11 @@ const sessionPayloadSchema = z
     aiApiKey: z.string().regex(AI_API_KEY_PATTERN).optional(),
     aiBaseUrl: z.string().regex(AI_BASE_URL_PATTERN).optional(),
     aiModel: z.string().regex(AI_MODEL_PATTERN).optional(),
+    demo: z.literal(true).optional(),
+    demoDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     iat: z.number().int().nonnegative(),
     exp: z.number().int().positive(),
   })
@@ -74,11 +79,18 @@ const sessionPayloadSchema = z
         message: "AI settings need an API key.",
       });
     }
-    if (!value.garminApiKey && !(hasKey && hasAthlete)) {
+    if (value.demo !== true && !value.garminApiKey && !(hasKey && hasAthlete)) {
       ctx.addIssue({
         code: "custom",
         path: ["apiKey"],
         message: "A session needs at least one connected account.",
+      });
+    }
+    if (value.demoDate !== undefined && value.demo !== true) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["demoDate"],
+        message: "Only demo sessions can set a demo date.",
       });
     }
   });
@@ -93,6 +105,10 @@ export type SessionInput = {
   aiApiKey?: string;
   aiBaseUrl?: string;
   aiModel?: string;
+  /** Demo sessions need no credentials and are read-only. */
+  demo?: true;
+  /** Local date (YYYY-MM-DD) the demo viewer started on. */
+  demoDate?: string;
 };
 
 export function sessionCredentials(session: SessionPayload): SessionInput {
@@ -114,20 +130,17 @@ export function sessionProviders(session: SessionPayload): ProviderStatus {
 }
 
 /**
- * Key material for session and short-lived OAuth state cookies. Uses
- * SESSION_SECRET when it is set to 32+ characters, otherwise the built-in key.
+ * Key material for session and short-lived OAuth state cookies. Production
+ * requires SESSION_SECRET; local runs use a built-in key.
  */
-let warnedAboutBuiltInKey = false;
-
 export function getKeyMaterial(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured && configured.length >= MIN_OVERRIDE_SECRET_LENGTH) {
     return configured;
   }
-  if (process.env.NODE_ENV === "production" && !warnedAboutBuiltInKey) {
-    warnedAboutBuiltInKey = true;
-    console.warn(
-      "SESSION_SECRET is not set to 32+ characters. Using the built-in session key. Add a SESSION_SECRET secret to this deployment.",
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SESSION_SECRET must be set to at least 32 characters in production.",
     );
   }
   return BUILT_IN_KEY_MATERIAL;
@@ -188,7 +201,12 @@ export async function createSessionToken(
   input: SessionInput,
   nowMs: number = Date.now(),
 ): Promise<string> {
-  const hasIntervals = input.apiKey !== undefined || input.athleteId !== undefined;
+  const isDemo = input.demo === true;
+  const hasIntervals =
+    !isDemo && (input.apiKey !== undefined || input.athleteId !== undefined);
+  if (isDemo && (input.apiKey !== undefined || input.garminApiKey !== undefined)) {
+    throw new Error("Cannot create a demo session with credentials.");
+  }
   if (hasIntervals) {
     if (
       input.apiKey === undefined ||
@@ -200,10 +218,18 @@ export async function createSessionToken(
     }
   }
   if (
+    !isDemo &&
     input.garminApiKey !== undefined &&
     !GARMIN_KEY_PATTERN.test(input.garminApiKey)
   ) {
     throw new Error("Cannot create a session from invalid credentials.");
+  }
+  let demoDate: string | undefined;
+  if (isDemo && input.demoDate !== undefined) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.demoDate)) {
+      throw new Error("Cannot create a demo session with an invalid date.");
+    }
+    demoDate = input.demoDate;
   }
   const hasMcp =
     input.garminMcpUrl !== undefined || input.garminMcpToken !== undefined;
@@ -232,7 +258,7 @@ export async function createSessionToken(
       throw new Error("Cannot create a session from invalid credentials.");
     }
   }
-  if (!hasIntervals && input.garminApiKey === undefined) {
+  if (!isDemo && !hasIntervals && input.garminApiKey === undefined) {
     throw new Error("Cannot create a session without a connected account.");
   }
 
@@ -240,6 +266,8 @@ export async function createSessionToken(
   const payload: SessionPayload = {
     v: 1,
     sid: bytesToBase64Url(crypto.getRandomValues(new Uint8Array(16))),
+    ...(isDemo ? { demo: true as const } : {}),
+    ...(demoDate !== undefined ? { demoDate } : {}),
     ...(hasIntervals
       ? { apiKey: input.apiKey, athleteId: input.athleteId }
       : {}),
@@ -254,7 +282,7 @@ export async function createSessionToken(
       : {}),
     ...(input.aiApiKey !== undefined ? { aiApiKey: input.aiApiKey } : {}),
     ...(input.aiBaseUrl !== undefined ? { aiBaseUrl: input.aiBaseUrl } : {}),
-    ...(input.aiModel !== undefined ? { aiModel: input.aiModel } : {}),
+    ...(!isDemo && input.aiModel !== undefined ? { aiModel: input.aiModel } : {}),
     iat: issuedAt,
     exp: issuedAt + SESSION_TTL_SECONDS,
   };
