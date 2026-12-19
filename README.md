@@ -109,7 +109,7 @@ The app deploys to Cloudflare Workers through the OpenNext adapter. The Worker n
    - **Worker name:** `splitline` (if you must use another name, change `"name"` in `wrangler.jsonc` to match first).
    - **Production branch:** `main`
    - **Root directory:** leave empty or `/`
-   - **Build command:** `npx opennextjs-cloudflare build` (required; `npx wrangler deploy` hands off to OpenNext's deploy step, which only uploads an existing `.open-next` build and does not build one).
+   - **Build command:** leave empty. On Workers Builds, `bun install` runs `scripts/workers-ci-build.mjs`, which runs `opennextjs-cloudflare build` (only when `WORKERS_CI=1`). `npx wrangler deploy` hands off to `opennextjs-cloudflare deploy`, which only uploads that build. If you set the Build command to `npx opennextjs-cloudflare build` instead, add the build variable `SKIP_WORKERS_CI_BUILD=1` so it does not build twice.
    - **Deploy command:** `npx wrangler deploy`
    - **Preview command:** leave the default, or use `npx opennextjs-cloudflare preview`.
 4. Save and deploy.
