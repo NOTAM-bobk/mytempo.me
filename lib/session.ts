@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  providersFromSession,
+  type ProviderStatus,
+} from "@/lib/providers";
 
 export const SESSION_COOKIE_NAME = "splitline_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
@@ -10,6 +14,10 @@ const HKDF_INFO = new TextEncoder().encode("splitline.session.key.v1");
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+const INTERVALS_KEY_PATTERN = /^[\x21-\x7E]{8,256}$/;
+const GARMIN_KEY_PATTERN = /^[\x21-\x7E]{8,512}$/;
+const ATHLETE_ID_PATTERN = /^i\d{1,12}$/;
+
 /**
  * The cookie is encrypted with this key by default, so the app works with no
  * hosting secrets. A deployment can set SESSION_SECRET (32+ characters) to use
@@ -19,20 +27,54 @@ const BUILT_IN_KEY_MATERIAL =
   "splitline.session.built-in-key.v1.2f6c1d8e4b9a7c3e5d0f9a1b6c8e2d4f";
 const MIN_OVERRIDE_SECRET_LENGTH = 32;
 
-const sessionPayloadSchema = z.object({
-  v: z.literal(1),
-  sid: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
-  apiKey: z.string().min(8).max(256),
-  athleteId: z.string().regex(/^i\d{1,12}$/),
-  iat: z.number().int().nonnegative(),
-  exp: z.number().int().positive(),
-});
+const sessionPayloadSchema = z
+  .object({
+    v: z.literal(1),
+    sid: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+    apiKey: z.string().regex(INTERVALS_KEY_PATTERN).optional(),
+    athleteId: z.string().regex(ATHLETE_ID_PATTERN).optional(),
+    garminApiKey: z.string().regex(GARMIN_KEY_PATTERN).optional(),
+    iat: z.number().int().nonnegative(),
+    exp: z.number().int().positive(),
+  })
+  .superRefine((value, ctx) => {
+    const hasKey = value.apiKey !== undefined;
+    const hasAthlete = value.athleteId !== undefined;
+    if (hasKey !== hasAthlete) {
+      ctx.addIssue({
+        code: "custom",
+        path: [hasKey ? "athleteId" : "apiKey"],
+        message: "Both intervals.icu credentials are required together.",
+      });
+    }
+    if (!value.garminApiKey && !(hasKey && hasAthlete)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["apiKey"],
+        message: "A session needs at least one connected account.",
+      });
+    }
+  });
 
 export type SessionPayload = z.infer<typeof sessionPayloadSchema>;
 export type SessionInput = {
-  apiKey: string;
-  athleteId: string;
+  apiKey?: string;
+  athleteId?: string;
+  garminApiKey?: string;
 };
+
+export function sessionCredentials(session: SessionPayload): SessionInput {
+  return {
+    ...(session.apiKey && session.athleteId
+      ? { apiKey: session.apiKey, athleteId: session.athleteId }
+      : {}),
+    ...(session.garminApiKey ? { garminApiKey: session.garminApiKey } : {}),
+  };
+}
+
+export function sessionProviders(session: SessionPayload): ProviderStatus {
+  return providersFromSession(session);
+}
 
 function getKeyMaterial(): string {
   const configured = process.env.SESSION_SECRET?.trim();
@@ -96,19 +138,37 @@ export async function createSessionToken(
   input: SessionInput,
   nowMs: number = Date.now(),
 ): Promise<string> {
+  const hasIntervals = input.apiKey !== undefined || input.athleteId !== undefined;
+  if (hasIntervals) {
+    if (
+      input.apiKey === undefined ||
+      input.athleteId === undefined ||
+      !INTERVALS_KEY_PATTERN.test(input.apiKey) ||
+      !ATHLETE_ID_PATTERN.test(input.athleteId)
+    ) {
+      throw new Error("Cannot create a session from invalid credentials.");
+    }
+  }
   if (
-    !/^[\x21-\x7E]{8,256}$/.test(input.apiKey) ||
-    !/^i\d{1,12}$/.test(input.athleteId)
+    input.garminApiKey !== undefined &&
+    !GARMIN_KEY_PATTERN.test(input.garminApiKey)
   ) {
     throw new Error("Cannot create a session from invalid credentials.");
+  }
+  if (!hasIntervals && input.garminApiKey === undefined) {
+    throw new Error("Cannot create a session without a connected account.");
   }
 
   const issuedAt = Math.floor(nowMs / 1_000);
   const payload: SessionPayload = {
     v: 1,
     sid: bytesToBase64Url(crypto.getRandomValues(new Uint8Array(16))),
-    apiKey: input.apiKey,
-    athleteId: input.athleteId,
+    ...(hasIntervals
+      ? { apiKey: input.apiKey, athleteId: input.athleteId }
+      : {}),
+    ...(input.garminApiKey !== undefined
+      ? { garminApiKey: input.garminApiKey }
+      : {}),
     iat: issuedAt,
     exp: issuedAt + SESSION_TTL_SECONDS,
   };

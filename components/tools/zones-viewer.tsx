@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  ArrowUpRight,
-  Gauge,
-  HeartPulse,
-  Timer,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowUpRight, Gauge } from "lucide-react";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { SectionError } from "@/components/fitness/section-error";
 import { buttonClassName } from "@/components/ui/button";
@@ -28,28 +21,24 @@ import { cn } from "@/lib/utils";
 
 function ZonesSkeleton() {
   return (
-    <div
-      aria-busy="true"
-      aria-label="Loading training zones"
-      className="space-y-4"
-    >
+    <div aria-busy="true" aria-label="Loading training zones" className="space-y-4">
       <span className="sr-only">Loading training zones...</span>
       <div aria-hidden="true" className="space-y-4">
         {Array.from({ length: 2 }, (_, index) => (
           <div
             key={index}
-            className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+            className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
           >
             <Skeleton className="h-6 w-40" rounded="md" />
-            <Skeleton className="mt-2 h-3 w-64 max-w-full" rounded="md" />
             <div className="mt-4 flex flex-wrap gap-2">
-              <Skeleton className="h-8 w-24" rounded="full" />
-              <Skeleton className="h-8 w-28" rounded="full" />
-              <Skeleton className="h-8 w-32" rounded="full" />
+              <Skeleton className="h-8 w-24" rounded="lg" />
+              <Skeleton className="h-8 w-28" rounded="lg" />
+              <Skeleton className="h-8 w-32" rounded="lg" />
             </div>
-            <div className="mt-5 grid gap-4 md:grid-cols-2">
-              <Skeleton className="h-48 w-full" rounded="2xl" />
-              <Skeleton className="h-48 w-full" rounded="2xl" />
+            <div className="mt-5 grid gap-4 md:grid-cols-3">
+              <Skeleton className="h-44 w-full" rounded="lg" />
+              <Skeleton className="h-44 w-full" rounded="lg" />
+              <Skeleton className="h-44 w-full" rounded="lg" />
             </div>
           </div>
         ))}
@@ -60,45 +49,19 @@ function ZonesSkeleton() {
 
 function ThresholdChip({ label, value }: { label: string; value: string }) {
   return (
-    <div className="inline-flex items-baseline gap-1.5 rounded-lg border border-outline bg-surface-muted/60 px-3 py-1.5">
-      <dt className="text-xs font-medium text-muted">
-        {label}
-      </dt>
+    <div className="inline-flex items-baseline gap-1.5 rounded-lg border border-outline bg-surface-muted/60 px-2.5 py-1.5">
+      <dt className="text-xs text-muted">{label}</dt>
       <dd className="tnum text-xs font-semibold text-on-surface">{value}</dd>
     </div>
   );
 }
 
-function ZoneList({
-  title,
-  subtitle,
-  icon: Icon,
-  rows,
-}: {
-  title: string;
-  subtitle: string;
-  icon: LucideIcon;
-  rows: ZoneDisplayRow[];
-}) {
+function ZoneList({ title, rows }: { title: string; rows: ZoneDisplayRow[] }) {
   if (rows.length === 0) return null;
   return (
-    <section
-      aria-label={`${title} zones`}
-      className="rounded-2xl border border-outline bg-surface-muted/50 p-4"
-    >
-      <div className="flex items-start gap-2.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-container text-secondary">
-          <Icon aria-hidden="true" className="size-4" />
-        </span>
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-on-surface">{title}</h3>
-          <p className="mt-0.5 text-[0.68rem] leading-snug text-muted">
-            {subtitle}
-          </p>
-        </div>
-      </div>
-
-      <ol className="mt-4 space-y-3">
+    <section aria-label={`${title} zones`}>
+      <h3 className="text-sm font-semibold text-on-surface">{title}</h3>
+      <ol className="mt-3 space-y-2.5">
         {rows.map((row) => (
           <li
             key={row.zone}
@@ -113,7 +76,7 @@ function ZoneList({
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                <span className="text-xs font-semibold text-on-surface">
+                <span className="text-xs font-medium text-on-surface">
                   {row.name}
                 </span>
                 <span className="tnum text-xs font-semibold text-on-surface">
@@ -173,71 +136,37 @@ function SportZoneCard({
   return (
     <section
       aria-labelledby={`zone-group-${group.id}`}
-      className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
     >
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-secondary">
-            Sport settings
-          </p>
           <h2
             id={`zone-group-${group.id}`}
-            className="display-title mt-1 break-words text-[1.35rem] text-on-surface"
+            className="display-title break-words text-[1.35rem] text-on-surface"
           >
             {group.label}
           </h2>
           {group.types.length > 1 ? (
-            <p className="mt-1 text-xs leading-relaxed text-muted">
-              {group.types.join(" · ")}
-            </p>
+            <p className="mt-0.5 text-xs text-muted">{group.types.join(" · ")}</p>
           ) : null}
         </div>
         {group.other ? (
-          <span className="rounded-md border border-outline bg-surface-muted px-2 py-1 text-xs font-medium text-muted">
-            Other sports
-          </span>
+          <span className="text-xs font-medium text-muted">Other sports</span>
         ) : null}
       </div>
 
       {thresholds.length > 0 ? (
         <dl className="mt-4 flex flex-wrap gap-2">
           {thresholds.map((item) => (
-            <ThresholdChip
-              key={item.label}
-              label={item.label}
-              value={item.value}
-            />
+            <ThresholdChip key={item.label} label={item.label} value={item.value} />
           ))}
         </dl>
       ) : null}
 
-      <div className="mt-5 grid gap-4 md:grid-cols-2">
-        <ZoneList
-          title="Heart rate"
-          subtitle="Bpm ranges from your heart-rate zones."
-          icon={HeartPulse}
-          rows={heartRateRows}
-        />
-        <ZoneList
-          title="Power"
-          subtitle={
-            group.ftpWatts !== null
-              ? "Watts from your FTP and power zone percentages."
-              : "Percent of FTP. Add an FTP in intervals.icu to see watts."
-          }
-          icon={Zap}
-          rows={powerRows}
-        />
-        <ZoneList
-          title="Pace"
-          subtitle={
-            group.thresholdPaceMps !== null
-              ? "Pace ranges from your threshold pace and zone percentages."
-              : "Percent of threshold speed. Add a threshold pace in intervals.icu to see paces."
-          }
-          icon={Timer}
-          rows={paceRows}
-        />
+      <div className="mt-5 grid gap-x-6 gap-y-6 border-t border-outline pt-5 md:grid-cols-3">
+        <ZoneList title="Heart rate" rows={heartRateRows} />
+        <ZoneList title="Power" rows={powerRows} />
+        <ZoneList title="Pace" rows={paceRows} />
       </div>
     </section>
   );
@@ -253,7 +182,7 @@ export function ZonesViewer() {
     return (
       <section
         aria-label="Training zones error"
-        className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
       >
         <SectionError
           title="Training zones could not load"
@@ -270,12 +199,12 @@ export function ZonesViewer() {
     return (
       <section
         aria-label="No training zones"
-        className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
       >
         <EmptyPanel
           icon={Gauge}
           title="No training zones found"
-          body="Add heart-rate, power, or pace zones in your intervals.icu sport settings. Splitline reads those zones and thresholds and shows them here."
+          body="Add heart-rate, power, or pace zones in intervals.icu sport settings."
         >
           <a
             href="https://intervals.icu"
@@ -292,11 +221,7 @@ export function ZonesViewer() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <p className="text-sm leading-relaxed text-muted">
-        Zones and thresholds come from your intervals.icu sport settings. Each
-        sport group keeps its own zones. Splitline shows them read-only.
-      </p>
+    <div className="space-y-4 sm:space-y-5">
       {groups.map((group) => (
         <SportZoneCard
           key={group.id}
