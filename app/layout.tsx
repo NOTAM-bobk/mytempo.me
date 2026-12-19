@@ -7,15 +7,49 @@ import { getThemeInitScript } from "@/lib/prefs";
 
 export const dynamic = "force-dynamic";
 
+const SITE_NAME = "mytempo.me";
+const SITE_URL = "https://mytempo.me";
+const SITE_TITLE = "mytempo.me — Training dashboard";
+const SITE_DESCRIPTION =
+  "mytempo.me is a calm training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, fitness, and recovery in one place.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Splitline — Training dashboard",
-    template: "%s · Splitline",
+    default: SITE_TITLE,
+    template: `%s · ${SITE_NAME}`,
   },
-  description:
-    "A calm training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, and recovery in one place.",
-  applicationName: "Splitline",
-  robots: { index: false, follow: false },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: [
+    "mytempo",
+    "mytempo.me",
+    "training dashboard",
+    "intervals.icu",
+    "Garmin Connect",
+    "running",
+    "cycling",
+    "triathlon",
+  ],
+  authors: [{ name: "Sawyer Schulz" }],
+  creator: "Sawyer Schulz",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true },
+  },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+  },
+  twitter: {
+    card: "summary",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
@@ -31,7 +65,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: "Splitline",
+    title: "mytempo.me",
     statusBarStyle: "default",
   },
 };

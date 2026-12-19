@@ -7,8 +7,26 @@ import {
 } from "@/lib/providers";
 import { readSessionFromCookies } from "@/lib/session-server";
 
+const SITE_TITLE = "mytempo.me — Training dashboard";
+const SITE_DESCRIPTION =
+  "mytempo.me is a calm training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, fitness, and recovery in one place.";
+
 export const metadata: Metadata = {
-  title: { absolute: "Splitline — Training dashboard" },
+  title: { absolute: SITE_TITLE },
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "mytempo.me",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "/",
+  },
+  twitter: {
+    card: "summary",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default async function HomePage() {

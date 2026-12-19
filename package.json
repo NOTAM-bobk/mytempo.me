@@ -2,7 +2,7 @@
   "name": "training-dashboard",
   "version": "0.1.0",
   "private": true,
-  "description": "Splitline — a mobile-first training dashboard for intervals.icu.",
+  "description": "mytempo.me — a mobile-first training dashboard for intervals.icu.",
   "engines": {
     "node": ">=22.19.0"
   },

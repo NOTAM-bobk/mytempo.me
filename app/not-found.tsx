@@ -18,14 +18,14 @@ export default function NotFound() {
             This page does not exist
           </h1>
           <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-muted">
-            The address does not match a page in Splitline. Go back to the start
-            to keep going.
+            The address does not match a page in mytempo.me. Go back to the
+            start to keep going.
           </p>
           <Link
             href="/"
             className={buttonClassName({ className: "mt-5" })}
           >
-            Back to Splitline
+            Back to mytempo.me
           </Link>
         </section>
       </main>

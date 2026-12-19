@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Splitline — Training dashboard",
-    short_name: "Splitline",
+    name: "mytempo.me — Training dashboard",
+    short_name: "mytempo.me",
     description:
-      "A calm training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, fitness, and recovery in one place.",
+      "mytempo.me is a calm training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, fitness, and recovery in one place.",
     start_url: "/",
     scope: "/",
     display: "standalone",

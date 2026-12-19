@@ -16,7 +16,7 @@ const MCP_ERROR_MESSAGES: Record<string, string> = {
   discovery:
     "This server did not share its sign-in details. Check the server URL, or use Garmin Community MCP.",
   registration:
-    "This server did not accept a new Splitline sign-in. Try again, or use Garmin Community MCP.",
+    "This server did not accept a new mytempo.me sign-in. Try again, or use Garmin Community MCP.",
   token: "The server did not give an access token. Try again.",
   auth: "The Garmin MCP server rejected the sign-in. Try again, or use a different server.",
   validation:

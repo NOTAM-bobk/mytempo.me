@@ -62,7 +62,7 @@ export function LegalPage({
         <div className="mt-8 space-y-4">{children}</div>
 
         <p className="mt-8 text-xs leading-relaxed text-muted">
-          Splitline is an independent app. It is not affiliated with or
+          mytempo.me is an independent app. It is not affiliated with or
           endorsed by intervals.icu, Garmin, Strava, COROS, WHOOP, Apple,
           OpenAI, or any other provider. All product names and marks are the
           property of their respective owners. Last updated {LAST_UPDATED}.
@@ -77,7 +77,7 @@ export function LegalPage({
             className: "mt-6",
           })}
         >
-          Back to Splitline
+          Back to mytempo.me
         </Link>
       </main>
     </div>
