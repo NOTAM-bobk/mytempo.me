@@ -82,6 +82,7 @@ import type { CalendarEventSummary } from "@/lib/intervals/types";
 import type { ProviderStatus } from "@/lib/providers";
 import {
   buildComplianceMap,
+  hideCompletedEvents,
   isManageableEvent,
   shiftEventToDay,
   type EventCompliance,
@@ -119,14 +120,17 @@ function CalendarSkeleton() {
       <span className="sr-only">Loading your calendar...</span>
       <div
         aria-hidden="true"
-        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline px-3 py-2 sm:px-4">
-          <Skeleton className="h-7 w-44" rounded="md" />
           <div className="flex gap-2">
-            <Skeleton className="h-8 w-36" rounded="md" />
             <Skeleton className="h-8 w-16" rounded="md" />
             <Skeleton className="h-8 w-36" rounded="md" />
+            <Skeleton className="h-8 w-16" rounded="md" />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton className="h-8 w-36" rounded="md" />
+            <Skeleton className="h-8 w-24" rounded="md" />
           </div>
         </div>
         <div className="flex min-h-0 flex-1 flex-col p-2 sm:p-3">
@@ -343,12 +347,19 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   );
 
   const activities = useMemo(() => data?.activities ?? [], [data]);
-  const events = useMemo(() => data?.events ?? [], [data]);
+  const allEvents = useMemo(() => data?.events ?? [], [data]);
 
   const complianceByEvent = useMemo(() => {
     if (!todayKey) return new Map<string, EventCompliance>();
-    return buildComplianceMap(events, activities, todayKey);
-  }, [activities, events, todayKey]);
+    return buildComplianceMap(allEvents, activities, todayKey);
+  }, [activities, allEvents, todayKey]);
+
+  // Done planned workouts leave the calendar. The completed activity shows
+  // in their place, so the plan only lists work that is still open.
+  const events = useMemo(
+    () => hideCompletedEvents(allEvents, complianceByEvent),
+    [allEvents, complianceByEvent],
+  );
 
   useEffect(() => {
     if (!notice || notice.tone !== "success") return;
@@ -580,24 +591,26 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {notice ? (
-        <div
-          role={notice.tone === "error" ? "alert" : "status"}
-          className={cn(
-            "fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 flex items-start justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm shadow-lift sm:left-1/2 sm:right-auto sm:w-full sm:max-w-md sm:-translate-x-1/2 md:bottom-5 md:left-auto md:right-5 md:max-w-sm md:translate-x-0",
-            notice.tone === "error"
-              ? "border-[color-mix(in_oklab,var(--error)_30%,transparent)] bg-error-surface text-on-error-surface"
-              : "border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft text-on-surface",
-          )}
-        >
-          <span className="min-w-0 break-words pt-1">{notice.message}</span>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            aria-label="Dismiss message"
-            className="grid size-8 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface/40"
+        <div className="pointer-events-none fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 flex sm:left-1/2 sm:right-auto sm:w-full sm:max-w-md sm:-translate-x-1/2 md:bottom-5 md:left-auto md:right-5 md:max-w-sm md:translate-x-0">
+          <div
+            role={notice.tone === "error" ? "alert" : "status"}
+            className={cn(
+              "toast-enter pointer-events-auto flex w-full items-start justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm shadow-panel backdrop-blur-md",
+              notice.tone === "error"
+                ? "border-[color-mix(in_oklab,var(--error)_30%,transparent)] bg-[color-mix(in_oklab,var(--error-surface)_88%,transparent)] text-on-error-surface"
+                : "border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] text-on-surface",
+            )}
           >
-            <X aria-hidden="true" className="size-4" />
-          </button>
+            <span className="min-w-0 break-words pt-1">{notice.message}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              aria-label="Dismiss message"
+              className="grid size-8 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface-muted/70"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -607,54 +620,31 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
         <>
           <section
             aria-label="Training calendar"
-            className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+            className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
           >
             <div className="border-b border-outline">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:px-4">
-                <div className="flex min-w-0 items-center gap-0.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-1">
                   <button
                     type="button"
                     onClick={() => shiftPeriod(-1)}
                     aria-label={`Previous ${periodUnit}`}
-                    className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+                    className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-95"
                   >
                     <ChevronLeft aria-hidden="true" className="size-4" />
                   </button>
-                  <h2
-                    aria-live="polite"
-                    className="display-title tnum min-w-0 px-1.5 text-[1.05rem] text-on-surface sm:text-[1.2rem]"
-                  >
-                    {periodTitle}
-                  </h2>
                   <button
                     type="button"
                     onClick={() => shiftPeriod(1)}
                     aria-label={`Next ${periodUnit}`}
-                    className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+                    className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-95"
                   >
                     <ChevronRight aria-hidden="true" className="size-4" />
                   </button>
-                  <span role="status" className="sr-only">
-                    {isFetching && !isPending ? "Updating calendar" : ""}
-                  </span>
-                </div>
-
-                <div className="ml-auto flex flex-wrap items-center gap-2">
-                  <SegmentedControl
-                    name="calendarView"
-                    value={view}
-                    options={VIEW_OPTIONS}
-                    onChange={changeView}
-                  />
-                  <button
-                    type="button"
-                    onClick={goToToday}
-                    disabled={todayInView}
-                    className="inline-flex h-8 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-40"
-                  >
-                    Today
-                  </button>
-                  <label className="relative inline-flex items-center">
+                  <h2 aria-live="polite" className="sr-only">
+                    {periodTitle}
+                  </h2>
+                  <label className="relative ml-1 inline-flex items-center">
                     <span className="sr-only">Jump to date</span>
                     <CalendarDays
                       aria-hidden="true"
@@ -670,6 +660,26 @@ export function CalendarView({ providers }: { providers: ProviderStatus }) {
                       className="tnum h-8 w-[10.5rem] rounded-lg border border-outline bg-transparent pl-8 pr-2 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     />
                   </label>
+                  <button
+                    type="button"
+                    onClick={goToToday}
+                    disabled={todayInView}
+                    className="inline-flex h-8 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-xs font-medium text-on-surface transition-[background-color,transform] duration-150 hover:bg-surface-muted active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
+                  >
+                    Today
+                  </button>
+                  <span role="status" className="sr-only">
+                    {isFetching && !isPending ? "Updating calendar" : ""}
+                  </span>
+                </div>
+
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <SegmentedControl
+                    name="calendarView"
+                    value={view}
+                    options={VIEW_OPTIONS}
+                    onChange={changeView}
+                  />
                   <button
                     ref={addEventButtonRef}
                     type="button"
