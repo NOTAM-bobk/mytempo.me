@@ -16,6 +16,11 @@ const decoder = new TextDecoder();
 
 const INTERVALS_KEY_PATTERN = /^[\x21-\x7E]{8,256}$/;
 const GARMIN_KEY_PATTERN = /^[\x21-\x7E]{8,512}$/;
+const GARMIN_MCP_URL_PATTERN = /^https?:\/\/[\x21-\x7E]{1,290}$/;
+const GARMIN_MCP_TOKEN_PATTERN = /^[\x21-\x7E]{8,300}$/;
+const AI_API_KEY_PATTERN = /^[\x21-\x7E]{8,300}$/;
+const AI_BASE_URL_PATTERN = /^https?:\/\/[\x21-\x7E]{1,190}$/;
+const AI_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,79}$/;
 const ATHLETE_ID_PATTERN = /^i\d{1,12}$/;
 
 /**
@@ -34,6 +39,11 @@ const sessionPayloadSchema = z
     apiKey: z.string().regex(INTERVALS_KEY_PATTERN).optional(),
     athleteId: z.string().regex(ATHLETE_ID_PATTERN).optional(),
     garminApiKey: z.string().regex(GARMIN_KEY_PATTERN).optional(),
+    garminMcpUrl: z.string().regex(GARMIN_MCP_URL_PATTERN).optional(),
+    garminMcpToken: z.string().regex(GARMIN_MCP_TOKEN_PATTERN).optional(),
+    aiApiKey: z.string().regex(AI_API_KEY_PATTERN).optional(),
+    aiBaseUrl: z.string().regex(AI_BASE_URL_PATTERN).optional(),
+    aiModel: z.string().regex(AI_MODEL_PATTERN).optional(),
     iat: z.number().int().nonnegative(),
     exp: z.number().int().positive(),
   })
@@ -45,6 +55,23 @@ const sessionPayloadSchema = z
         code: "custom",
         path: [hasKey ? "athleteId" : "apiKey"],
         message: "Both intervals.icu credentials are required together.",
+      });
+    }
+    if (value.garminMcpToken !== undefined && value.garminMcpUrl === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["garminMcpUrl"],
+        message: "A Garmin MCP token needs a server URL.",
+      });
+    }
+    if (
+      (value.aiBaseUrl !== undefined || value.aiModel !== undefined) &&
+      value.aiApiKey === undefined
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["aiApiKey"],
+        message: "AI settings need an API key.",
       });
     }
     if (!value.garminApiKey && !(hasKey && hasAthlete)) {
@@ -61,6 +88,11 @@ export type SessionInput = {
   apiKey?: string;
   athleteId?: string;
   garminApiKey?: string;
+  garminMcpUrl?: string;
+  garminMcpToken?: string;
+  aiApiKey?: string;
+  aiBaseUrl?: string;
+  aiModel?: string;
 };
 
 export function sessionCredentials(session: SessionPayload): SessionInput {
@@ -69,6 +101,11 @@ export function sessionCredentials(session: SessionPayload): SessionInput {
       ? { apiKey: session.apiKey, athleteId: session.athleteId }
       : {}),
     ...(session.garminApiKey ? { garminApiKey: session.garminApiKey } : {}),
+    ...(session.garminMcpUrl ? { garminMcpUrl: session.garminMcpUrl } : {}),
+    ...(session.garminMcpToken ? { garminMcpToken: session.garminMcpToken } : {}),
+    ...(session.aiApiKey ? { aiApiKey: session.aiApiKey } : {}),
+    ...(session.aiBaseUrl ? { aiBaseUrl: session.aiBaseUrl } : {}),
+    ...(session.aiModel ? { aiModel: session.aiModel } : {}),
   };
 }
 
@@ -155,6 +192,33 @@ export async function createSessionToken(
   ) {
     throw new Error("Cannot create a session from invalid credentials.");
   }
+  const hasMcp =
+    input.garminMcpUrl !== undefined || input.garminMcpToken !== undefined;
+  if (hasMcp) {
+    if (
+      input.garminMcpUrl === undefined ||
+      !GARMIN_MCP_URL_PATTERN.test(input.garminMcpUrl) ||
+      (input.garminMcpToken !== undefined &&
+        !GARMIN_MCP_TOKEN_PATTERN.test(input.garminMcpToken))
+    ) {
+      throw new Error("Cannot create a session from invalid credentials.");
+    }
+  }
+  const hasAi =
+    input.aiApiKey !== undefined ||
+    input.aiBaseUrl !== undefined ||
+    input.aiModel !== undefined;
+  if (hasAi) {
+    if (
+      input.aiApiKey === undefined ||
+      !AI_API_KEY_PATTERN.test(input.aiApiKey) ||
+      (input.aiBaseUrl !== undefined &&
+        !AI_BASE_URL_PATTERN.test(input.aiBaseUrl)) ||
+      (input.aiModel !== undefined && !AI_MODEL_PATTERN.test(input.aiModel))
+    ) {
+      throw new Error("Cannot create a session from invalid credentials.");
+    }
+  }
   if (!hasIntervals && input.garminApiKey === undefined) {
     throw new Error("Cannot create a session without a connected account.");
   }
@@ -169,6 +233,15 @@ export async function createSessionToken(
     ...(input.garminApiKey !== undefined
       ? { garminApiKey: input.garminApiKey }
       : {}),
+    ...(input.garminMcpUrl !== undefined
+      ? { garminMcpUrl: input.garminMcpUrl }
+      : {}),
+    ...(input.garminMcpToken !== undefined
+      ? { garminMcpToken: input.garminMcpToken }
+      : {}),
+    ...(input.aiApiKey !== undefined ? { aiApiKey: input.aiApiKey } : {}),
+    ...(input.aiBaseUrl !== undefined ? { aiBaseUrl: input.aiBaseUrl } : {}),
+    ...(input.aiModel !== undefined ? { aiModel: input.aiModel } : {}),
     iat: issuedAt,
     exp: issuedAt + SESSION_TTL_SECONDS,
   };

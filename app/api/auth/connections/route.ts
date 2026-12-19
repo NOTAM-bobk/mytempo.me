@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { validateAiConnection } from "@/lib/ai/config";
+import { aiConnectFailure } from "@/lib/ai/errors";
 import { garminConnectFailure } from "@/lib/garmin/errors";
 import { validateGarminConnection } from "@/lib/garmin/server";
+import { garminMcpConnectFailure } from "@/lib/garmin-mcp/errors";
+import { validateGarminMcpConnection } from "@/lib/garmin-mcp/validate";
 import { jsonError } from "@/lib/http";
 import { connectFailure } from "@/lib/intervals/errors";
 import { validateAthleteConnection } from "@/lib/intervals/server";
@@ -118,7 +122,7 @@ export async function POST(request: NextRequest) {
     }
     nextCredentials.apiKey = parsed.data.apiKey;
     nextCredentials.athleteId = parsed.data.athleteId;
-  } else {
+  } else if (parsed.data.provider === "garmin") {
     try {
       await validateGarminConnection(parsed.data.garminApiKey);
     } catch (error) {
@@ -130,6 +134,48 @@ export async function POST(request: NextRequest) {
       });
     }
     nextCredentials.garminApiKey = parsed.data.garminApiKey;
+  } else if (parsed.data.provider === "garminMcp") {
+    try {
+      await validateGarminMcpConnection({
+        url: parsed.data.url,
+        token: parsed.data.token,
+      });
+    } catch (error) {
+      const failure = garminMcpConnectFailure(error);
+      return jsonError(failure.status, failure.code, failure.message, {
+        field: failure.field,
+        headers:
+          failure.retryAfterSeconds !== undefined
+            ? { "Retry-After": String(failure.retryAfterSeconds) }
+            : undefined,
+      });
+    }
+    nextCredentials.garminMcpUrl = parsed.data.url;
+    if (parsed.data.token) nextCredentials.garminMcpToken = parsed.data.token;
+    else delete nextCredentials.garminMcpToken;
+  } else {
+    let validated: { baseUrl: string; model: string };
+    try {
+      validated = await validateAiConnection({
+        apiKey: parsed.data.apiKey,
+        baseUrl: parsed.data.baseUrl,
+        model: parsed.data.model,
+      });
+    } catch (error) {
+      const failure = aiConnectFailure(error);
+      return jsonError(failure.status, failure.code, failure.message, {
+        field: failure.field,
+        headers:
+          failure.retryAfterSeconds !== undefined
+            ? { "Retry-After": String(failure.retryAfterSeconds) }
+            : undefined,
+      });
+    }
+    nextCredentials.aiApiKey = parsed.data.apiKey;
+    if (parsed.data.baseUrl) nextCredentials.aiBaseUrl = validated.baseUrl;
+    else delete nextCredentials.aiBaseUrl;
+    if (parsed.data.model) nextCredentials.aiModel = parsed.data.model;
+    else delete nextCredentials.aiModel;
   }
 
   const providers = providersFromSession(nextCredentials);
@@ -166,8 +212,15 @@ export async function DELETE(request: NextRequest) {
   if (parsed.data.provider === "intervals") {
     delete nextCredentials.apiKey;
     delete nextCredentials.athleteId;
-  } else {
+  } else if (parsed.data.provider === "garmin") {
     delete nextCredentials.garminApiKey;
+  } else if (parsed.data.provider === "garminMcp") {
+    delete nextCredentials.garminMcpUrl;
+    delete nextCredentials.garminMcpToken;
+  } else {
+    delete nextCredentials.aiApiKey;
+    delete nextCredentials.aiBaseUrl;
+    delete nextCredentials.aiModel;
   }
   const providers = providersFromSession(nextCredentials);
 
