@@ -110,7 +110,7 @@ function CalendarSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading calendar"
-      className="overflow-hidden rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+      className="overflow-hidden rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
     >
       <span className="sr-only">Loading your calendar...</span>
       <div aria-hidden="true">
@@ -404,8 +404,8 @@ export function CalendarView() {
 
   const firstName = athlete ? getFirstName(athlete.name) : null;
   const description = firstName
-    ? `${firstName}'s sessions, weekly totals, and planned work.`
-    : "Your sessions, weekly totals, and planned work.";
+    ? `${firstName}'s training week.`
+    : "Your training week.";
 
   const showBodyError = isError && !covered;
   const showBodySkeleton =
@@ -561,7 +561,7 @@ export function CalendarView() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeading title="Calendar" description={description} icon={CalendarDays}>
+      <PageHeading title="Calendar" description={description}>
         <button
           ref={addEventButtonRef}
           type="button"
@@ -602,7 +602,7 @@ export function CalendarView() {
         <>
           <section
             aria-label="Training calendar"
-            className="overflow-hidden rounded-3xl border border-outline bg-surface shadow-lift"
+            className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
           >
             <div className="flex flex-col gap-4 p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
