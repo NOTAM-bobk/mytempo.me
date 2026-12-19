@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildActivitiesCsv,
   describeActivityRange,
   filterActivities,
+  getActivitiesExportFilename,
   getPresetRange,
   getSecondaryMetric,
   resolveActivityDateRange,
@@ -316,5 +318,53 @@ describe("getSecondaryMetric", () => {
       averageWatts: null,
     });
     expect(getSecondaryMetric(strength, "metric")).toBeNull();
+  });
+});
+
+describe("activity CSV export", () => {
+  it("builds a header row and one row per activity", () => {
+    const csv = buildActivitiesCsv([
+      activity({ id: "run-1", name: "Morning Run", type: "Run" }),
+      activity({
+        id: "stub",
+        name: "Strava session",
+        type: null,
+        limited: true,
+        distanceMeters: null,
+        movingTimeSeconds: null,
+        trainingLoad: null,
+      }),
+    ]);
+    const lines = csv.trimEnd().split("\r\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toBe(
+      "Activity ID,Date,Start time,Name,Sport,Type,Distance (m),Moving time (s),Elevation gain (m),Average speed (m/s),Average heart rate (bpm),Average power (W),Training load,Limited",
+    );
+    expect(lines[1]).toBe(
+      "run-1,2026-12-16,06:30:00,Morning Run,Run,Run,10000,3000,80,3.2,150,,70,no",
+    );
+    expect(lines[2]).toBe(
+      "stub,2026-12-16,06:30:00,Strava session,Strava,,,,80,3.2,150,,,yes",
+    );
+    expect(csv.endsWith("\r\n")).toBe(true);
+  });
+
+  it("quotes cells with commas or quotes and guards against formulas", () => {
+    const csv = buildActivitiesCsv([
+      activity({ id: "quote", name: 'Morning, "Easy" Run' }),
+      activity({ id: "formula", name: "=SUM(A1:A2)" }),
+    ]);
+    const lines = csv.trimEnd().split("\r\n");
+    expect(lines[1]).toContain('"Morning, ""Easy"" Run"');
+    expect(lines[2]).toContain(",'=SUM(A1:A2),");
+  });
+
+  it("returns only the header for an empty list and names files by range", () => {
+    expect(buildActivitiesCsv([]).trimEnd()).toBe(
+      "Activity ID,Date,Start time,Name,Sport,Type,Distance (m),Moving time (s),Elevation gain (m),Average speed (m/s),Average heart rate (bpm),Average power (W),Training load,Limited",
+    );
+    expect(
+      getActivitiesExportFilename({ from: "2026-12-01", to: "2026-12-18" }),
+    ).toBe("splitline-activities-2026-12-01-to-2026-12-18.csv");
   });
 });
