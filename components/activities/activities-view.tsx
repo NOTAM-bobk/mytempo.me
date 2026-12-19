@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowDownUp,
   ChevronDown,
+  Download,
   LoaderCircle,
   RefreshCw,
   Search,
@@ -12,7 +13,6 @@ import {
 } from "lucide-react";
 import { ActivityRow } from "@/components/activities/activity-row";
 import { DataError } from "@/components/app/data-error";
-import { PageHeading } from "@/components/app/page-heading";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SportFilter } from "@/components/ui/sport-filter";
@@ -23,7 +23,9 @@ import {
   ACTIVITY_PAGE_SIZE,
   ACTIVITY_RANGE_PRESETS,
   ACTIVITY_SORT_OPTIONS,
+  buildActivitiesCsv,
   filterActivities,
+  getActivitiesExportFilename,
   getPresetRange,
   resolveActivityDateRange,
   sortActivities,
@@ -225,12 +227,9 @@ export function ActivitiesView({
 
   if (!todayKey || !range) {
     return (
-      <div className="space-y-6 sm:space-y-8">
-        <PageHeading title="Activities" description="Every session in one list." />
-        <div className="space-y-5">
-          <FiltersSkeleton />
-          <ListSkeleton />
-        </div>
+      <div className="space-y-5">
+        <FiltersSkeleton />
+        <ListSkeleton />
       </div>
     );
   }
@@ -304,10 +303,25 @@ export function ActivitiesView({
     setDateMode("3m");
   }
 
-  return (
-    <div className="space-y-6 sm:space-y-8">
-      <PageHeading title="Activities" description="Every session in one list." />
+  function exportActivities() {
+    if (filtered.length === 0 || !range) return;
+    const csv = buildActivitiesCsv(filtered);
+    const blob = new Blob(["\uFEFF", csv], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = getActivitiesExportFilename(range);
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  }
 
+  return (
+    <div className="space-y-5 sm:space-y-6">
       <section
         aria-label="Activity filters"
         className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
@@ -478,6 +492,21 @@ export function ActivitiesView({
           )}
         </p>
         <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={exportActivities}
+            disabled={
+              showInitialSkeleton ||
+              showDataError ||
+              showRangeError ||
+              totalCount === 0
+            }
+            title="Download the filtered activities as a CSV file"
+          >
+            <Download aria-hidden="true" className="size-3.5" />
+            Export CSV
+          </Button>
           {isFetching && !showInitialSkeleton ? (
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
               <LoaderCircle
