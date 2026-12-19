@@ -72,8 +72,8 @@ export const garminMcpUrlSchema = z
 export const garminMcpTokenSchema = z
   .string()
   .trim()
-  .min(8, "Enter the access token from your Garmin MCP server.")
-  .max(300, "That token is too long.")
+  .min(8, "Enter the access key from your Garmin MCP server.")
+  .max(2048, "That token is too long.")
   .regex(
     API_KEY_PATTERN,
     "The token can only contain letters, numbers, and symbols.",
@@ -156,7 +156,7 @@ export const addConnectionSchema = z.discriminatedUnion("provider", [
   }),
   z.object({
     provider: z.literal("ai"),
-    apiKey: aiApiKeySchema,
+    apiKey: apiAiKeySchemaPlaceholder,
     baseUrl: aiBaseUrlSchema.optional(),
     model: aiModelSchema.optional(),
   }),

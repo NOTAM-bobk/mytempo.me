@@ -1,5 +1,4 @@
 import { GarminMcpError } from "./client";
-import { GarminMcpReadOnlyError } from "./validate";
 
 export type GarminMcpFailure = {
   status: number;
@@ -9,20 +8,17 @@ export type GarminMcpFailure = {
   retryAfterSeconds?: number;
 };
 
-/** A connection needs a server that can create workouts, not only read data. */
+/** Workout creation needs a server with a create tool, not a read-only one. */
 export function garminMcpReadOnlyFailure(): GarminMcpFailure {
   return {
     status: 422,
     code: "garmin_mcp_read_only",
     message:
-      "This Garmin MCP server does not offer workout creation. Use a server with write access, like Garmin Community MCP.",
+      "This Garmin MCP server is read-only and cannot create workouts. Use a server with write access, like Garmin Community MCP or MissingMCP, to create and schedule workouts.",
   };
 }
 
 export function garminMcpConnectFailure(error: unknown): GarminMcpFailure {
-  if (error instanceof GarminMcpReadOnlyError) {
-    return garminMcpReadOnlyFailure();
-  }
   if (error instanceof GarminMcpError) {
     switch (error.kind) {
       case "invalid_url":
@@ -40,7 +36,7 @@ export function garminMcpConnectFailure(error: unknown): GarminMcpFailure {
           code: "invalid_garmin_mcp_token",
           field: "token",
           message:
-            "The Garmin MCP server did not accept this token. Check the token and try again.",
+            "The Garmin MCP server did not accept this token. Check the token, or use the MissingMCP sign-in if the server needs a browser sign-in.",
         };
       case "forbidden":
         return {
@@ -81,7 +77,7 @@ export function garminMcpConnectFailure(error: unknown): GarminMcpFailure {
           code: "garmin_mcp_error",
           field: "url",
           message:
-            "The server did not answer like a Garmin MCP server with write access. Check the URL.",
+            "The server did not answer like a Garmin MCP server. Check the URL.",
         };
     }
   }
@@ -107,7 +103,7 @@ export function garminMcpFailure(error: unknown): GarminMcpFailure {
         return {
           status: 401,
           code: "garmin_mcp_token_rejected",
-          message: "Garmin MCP rejected the token. Update it in Settings.",
+          message: "Garmin MCP rejected the token. Reconnect it in Settings.",
         };
       case "forbidden":
         return {
