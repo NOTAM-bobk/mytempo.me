@@ -639,14 +639,6 @@ export const EFFORT_ANCHORS = [
   { id: "half", label: "Half marathon", meters: 21097.5 },
 ] as const;
 
-export type RecentEffort = {
-  id: string;
-  label: string;
-  distanceMeters: number;
-  timeSeconds: number;
-  paceSecondsPerKm: number;
-};
-
 /**
  * Read standard-distance best efforts from a pace curve. Each anchor uses the
  * nearest grid point within 1.5% of the standard distance, and the actual
@@ -666,6 +658,7 @@ export function extractRecentEfforts(
       distanceMeters: point.x,
       timeSeconds: point.y,
       paceSecondsPerKm: point.y / (point.x / 1000),
+      activityId: point.activityId ?? null,
     });
   }
   return efforts;
@@ -739,9 +732,399 @@ export function formatRaceTime(seconds: number): string {
   return formatDuration(Math.round(seconds));
 }
 
+export type RecentEffort = {
+  id: string;
+  label: string;
+  distanceMeters: number;
+  timeSeconds: number;
+  paceSecondsPerKm: number;
+  /** Activity that holds this best effort, when intervals.icu reports one. */
+  activityId: string | null;
+};
+
 export function formatEffortPace(
   effort: RecentEffort,
   unitSystem: UnitSystem,
 ): string {
   return formatPace(effort.paceSecondsPerKm, unitSystem);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Duration input                                                             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Read a time typed as h:mm:ss, mm:ss, or decimal minutes. Returns seconds,
+ * or null when the text is not a valid positive time.
+ */
+export function parseDurationInput(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  if (/^\d+(\.\d+)?$/.test(trimmed)) {
+    const minutes = Number(trimmed);
+    if (!Number.isFinite(minutes) || minutes <= 0) return null;
+    return minutes * 60;
+  }
+
+  const parts = trimmed.split(":");
+  if (parts.length < 2 || parts.length > 3) return null;
+  if (parts.some((part) => !/^\d{1,3}$/.test(part))) return null;
+  const numbers = parts.map(Number);
+  const seconds = numbers[numbers.length - 1] ?? 0;
+  const minutes = numbers[numbers.length - 2] ?? 0;
+  const hours = numbers.length === 3 ? (numbers[0] ?? 0) : 0;
+  if (seconds >= 60 || minutes >= 60) return null;
+  const total = hours * 3_600 + minutes * 60 + seconds;
+  return total > 0 ? total : null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Splits calculator                                                          */
+/* -------------------------------------------------------------------------- */
+
+export const SPLIT_OPTIONS = [
+  { id: "400m", label: "400 m", meters: 400 },
+  { id: "1km", label: "1 km", meters: 1_000 },
+  { id: "1mi", label: "1 mile", meters: 1_609.344 },
+  { id: "5km", label: "5 km", meters: 5_000 },
+] as const;
+
+export type SplitOptionId = (typeof SPLIT_OPTIONS)[number]["id"];
+
+export type SplitRow = {
+  index: number;
+  /** Length of this split in metres. The last split can be shorter. */
+  distanceMeters: number;
+  cumulativeMeters: number;
+  splitSeconds: number;
+  elapsedSeconds: number;
+  paceSecondsPerKm: number;
+  isPartial: boolean;
+};
+
+const MAX_SPLIT_ROWS = 400;
+
+/**
+ * Build even splits for a distance and finish time. The final split holds the
+ * remainder when the distance is not a multiple of the split length.
+ */
+export function buildSplits(
+  distanceMeters: number,
+  timeSeconds: number,
+  splitMeters: number,
+): SplitRow[] {
+  if (
+    !Number.isFinite(distanceMeters) ||
+    !Number.isFinite(timeSeconds) ||
+    !Number.isFinite(splitMeters) ||
+    distanceMeters <= 0 ||
+    timeSeconds <= 0 ||
+    splitMeters <= 0
+  ) {
+    return [];
+  }
+  const paceSecondsPerKm = (timeSeconds / distanceMeters) * 1_000;
+  const rows: SplitRow[] = [];
+  let covered = 0;
+  let elapsed = 0;
+  while (covered < distanceMeters - 0.001 && rows.length < MAX_SPLIT_ROWS) {
+    const remaining = distanceMeters - covered;
+    const distance = Math.min(splitMeters, remaining);
+    const splitSeconds = (timeSeconds * distance) / distanceMeters;
+    elapsed += splitSeconds;
+    covered += distance;
+    rows.push({
+      index: rows.length + 1,
+      distanceMeters: distance,
+      cumulativeMeters: Math.min(covered, distanceMeters),
+      splitSeconds,
+      elapsedSeconds: elapsed,
+      paceSecondsPerKm,
+      isPartial: distance < splitMeters - 0.01,
+    });
+  }
+  return rows;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Distance and pace converter                                                */
+/* -------------------------------------------------------------------------- */
+
+export const DISTANCE_UNITS = [
+  { id: "m", label: "Meters (m)", shortLabel: "m", meters: 1 },
+  { id: "km", label: "Kilometers (km)", shortLabel: "km", meters: 1_000 },
+  { id: "mi", label: "Miles (mi)", shortLabel: "mi", meters: 1_609.344 },
+  { id: "yd", label: "Yards (yd)", shortLabel: "yd", meters: 0.9144 },
+  { id: "ft", label: "Feet (ft)", shortLabel: "ft", meters: 0.3048 },
+] as const;
+
+export type DistanceUnitId = (typeof DISTANCE_UNITS)[number]["id"];
+
+export const DISTANCE_CONVERTER_TARGETS = [
+  { id: "km", label: "Kilometers" },
+  { id: "mi", label: "Miles" },
+  { id: "m", label: "Meters" },
+  { id: "yd", label: "Yards" },
+  { id: "ft", label: "Feet" },
+] as const;
+
+function distanceUnitMeters(unit: DistanceUnitId): number {
+  return DISTANCE_UNITS.find((item) => item.id === unit)?.meters ?? 1;
+}
+
+export function convertDistance(
+  value: number,
+  from: DistanceUnitId,
+  to: DistanceUnitId,
+): number | null {
+  if (!Number.isFinite(value) || value < 0) return null;
+  return (value * distanceUnitMeters(from)) / distanceUnitMeters(to);
+}
+
+/** Convert a pace (seconds per unit) between km and miles. */
+export function convertPace(
+  secondsPerUnit: number,
+  from: "km" | "mi",
+  to: "km" | "mi",
+): number | null {
+  if (!Number.isFinite(secondsPerUnit) || secondsPerUnit <= 0) return null;
+  if (from === to) return secondsPerUnit;
+  const perKm =
+    from === "mi" ? secondsPerUnit / (1_609.344 / 1_000) : secondsPerUnit;
+  return to === "mi" ? perKm * (1_609.344 / 1_000) : perKm;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Training form (fitness minus fatigue)                                      */
+/* -------------------------------------------------------------------------- */
+
+export type TrainingFormZone = {
+  id: "transition" | "fresh" | "neutral" | "fatigued" | "high-risk";
+  label: string;
+  advice: string;
+};
+
+export type TrainingFormResult = {
+  /** Training stress balance: CTL − ATL. */
+  tsb: number;
+  /** TSB as a share of fitness (CTL), when fitness is above zero. */
+  ratioPercent: number | null;
+  zone: TrainingFormZone;
+};
+
+export function trainingForm(
+  ctl: number,
+  atl: number,
+): TrainingFormResult | null {
+  if (!Number.isFinite(ctl) || !Number.isFinite(atl) || ctl < 0 || atl < 0) {
+    return null;
+  }
+  const tsb = ctl - atl;
+  let zone: TrainingFormZone;
+  if (tsb >= 25) {
+    zone = {
+      id: "transition",
+      label: "Very fresh",
+      advice:
+        "Good for a race or a break. Fitness can drop if this lasts more than two weeks.",
+    };
+  } else if (tsb >= 5) {
+    zone = {
+      id: "fresh",
+      label: "Fresh",
+      advice: "Race-ready. Use it for a key session or a race.",
+    };
+  } else if (tsb >= -10) {
+    zone = {
+      id: "neutral",
+      label: "Neutral",
+      advice: "Balanced training. Keep the plan steady.",
+    };
+  } else if (tsb >= -30) {
+    zone = {
+      id: "fatigued",
+      label: "Fatigued",
+      advice:
+        "You are carrying load. Space out hard days and protect your sleep.",
+    };
+  } else {
+    zone = {
+      id: "high-risk",
+      label: "High risk",
+      advice:
+        "Load is high. Add easy days or rest before the next hard session.",
+    };
+  }
+  return {
+    tsb,
+    ratioPercent: ctl > 0 ? (tsb / ctl) * 100 : null,
+    zone,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Stamina (fade between the two halves)                                      */
+/* -------------------------------------------------------------------------- */
+
+export type StaminaResult = {
+  /** Second-half time minus first-half time, in seconds. */
+  fadeSeconds: number;
+  /** Fade as a percentage of the first-half time. Negative is a faster finish. */
+  fadePercent: number;
+  splitType: "negative" | "even" | "positive";
+  /** 0–100: 100 holds even pace, lower fades more. */
+  score: number;
+  label: string;
+  advice: string;
+};
+
+export function analyzeStamina(
+  firstHalfSeconds: number,
+  secondHalfSeconds: number,
+): StaminaResult | null {
+  if (
+    !Number.isFinite(firstHalfSeconds) ||
+    !Number.isFinite(secondHalfSeconds) ||
+    firstHalfSeconds <= 0 ||
+    secondHalfSeconds <= 0
+  ) {
+    return null;
+  }
+  const fadeSeconds = secondHalfSeconds - firstHalfSeconds;
+  const fadePercent = (fadeSeconds / firstHalfSeconds) * 100;
+  let splitType: StaminaResult["splitType"] = "positive";
+  if (fadePercent <= -1) splitType = "negative";
+  else if (fadePercent < 1) splitType = "even";
+
+  const score = Math.round(
+    Math.min(100, Math.max(0, 100 - fadePercent * 2.5)),
+  );
+  let label: string;
+  let advice: string;
+  if (score >= 85) {
+    label = "Excellent";
+    advice = "You held your pace to the end. Your stamina is strong.";
+  } else if (score >= 70) {
+    label = "Good";
+    advice = "You finished close to even pace. A small fade is normal.";
+  } else if (score >= 50) {
+    label = "Fading";
+    advice = "You slowed in the second half. Start a little easier or add long runs.";
+  } else {
+    label = "Low";
+    advice =
+      "You slowed a lot in the second half. Build endurance with easy volume before hard efforts.";
+  }
+  return { fadeSeconds, fadePercent, splitType, score, label, advice };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Max heart rate and zones by age                                            */
+/* -------------------------------------------------------------------------- */
+
+export const MAX_HR_FORMULAS = [
+  {
+    id: "tanaka",
+    label: "Tanaka",
+    detail: "208 − 0.7 × age",
+    estimate: (age: number) => 208 - 0.7 * age,
+  },
+  {
+    id: "fox",
+    label: "Fox",
+    detail: "220 − age",
+    estimate: (age: number) => 220 - age,
+  },
+  {
+    id: "gulati",
+    label: "Gulati (women)",
+    detail: "206 − 0.88 × age",
+    estimate: (age: number) => 206 - 0.88 * age,
+  },
+] as const;
+
+export type MaxHrEstimate = {
+  id: (typeof MAX_HR_FORMULAS)[number]["id"];
+  label: string;
+  detail: string;
+  bpm: number;
+};
+
+export const HR_ZONE_BANDS = [
+  { zone: 1, name: "Recovery", lowerPercent: 50, upperPercent: 60 },
+  { zone: 2, name: "Endurance", lowerPercent: 60, upperPercent: 70 },
+  { zone: 3, name: "Tempo", lowerPercent: 70, upperPercent: 80 },
+  { zone: 4, name: "Threshold", lowerPercent: 80, upperPercent: 90 },
+  { zone: 5, name: "VO2 max", lowerPercent: 90, upperPercent: 100 },
+] as const;
+
+export type HeartRateZoneRow = {
+  zone: number;
+  name: string;
+  lowerPercent: number;
+  upperPercent: number;
+  lowerBpm: number;
+  upperBpm: number;
+};
+
+export type AgeHeartRateResult = {
+  age: number;
+  maxHr: number;
+  restingHr: number | null;
+  method: "percent" | "karvonen";
+  estimates: MaxHrEstimate[];
+  zones: HeartRateZoneRow[];
+};
+
+/**
+ * Estimate max heart rate from age and build five training zones. Zones use
+ * heart-rate reserve (Karvonen) when a resting heart rate is given, otherwise
+ * a percentage of the Tanaka max estimate.
+ */
+export function heartRateByAge(
+  age: number,
+  restingHr?: number | null,
+): AgeHeartRateResult | null {
+  if (!Number.isFinite(age) || age < 5 || age > 100) return null;
+  const estimates: MaxHrEstimate[] = MAX_HR_FORMULAS.map((formula) => ({
+    id: formula.id,
+    label: formula.label,
+    detail: formula.detail,
+    bpm: Math.round(formula.estimate(age)),
+  }));
+  const maxHr = estimates[0]?.bpm ?? Math.round(220 - age);
+
+  let rest: number | null = null;
+  if (restingHr !== undefined && restingHr !== null) {
+    if (
+      !Number.isFinite(restingHr) ||
+      restingHr < 25 ||
+      restingHr > maxHr - 10
+    ) {
+      return null;
+    }
+    rest = restingHr;
+  }
+
+  const zones: HeartRateZoneRow[] = HR_ZONE_BANDS.map((band) => {
+    const low = rest !== null
+      ? Math.round(rest + ((maxHr - rest) * band.lowerPercent) / 100)
+      : Math.round((maxHr * band.lowerPercent) / 100);
+    const high = rest !== null
+      ? band.upperPercent === 100
+        ? maxHr
+        : Math.round(rest + ((maxHr - rest) * band.upperPercent) / 100)
+      : Math.round((maxHr * band.upperPercent) / 100);
+    return { ...band, lowerBpm: low, upperBpm: high };
+  });
+
+  return {
+    age,
+    maxHr,
+    restingHr: rest,
+    method: rest !== null ? "karvonen" : "percent",
+    estimates,
+    zones,
+  };
 }
