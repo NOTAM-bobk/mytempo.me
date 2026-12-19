@@ -1,9 +1,14 @@
 import { normalizeOutboundUrl } from "@/lib/security/outbound-url";
 import type { SessionPayload } from "@/lib/session";
 import { AiRequestError } from "./errors";
+import {
+  AI_OPENAI_BASE_URL,
+  AI_OPENAI_MODEL,
+  resolveServerAiEnv,
+} from "./providers";
 
-export const DEFAULT_AI_BASE_URL = "https://api.openai.com/v1";
-export const DEFAULT_AI_MODEL = "gpt-4o-mini";
+export const DEFAULT_AI_BASE_URL = AI_OPENAI_BASE_URL;
+export const DEFAULT_AI_MODEL = AI_OPENAI_MODEL;
 
 export type AiConfig = {
   apiKey: string;
@@ -31,17 +36,17 @@ export function isAllowedAiBaseUrl(value: string): boolean {
   }).ok;
 }
 
-/** Deployment-level AI settings. Used when the session has no AI key. */
+/**
+ * Deployment-level AI settings. Used when the session has no AI key.
+ * Provider presets and provider-specific env keys are resolved in
+ * lib/ai/providers.ts; AI_BASE_URL and AI_MODEL override the preset.
+ */
 export function serverAiConfig(): AiConfig | null {
-  const apiKey =
-    process.env.AI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim();
-  if (!apiKey) return null;
-  const baseUrl = normalizeAiBaseUrl(
-    process.env.AI_BASE_URL?.trim() || DEFAULT_AI_BASE_URL,
-  );
+  const resolved = resolveServerAiEnv(process.env);
+  if (!resolved) return null;
+  const baseUrl = normalizeAiBaseUrl(resolved.baseUrl);
   if (!isAllowedAiBaseUrl(baseUrl)) return null;
-  const model = process.env.AI_MODEL?.trim() || DEFAULT_AI_MODEL;
-  return { apiKey, baseUrl, model };
+  return { apiKey: resolved.apiKey, baseUrl, model: resolved.model };
 }
 
 /** Session settings win; otherwise the deployment key is used. */

@@ -12,6 +12,10 @@ export const preferencesSchema = z.object({
   firstDayOfWeek: z.union([z.literal(0), z.literal(1)]),
   defaultCalendarView: z.enum(CALENDAR_VIEWS).default("month"),
   sidebarCollapsed: z.boolean().default(false),
+  calendarShowActivities: z.boolean().default(true),
+  calendarShowPlanned: z.boolean().default(true),
+  calendarShowNotes: z.boolean().default(true),
+  calendarShowMetrics: z.boolean().default(true),
 });
 
 export type Preferences = z.infer<typeof preferencesSchema>;
@@ -29,6 +33,10 @@ export const DEFAULT_PREFERENCES: Preferences = {
   firstDayOfWeek: 1,
   defaultCalendarView: "month",
   sidebarCollapsed: false,
+  calendarShowActivities: true,
+  calendarShowPlanned: true,
+  calendarShowNotes: true,
+  calendarShowMetrics: true,
 };
 
 /** Swatch colours shown in the accent picker. */

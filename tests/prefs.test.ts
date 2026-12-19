@@ -18,6 +18,10 @@ describe("preferences", () => {
       firstDayOfWeek: 1,
       defaultCalendarView: "month",
       sidebarCollapsed: false,
+      calendarShowActivities: true,
+      calendarShowPlanned: true,
+      calendarShowNotes: true,
+      calendarShowMetrics: true,
     });
   });
 
@@ -29,6 +33,10 @@ describe("preferences", () => {
       firstDayOfWeek: 0,
       defaultCalendarView: "week",
       sidebarCollapsed: true,
+      calendarShowActivities: false,
+      calendarShowPlanned: true,
+      calendarShowNotes: false,
+      calendarShowMetrics: false,
     });
     expect(parsePreferences(stored)).toEqual({
       units: "imperial",
@@ -37,6 +45,10 @@ describe("preferences", () => {
       firstDayOfWeek: 0,
       defaultCalendarView: "week",
       sidebarCollapsed: true,
+      calendarShowActivities: false,
+      calendarShowPlanned: true,
+      calendarShowNotes: false,
+      calendarShowMetrics: false,
     });
   });
 
@@ -53,6 +65,10 @@ describe("preferences", () => {
       firstDayOfWeek: 0,
       defaultCalendarView: "month",
       sidebarCollapsed: false,
+      calendarShowActivities: true,
+      calendarShowPlanned: true,
+      calendarShowNotes: true,
+      calendarShowMetrics: true,
     });
   });
 

@@ -2,8 +2,13 @@
 
 import { useState } from "react";
 import { PageHeading } from "@/components/app/page-heading";
+import { AgeCalculator } from "@/components/tools/age-calculator";
 import { CurveExplorer } from "@/components/tools/curve-explorer";
+import { DistanceConverter } from "@/components/tools/distance-converter";
+import { FormCalculator } from "@/components/tools/form-calculator";
 import { RacePredictor } from "@/components/tools/race-predictor";
+import { SplitsCalculator } from "@/components/tools/splits-calculator";
+import { StaminaCalculator } from "@/components/tools/stamina-calculator";
 import { ZonesViewer } from "@/components/tools/zones-viewer";
 import { cn } from "@/lib/utils";
 
@@ -11,9 +16,25 @@ const TOOL_OPTIONS = [
   { value: "zones", label: "Zones" },
   { value: "curves", label: "Curves" },
   { value: "predictor", label: "Predictor" },
+  { value: "splits", label: "Splits" },
+  { value: "convert", label: "Convert" },
+  { value: "form", label: "Form" },
+  { value: "stamina", label: "Stamina" },
+  { value: "age", label: "Age" },
 ] as const;
 
 export type ToolId = (typeof TOOL_OPTIONS)[number]["value"];
+
+const TOOL_PANELS: Record<ToolId, () => React.JSX.Element> = {
+  zones: ZonesViewer,
+  curves: CurveExplorer,
+  predictor: RacePredictor,
+  splits: SplitsCalculator,
+  convert: DistanceConverter,
+  form: FormCalculator,
+  stamina: StaminaCalculator,
+  age: AgeCalculator,
+};
 
 export function ToolsView({
   initialTool = "zones",
@@ -21,12 +42,13 @@ export function ToolsView({
   initialTool?: ToolId;
 }) {
   const [tool, setTool] = useState<ToolId>(initialTool);
+  const Panel = TOOL_PANELS[tool];
 
   return (
     <div className="space-y-6">
       <PageHeading
         title="Tools"
-        description="Zones, best efforts, and race times."
+        description="Zones, best efforts, race times, and training calculators."
       />
 
       <div
@@ -83,13 +105,7 @@ export function ToolsView({
         aria-labelledby={`tool-tab-${tool}`}
         className="row-enter"
       >
-        {tool === "zones" ? (
-          <ZonesViewer />
-        ) : tool === "curves" ? (
-          <CurveExplorer />
-        ) : (
-          <RacePredictor />
-        )}
+        <Panel />
       </div>
     </div>
   );
