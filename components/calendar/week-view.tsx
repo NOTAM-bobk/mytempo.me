@@ -367,7 +367,7 @@ export function WeekView({
           return (
             <div
               key={day}
-              className="flex min-w-0 flex-col items-center gap-0.5 border-r border-outline px-1 py-2 last:border-r-0 sm:flex-row sm:items-baseline sm:justify-start sm:gap-1.5 sm:gap-1.5 sm:px-3"
+              className="flex min-w-0 flex-col items-center gap-0.5 border-r border-outline px-1 py-2 last:border-r-0 sm:flex-row sm:items-baseline sm:justify-start sm:gap-1.5 sm:px-3"
             >
               <span className="text-[0.65rem] font-medium leading-none text-muted sm:text-[0.7rem]">
                 {formatWeekdayShort(day)}
