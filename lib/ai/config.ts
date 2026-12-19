@@ -1,3 +1,4 @@
+import { normalizeOutboundUrl } from "@/lib/security/outbound-url";
 import type { SessionPayload } from "@/lib/session";
 import { AiRequestError } from "./errors";
 
@@ -14,6 +15,22 @@ export function normalizeAiBaseUrl(value: string): string {
   return value.trim().replace(/\/+$/, "");
 }
 
+/** Local mock providers can be enabled with AI_ALLOW_LOCAL=1 in local runs. */
+function allowLocalAi(): boolean {
+  const raw = process.env.AI_ALLOW_LOCAL?.trim().toLowerCase();
+  return raw === "1" || raw === "true";
+}
+
+/** True when the URL is a public HTTPS address (no loopback or private hosts). */
+export function isAllowedAiBaseUrl(value: string): boolean {
+  const normalized = normalizeAiBaseUrl(value);
+  return normalizeOutboundUrl(normalized, {
+    allowLocal: allowLocalAi(),
+    maxLength: 200,
+    allowSearch: false,
+  }).ok;
+}
+
 /** Deployment-level AI settings. Used when the session has no AI key. */
 export function serverAiConfig(): AiConfig | null {
   const apiKey =
@@ -22,6 +39,7 @@ export function serverAiConfig(): AiConfig | null {
   const baseUrl = normalizeAiBaseUrl(
     process.env.AI_BASE_URL?.trim() || DEFAULT_AI_BASE_URL,
   );
+  if (!isAllowedAiBaseUrl(baseUrl)) return null;
   const model = process.env.AI_MODEL?.trim() || DEFAULT_AI_MODEL;
   return { apiKey, baseUrl, model };
 }
@@ -31,9 +49,13 @@ export function resolveAiConfig(
   session: Pick<SessionPayload, "aiApiKey" | "aiBaseUrl" | "aiModel"> | null,
 ): AiConfig | null {
   if (session?.aiApiKey) {
+    const baseUrl = normalizeAiBaseUrl(session.aiBaseUrl || DEFAULT_AI_BASE_URL);
+    if (!isAllowedAiBaseUrl(baseUrl)) {
+      throw new AiRequestError("invalid_base_url");
+    }
     return {
       apiKey: session.aiApiKey,
-      baseUrl: normalizeAiBaseUrl(session.aiBaseUrl || DEFAULT_AI_BASE_URL),
+      baseUrl,
       model: session.aiModel || DEFAULT_AI_MODEL,
     };
   }
@@ -51,6 +73,9 @@ export async function validateAiConnection(
   options: { fetchImpl?: FetchLike; timeoutMs?: number } = {},
 ): Promise<{ baseUrl: string; model: string }> {
   const baseUrl = normalizeAiBaseUrl(input.baseUrl || DEFAULT_AI_BASE_URL);
+  if (!isAllowedAiBaseUrl(baseUrl)) {
+    throw new AiRequestError("invalid_base_url");
+  }
   const fetchImpl = options.fetchImpl ?? fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 10_000);
