@@ -1,28 +1,22 @@
 import {
+  GarminMcpError,
   listGarminMcpTools,
   type GarminMcpConfig,
   type McpOptions,
 } from "./client";
-import { hasGarminMcpWriteAccess } from "./tools";
-
-export class GarminMcpReadOnlyError extends Error {
-  constructor() {
-    super("Garmin MCP server has no workout creation tool.");
-    this.name = "GarminMcpReadOnlyError";
-  }
-}
 
 /**
- * Check that a server speaks MCP and can create workouts. A read-only server
- * is rejected so the connection always means write access.
+ * Check that a server speaks MCP and lists at least one tool. Read-only
+ * servers are accepted so the AI assistant can read Garmin data. Workout
+ * creation checks for a create tool when it is used.
  */
 export async function validateGarminMcpConnection(
   config: GarminMcpConfig,
   options: McpOptions = {},
 ): Promise<{ serverName: string | null; toolCount: number }> {
   const listed = await listGarminMcpTools(config, options);
-  if (!hasGarminMcpWriteAccess(listed.tools)) {
-    throw new GarminMcpReadOnlyError();
+  if (listed.tools.length === 0) {
+    throw new GarminMcpError("protocol", undefined, "Server listed no tools");
   }
   return { serverName: listed.serverName, toolCount: listed.tools.length };
 }
