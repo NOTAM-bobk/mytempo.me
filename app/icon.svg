@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Splitline">
-  <rect width="64" height="64" rx="14" fill="#FF8A5C"/>
-  <rect x="15" y="34" width="8" height="15" rx="2" fill="#2B1000"/>
-  <rect x="28" y="24" width="8" height="25" rx="2" fill="#2B1000"/>
-  <rect x="41" y="15" width="8" height="34" rx="2" fill="#2B1000"/>
+  <rect width="64" height="64" rx="15" fill="#FF8A5C"/>
+  <g fill="none" stroke="#2B1000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M43.5 14H26.5a9 9 0 0 0 0 18"/>
+    <path d="M37.5 32a9 9 0 0 1 0 18h-17"/>
+  </g>
 </svg>

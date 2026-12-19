@@ -1,5 +1,5 @@
 /* Splitline service worker: caches the offline page and static assets only. */
-const CACHE_NAME = "splitline-shell-v1";
+const CACHE_NAME = "splitline-shell-v2";
 const SHELL_URLS = [
   "/offline.html",
   "/offline.css",

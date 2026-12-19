@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
 import { ConnectForm } from "@/components/connect/connect-form";
 import { WeekBoard } from "@/components/marketing/week-board";
 import { Brand } from "@/components/ui/brand";
@@ -64,6 +65,10 @@ export function LandingPage() {
               </p>
 
               <ConnectForm />
+
+              <div className="mt-5 border-t border-outline pt-4">
+                <ComingSoonSources id="start-coming-soon" />
+              </div>
             </section>
 
             <p className="mt-3.5 max-w-[34rem] px-0.5 text-xs leading-relaxed text-muted">

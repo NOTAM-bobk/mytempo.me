@@ -17,9 +17,16 @@ export function BrandMark({
       className={cn("shrink-0", className)}
     >
       <rect width="64" height="64" rx="15" fill="var(--brand)" />
-      <rect x="15" y="35" width="8" height="14" rx="2.5" fill="var(--on-brand)" />
-      <rect x="28" y="25" width="8" height="24" rx="2.5" fill="var(--on-brand)" />
-      <rect x="41" y="15" width="8" height="34" rx="2.5" fill="var(--on-brand)" />
+      <g
+        fill="none"
+        stroke="var(--on-brand)"
+        strokeWidth="7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M43.5 14H26.5a9 9 0 0 0 0 18" />
+        <path d="M37.5 32a9 9 0 0 1 0 18h-17" />
+      </g>
     </svg>
   );
 }
