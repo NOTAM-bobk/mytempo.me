@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,7 @@ export function SidebarNav({
 
   return (
     <nav aria-label="Primary" className={className}>
-      <ul className="flex list-none flex-col gap-0.5">
+      <ul role="list" className="flex list-none flex-col gap-0.5">
         {items.map((item) => {
           const active = isActivePath(pathname, item.href);
           const Icon = item.icon;
@@ -84,7 +85,7 @@ export function SidebarSoonNav({
 }) {
   return (
     <nav aria-label="Coming soon" className={className}>
-      <ul className="flex list-none flex-col gap-0.5">
+      <ul role="list" className="flex list-none flex-col gap-0.5">
         {items.map((item) => {
           const Icon = item.icon;
           const label = `${item.label}, coming soon`;

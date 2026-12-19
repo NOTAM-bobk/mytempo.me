@@ -5,12 +5,12 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Splitline — Training dashboard",
     short_name: "Splitline",
     description:
-      "A fast, phone-first training dashboard for intervals.icu. See your calendar, activities, fitness, wellness, and tools in one place.",
-    start_url: "/calendar",
+      "A calm training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, fitness, and recovery in one place.",
+    start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#eef4f1",
-    theme_color: "#051317",
+    background_color: "#eff0ec",
+    theme_color: "#081316",
     categories: ["health", "fitness", "sports"],
     icons: [
       {

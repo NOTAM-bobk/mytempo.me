@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 export function inputClassName(invalid?: boolean, extra?: string): string {
   return cn(
-    "h-11 w-full rounded-lg border bg-surface px-3.5 text-sm text-on-surface placeholder:text-faint transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2 disabled:opacity-60",
+    "h-11 w-full rounded-lg border bg-surface px-3.5 text-base text-on-surface placeholder:text-faint transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2 disabled:opacity-60 sm:text-sm",
     invalid
       ? "border-error focus:border-error focus:ring-error/20"
       : "border-outline-strong focus:border-primary focus:ring-primary/25",

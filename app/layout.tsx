@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import "allo-font/friendly";
-import "uplot/dist/uPlot.min.css";
-import "leaflet/dist/leaflet.css";
 import "./globals.css";
-import { AppProviders } from "@/components/providers/app-providers";
+import { ServiceWorkerRegister } from "@/components/app/service-worker-register";
 import { getThemeInitScript } from "@/lib/prefs";
 
 export const dynamic = "force-dynamic";
@@ -43,8 +41,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f1f4f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#071316" },
+    { media: "(prefers-color-scheme: light)", color: "#eff0ec" },
+    { media: "(prefers-color-scheme: dark)", color: "#081316" },
   ],
 };
 
@@ -62,7 +60,8 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-dvh bg-background font-sans text-on-surface antialiased">
-        <AppProviders>{children}</AppProviders>
+        {children}
+        <ServiceWorkerRegister />
       </body>
     </html>
   );
