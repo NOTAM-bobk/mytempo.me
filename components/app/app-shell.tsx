@@ -10,12 +10,12 @@ import {
   CalendarClock,
   CalendarDays,
   Compass,
-  HeartPulse,
   List,
   Menu,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
+  TrendingUp,
   Workflow,
   X,
 } from "lucide-react";
@@ -30,6 +30,7 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { Brand } from "@/components/ui/brand";
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import type { ProviderStatus } from "@/lib/providers";
+import { hasVisibleTopBarTools } from "@/lib/top-bar-tools";
 import { cn } from "@/lib/utils";
 
 const INTERVALS_NAV = [
@@ -39,7 +40,7 @@ const INTERVALS_NAV = [
     href: "/fitness",
     label: "Fitness & wellness",
     shortLabel: "Fitness",
-    icon: HeartPulse,
+    icon: TrendingUp,
   },
   { href: "/tools", label: "Tools", icon: Compass },
 ] as const;
@@ -222,10 +223,10 @@ export function AppShell({
               aria-controls="app-sidebar"
               title={collapsed ? "Open sidebar" : "Close sidebar"}
               className={cn(
-                "flex w-full items-center rounded-lg text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "flex h-12 w-full items-center rounded-lg text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                 collapsed
-                  ? "h-12 justify-center"
-                  : "justify-between gap-2 px-2.5 py-2",
+                  ? "justify-center px-0"
+                  : "justify-between gap-2 px-2.5",
               )}
             >
               {collapsed ? null : <span>Close sidebar</span>}
@@ -238,7 +239,7 @@ export function AppShell({
               ) : (
                 <PanelLeftClose
                   aria-hidden="true"
-                  className="size-4 shrink-0"
+                  className="size-5 shrink-0"
                   strokeWidth={1.75}
                 />
               )}
@@ -250,10 +251,10 @@ export function AppShell({
               aria-label={external.label}
               title={external.label}
               className={cn(
-                "flex items-center rounded-lg text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface",
+                "flex h-12 items-center rounded-lg text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface",
                 collapsed
-                  ? "h-12 justify-center"
-                  : "justify-between gap-2 px-2.5 py-2",
+                  ? "justify-center px-0"
+                  : "justify-between gap-2 px-2.5",
               )}
             >
               {collapsed ? null : external.label}
@@ -298,11 +299,15 @@ export function AppShell({
           </div>
 
           <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2">
-            <TopBarTools intervalsConnected={providers.intervals} />
-            <span
-              aria-hidden="true"
-              className="hidden h-5 w-px shrink-0 bg-outline sm:block"
-            />
+            {hasVisibleTopBarTools(pathname, providers.intervals) ? (
+              <>
+                <TopBarTools intervalsConnected={providers.intervals} />
+                <span
+                  aria-hidden="true"
+                  className="hidden h-5 w-px shrink-0 bg-outline sm:block"
+                />
+              </>
+            ) : null}
             <div className="shrink-0">
               <AccountMenu
                 providers={providers}
