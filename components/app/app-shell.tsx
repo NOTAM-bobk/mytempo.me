@@ -4,19 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity,
   ArrowUpRight,
   BatteryCharging,
   Bot,
   CalendarClock,
   CalendarDays,
   Compass,
+  Gauge,
   HeartPulse,
   List,
   Menu,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
+  Timer,
   X,
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
@@ -34,8 +35,12 @@ import { cn } from "@/lib/utils";
 const INTERVALS_NAV = [
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/activities", label: "Activities", icon: List },
-  { href: "/fitness", label: "Fitness", icon: Activity },
-  { href: "/wellness", label: "Wellness", icon: HeartPulse },
+  {
+    href: "/fitness",
+    label: "Fitness & wellness",
+    shortLabel: "Fitness",
+    icon: HeartPulse,
+  },
   { href: "/tools", label: "Tools", icon: Compass },
 ] as const;
 
@@ -46,6 +51,43 @@ const GARMIN_NAV = [
 const CREATE_NAV = [
   { href: "/ai", label: "AI", icon: Bot },
   { href: "/planning", label: "Planning", icon: CalendarClock },
+] as const;
+
+// Quick tools in the top bar. Compact tools stay visible on phones; the rest
+// appear from the small breakpoint up.
+const TOP_TOOLS = [
+  {
+    href: "/planning",
+    label: "Plan workout",
+    shortLabel: "Plan",
+    icon: CalendarClock,
+    intervalsOnly: false,
+    compact: true,
+  },
+  {
+    href: "/ai",
+    label: "Ask AI",
+    shortLabel: "AI",
+    icon: Bot,
+    intervalsOnly: false,
+    compact: true,
+  },
+  {
+    href: "/tools?tool=zones",
+    label: "Training zones",
+    shortLabel: "Zones",
+    icon: Gauge,
+    intervalsOnly: true,
+    compact: false,
+  },
+  {
+    href: "/tools?tool=predictor",
+    label: "Race predictor",
+    shortLabel: "Predictor",
+    icon: Timer,
+    intervalsOnly: true,
+    compact: false,
+  },
 ] as const;
 
 const SOON_NAV = [
@@ -75,6 +117,9 @@ export function AppShell({
     ...(providers.intervals ? INTERVALS_NAV : []),
     ...(providers.garmin ? GARMIN_NAV : []),
   ];
+  const topTools = TOP_TOOLS.filter(
+    (tool) => !tool.intervalsOnly || providers.intervals,
+  );
   const drawerItems = [...navItems, ...CREATE_NAV];
   const accountPending = providers.intervals && isPending;
   const external =
@@ -123,8 +168,8 @@ export function AppShell({
         id="app-sidebar"
         aria-label="Sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-outline bg-surface md:flex",
-          collapsed ? "w-16" : "w-56",
+          "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-outline bg-surface transition-[width] duration-200 ease-out md:flex",
+          collapsed ? "w-[4.5rem]" : "w-56",
         )}
       >
         <div
@@ -174,14 +219,17 @@ export function AppShell({
             className={cn(
               "flex items-center rounded-lg text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface",
               collapsed
-                ? "h-9 justify-center"
+                ? "h-12 justify-center"
                 : "justify-between gap-2 px-2.5 py-2",
             )}
           >
             {collapsed ? null : external.label}
             <ArrowUpRight
               aria-hidden="true"
-              className="size-3.5 shrink-0"
+              className={cn(
+                "shrink-0 transition-[width,height] duration-200",
+                collapsed ? "size-5" : "size-3.5",
+              )}
               strokeWidth={1.75}
             />
           </a>
@@ -190,11 +238,11 @@ export function AppShell({
 
       <div
         className={cn(
-          "flex min-h-dvh flex-col",
-          collapsed ? "md:pl-16" : "md:pl-56",
+          "flex min-h-dvh flex-col transition-[padding-left] duration-200 ease-out",
+          collapsed ? "md:pl-[4.5rem]" : "md:pl-56",
         )}
       >
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-outline bg-surface px-4 md:px-6">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-outline bg-[color-mix(in_oklab,var(--surface)_82%,transparent)] px-4 backdrop-blur-md md:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -210,7 +258,7 @@ export function AppShell({
               {collapsed ? (
                 <PanelLeftOpen
                   aria-hidden="true"
-                  className="size-4"
+                  className="size-5 transition-transform duration-150"
                   strokeWidth={1.75}
                 />
               ) : (
@@ -239,11 +287,56 @@ export function AppShell({
             <Brand href={homeHref} size={26} className="md:hidden" />
           </div>
 
-          <AccountMenu
-            providers={providers}
-            athleteName={athlete?.name}
-            pending={accountPending}
-          />
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <nav
+              aria-label="Quick tools"
+              className="flex items-center gap-0.5 sm:gap-1"
+            >
+              {topTools.map((tool) => {
+                const Icon = tool.icon;
+                const active =
+                  !tool.href.includes("?") &&
+                  isActivePath(pathname, tool.href);
+                return (
+                  <Link
+                    key={tool.href}
+                    href={tool.href}
+                    aria-label={tool.label}
+                    title={tool.label}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-2.5",
+                      !tool.compact && "hidden sm:inline-flex",
+                      active
+                        ? "bg-surface-muted text-on-surface"
+                        : "text-muted hover:bg-surface-muted hover:text-on-surface",
+                    )}
+                  >
+                    <Icon
+                      aria-hidden="true"
+                      className={cn(
+                        "size-4 shrink-0",
+                        active && "text-primary",
+                      )}
+                      strokeWidth={1.75}
+                    />
+                    <span className="hidden lg:inline">
+                      {tool.shortLabel}
+                    </span>
+                  </Link>
+                );
+              })}
+            </nav>
+            <span
+              aria-hidden="true"
+              className="hidden h-5 w-px bg-outline sm:block"
+            />
+            <AccountMenu
+              providers={providers}
+              athleteName={athlete?.name}
+              pending={accountPending}
+            />
+          </div>
         </header>
 
         <main
@@ -253,7 +346,7 @@ export function AppShell({
           {isCalendar ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col p-1.5 sm:p-2 md:h-[calc(100dvh-3.5rem)] md:p-2.5"
+              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-3.5rem)]"
             >
               {children}
             </div>
@@ -270,7 +363,7 @@ export function AppShell({
 
       <nav
         aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-outline bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-outline bg-[color-mix(in_oklab,var(--surface)_84%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         <ul
           className={cn(
@@ -310,7 +403,7 @@ export function AppShell({
                         : "text-muted",
                     )}
                   >
-                    {item.label}
+                    {"shortLabel" in item ? item.shortLabel : item.label}
                   </span>
                 </Link>
               </li>
@@ -332,9 +425,9 @@ export function AppShell({
             aria-label="Close menu"
             tabIndex={-1}
             onClick={closeMobileNav}
-            className="absolute inset-0 bg-[color-mix(in_oklab,var(--on-surface)_32%,transparent)]"
+            className="backdrop-enter absolute inset-0 bg-[color-mix(in_oklab,var(--on-surface)_26%,transparent)] backdrop-blur-sm"
           />
-          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-outline bg-surface shadow-panel">
+          <div className="drawer-enter absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-outline bg-[color-mix(in_oklab,var(--surface)_90%,transparent)] shadow-panel backdrop-blur-xl">
             <div className="flex h-14 shrink-0 items-center justify-between border-b border-outline pl-5 pr-3">
               <Brand href={homeHref} size={28} onClick={closeMobileNav} />
               <button
