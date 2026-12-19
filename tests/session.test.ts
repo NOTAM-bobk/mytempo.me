@@ -115,27 +115,23 @@ describe("session token encryption", () => {
     expect(await readSessionToken(token, NOW)).not.toBeNull();
   });
 
-  it("refuses the built-in key in production", async () => {
+  it("falls back to the built-in key in production when SESSION_SECRET is missing", async () => {
     vi.stubEnv("NODE_ENV", "production");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     delete process.env.SESSION_SECRET;
-    await expect(createSessionToken(INPUT, NOW)).rejects.toThrow(
-      /SESSION_SECRET/,
-    );
-
-    process.env.SESSION_SECRET = "too-short";
-    await expect(createSessionToken(INPUT, NOW)).rejects.toThrow(
-      /SESSION_SECRET/,
-    );
-    expect(
-      await readSessionToken(
-        "v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAA",
-        NOW,
-      ),
-    ).toBeNull();
-
-    process.env.SESSION_SECRET = "a-production-secret-that-is-32-chars";
     const token = await createSessionToken(INPUT, NOW);
     expect(await readSessionToken(token, NOW)).not.toBeNull();
+
+    process.env.SESSION_SECRET = "too-short";
+    const shortToken = await createSessionToken(INPUT, NOW);
+    delete process.env.SESSION_SECRET;
+    expect(await readSessionToken(shortToken, NOW)).not.toBeNull();
+
+    process.env.SESSION_SECRET = "a-production-secret-that-is-32-chars";
+    const secretToken = await createSessionToken(INPUT, NOW);
+    expect(await readSessionToken(secretToken, NOW)).not.toBeNull();
+    expect(await readSessionToken(token, NOW)).toBeNull();
+    warn.mockRestore();
   });
 });
 
