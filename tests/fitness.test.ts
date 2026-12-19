@@ -30,6 +30,7 @@ function wellness(
     hrv: null,
     sleepSeconds: null,
     sleepScore: null,
+    steps: null,
     weightKg: null,
     ctl: null,
     atl: null,
