@@ -13,10 +13,12 @@ import {
   RemoveConnectionButton,
 } from "@/components/settings/connection-forms";
 import { AccentPicker } from "@/components/ui/accent-picker";
+import { InlineAlert } from "@/components/ui/inline-alert";
 import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import type { CalendarView, ThemePreference } from "@/lib/prefs";
@@ -95,9 +97,11 @@ function ProviderStatusPill({ connected }: { connected: boolean }) {
 export function SettingsPanel({
   providers,
   aiSource,
+  garminMcpNotice = null,
 }: {
   providers: ProviderStatus;
   aiSource: "session" | "server" | null;
+  garminMcpNotice?: { tone: "success" | "error"; message: string } | null;
 }) {
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
@@ -132,6 +136,12 @@ export function SettingsPanel({
     <div className="space-y-6">
       <PageHeading title="Settings" />
 
+      {garminMcpNotice ? (
+        <InlineAlert tone={garminMcpNotice.tone}>
+          {garminMcpNotice.message}
+        </InlineAlert>
+      ) : null}
+
       <section
         aria-labelledby="connections-heading"
         className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
@@ -145,7 +155,7 @@ export function SettingsPanel({
           </h2>
           <p className="mt-1 text-sm text-muted">
             Keys stay in the encrypted session cookie. Garmin MCP adds workout
-            write access.
+            write access when the server offers it.
           </p>
         </div>
 
@@ -231,7 +241,7 @@ export function SettingsPanel({
                 Garmin MCP
               </p>
               <p className="mt-0.5 text-sm text-muted">
-                Create and schedule workouts in Garmin Connect
+                Create workouts, or let the AI read Garmin data
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -301,8 +311,9 @@ export function SettingsPanel({
               Add Garmin MCP
             </h3>
             <p className="mt-0.5 text-sm text-muted">
-              Connect a Garmin MCP server that offers a workout create tool.
-              Splitline checks the server before it saves the connection.
+              Choose Garmin Community MCP, MissingMCP, or Garmin MCP for a
+              private read-only link. Splitline checks the server before it
+              saves the connection.
             </p>
             <AddConnectionForm provider="garminMcp" />
           </div>
@@ -314,7 +325,9 @@ export function SettingsPanel({
               Add AI key
             </h3>
             <p className="mt-0.5 text-sm text-muted">
-              Use your own OpenAI-compatible key to ask the AI for workouts.
+              Use a key from Google AI Studio, Groq, OpenAI, or another
+              provider. When the server has its own AI key, Splitline uses it
+              by default and you do not need to add one here.
             </p>
             <AddConnectionForm provider="ai" />
           </div>
@@ -435,6 +448,76 @@ export function SettingsPanel({
                 options={VIEW_OPTIONS}
                 onChange={(value) =>
                   setPreference({ defaultCalendarView: value })
+                }
+              />
+            }
+          />
+
+          <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
+            <h3 className="text-sm font-semibold text-on-surface">
+              Calendar display
+            </h3>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+              Choose what the calendar shows. These settings apply to week,
+              month, and agenda views.
+            </p>
+          </div>
+
+          <SettingRow
+            labelId="calendar-activities-label"
+            title="Completed activities"
+            description="Finished sessions from intervals.icu and Garmin."
+            control={
+              <ToggleSwitch
+                labelledBy="calendar-activities-label"
+                checked={preferences.calendarShowActivities}
+                onChange={(value) =>
+                  setPreference({ calendarShowActivities: value })
+                }
+              />
+            }
+          />
+
+          <SettingRow
+            labelId="calendar-planned-label"
+            title="Planned events"
+            description="Planned workouts, races, and other events."
+            control={
+              <ToggleSwitch
+                labelledBy="calendar-planned-label"
+                checked={preferences.calendarShowPlanned}
+                onChange={(value) =>
+                  setPreference({ calendarShowPlanned: value })
+                }
+              />
+            }
+          />
+
+          <SettingRow
+            labelId="calendar-notes-label"
+            title="Notes"
+            description="Calendar notes and reminders."
+            control={
+              <ToggleSwitch
+                labelledBy="calendar-notes-label"
+                checked={preferences.calendarShowNotes}
+                onChange={(value) =>
+                  setPreference({ calendarShowNotes: value })
+                }
+              />
+            }
+          />
+
+          <SettingRow
+            labelId="calendar-metrics-label"
+            title="Daily metrics"
+            description="Sleep, HRV, resting heart rate, steps, and other daily numbers."
+            control={
+              <ToggleSwitch
+                labelledBy="calendar-metrics-label"
+                checked={preferences.calendarShowMetrics}
+                onChange={(value) =>
+                  setPreference({ calendarShowMetrics: value })
                 }
               />
             }
