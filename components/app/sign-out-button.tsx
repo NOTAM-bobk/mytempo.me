@@ -16,10 +16,12 @@ export function SignOutButton({
   variant = "outline",
   size = "md",
   className,
+  buttonClassName,
 }: {
   variant?: ButtonVariant;
   size?: ButtonSize;
   className?: string;
+  buttonClassName?: string;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -55,6 +57,7 @@ export function SignOutButton({
         size={size}
         onClick={handleSignOut}
         disabled={isPending}
+        className={buttonClassName}
       >
         {isPending ? (
           <LoaderCircle

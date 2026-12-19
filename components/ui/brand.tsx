@@ -27,10 +27,12 @@ export function BrandMark({
 export function Brand({
   href = "/calendar",
   size = 32,
+  compact = false,
   className,
 }: {
   href?: string;
   size?: number;
+  compact?: boolean;
   className?: string;
 }) {
   return (
@@ -43,9 +45,11 @@ export function Brand({
       )}
     >
       <BrandMark size={size} />
-      <span className="wordmark text-xl leading-none text-on-surface">
-        splitline
-      </span>
+      {compact ? null : (
+        <span className="wordmark text-xl leading-none text-on-surface">
+          splitline
+        </span>
+      )}
     </Link>
   );
 }

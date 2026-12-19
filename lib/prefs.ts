@@ -2,28 +2,47 @@ import { z } from "zod";
 
 export const UNIT_SYSTEMS = ["metric", "imperial"] as const;
 export const THEMES = ["system", "light", "dark"] as const;
+export const ACCENTS = ["papaya", "teal", "blue", "violet", "rose"] as const;
 export const CALENDAR_VIEWS = ["week", "month", "agenda"] as const;
 
 export const preferencesSchema = z.object({
   units: z.enum(UNIT_SYSTEMS).nullable(),
   theme: z.enum(THEMES),
+  accent: z.enum(ACCENTS).default("papaya"),
   firstDayOfWeek: z.union([z.literal(0), z.literal(1)]),
-  defaultCalendarView: z.enum(CALENDAR_VIEWS),
+  defaultCalendarView: z.enum(CALENDAR_VIEWS).default("month"),
+  sidebarCollapsed: z.boolean().default(false),
 });
 
 export type Preferences = z.infer<typeof preferencesSchema>;
 export type ThemePreference = Preferences["theme"];
+export type AccentPreference = Preferences["accent"];
 export type CalendarView = Preferences["defaultCalendarView"];
 
-export const PREFERENCES_STORAGE_KEY = "splitline:preferences:v1";
+export const PREFERENCES_STORAGE_KEY = "splitline:preferences:v2";
 
 /** `units: null` means "follow the athlete's intervals.icu profile". */
 export const DEFAULT_PREFERENCES: Preferences = {
   units: null,
   theme: "system",
+  accent: "papaya",
   firstDayOfWeek: 1,
-  defaultCalendarView: "week",
+  defaultCalendarView: "month",
+  sidebarCollapsed: false,
 };
+
+/** Swatch colours shown in the accent picker. */
+export const ACCENT_OPTIONS: readonly {
+  value: AccentPreference;
+  label: string;
+  swatch: string;
+}[] = [
+  { value: "papaya", label: "Papaya", swatch: "#c9491b" },
+  { value: "teal", label: "Teal", swatch: "#0f8578" },
+  { value: "blue", label: "Blue", swatch: "#2f6fde" },
+  { value: "violet", label: "Violet", swatch: "#6f52c9" },
+  { value: "rose", label: "Rose", swatch: "#c23a70" },
+];
 
 export function parsePreferences(raw: string | null): Preferences {
   if (!raw) return { ...DEFAULT_PREFERENCES };
@@ -45,20 +64,26 @@ export function resolveTheme(
 }
 
 /**
- * Runs before first paint to set the theme without a flash. This is a fixed
- * script with no user input; the root layout attaches the CSP nonce to it.
+ * Runs before first paint to set the theme and accent without a flash. This
+ * is a fixed script with no user input; the root layout attaches the CSP
+ * nonce to it.
  */
 export function getThemeInitScript(): string {
   const key = JSON.stringify(PREFERENCES_STORAGE_KEY);
+  const accents = JSON.stringify(ACCENTS);
   return (
     "(function(){try{" +
     `var raw=window.localStorage.getItem(${key});` +
     "var p=raw?JSON.parse(raw):null;var t=p&&p.theme;" +
     'var dark=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);' +
     'var root=document.documentElement;root.setAttribute("data-theme",dark?"dark":"light");' +
+    `var accents=${accents};var a=p&&p.accent;` +
+    'root.setAttribute("data-accent",accents.includes(a)?a:"papaya");' +
     "}catch(e){" +
     'var prefersDark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;' +
-    'document.documentElement.setAttribute("data-theme",prefersDark?"dark":"light");' +
+    'var fallback=document.documentElement;' +
+    'fallback.setAttribute("data-theme",prefersDark?"dark":"light");' +
+    'fallback.setAttribute("data-accent","papaya");' +
     "}})();"
   );
 }

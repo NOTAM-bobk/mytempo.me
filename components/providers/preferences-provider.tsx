@@ -13,6 +13,7 @@ import {
   PREFERENCES_STORAGE_KEY,
   parsePreferences,
   resolveTheme,
+  type AccentPreference,
   type Preferences,
   type ThemePreference,
 } from "@/lib/prefs";
@@ -91,14 +92,16 @@ function writePreferences(next: Preferences): void {
   window.dispatchEvent(new Event(LOCAL_CHANGE_EVENT));
 }
 
-function applyTheme(theme: ThemePreference): void {
+function applyAppearance(
+  theme: ThemePreference,
+  accent: AccentPreference,
+): void {
   const prefersDark = window.matchMedia(
     "(prefers-color-scheme: dark)",
   ).matches;
-  document.documentElement.setAttribute(
-    "data-theme",
-    resolveTheme(theme, prefersDark),
-  );
+  const root = document.documentElement;
+  root.setAttribute("data-theme", resolveTheme(theme, prefersDark));
+  root.setAttribute("data-accent", accent);
 }
 
 export function PreferencesProvider({
@@ -117,15 +120,15 @@ export function PreferencesProvider({
   }, []);
 
   useEffect(() => {
-    applyTheme(preferences.theme);
+    applyAppearance(preferences.theme, preferences.accent);
 
     if (preferences.theme !== "system") return;
 
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => applyTheme("system");
+    const onChange = () => applyAppearance("system", preferences.accent);
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
-  }, [preferences.theme]);
+  }, [preferences.theme, preferences.accent]);
 
   const value = useMemo(
     () => ({ preferences, setPreference }),
