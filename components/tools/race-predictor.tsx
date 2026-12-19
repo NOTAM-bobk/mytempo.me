@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowUpRight, Timer } from "lucide-react";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
@@ -66,6 +67,7 @@ export function RacePredictor() {
     () => predictRaceTimes(selectedEffort),
     [selectedEffort],
   );
+  const effortActivityId = selectedEffort?.activityId ?? null;
 
   let content: React.ReactNode;
   if (!today || !period || query.isPending) {
@@ -197,34 +199,68 @@ export function RacePredictor() {
             </p>
           </div>
           <dl className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {predictions.map((prediction) => (
-              <div
-                key={prediction.id}
-                className="min-w-0 border border-outline bg-surface p-4 rounded-xl shadow-panel"
-              >
-                <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-                  <dt className="text-xs font-medium text-muted">
-                    {prediction.label}
-                  </dt>
-                  <span
-                    className={cn(
-                      "shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-medium leading-none",
-                      prediction.isAnchor
-                        ? "bg-secondary-container text-on-secondary-container"
-                        : "bg-surface-container text-muted",
-                    )}
-                  >
-                    {prediction.isAnchor ? "Recent best" : "Predicted"}
-                  </span>
+            {predictions.map((prediction) => {
+              const canOpenWorkout =
+                prediction.isAnchor && effortActivityId !== null;
+              const className = cn(
+                "min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel",
+                canOpenWorkout &&
+                  "group block transition-[border-color,background-color] duration-150 hover:border-primary hover:bg-surface-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+              );
+              const body = (
+                <>
+                  <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                    <dt className="text-xs font-medium text-muted">
+                      {prediction.label}
+                    </dt>
+                    <span
+                      className={cn(
+                        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-medium leading-none",
+                        prediction.isAnchor
+                          ? "bg-secondary-container text-on-secondary-container"
+                          : "bg-surface-container text-muted",
+                      )}
+                    >
+                      {prediction.isAnchor ? "Recent best" : "Predicted"}
+                      {canOpenWorkout ? (
+                        <ArrowUpRight
+                          aria-hidden="true"
+                          className="size-3 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                          strokeWidth={2}
+                        />
+                      ) : null}
+                    </span>
+                  </div>
+                  <dd className="display-number mt-2 text-[clamp(1.5rem,5vw,2rem)] leading-none text-on-surface">
+                    {formatRaceTime(prediction.timeSeconds)}
+                  </dd>
+                  <dd className="tnum mt-1.5 text-xs font-medium text-muted">
+                    {formatPace(prediction.paceSecondsPerKm, unitSystem)}
+                  </dd>
+                  {canOpenWorkout ? (
+                    <p className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-secondary group-hover:underline">
+                      Open workout
+                    </p>
+                  ) : null}
+                </>
+              );
+              return canOpenWorkout ? (
+                <Link
+                  key={prediction.id}
+                  href={`/activities/${encodeURIComponent(effortActivityId)}`}
+                  className={className}
+                  aria-label={`${prediction.label} recent best ${formatRaceTime(
+                    prediction.timeSeconds,
+                  )}, open workout`}
+                >
+                  {body}
+                </Link>
+              ) : (
+                <div key={prediction.id} className={className}>
+                  {body}
                 </div>
-                <dd className="display-number mt-2 text-[clamp(1.5rem,5vw,2rem)] leading-none text-on-surface">
-                  {formatRaceTime(prediction.timeSeconds)}
-                </dd>
-                <dd className="tnum mt-1.5 text-xs font-medium text-muted">
-                  {formatPace(prediction.paceSecondsPerKm, unitSystem)}
-                </dd>
-              </div>
-            ))}
+              );
+            })}
           </dl>
         </section>
       </div>

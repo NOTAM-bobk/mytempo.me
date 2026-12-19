@@ -10,18 +10,17 @@ import {
   CalendarClock,
   CalendarDays,
   Compass,
-  Gauge,
   HeartPulse,
   List,
   Menu,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
-  Timer,
   Workflow,
   X,
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
+import { TopBarTools } from "@/components/app/top-bar-tools";
 import {
   isActivePath,
   SidebarNav,
@@ -54,43 +53,6 @@ const CREATE_NAV = [
   { href: "/planning", label: "Planning", icon: CalendarClock },
 ] as const;
 
-// Quick tools in the top bar. Compact tools stay visible on phones; the rest
-// appear from the small breakpoint up.
-const TOP_TOOLS = [
-  {
-    href: "/planning",
-    label: "Plan workout",
-    shortLabel: "Plan",
-    icon: CalendarClock,
-    intervalsOnly: false,
-    compact: true,
-  },
-  {
-    href: "/ai",
-    label: "Ask AI",
-    shortLabel: "AI",
-    icon: Bot,
-    intervalsOnly: false,
-    compact: true,
-  },
-  {
-    href: "/tools?tool=zones",
-    label: "Training zones",
-    shortLabel: "Zones",
-    icon: Gauge,
-    intervalsOnly: true,
-    compact: false,
-  },
-  {
-    href: "/tools?tool=predictor",
-    label: "Race predictor",
-    shortLabel: "Predictor",
-    icon: Timer,
-    intervalsOnly: true,
-    compact: false,
-  },
-] as const;
-
 const SOON_NAV = [
   { href: "/automation", label: "Automation", icon: Workflow },
   { href: "/messages", label: "Messaging", icon: MessageSquare },
@@ -121,9 +83,6 @@ export function AppShell({
     ...(providers.intervals ? INTERVALS_NAV : []),
     ...(providers.garmin ? GARMIN_NAV : []),
   ];
-  const topTools = TOP_TOOLS.filter(
-    (tool) => !tool.intervalsOnly || providers.intervals,
-  );
   const drawerItems = [...navItems, ...CREATE_NAV];
   const accountPending = providers.intervals && isPending;
   const external =
@@ -254,29 +213,60 @@ export function AppShell({
             collapsed ? "p-2" : "p-3",
           )}
         >
-          <a
-            href={external.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={external.label}
-            title={external.label}
-            className={cn(
-              "flex items-center rounded-lg text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface",
-              collapsed
-                ? "h-12 justify-center"
-                : "justify-between gap-2 px-2.5 py-2",
-            )}
-          >
-            {collapsed ? null : external.label}
-            <ArrowUpRight
-              aria-hidden="true"
+          <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => setPreference({ sidebarCollapsed: !collapsed })}
+              aria-label={collapsed ? "Open sidebar" : "Close sidebar"}
+              aria-expanded={!collapsed}
+              aria-controls="app-sidebar"
+              title={collapsed ? "Open sidebar" : "Close sidebar"}
               className={cn(
-                "shrink-0 transition-[width,height] duration-200",
-                collapsed ? "size-5" : "size-3.5",
+                "flex w-full items-center rounded-lg text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                collapsed
+                  ? "h-12 justify-center"
+                  : "justify-between gap-2 px-2.5 py-2",
               )}
-              strokeWidth={1.75}
-            />
-          </a>
+            >
+              {collapsed ? null : <span>Close sidebar</span>}
+              {collapsed ? (
+                <PanelLeftOpen
+                  aria-hidden="true"
+                  className="size-5 shrink-0"
+                  strokeWidth={1.75}
+                />
+              ) : (
+                <PanelLeftClose
+                  aria-hidden="true"
+                  className="size-4 shrink-0"
+                  strokeWidth={1.75}
+                />
+              )}
+            </button>
+            <a
+              href={external.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={external.label}
+              title={external.label}
+              className={cn(
+                "flex items-center rounded-lg text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface",
+                collapsed
+                  ? "h-12 justify-center"
+                  : "justify-between gap-2 px-2.5 py-2",
+              )}
+            >
+              {collapsed ? null : external.label}
+              <ArrowUpRight
+                aria-hidden="true"
+                className={cn(
+                  "shrink-0 transition-[width,height] duration-200",
+                  collapsed ? "size-5" : "size-3.5",
+                )}
+                strokeWidth={1.75}
+              />
+            </a>
+          </div>
         </div>
       </aside>
 
@@ -289,31 +279,6 @@ export function AppShell({
       >
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-outline bg-[color-mix(in_oklab,var(--surface)_82%,transparent)] px-4 backdrop-blur-md md:px-6">
           <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                setPreference({ sidebarCollapsed: !collapsed })
-              }
-              aria-label={collapsed ? "Open sidebar" : "Close sidebar"}
-              aria-expanded={!collapsed}
-              aria-controls="app-sidebar"
-              title={collapsed ? "Open sidebar" : "Close sidebar"}
-              className="hidden size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:grid"
-            >
-              {collapsed ? (
-                <PanelLeftOpen
-                  aria-hidden="true"
-                  className="size-5 transition-transform duration-150"
-                  strokeWidth={1.75}
-                />
-              ) : (
-                <PanelLeftClose
-                  aria-hidden="true"
-                  className="size-4"
-                  strokeWidth={1.75}
-                />
-              )}
-            </button>
             <button
               ref={menuButtonRef}
               type="button"
@@ -332,55 +297,19 @@ export function AppShell({
             <Brand href={homeHref} size={26} className="md:hidden" />
           </div>
 
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-            <nav
-              aria-label="Quick tools"
-              className="flex items-center gap-0.5 sm:gap-1"
-            >
-              {topTools.map((tool) => {
-                const Icon = tool.icon;
-                const active =
-                  !tool.href.includes("?") &&
-                  isActivePath(pathname, tool.href);
-                return (
-                  <Link
-                    key={tool.href}
-                    href={tool.href}
-                    aria-label={tool.label}
-                    title={tool.label}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-2.5",
-                      !tool.compact && "hidden sm:inline-flex",
-                      active
-                        ? "bg-surface-muted text-on-surface"
-                        : "text-muted hover:bg-surface-muted hover:text-on-surface",
-                    )}
-                  >
-                    <Icon
-                      aria-hidden="true"
-                      className={cn(
-                        "size-4 shrink-0",
-                        active && "text-primary",
-                      )}
-                      strokeWidth={1.75}
-                    />
-                    <span className="hidden lg:inline">
-                      {tool.shortLabel}
-                    </span>
-                  </Link>
-                );
-              })}
-            </nav>
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2">
+            <TopBarTools intervalsConnected={providers.intervals} />
             <span
               aria-hidden="true"
-              className="hidden h-5 w-px bg-outline sm:block"
+              className="hidden h-5 w-px shrink-0 bg-outline sm:block"
             />
-            <AccountMenu
-              providers={providers}
-              athleteName={athlete?.name}
-              pending={accountPending}
-            />
+            <div className="shrink-0">
+              <AccountMenu
+                providers={providers}
+                athleteName={athlete?.name}
+                pending={accountPending}
+              />
+            </div>
           </div>
         </header>
 

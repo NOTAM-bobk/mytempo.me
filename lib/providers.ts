@@ -1,3 +1,5 @@
+import { hasServerAiKey } from "@/lib/ai/providers";
+
 export type ProviderId = "intervals" | "garmin" | "garminMcp" | "ai";
 
 export type ProviderStatus = Record<ProviderId, boolean>;
@@ -9,12 +11,6 @@ type SessionProviders = {
   garminMcpUrl?: string;
   aiApiKey?: string;
 };
-
-function hasServerAiKey(): boolean {
-  return Boolean(
-    process.env.AI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim(),
-  );
-}
 
 export function providersFromSession(
   session: SessionProviders | null | undefined,
