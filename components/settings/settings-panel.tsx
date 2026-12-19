@@ -6,6 +6,7 @@ import { LoaderCircle, RefreshCw } from "lucide-react";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { PageHeading } from "@/components/app/page-heading";
 import { SignOutButton } from "@/components/app/sign-out-button";
+import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import {
   AddConnectionForm,
@@ -318,6 +319,13 @@ export function SettingsPanel({
             <AddConnectionForm provider="ai" />
           </div>
         ) : null}
+
+        <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
+          <ComingSoonSources
+            id="settings-coming-soon"
+            listClassName="lg:grid-cols-3"
+          />
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline px-5 py-4 sm:px-6">
           <p className="text-xs text-muted">
