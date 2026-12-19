@@ -84,10 +84,18 @@ function AgendaDay({
     <li
       ref={setNodeRef}
       className={cn(
-        "px-4 py-4 transition-colors sm:px-5",
+        "relative px-4 py-4 transition-colors sm:px-5",
+        isToday &&
+          "bg-[color-mix(in_oklab,var(--primary)_5%,transparent)]",
         isOver && "bg-secondary-container/35 ring-2 ring-inset ring-secondary/50",
       )}
     >
+      {isToday ? (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0 left-0 w-[3px] bg-primary"
+        />
+      ) : null}
       <button
         type="button"
         onClick={() => onSelectDay(day)}
@@ -97,14 +105,16 @@ function AgendaDay({
         <span className="inline-flex flex-wrap items-center gap-2">
           <span
             className={cn(
-              "text-[0.85rem] font-medium",
-              isToday ? "text-primary" : "text-on-surface",
+              "text-[0.85rem]",
+              isToday
+                ? "font-semibold text-primary"
+                : "font-medium text-on-surface",
             )}
           >
             {formatDayShort(day, day.slice(0, 4) !== todayKey.slice(0, 4))}
           </span>
           {isToday ? (
-            <span className="text-[0.68rem] font-medium text-primary">
+            <span className="rounded-full bg-primary px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wide text-on-primary">
               Today
             </span>
           ) : null}
@@ -248,9 +258,9 @@ export function AgendaView({
                 key={weekStart}
                 aria-label={formatDateRange(groupStart, groupEnd)}
               >
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 bg-surface-muted/40 px-4 py-3.5 sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 bg-surface-muted/60 px-4 py-3.5 sm:px-5">
                   <div className="min-w-0">
-                    <p className="text-[0.8125rem] font-medium text-on-surface">
+                    <p className="text-[0.8125rem] font-semibold text-on-surface">
                       {formatDateRange(groupStart, groupEnd)}
                     </p>
                     <div className="tnum mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:gap-x-4">
