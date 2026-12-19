@@ -68,7 +68,11 @@ describe("Garmin insights client", () => {
           data: [
             {
               calendarDate: "2026-12-18",
-              movement: { steps: { value: 8123, goal: 10000 } },
+              movement: {
+                steps: { value: 8123, goal: 10000 },
+                floorsAscended: { value: 12 },
+              },
+              calories: { burnedActive: 780, burnedResting: 1720 },
               heartRate: { restingValue: 47, minValue: 41, maxValue: 162 },
               stress: { avgLevel: 28 },
               bodyBattery: { endOfDayValue: 64 },
@@ -135,6 +139,8 @@ describe("Garmin insights client", () => {
       date: "2026-12-18",
       steps: 8123,
       stepGoal: 10000,
+      floors: 12,
+      calories: 2500,
       restingHeartRate: 47,
       stress: 28,
       bodyBattery: 64,
@@ -255,6 +261,8 @@ describe("Garmin normalizers", () => {
       date: "2026-12-18",
       steps: null,
       stepGoal: null,
+      floors: null,
+      calories: null,
       restingHeartRate: null,
       minHeartRate: null,
       maxHeartRate: null,

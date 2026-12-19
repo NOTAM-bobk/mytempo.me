@@ -1,6 +1,10 @@
 import type { CSSProperties } from "react";
 import { getDayItems, type DayItem } from "@/components/calendar/calendar-items";
 import {
+  DayMetricsCell,
+  DayMetricsLegend,
+} from "@/components/calendar/day-metrics";
+import {
   DraggableEventItem,
   useDayDropTarget,
 } from "@/components/calendar/calendar-dnd";
@@ -19,6 +23,7 @@ import {
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
 import type { DateKey } from "@/lib/date-keys";
+import type { DayMetrics } from "@/lib/day-metrics";
 import type {
   ActivitySummary,
   CalendarEventSummary,
@@ -185,7 +190,7 @@ function MonthEventBar({
         aria-hidden="true"
         className="hidden min-w-0 overflow-hidden rounded-[5px] border border-dashed border-[color-mix(in_oklab,var(--sport)_45%,transparent)] sm:flex"
       >
-        <span className="w-[3px] shrink-0 bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
+        <span className="w-[3px] shrink-0 bg-[color-mix(in_oklab,var(--sport)_55%,transparent)]" />
         <span className="min-w-0 flex-1 px-1.5 py-1">
           <span className="flex min-w-0 items-center gap-1">
             <span className="block min-w-0 flex-1 truncate text-[0.7rem] font-medium leading-tight text-on-surface">
@@ -209,6 +214,7 @@ function MonthDayCell({
   inMonth,
   isToday,
   items,
+  metrics,
   complianceByEvent,
   unitSystem,
   onSelectDay,
@@ -217,6 +223,7 @@ function MonthDayCell({
   inMonth: boolean;
   isToday: boolean;
   items: readonly DayItem[];
+  metrics: DayMetrics | null;
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
@@ -238,7 +245,7 @@ function MonthDayCell({
       ref={setNodeRef}
       aria-label={formatDayLong(day)}
       className={cn(
-        "relative flex min-h-[5.5rem] min-w-0 flex-col border-r border-b border-outline [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0 sm:min-h-[7.5rem] xl:min-h-[8.5rem]",
+        "relative flex min-h-[10.5rem] min-w-0 flex-col border-r border-b border-outline [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0 sm:min-h-[9rem]",
         inMonth ? "bg-surface" : "bg-surface-muted/50",
         isToday &&
           inMonth &&
@@ -253,7 +260,7 @@ function MonthDayCell({
         aria-label={ariaLabel}
         className="absolute inset-0 z-0 rounded-none focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
       />
-      <div className="pointer-events-none relative z-0 flex items-center px-1.5 pt-1.5 sm:px-2">
+      <div className="pointer-events-none relative z-0 flex items-center px-1 pt-1.5 sm:px-2">
         <span
           aria-hidden="true"
           className={cn(
@@ -270,7 +277,7 @@ function MonthDayCell({
       </div>
 
       {items.length > 0 ? (
-        <div className="pointer-events-none relative z-0 mt-0.5 flex min-w-0 flex-1 flex-col gap-1 px-1.5 pb-1.5 sm:px-2 sm:pb-2">
+        <div className="pointer-events-none relative z-0 mt-0.5 flex min-w-0 flex-1 flex-col gap-1 px-1 pb-1.5 sm:px-2 sm:pb-2">
           {shown.map((item) =>
             item.kind === "activity" ? (
               <MonthActivityBar
@@ -315,6 +322,15 @@ function MonthDayCell({
           ) : null}
         </div>
       ) : null}
+
+      {metrics ? (
+        <div className="pointer-events-none relative z-0 mt-auto px-1 pb-1.5 sm:px-2 sm:pb-2">
+          <DayMetricsCell
+            metrics={metrics}
+            className="border-t border-outline/70 pt-1.5"
+          />
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -326,6 +342,7 @@ export function MonthView({
   calendarWindow,
   activitiesByDate,
   eventsByDate,
+  metricsByDate,
   visibleActivities,
   visibleEvents,
   complianceByEvent,
@@ -342,6 +359,7 @@ export function MonthView({
   calendarWindow: CalendarWindow;
   activitiesByDate: ReadonlyMap<DateKey, ActivitySummary[]>;
   eventsByDate: ReadonlyMap<DateKey, CalendarEventSummary[]>;
+  metricsByDate: ReadonlyMap<DateKey, DayMetrics>;
   visibleActivities: readonly ActivitySummary[];
   visibleEvents: readonly CalendarEventSummary[];
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
@@ -369,6 +387,7 @@ export function MonthView({
         (eventsByDate.get(day)?.length ?? 0) >
       0,
   );
+  const hasMetrics = days.some((day) => metricsByDate.has(day));
   const todayInView =
     todayKey >= calendarWindow.visibleStart &&
     todayKey <= calendarWindow.visibleEnd;
@@ -399,6 +418,7 @@ export function MonthView({
               inMonth={day.slice(0, 7) === anchorMonth}
               isToday={day === todayKey}
               items={items}
+              metrics={metricsByDate.get(day) ?? null}
               complianceByEvent={complianceByEvent}
               unitSystem={unitSystem}
               onSelectDay={onSelectDay}
@@ -415,7 +435,10 @@ export function MonthView({
             unitSystem={unitSystem}
             onOpenWeek={onOpenWeek}
           />
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-outline px-4 py-2.5 text-[0.7rem] leading-relaxed text-muted sm:px-5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-outline px-4 py-2.5 text-[0.7rem] leading-relaxed text-muted sm:px-5">
+            {hasMetrics ? (
+              <DayMetricsLegend className="w-full xl:hidden" />
+            ) : null}
             <span>
               Filled bars are completed sessions. Dashed bars are planned.
             </span>
@@ -428,7 +451,7 @@ export function MonthView({
                 Clear sport filters
               </button>
             ) : null}
-          </p>
+          </div>
         </>
       ) : (
         <div className="border-t border-outline px-4 py-8 text-center sm:px-5">
@@ -454,6 +477,9 @@ export function MonthView({
               </Button>
             ) : null}
           </div>
+          {hasMetrics ? (
+            <DayMetricsLegend className="mt-5 justify-center xl:hidden" />
+          ) : null}
         </div>
       )}
     </>
