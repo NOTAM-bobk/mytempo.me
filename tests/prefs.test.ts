@@ -14,8 +14,10 @@ describe("preferences", () => {
     expect(DEFAULT_PREFERENCES).toEqual({
       units: null,
       theme: "system",
+      accent: "papaya",
       firstDayOfWeek: 1,
-      defaultCalendarView: "week",
+      defaultCalendarView: "month",
+      sidebarCollapsed: false,
     });
   });
 
@@ -23,14 +25,34 @@ describe("preferences", () => {
     const stored = JSON.stringify({
       units: "imperial",
       theme: "dark",
+      accent: "teal",
       firstDayOfWeek: 0,
-      defaultCalendarView: "month",
+      defaultCalendarView: "week",
+      sidebarCollapsed: true,
     });
     expect(parsePreferences(stored)).toEqual({
       units: "imperial",
       theme: "dark",
+      accent: "teal",
+      firstDayOfWeek: 0,
+      defaultCalendarView: "week",
+      sidebarCollapsed: true,
+    });
+  });
+
+  it("fills new fields for older stored preferences", () => {
+    const stored = JSON.stringify({
+      units: null,
+      theme: "dark",
+      firstDayOfWeek: 0,
+    });
+    expect(parsePreferences(stored)).toEqual({
+      units: null,
+      theme: "dark",
+      accent: "papaya",
       firstDayOfWeek: 0,
       defaultCalendarView: "month",
+      sidebarCollapsed: false,
     });
   });
 
@@ -48,6 +70,9 @@ describe("preferences", () => {
           defaultCalendarView: "year",
         }),
       ),
+    ).toEqual(DEFAULT_PREFERENCES);
+    expect(
+      parsePreferences(JSON.stringify({ accent: "neon", theme: "dark" })),
     ).toEqual(DEFAULT_PREFERENCES);
   });
 
@@ -69,6 +94,8 @@ describe("preferences", () => {
     const script = getThemeInitScript();
     expect(script).toContain(JSON.stringify(PREFERENCES_STORAGE_KEY));
     expect(script).toContain("prefers-color-scheme: dark");
+    expect(script).toContain("data-accent");
+    expect(script).toContain("papaya");
     expect(script).not.toContain("apiKey");
     expect(script).not.toContain("<");
     expect(script).not.toContain(">");
