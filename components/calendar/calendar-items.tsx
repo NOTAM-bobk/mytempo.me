@@ -1,11 +1,7 @@
 import { StickyNote } from "lucide-react";
 import { ComplianceBadge } from "@/components/calendar/compliance-badge";
 import { LimitedBadge } from "@/components/ui/limited-badge";
-import {
-  SPORT_TONES,
-  SportGlyph,
-  SportTile,
-} from "@/components/ui/sport-mark";
+import { SPORT_TONES } from "@/components/ui/sport-mark";
 import {
   formatEventCategory,
   getEventTimeLabel,
@@ -58,7 +54,7 @@ export function getDayItems(
 }
 
 function loadText(value: number | null): string {
-  return value === null ? "—" : String(Math.round(value));
+  return value === null ? "\u2014" : String(Math.round(value));
 }
 
 export function ActivityChip({
@@ -93,48 +89,49 @@ export function ActivityChip({
       onClick={onOpenDay}
       aria-label={`${activity.name}${details ? `, ${details}` : ""}, load ${load}. Open day details`}
       className={cn(
-        "group flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors duration-150",
+        "group flex w-full items-stretch overflow-hidden rounded-lg border bg-surface text-left transition-colors duration-150",
         limited
-          ? "border-dashed border-outline-strong bg-transparent hover:bg-surface-muted"
-          : "border-outline bg-surface-container/45 hover:border-outline-strong hover:bg-surface-muted",
+          ? "border-dashed border-outline-strong hover:bg-surface-muted/60"
+          : "border-outline hover:border-outline-strong hover:bg-surface-muted/50",
         className,
       )}
     >
-      <SportTile group={group} size="sm" muted={limited} />
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="truncate text-sm font-semibold text-on-surface">
-            {activity.name}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "w-[3px] shrink-0",
+          SPORT_TONES[group].spine,
+          limited && "opacity-45",
+        )}
+      />
+      <span className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5">
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="truncate text-[0.85rem] font-medium text-on-surface">
+              {activity.name}
+            </span>
+            {limited ? <LimitedBadge /> : null}
           </span>
-          {limited ? <LimitedBadge /> : null}
+          <span className="tnum mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.72rem] text-muted">
+            {limited ? (
+              <span>Strava, details unavailable</span>
+            ) : (
+              <>
+                {time ? <span>{time}</span> : null}
+                {duration ? <span>{duration}</span> : null}
+                {distance ? <span>{distance}</span> : null}
+                {!time && !duration && !distance ? (
+                  <span>{sportLabel}</span>
+                ) : null}
+              </>
+            )}
+          </span>
         </span>
-        <span className="tnum mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
-          {limited ? (
-            <span>Strava · details unavailable</span>
-          ) : (
-            <>
-              {time ? <span>{time}</span> : null}
-              {time && duration ? (
-                <span aria-hidden="true">·</span>
-              ) : null}
-              {duration ? <span>{duration}</span> : null}
-              {duration && distance ? (
-                <span aria-hidden="true">·</span>
-              ) : null}
-              {distance ? <span>{distance}</span> : null}
-              {!time && !duration && !distance ? (
-                <span>{sportLabel}</span>
-              ) : null}
-            </>
-          )}
-        </span>
-      </span>
-      <span className="shrink-0 text-right">
-        <span className="block text-[0.62rem] font-semibold text-muted">
-          Load
-        </span>
-        <span className="tnum block text-sm font-semibold text-on-surface">
-          {load}
+        <span className="shrink-0 text-right">
+          <span className="block text-[0.62rem] text-muted">Load</span>
+          <span className="tnum block text-[0.85rem] font-medium text-on-surface">
+            {load}
+          </span>
         </span>
       </span>
     </button>
@@ -169,7 +166,9 @@ export function PlannedEventChip({
   }
   const meta = [
     time ?? (isNote ? null : "All day"),
-    event.type && !isNote ? getSportLabel(event.type) : formatEventCategory(event.category),
+    event.type && !isNote
+      ? getSportLabel(event.type)
+      : formatEventCategory(event.category),
     ...targets,
   ].filter(Boolean) as string[];
   const load = loadText(event.plannedLoad);
@@ -187,66 +186,54 @@ export function PlannedEventChip({
         meta.length ? `, ${meta.join(", ")}` : ""
       }${isNote ? "" : `, load ${load}`}. Open day details`}
       className={cn(
-        "flex w-full items-center gap-3 rounded-2xl border border-dashed border-outline-strong bg-transparent px-3 py-2.5 text-left transition-colors duration-150 hover:bg-surface-muted",
+        "flex w-full items-stretch overflow-hidden rounded-lg border border-dashed border-outline-strong bg-transparent text-left transition-colors duration-150 hover:bg-surface-muted/50",
         className,
       )}
     >
-      {isNote ? (
-        <span
-          aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-container text-muted"
-        >
-          <StickyNote className="size-4" />
-        </span>
-      ) : (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "grid size-9 shrink-0 place-items-center rounded-xl border border-dashed border-outline-strong",
-            SPORT_TONES[group].text,
-          )}
-        >
-          <SportGlyph group={group} className="size-4" />
-        </span>
-      )}
-
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="truncate text-sm font-semibold text-on-surface">
-            {event.name}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "w-[3px] shrink-0",
+          isNote
+            ? "bg-outline-strong/50"
+            : cn(SPORT_TONES[group].spine, "opacity-55"),
+        )}
+      />
+      <span className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5">
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="truncate text-[0.85rem] font-medium text-on-surface">
+              {event.name}
+            </span>
+            {isNote ? (
+              <StickyNote
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted"
+              />
+            ) : null}
+            <ComplianceBadge note={isNote} state={state} percent={percent} />
           </span>
-          <ComplianceBadge
-            note={isNote}
-            state={state}
-            percent={percent}
-          />
+          {isNote && event.description ? (
+            <span className="mt-1 line-clamp-2 whitespace-pre-line text-[0.72rem] leading-relaxed text-muted">
+              {event.description}
+            </span>
+          ) : meta.length > 0 ? (
+            <span className="tnum mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.72rem] text-muted">
+              {meta.map((part, index) => (
+                <span key={`${part}-${index}`}>{part}</span>
+              ))}
+            </span>
+          ) : null}
         </span>
-        {isNote && event.description ? (
-          <span className="mt-1 line-clamp-2 whitespace-pre-line text-xs leading-relaxed text-muted">
-            {event.description}
-          </span>
-        ) : meta.length > 0 ? (
-          <span className="tnum mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
-            {meta.map((part, index) => (
-              <span key={`${part}-${index}`} className="inline-flex items-center gap-1.5">
-                {index > 0 ? <span aria-hidden="true">·</span> : null}
-                {part}
-              </span>
-            ))}
+        {!isNote ? (
+          <span className="shrink-0 text-right">
+            <span className="block text-[0.62rem] text-muted">Load</span>
+            <span className="tnum block text-[0.85rem] font-medium text-on-surface">
+              {load}
+            </span>
           </span>
         ) : null}
       </span>
-
-      {!isNote ? (
-        <span className="shrink-0 text-right">
-          <span className="block text-[0.62rem] font-semibold text-muted">
-            Load
-          </span>
-          <span className="tnum block text-sm font-semibold text-on-surface">
-            {load}
-          </span>
-        </span>
-      ) : null}
     </button>
   );
 }
