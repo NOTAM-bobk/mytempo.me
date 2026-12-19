@@ -32,7 +32,8 @@ export default function PrivacyPage() {
         </h1>
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted">
           Splitline reads your training data directly from the accounts you
-          connect. Only an encrypted session cookie is stored, on your device.
+          connect. Only an encrypted session cookie and local display
+          preferences are stored. There is no Splitline database.
         </p>
 
         <div className="mt-8 space-y-4">
@@ -42,14 +43,16 @@ export default function PrivacyPage() {
             </h2>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-[0.95rem] leading-relaxed text-muted">
               <li>
-                An encrypted, httpOnly, SameSite=Lax cookie holds the keys you
-                enter: your intervals.icu API key and athlete ID, your Garmin
-                Personal API key, or both. It expires after 30 days or when you
-                sign out.
+                An encrypted, httpOnly, SameSite=Lax cookie holds the
+                credentials you enter: your intervals.icu API key and athlete
+                ID, your Garmin Personal API key, your Garmin MCP server URL
+                and access token, and your AI provider API key, base URL, and
+                model name. It expires after 30 days or when you sign out.
               </li>
               <li>
-                Display preferences, such as units, theme, and week start, stay
-                in your browser&apos;s local storage.
+                Display preferences, such as units, theme, accent color, week
+                start, default calendar view, and sidebar state, stay in your
+                browser&apos;s local storage.
               </li>
             </ul>
           </section>
@@ -97,14 +100,50 @@ export default function PrivacyPage() {
               API key for a short-lived access token and calls Garmin Connect
               directly. That token is kept in memory only and is not stored.
               Garmin and intervals.icu data are requested separately. Strava,
-              Wahoo, and other providers are not connected directly.
+              Garmin automatic sync, COROS, WHOOP, Apple Health, and Upload CSV
+              are shown as coming soon. They are not connected yet, and this
+              page will describe each one before it launches.
+            </p>
+          </section>
+
+          <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+            <h2 className="display-title text-xl text-on-surface">
+              Garmin MCP (optional)
+            </h2>
+            <p className="mt-3 text-[0.95rem] leading-relaxed text-muted">
+              When you add a Garmin MCP server, Splitline sends that server URL
+              and access token to the server you choose to list its tools and
+              to create or schedule workouts you request. The MCP server is a
+              separate service with its own privacy practices. Only tools for
+              today&apos;s data, creating workouts, and scheduling workouts are
+              offered to the AI assistant.
+            </p>
+          </section>
+
+          <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+            <h2 className="display-title text-xl text-on-surface">
+              AI assistant (optional)
+            </h2>
+            <p className="mt-3 text-[0.95rem] leading-relaxed text-muted">
+              When you use the AI assistant, your chat messages and a training
+              snapshot are sent to the AI provider you configure (OpenAI by
+              default). The snapshot includes up to 14 days of recent
+              intervals.icu activities, up to 7 days of wellness entries, up
+              to 14 days of planned events, today&apos;s date, your week start,
+              your units, and the names and schemas of available Garmin MCP
+              tools. If you connect your own AI key, requests go to the base
+              URL you enter. If the app operator sets a server AI key, session
+              settings still win and other requests use the operator&apos;s
+              provider. The AI provider&apos;s own privacy terms apply.
             </p>
           </section>
         </div>
 
         <p className="mt-8 text-xs leading-relaxed text-muted">
           Splitline is an independent app. It is not affiliated with or
-          endorsed by intervals.icu or Garmin. Last updated December 19, 2026.
+          endorsed by intervals.icu, Garmin, Strava, COROS, WHOOP, Apple,
+          OpenAI, or any other provider. All product names and marks are the
+          property of their respective owners. Last updated December 19, 2026.
         </p>
 
         <Link
