@@ -45,6 +45,7 @@ import {
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import {
   formatDistanceShort,
+  formatDuration,
   formatDurationShort,
   formatElevation,
   formatWeight,
