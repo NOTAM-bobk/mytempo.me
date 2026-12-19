@@ -433,6 +433,25 @@
     background: var(--surface-container);
   }
 
+  .activity-map .leaflet-tooltip.activity-heat-tooltip {
+    background: var(--surface);
+    color: var(--on-surface);
+    border: 1px solid var(--outline);
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    padding: 6px 8px;
+  }
+
+  .activity-map .leaflet-tooltip-top.activity-heat-tooltip::before {
+    border-top-color: var(--surface);
+  }
+
+  .activity-heat-canvas {
+    z-index: 250;
+  }
+
   .activity-route {
     stroke: var(--chart-route);
   }
