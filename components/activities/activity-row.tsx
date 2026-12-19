@@ -12,7 +12,7 @@ import type { ActivitySummary } from "@/lib/intervals/types";
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import {
   formatDistanceShort,
-  formatDuration,
+  formatDurationShort,
   type UnitSystem,
 } from "@/lib/units";
 import { cn } from "@/lib/utils";
@@ -58,7 +58,7 @@ export function ActivityRow({
       label: "Time",
       value:
         activity.movingTimeSeconds !== null
-          ? formatDuration(activity.movingTimeSeconds)
+          ? formatDurationShort(activity.movingTimeSeconds)
           : "—",
     });
     metrics.push({
@@ -132,7 +132,7 @@ export function ActivityRow({
 
         {limited ? (
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-dashed border-outline-strong px-3 py-2.5 text-xs leading-relaxed text-muted">
-            <span>Strava does not share this activity&apos;s details with apps.</span>
+            <span>Strava limits shared details for this activity.</span>
             <a
               href={externalUrl}
               target="_blank"
@@ -146,7 +146,7 @@ export function ActivityRow({
         ) : (
           <dl
             className={cn(
-              "mt-3 grid gap-2 rounded-xl border border-outline/70 bg-surface-muted/40 px-3 py-2.5 sm:gap-3",
+              "mt-3 grid gap-2 border-t border-outline/70 pt-3 sm:gap-3",
               metrics.length === 4
                 ? "grid-cols-2 sm:grid-cols-4"
                 : "grid-cols-3",

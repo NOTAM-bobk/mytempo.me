@@ -84,21 +84,16 @@ export function WeekBoard() {
   return (
     <figure
       aria-label="Example training week preview"
-      className="w-full rounded-3xl border border-outline bg-surface p-5 shadow-lift sm:p-6"
+      className="w-full rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
     >
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium text-secondary">Example week</p>
-          <h2 className="display-title mt-1 text-[1.45rem] text-on-surface">
-            Build week
-          </h2>
-        </div>
-        <span className="rounded-md border border-outline bg-surface-muted px-1.5 py-1 text-[0.68rem] font-medium leading-none text-muted">
-          Sample data
-        </span>
+        <h2 className="display-title text-[1.45rem] text-on-surface">
+          A build week
+        </h2>
+        <span className="text-xs text-muted">Sample week</span>
       </div>
 
-      <div className="mt-4 rounded-2xl border border-outline bg-surface-muted/70 p-2.5 sm:p-3">
+      <div className="mt-4 rounded-lg border border-outline bg-surface-muted/70 p-2.5 sm:p-3">
         <div aria-hidden="true" className="grid grid-cols-7 gap-1.5 sm:gap-2">
           {SAMPLE_WEEK.map((day, dayIndex) => (
             <div key={day.day} className="flex min-w-0 flex-col">
@@ -159,7 +154,7 @@ export function WeekBoard() {
       </dl>
 
       <figcaption className="mt-3 text-xs leading-relaxed text-muted">
-        Your own week appears after you connect intervals.icu.
+        Your own week appears here after you connect.
       </figcaption>
     </figure>
   );
