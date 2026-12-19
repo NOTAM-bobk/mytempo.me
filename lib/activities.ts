@@ -7,7 +7,7 @@ import {
   type DateKey,
 } from "@/lib/date-keys";
 import type { ActivitySummary } from "@/lib/intervals/types";
-import { getSportGroup, type SportGroupId } from "@/lib/sports";
+import { getSportGroup, getSportLabel, type SportGroupId } from "@/lib/sports";
 import {
   formatPace,
   formatSpeed,
@@ -211,4 +211,74 @@ export function describeActivityRange(
     return found?.label ?? "Custom";
   }
   return `${range.from} to ${range.to}`;
+}
+
+const ACTIVITIES_CSV_HEADERS = [
+  "Activity ID",
+  "Date",
+  "Start time",
+  "Name",
+  "Sport",
+  "Type",
+  "Distance (m)",
+  "Moving time (s)",
+  "Elevation gain (m)",
+  "Average speed (m/s)",
+  "Average heart rate (bpm)",
+  "Average power (W)",
+  "Training load",
+  "Limited",
+] as const;
+
+function csvCell(value: string | number | null): string {
+  if (value === null) return "";
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? String(value) : "";
+  }
+  let text = value;
+  // Keep spreadsheet apps from treating a text cell as a formula.
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+function localStartTime(value: string | null): string {
+  const match = /[T ](\d{2}:\d{2}(?::\d{2})?)/.exec(value ?? "");
+  return match?.[1] ?? "";
+}
+
+/** CSV of the given activities with metric units named in the header row. */
+export function buildActivitiesCsv(
+  activities: readonly ActivitySummary[],
+): string {
+  const rows = [ACTIVITIES_CSV_HEADERS.join(",")];
+  for (const activity of activities) {
+    rows.push(
+      [
+        activity.id,
+        getActivityDateKey(activity) ?? "",
+        localStartTime(activity.startDateLocal),
+        activity.name,
+        activity.limited ? "Strava" : getSportLabel(activity.type),
+        activity.type ?? "",
+        activity.distanceMeters,
+        activity.movingTimeSeconds,
+        activity.elevationGainMeters,
+        activity.averageSpeedMps,
+        activity.averageHeartRate,
+        activity.averageWatts,
+        activity.trainingLoad,
+        activity.limited ? "yes" : "no",
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  }
+  return `${rows.join("\r\n")}\r\n`;
+}
+
+export function getActivitiesExportFilename(range: ActivityDateRange): string {
+  return `splitline-activities-${range.from}-to-${range.to}.csv`;
 }
