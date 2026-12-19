@@ -1,0 +1,97 @@
+import type { SessionPayload } from "@/lib/session";
+import { AiRequestError } from "./errors";
+
+export const DEFAULT_AI_BASE_URL = "https://api.openai.com/v1";
+export const DEFAULT_AI_MODEL = "gpt-4o-mini";
+
+export type AiConfig = {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+};
+
+export function normalizeAiBaseUrl(value: string): string {
+  return value.trim().replace(/\/+$/, "");
+}
+
+/** Deployment-level AI settings. Used when the session has no AI key. */
+export function serverAiConfig(): AiConfig | null {
+  const apiKey =
+    process.env.AI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) return null;
+  const baseUrl = normalizeAiBaseUrl(
+    process.env.AI_BASE_URL?.trim() || DEFAULT_AI_BASE_URL,
+  );
+  const model = process.env.AI_MODEL?.trim() || DEFAULT_AI_MODEL;
+  return { apiKey, baseUrl, model };
+}
+
+/** Session settings win; otherwise the deployment key is used. */
+export function resolveAiConfig(
+  session: Pick<SessionPayload, "aiApiKey" | "aiBaseUrl" | "aiModel"> | null,
+): AiConfig | null {
+  if (session?.aiApiKey) {
+    return {
+      apiKey: session.aiApiKey,
+      baseUrl: normalizeAiBaseUrl(session.aiBaseUrl || DEFAULT_AI_BASE_URL),
+      model: session.aiModel || DEFAULT_AI_MODEL,
+    };
+  }
+  return serverAiConfig();
+}
+
+type FetchLike = typeof fetch;
+
+/**
+ * Check an OpenAI-compatible API key and base URL with a models request.
+ * The key is sent only to the provider the athlete entered.
+ */
+export async function validateAiConnection(
+  input: { apiKey: string; baseUrl?: string; model?: string },
+  options: { fetchImpl?: FetchLike; timeoutMs?: number } = {},
+): Promise<{ baseUrl: string; model: string }> {
+  const baseUrl = normalizeAiBaseUrl(input.baseUrl || DEFAULT_AI_BASE_URL);
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 10_000);
+
+  let response: Response;
+  try {
+    response = await fetchImpl(`${baseUrl}/models`, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${input.apiKey}`,
+      },
+      cache: "no-store",
+      redirect: "manual",
+      signal: controller.signal,
+    });
+  } catch {
+    throw new AiRequestError("network");
+  } finally {
+    clearTimeout(timer);
+  }
+
+  await response.body?.cancel().catch(() => {});
+
+  if (response.status === 401 || response.status === 403) {
+    throw new AiRequestError("unauthorized", response.status);
+  }
+  if (response.status === 404) {
+    throw new AiRequestError("not_found", 404);
+  }
+  if (response.status === 429) {
+    throw new AiRequestError("rate_limited", 429);
+  }
+  if (
+    response.type === "opaqueredirect" ||
+    (response.status >= 300 && response.status < 400)
+  ) {
+    throw new AiRequestError("upstream", response.status);
+  }
+  if (!response.ok) {
+    throw new AiRequestError("upstream", response.status);
+  }
+  return { baseUrl, model: input.model || DEFAULT_AI_MODEL };
+}
