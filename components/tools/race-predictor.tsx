@@ -13,7 +13,6 @@ import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
   extractRecentEfforts,
   findCurve,
-  formatCurvePeriodRange,
   formatEffortPace,
   formatRaceTime,
   getCurvePeriod,
@@ -85,7 +84,7 @@ export function RacePredictor() {
       <EmptyPanel
         icon={Timer}
         title="No recent runs in this period"
-        body="Race predictions use best efforts from runs in the selected period. Try a longer period, or check that your runs sync to intervals.icu."
+        body="Try a longer period, or check that your runs sync to intervals.icu."
       >
         <a
           href="https://intervals.icu"
@@ -103,7 +102,7 @@ export function RacePredictor() {
       <EmptyPanel
         icon={Timer}
         title="No standard-distance efforts yet"
-        body="Log a run of at least 1 km to get race predictions. Splitline reads best efforts from your intervals.icu pace curve."
+        body="Log a run of at least 1 km to get predictions."
       >
         <a
           href="https://intervals.icu"
@@ -124,11 +123,7 @@ export function RacePredictor() {
             <legend className="text-xs font-medium text-muted">
               Base effort
             </legend>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
-              Choose a recent best effort. Predictions scale it to each race
-              distance.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap gap-2">
               {efforts.map((effort) => {
                 const checked = selectedEffort.id === effort.id;
                 return (
@@ -205,7 +200,7 @@ export function RacePredictor() {
             {predictions.map((prediction) => (
               <div
                 key={prediction.id}
-                className="min-w-0 rounded-2xl border border-outline bg-surface p-4 shadow-lift"
+                className="min-w-0 border border-outline bg-surface p-4 rounded-xl shadow-panel"
               >
                 <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
                   <dt className="text-xs font-medium text-muted">
@@ -231,18 +226,7 @@ export function RacePredictor() {
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-xs leading-relaxed text-muted">
-            Riegel formula: T₂ = T₁ × (D₂ / D₁)<sup>1.06</sup>. Predictions are
-            estimates. Race-day conditions, terrain, and training can change the
-            result.
-          </p>
         </section>
-
-        <p className="mt-4 text-[0.68rem] leading-relaxed text-muted">
-          Best efforts come from your intervals.icu pace curve for{" "}
-          {period.label.toLowerCase()} ({formatCurvePeriodRange(period)}). Pace
-          curves use elapsed time, so stops inside an effort count.
-        </p>
       </div>
     );
   }
@@ -250,24 +234,15 @@ export function RacePredictor() {
   return (
     <section
       aria-labelledby="race-predictor-heading"
-      className="rounded-3xl border border-outline bg-surface p-4 shadow-lift sm:p-6"
+      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-secondary">
-            Race predictor
-          </p>
-          <h2
-            id="race-predictor-heading"
-            className="display-title mt-1 text-[1.35rem] text-on-surface"
-          >
-            Race time predictor
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            Riegel-based estimates for 5K, 10K, half marathon, and marathon
-            from your recent best efforts.
-          </p>
-        </div>
+        <h2
+          id="race-predictor-heading"
+          className="display-title min-w-0 text-[1.35rem] text-on-surface"
+        >
+          Race time predictor
+        </h2>
         <div className="shrink-0">
           <span
             id="race-range-label"

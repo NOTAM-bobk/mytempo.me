@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   ArrowUpRight,
+  BatteryCharging,
   CalendarDays,
   Compass,
   HeartPulse,
@@ -13,13 +14,13 @@ import {
 } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
-import ClickSpark from "@/components/reactbits/click-spark";
 import { isActivePath, ProximityNav } from "@/components/app/proximity-nav";
 import { Brand } from "@/components/ui/brand";
 import { useAthleteProfile } from "@/hooks/use-athlete";
+import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
+const INTERVALS_NAV = [
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/activities", label: "Activities", icon: List },
   { href: "/fitness", label: "Fitness", icon: Activity },
@@ -27,42 +28,69 @@ const NAV_ITEMS = [
   { href: "/tools", label: "Tools", icon: Compass },
 ] as const;
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+const GARMIN_NAV = [
+  { href: "/insights", label: "Recovery", icon: BatteryCharging },
+] as const;
+
+export function AppShell({
+  children,
+  providers,
+}: {
+  children: React.ReactNode;
+  providers: ProviderStatus;
+}) {
   const pathname = usePathname();
-  const { data: athlete, isPending } = useAthleteProfile();
+  const { data: athlete, isPending } = useAthleteProfile(providers.intervals);
   const settingsActive = isActivePath(pathname, "/settings");
+  const homeHref = providers.intervals ? "/calendar" : "/insights";
+  const navItems = [
+    ...(providers.intervals ? INTERVALS_NAV : []),
+    ...(providers.garmin ? GARMIN_NAV : []),
+  ];
+  const compactNav = navItems.length > 4;
+  const accountPending = providers.intervals && isPending;
+  const accountName = providers.intervals
+    ? athlete?.name ?? "Account settings"
+    : "Garmin Connect";
+  const accountMeta = providers.intervals
+    ? athlete
+      ? "Connected"
+      : accountPending
+        ? ""
+        : "Profile unavailable"
+    : "Connected";
+  const external =
+    providers.intervals || !providers.garmin
+      ? {
+          href: "https://intervals.icu",
+          label: "Open intervals.icu",
+        }
+      : {
+          href: "https://connect.garmin.com",
+          label: "Open Garmin Connect",
+        };
 
   return (
-    <ClickSpark
-      className="min-h-dvh bg-background"
-      sparkColor={["#2bb8a6", "#ff8a5c"]}
-      sparkCount={6}
-      sparkSize={7}
-      sparkRadius={22}
-      sparkWidth={1.5}
-      duration={440}
-      randomness={0.3}
-    >
+    <div className="min-h-dvh bg-background">
       <a href="#main" className="skip-link">
         Skip to content
       </a>
 
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-outline bg-surface px-3.5 py-5 md:flex">
-        <Brand href="/calendar" size={32} className="px-2" />
+        <Brand href={homeHref} size={30} className="px-2" />
 
         <div className="mt-7 min-h-0 flex-1 overflow-y-auto">
-          <p className="px-3 pb-2 text-xs font-medium text-faint">Training</p>
-          <ProximityNav items={NAV_ITEMS} />
+          <ProximityNav items={navItems} />
         </div>
 
         <div className="mt-4 space-y-3">
           <a
-            href="https://intervals.icu"
+            href={external.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface"
+            className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface"
           >
-            Open intervals.icu
+            {external.label}
             <ArrowUpRight
               aria-hidden="true"
               className="size-3.5 shrink-0"
@@ -74,19 +102,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href="/settings"
               aria-current={settingsActive ? "page" : undefined}
               className={cn(
-                "flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors duration-150",
+                "flex items-center gap-2.5 rounded-lg border px-2.5 py-2 transition-colors duration-150",
                 settingsActive
                   ? "border-outline bg-surface-muted"
                   : "border-transparent hover:bg-surface-muted",
               )}
             >
-              {isPending ? (
+              {accountPending ? (
                 <span className="skeleton block size-9 shrink-0 rounded-full" />
               ) : (
-                <AthleteAvatar name={athlete?.name} size="md" />
+                <AthleteAvatar
+                  name={providers.intervals ? athlete?.name : "Garmin"}
+                  size="md"
+                />
               )}
               <span className="min-w-0 flex-1">
-                {isPending ? (
+                {accountPending ? (
                   <>
                     <span className="skeleton block h-3.5 w-24 rounded-full" />
                     <span className="skeleton mt-2 block h-3 w-16 rounded-full" />
@@ -94,17 +125,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ) : (
                   <>
                     <span className="block truncate text-sm font-medium text-on-surface">
-                      {athlete?.name ?? "Account settings"}
+                      {accountName}
                     </span>
                     <span className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted">
                       <span
                         aria-hidden="true"
                         className={cn(
                           "size-1.5 rounded-full",
-                          athlete ? "bg-secondary" : "bg-outline-strong",
+                          accountMeta === "Connected"
+                            ? "bg-secondary"
+                            : "bg-outline-strong",
                         )}
                       />
-                      {athlete ? "Connected" : "Profile unavailable"}
+                      {accountMeta}
                     </span>
                   </>
                 )}
@@ -120,7 +153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <header className="glass-bar sticky top-0 z-30 flex h-14 items-center justify-between border-b border-outline px-4 md:hidden">
-        <Brand href="/calendar" size={28} />
+        <Brand href={homeHref} size={28} />
         <Link
           href="/settings"
           aria-label="Open settings"
@@ -132,10 +165,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               : "",
           )}
         >
-          {isPending ? (
+          {accountPending ? (
             <span className="skeleton block size-8 rounded-full" />
           ) : (
-            <AthleteAvatar name={athlete?.name} size="sm" />
+            <AthleteAvatar
+              name={providers.intervals ? athlete?.name : "Garmin"}
+              size="sm"
+            />
           )}
         </Link>
       </header>
@@ -153,16 +189,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-label="Primary"
           className="fixed inset-x-3 bottom-3 z-40 pb-[env(safe-area-inset-bottom)] md:hidden"
         >
-          <ul className="glass-bar mx-auto grid max-w-lg grid-cols-5 gap-0.5 rounded-2xl border border-outline p-1.5 shadow-lift">
-            {NAV_ITEMS.map((item) => {
+          <ul
+            className={cn(
+              "glass-bar mx-auto flex max-w-lg items-stretch gap-0.5 border border-outline p-1.5 rounded-xl shadow-panel",
+              navItems.length === 1 && "max-w-xs",
+            )}
+          >
+            {navItems.map((item) => {
               const active = isActivePath(pathname, item.href);
               const Icon = item.icon;
               return (
-                <li key={item.href}>
+                <li key={item.href} className="min-w-0 flex-1">
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className="relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className={cn(
+                      "relative flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl py-2 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                      compactNav ? "px-0.5" : "px-1",
+                    )}
                   >
                     {active ? (
                       <motion.span
@@ -182,7 +226,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     />
                     <span
                       className={cn(
-                        "relative z-10 text-[11px] font-medium leading-none",
+                        "relative z-10 max-w-full truncate font-medium leading-none",
+                        compactNav ? "text-[10px]" : "text-[11px]",
                         active ? "text-on-surface" : "text-muted",
                       )}
                     >
@@ -195,6 +240,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </ul>
         </nav>
       </LayoutGroup>
-    </ClickSpark>
+    </div>
   );
 }
