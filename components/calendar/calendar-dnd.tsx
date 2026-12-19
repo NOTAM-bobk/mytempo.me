@@ -2,11 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { StickyNote } from "lucide-react";
-import {
-  SPORT_TONES,
-  SportGlyph,
-} from "@/components/ui/sport-mark";
+import { SPORT_COLORS } from "@/components/ui/sport-mark";
 import type { DateKey } from "@/lib/date-keys";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
 import { getEventCategoryLabel } from "@/lib/planning";
@@ -37,7 +33,7 @@ export function DraggableEventItem({
       {...listeners}
       data-drag-item="true"
       className={cn(
-        "min-w-0 rounded-2xl outline-none",
+        "pointer-events-auto relative z-10 min-w-0 rounded-md outline-none",
         disabled
           ? "cursor-default"
           : "cursor-grab active:cursor-grabbing",
@@ -58,7 +54,7 @@ export function useDayDropTarget(day: DateKey) {
   return { setNodeRef, isOver };
 }
 
-/** Compact card that follows the pointer while dragging an event. */
+/** Compact block that follows the pointer while dragging an event. */
 export function EventDragPreview({
   event,
 }: {
@@ -66,33 +62,24 @@ export function EventDragPreview({
 }) {
   const isNote = event.category === "NOTE";
   const group = getSportGroup(event.type);
+  const color = isNote ? "var(--sport-other)" : SPORT_COLORS[group];
 
   return (
-    <div className="pointer-events-none flex max-w-[300px] items-center gap-2.5 border border-secondary bg-surface px-3 py-2.5 text-on-surface rounded-xl shadow-panel ring-2 ring-secondary/25">
-      {isNote ? (
-        <span
-          aria-hidden="true"
-          className="grid size-8 shrink-0 place-items-center rounded-xl bg-surface-container text-muted"
-        >
-          <StickyNote className="size-4" />
-        </span>
-      ) : (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "grid size-8 shrink-0 place-items-center rounded-xl border border-dashed border-outline-strong",
-            SPORT_TONES[group].text,
-          )}
-        >
-          <SportGlyph group={group} className="size-4" />
-        </span>
-      )}
-      <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold">
+    <div
+      style={{ "--sport": color } as React.CSSProperties}
+      className="pointer-events-none flex max-w-[260px] items-stretch overflow-hidden rounded-md border border-outline-strong bg-surface text-on-surface shadow-lift"
+    >
+      <span
+        aria-hidden="true"
+        className="w-[3px] shrink-0 bg-[color:color-mix(in_oklab,var(--sport)_60%,transparent)]"
+      />
+      <span className="min-w-0 px-2.5 py-2">
+        <span className="block truncate text-[0.8125rem] font-medium">
           {event.name}
         </span>
         <span className="block text-[0.68rem] text-muted">
-          {isNote ? "Note" : getEventCategoryLabel(event.category)} · drop on a day
+          {isNote ? "Note" : getEventCategoryLabel(event.category)}. Drop on a
+          day.
         </span>
       </span>
     </div>

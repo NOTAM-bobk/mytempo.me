@@ -19,12 +19,23 @@ export const SPORT_ICONS: Record<SportGroupId, LucideIcon> = {
   other: Activity,
 };
 
+/** CSS variable per sport. Set as --sport on calendar blocks. */
+export const SPORT_COLORS: Record<SportGroupId, string> = {
+  run: "var(--sport-run)",
+  ride: "var(--sport-ride)",
+  swim: "var(--sport-swim)",
+  strength: "var(--sport-strength)",
+  walk: "var(--sport-walk)",
+  other: "var(--sport-other)",
+};
+
 export type SportTone = {
   text: string;
   tile: string;
   bar: string;
   dot: string;
   ring: string;
+  spine: string;
   chipActive: string;
   chipIdle: string;
 };
@@ -36,83 +47,89 @@ export type SportTone = {
 export const SPORT_TONES: Record<SportGroupId, SportTone> = {
   run: {
     text: "text-[color:var(--sport-run)]",
-    tile: "bg-[color-mix(in_oklab,var(--sport-run)_14%,transparent)] text-[color:var(--sport-run)]",
+    tile: "bg-[color-mix(in_oklab,var(--sport-run)_12%,transparent)] text-[color:var(--sport-run)]",
     bar: "bg-[color:var(--sport-run)]",
     dot: "bg-[color:var(--sport-run)]",
     ring: "border-[color:var(--sport-run)]",
+    spine: "bg-[color:var(--sport-run)]",
     chipActive:
-      "border-[color-mix(in_oklab,var(--sport-run)_45%,transparent)] bg-[color-mix(in_oklab,var(--sport-run)_12%,transparent)] text-on-surface",
+      "border-[color-mix(in_oklab,var(--sport-run)_40%,transparent)] bg-[color-mix(in_oklab,var(--sport-run)_10%,transparent)] text-on-surface",
     chipIdle:
-      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-run)_35%,transparent)] hover:bg-surface-muted hover:text-on-surface",
+      "border-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
   },
   ride: {
     text: "text-[color:var(--sport-ride)]",
-    tile: "bg-[color-mix(in_oklab,var(--sport-ride)_14%,transparent)] text-[color:var(--sport-ride)]",
+    tile: "bg-[color-mix(in_oklab,var(--sport-ride)_12%,transparent)] text-[color:var(--sport-ride)]",
     bar: "bg-[color:var(--sport-ride)]",
     dot: "bg-[color:var(--sport-ride)]",
     ring: "border-[color:var(--sport-ride)]",
+    spine: "bg-[color:var(--sport-ride)]",
     chipActive:
-      "border-[color-mix(in_oklab,var(--sport-ride)_45%,transparent)] bg-[color-mix(in_oklab,var(--sport-ride)_12%,transparent)] text-on-surface",
+      "border-[color-mix(in_oklab,var(--sport-ride)_40%,transparent)] bg-[color-mix(in_oklab,var(--sport-ride)_10%,transparent)] text-on-surface",
     chipIdle:
-      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-ride)_35%,transparent)] hover:bg-surface-muted hover:text-on-surface",
+      "border-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
   },
   swim: {
     text: "text-[color:var(--sport-swim)]",
-    tile: "bg-[color-mix(in_oklab,var(--sport-swim)_14%,transparent)] text-[color:var(--sport-swim)]",
+    tile: "bg-[color-mix(in_oklab,var(--sport-swim)_12%,transparent)] text-[color:var(--sport-swim)]",
     bar: "bg-[color:var(--sport-swim)]",
     dot: "bg-[color:var(--sport-swim)]",
     ring: "border-[color:var(--sport-swim)]",
+    spine: "bg-[color:var(--sport-swim)]",
     chipActive:
-      "border-[color-mix(in_oklab,var(--sport-swim)_45%,transparent)] bg-[color-mix(in_oklab,var(--sport-swim)_12%,transparent)] text-on-surface",
+      "border-[color-mix(in_oklab,var(--sport-swim)_40%,transparent)] bg-[color-mix(in_oklab,var(--sport-swim)_10%,transparent)] text-on-surface",
     chipIdle:
-      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-swim)_35%,transparent)] hover:bg-surface-muted hover:text-on-surface",
+      "border-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
   },
   strength: {
     text: "text-[color:var(--sport-strength)]",
-    tile: "bg-[color-mix(in_oklab,var(--sport-strength)_16%,transparent)] text-[color:var(--sport-strength)]",
+    tile: "bg-[color-mix(in_oklab,var(--sport-strength)_14%,transparent)] text-[color:var(--sport-strength)]",
     bar: "bg-[color:var(--sport-strength)]",
     dot: "bg-[color:var(--sport-strength)]",
     ring: "border-[color:var(--sport-strength)]",
+    spine: "bg-[color:var(--sport-strength)]",
     chipActive:
-      "border-[color-mix(in_oklab,var(--sport-strength)_45%,transparent)] bg-[color-mix(in_oklab,var(--sport-strength)_12%,transparent)] text-on-surface",
+      "border-[color-mix(in_oklab,var(--sport-strength)_40%,transparent)] bg-[color-mix(in_oklab,var(--sport-strength)_10%,transparent)] text-on-surface",
     chipIdle:
-      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-strength)_35%,transparent)] hover:bg-surface-muted hover:text-on-surface",
+      "border-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
   },
   walk: {
     text: "text-[color:var(--sport-walk)]",
-    tile: "bg-[color-mix(in_oklab,var(--sport-walk)_14%,transparent)] text-[color:var(--sport-walk)]",
+    tile: "bg-[color-mix(in_oklab,var(--sport-walk)_12%,transparent)] text-[color:var(--sport-walk)]",
     bar: "bg-[color:var(--sport-walk)]",
     dot: "bg-[color:var(--sport-walk)]",
     ring: "border-[color:var(--sport-walk)]",
+    spine: "bg-[color:var(--sport-walk)]",
     chipActive:
-      "border-[color-mix(in_oklab,var(--sport-walk)_45%,transparent)] bg-[color-mix(in_oklab,var(--sport-walk)_12%,transparent)] text-on-surface",
+      "border-[color-mix(in_oklab,var(--sport-walk)_40%,transparent)] bg-[color-mix(in_oklab,var(--sport-walk)_10%,transparent)] text-on-surface",
     chipIdle:
-      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-walk)_35%,transparent)] hover:bg-surface-muted hover:text-on-surface",
+      "border-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
   },
   other: {
     text: "text-[color:var(--sport-other)]",
-    tile: "bg-[color-mix(in_oklab,var(--sport-other)_16%,transparent)] text-[color:var(--sport-other)]",
+    tile: "bg-[color-mix(in_oklab,var(--sport-other)_14%,transparent)] text-[color:var(--sport-other)]",
     bar: "bg-[color:var(--sport-other)]",
     dot: "bg-[color:var(--sport-other)]",
     ring: "border-[color:var(--sport-other)]",
+    spine: "bg-[color:var(--sport-other)]",
     chipActive:
-      "border-[color-mix(in_oklab,var(--sport-other)_45%,transparent)] bg-[color-mix(in_oklab,var(--sport-other)_14%,transparent)] text-on-surface",
+      "border-[color-mix(in_oklab,var(--sport-other)_40%,transparent)] bg-[color-mix(in_oklab,var(--sport-other)_12%,transparent)] text-on-surface",
     chipIdle:
-      "border-outline bg-transparent text-muted hover:border-[color-mix(in_oklab,var(--sport-other)_35%,transparent)] hover:bg-surface-muted hover:text-on-surface",
+      "border-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
   },
 };
 
 const TILE_SIZES = {
   xs: "size-6 rounded-md",
-  sm: "size-9 rounded-xl",
-  md: "size-10 rounded-xl",
-  lg: "size-12 rounded-2xl",
+  sm: "size-8 rounded-lg",
+  md: "size-9 rounded-lg",
+  lg: "size-11 rounded-lg",
 } as const;
 
 const ICON_SIZES = {
   xs: "size-3",
   sm: "size-4",
-  md: "size-[1.15rem]",
+  md: "size-[1.05rem]",
   lg: "size-5",
 } as const;
 
@@ -128,7 +145,7 @@ export function SportGlyph({
     <Icon
       aria-hidden="true"
       className={cn("size-4", SPORT_TONES[group].text, className)}
-      strokeWidth={2}
+      strokeWidth={1.75}
     />
   );
 }
@@ -155,7 +172,7 @@ export function SportTile({
         className,
       )}
     >
-      <Icon className={ICON_SIZES[size]} strokeWidth={2} />
+      <Icon className={ICON_SIZES[size]} strokeWidth={1.75} />
     </span>
   );
 }
