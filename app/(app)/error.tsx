@@ -31,7 +31,7 @@ export default function AppError({
             </h2>
             <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
               Try this screen again. If it keeps failing, reload the page or go
-              back to the calendar. Nothing in your intervals.icu account was
+              back to the start. Nothing in your connected accounts was
               changed.
             </p>
             <div className="mt-4 flex flex-wrap gap-2.5">
@@ -40,10 +40,10 @@ export default function AppError({
                 Try again
               </Button>
               <Link
-                href="/calendar"
+                href="/"
                 className={buttonClassName({ variant: "outline" })}
               >
-                Go to calendar
+                Go to start
               </Link>
             </div>
           </div>

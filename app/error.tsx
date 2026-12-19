@@ -31,7 +31,7 @@ export default function RootError({
           </h1>
           <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-muted">
             Try loading the page again. If the problem stays, go back to the
-            start. Nothing in your intervals.icu account was changed.
+            start. Nothing in your connected accounts was changed.
           </p>
           <div className="mt-5 flex flex-wrap gap-2.5">
             <Button onClick={reset}>
