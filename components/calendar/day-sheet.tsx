@@ -45,7 +45,6 @@ import {
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import {
   formatDistanceShort,
-  formatDuration,
   formatDurationShort,
   formatElevation,
   formatWeight,
@@ -441,15 +440,12 @@ export function DaySheet({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[88dvh] w-full max-w-[600px] flex-col overflow-hidden rounded-t-[1.75rem] border border-outline bg-surface text-on-surface shadow-lift sm:max-h-[85dvh] sm:rounded-[1.75rem]">
+        <div className="sheet-panel pointer-events-auto flex max-h-[88dvh] w-full max-w-[600px] flex-col overflow-hidden border border-outline bg-surface text-on-surface rounded-xl shadow-panel sm:max-h-[85dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-secondary">
-                Day sheet
-              </p>
               <h2
                 id="day-sheet-heading"
-                className="display-title mt-1 text-[clamp(1.45rem,5vw,1.85rem)] text-on-surface"
+                className="display-title text-[clamp(1.45rem,5vw,1.85rem)] text-on-surface"
               >
                 {formatDayLong(dateKey)}
               </h2>
