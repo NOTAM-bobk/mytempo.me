@@ -1,0 +1,304 @@
+/**
+ * OpenAI-compatible AI providers Splitline can talk to.
+ *
+ * This module is safe to import in client components: it holds labels, base
+ * URLs, default models, key links, short setup steps, and the pure env
+ * resolution used by the server for deployment keys.
+ */
+
+export const AI_PROVIDER_IDS = [
+  "openai",
+  "google",
+  "groq",
+  "openrouter",
+  "xai",
+  "mistral",
+  "deepseek",
+  "together",
+  "cerebras",
+  "custom",
+] as const;
+
+export type AiProviderId = (typeof AI_PROVIDER_IDS)[number];
+
+export type AiProviderOption = {
+  id: AiProviderId;
+  label: string;
+  /** Short label for hints, like "OpenAI" or "Google AI Studio". */
+  shortLabel: string;
+  /** OpenAI-compatible API base URL. Empty for a custom provider. */
+  baseUrl: string;
+  defaultModel: string;
+  /** Empty for providers that need no key. */
+  keyUrl: string;
+  /** Deployment env vars that hold this provider's key. */
+  envKeys: readonly string[];
+  steps: readonly string[];
+};
+
+export const AI_OPENAI_BASE_URL = "https://api.openai.com/v1";
+export const AI_OPENAI_MODEL = "gpt-4o-mini";
+
+export const AI_PROVIDER_OPTIONS: readonly AiProviderOption[] = [
+  {
+    id: "openai",
+    label: "OpenAI",
+    shortLabel: "OpenAI",
+    baseUrl: AI_OPENAI_BASE_URL,
+    defaultModel: AI_OPENAI_MODEL,
+    keyUrl: "https://platform.openai.com/api-keys",
+    envKeys: ["OPENAI_API_KEY"],
+    steps: [
+      "Open the OpenAI API keys page and sign in.",
+      "Select Create new secret key and copy it.",
+      "Paste the key here. The base URL and model are filled in.",
+    ],
+  },
+  {
+    id: "google",
+    label: "Google AI Studio (Gemini)",
+    shortLabel: "Google AI Studio",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    defaultModel: "gemini-2.5-flash",
+    keyUrl: "https://aistudio.google.com/apikey",
+    envKeys: ["GEMINI_API_KEY", "GOOGLE_AI_API_KEY", "GOOGLE_API_KEY"],
+    steps: [
+      "Open Google AI Studio and sign in with a Google account.",
+      "Select Get API key, then Create API key.",
+      "Copy the key and paste it here. Gemini uses the OpenAI-compatible endpoint.",
+    ],
+  },
+  {
+    id: "groq",
+    label: "Groq",
+    shortLabel: "Groq",
+    baseUrl: "https://api.groq.com/openai/v1",
+    defaultModel: "openai/gpt-oss-120b",
+    keyUrl: "https://console.groq.com/keys",
+    envKeys: ["GROQ_API_KEY"],
+    steps: [
+      "Open the Groq console and sign in.",
+      "Select API Keys, then Create API Key.",
+      "Copy the key and paste it here.",
+    ],
+  },
+  {
+    id: "openrouter",
+    label: "OpenRouter",
+    shortLabel: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    defaultModel: "openai/gpt-4o-mini",
+    keyUrl: "https://openrouter.ai/keys",
+    envKeys: ["OPENROUTER_API_KEY"],
+    steps: [
+      "Open OpenRouter and sign in.",
+      "Select Keys, then Create Key.",
+      "Copy the key and paste it here. You can change the model name if you like.",
+    ],
+  },
+  {
+    id: "xai",
+    label: "xAI (Grok)",
+    shortLabel: "xAI",
+    baseUrl: "https://api.x.ai/v1",
+    defaultModel: "grok-4-fast-non-reasoning",
+    keyUrl: "https://console.x.ai",
+    envKeys: ["XAI_API_KEY"],
+    steps: [
+      "Open the xAI console and sign in.",
+      "Create an API key and copy it.",
+      "Paste the key here.",
+    ],
+  },
+  {
+    id: "mistral",
+    label: "Mistral AI",
+    shortLabel: "Mistral",
+    baseUrl: "https://api.mistral.ai/v1",
+    defaultModel: "mistral-small-latest",
+    keyUrl: "https://console.mistral.ai/api-keys",
+    envKeys: ["MISTRAL_API_KEY"],
+    steps: [
+      "Open the Mistral console and sign in.",
+      "Select API Keys, then create a new key.",
+      "Copy the key and paste it here.",
+    ],
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    shortLabel: "DeepSeek",
+    baseUrl: "https://api.deepseek.com/v1",
+    defaultModel: "deepseek-chat",
+    keyUrl: "https://platform.deepseek.com/api_keys",
+    envKeys: ["DEEPSEEK_API_KEY"],
+    steps: [
+      "Open the DeepSeek platform and sign in.",
+      "Select API keys, then Create new API key.",
+      "Copy the key and paste it here.",
+    ],
+  },
+  {
+    id: "together",
+    label: "Together AI",
+    shortLabel: "Together",
+    baseUrl: "https://api.together.xyz/v1",
+    defaultModel: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+    keyUrl: "https://api.together.xyz/settings/api-keys",
+    envKeys: ["TOGETHER_API_KEY"],
+    steps: [
+      "Open Together AI and sign in.",
+      "Open your account settings and create an API key.",
+      "Copy the key and paste it here.",
+    ],
+  },
+  {
+    id: "cerebras",
+    label: "Cerebras",
+    shortLabel: "Cerebras",
+    baseUrl: "https://api.cerebras.ai/v1",
+    defaultModel: "gpt-oss-120b",
+    keyUrl: "https://cloud.cerebras.ai",
+    envKeys: ["CEREBRAS_API_KEY"],
+    steps: [
+      "Open Cerebras Cloud and sign in.",
+      "Select API Keys, then create a new key.",
+      "Copy the key and paste it here.",
+    ],
+  },
+  {
+    id: "custom",
+    label: "Other (OpenAI-compatible)",
+    shortLabel: "custom provider",
+    baseUrl: "",
+    defaultModel: "",
+    keyUrl: "",
+    envKeys: [],
+    steps: [
+      "Enter the base URL of an OpenAI-compatible API, like https://api.example.com/v1.",
+      "Enter the model name that provider uses.",
+      "Paste the key for that provider.",
+    ],
+  },
+];
+
+const PROVIDER_BY_ID = new Map<AiProviderId, AiProviderOption>(
+  AI_PROVIDER_OPTIONS.map((option) => [option.id, option]),
+);
+
+const PROVIDER_ALIASES: Record<string, AiProviderId> = {
+  openai: "openai",
+  google: "google",
+  gemini: "google",
+  "google-ai-studio": "google",
+  googleaistudio: "google",
+  "google-gemini": "google",
+  aistudio: "google",
+  groq: "groq",
+  openrouter: "openrouter",
+  "open-router": "openrouter",
+  xai: "xai",
+  "x-ai": "xai",
+  grok: "xai",
+  mistral: "mistral",
+  mistralai: "mistral",
+  deepseek: "deepseek",
+  together: "together",
+  togetherai: "together",
+  "together-ai": "together",
+  cerebras: "cerebras",
+  custom: "custom",
+  other: "custom",
+  "openai-compatible": "custom",
+};
+
+export function getAiProviderOption(id: AiProviderId): AiProviderOption {
+  return PROVIDER_BY_ID.get(id) ?? AI_PROVIDER_OPTIONS[0]!;
+}
+
+export function parseAiProviderId(value: string | undefined): AiProviderId | null {
+  const key = value?.trim().toLowerCase() ?? "";
+  if (!key) return null;
+  return PROVIDER_ALIASES[key] ?? null;
+}
+
+function envValue(
+  env: Record<string, string | undefined>,
+  name: string,
+): string {
+  return env[name]?.trim() ?? "";
+}
+
+function firstEnv(
+  env: Record<string, string | undefined>,
+  names: readonly string[],
+): string {
+  for (const name of names) {
+    const value = envValue(env, name);
+    if (value) return value;
+  }
+  return "";
+}
+
+/**
+ * Resolve the deployment AI settings from env vars.
+ *
+ * - `AI_PROVIDER` picks a provider preset (google, groq, openai, ...).
+ * - `AI_API_KEY` works with any provider; `AI_PROVIDER_API_KEY` also works.
+ * - Provider keys like `GROQ_API_KEY` or `GEMINI_API_KEY` are used when
+ *   `AI_PROVIDER` is unset. The first provider with a key wins.
+ * - `AI_BASE_URL` and `AI_MODEL` override the preset values when set.
+ * - `AI_API_KEY` / `OPENAI_API_KEY` keep the original OpenAI defaults.
+ */
+export function resolveServerAiEnv(
+  env: Record<string, string | undefined> = process.env,
+): {
+  provider: AiProviderId;
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+} | null {
+  const genericKey = firstEnv(env, ["AI_API_KEY", "AI_PROVIDER_API_KEY"]);
+  const baseOverride = envValue(env, "AI_BASE_URL");
+  const modelOverride = envValue(env, "AI_MODEL");
+
+  const configured = parseAiProviderId(envValue(env, "AI_PROVIDER"));
+  let provider: AiProviderId | null = configured;
+  let apiKey = "";
+
+  const keyFor = (option: AiProviderOption): string =>
+    genericKey || firstEnv(env, option.envKeys);
+
+  if (provider) {
+    apiKey = keyFor(getAiProviderOption(provider));
+  } else {
+    const openaiKey = keyFor(getAiProviderOption("openai"));
+    if (openaiKey) {
+      provider = "openai";
+      apiKey = openaiKey;
+    } else {
+      for (const option of AI_PROVIDER_OPTIONS) {
+        if (option.id === "openai" || option.id === "custom") continue;
+        const key = firstEnv(env, option.envKeys);
+        if (!key) continue;
+        provider = option.id;
+        apiKey = key;
+        break;
+      }
+    }
+  }
+
+  if (!provider || !apiKey) return null;
+
+  const option = getAiProviderOption(provider);
+  const baseUrl = baseOverride || option.baseUrl || AI_OPENAI_BASE_URL;
+  const model = modelOverride || option.defaultModel || AI_OPENAI_MODEL;
+  return { provider, apiKey, baseUrl, model };
+}
+
+/** True when the deployment env has a usable AI key. */
+export function hasServerAiKey(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return resolveServerAiEnv(env) !== null;
+}

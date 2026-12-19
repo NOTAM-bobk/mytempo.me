@@ -20,7 +20,7 @@ import {
   isWorkoutScheduleTool,
   selectAiTools,
 } from "@/lib/garmin-mcp/tools";
-import { GarminMcpReadOnlyError, validateGarminMcpConnection } from "@/lib/garmin-mcp/validate";
+import { validateGarminMcpConnection } from "@/lib/garmin-mcp/validate";
 import {
   buildCreateWorkoutToolArgs,
   buildGarminWorkoutPlan,
@@ -287,16 +287,17 @@ describe("Garmin MCP client", () => {
     });
   });
 
-  it("rejects servers without a workout create tool", async () => {
+  it("accepts read-only servers and writable servers, and rejects empty ones", async () => {
     const readOnly = makeMcpFetch({
       tools: [{ name: "get_garmin_data", annotations: { readOnlyHint: true } }, { name: "delete_workout" }],
     }).fetchImpl;
     await expect(
       validateGarminMcpConnection({ url: MCP_URL }, { fetchImpl: readOnly }),
-    ).rejects.toBeInstanceOf(GarminMcpReadOnlyError);
-    expect(garminMcpConnectFailure(new GarminMcpReadOnlyError())).toEqual(
-      garminMcpReadOnlyFailure(),
-    );
+    ).resolves.toEqual({ serverName: "Mock Garmin MCP", toolCount: 2 });
+    expect(garminMcpReadOnlyFailure()).toMatchObject({
+      status: 422,
+      code: "garmin_mcp_read_only",
+    });
 
     const writable = makeMcpFetch({
       tools: [{ name: "create_workout" }, { name: "today" }],
@@ -304,6 +305,11 @@ describe("Garmin MCP client", () => {
     await expect(
       validateGarminMcpConnection({ url: MCP_URL }, { fetchImpl: writable }),
     ).resolves.toEqual({ serverName: "Mock Garmin MCP", toolCount: 2 });
+
+    const empty = makeMcpFetch({ tools: [] }).fetchImpl;
+    await expect(
+      validateGarminMcpConnection({ url: MCP_URL }, { fetchImpl: empty }),
+    ).rejects.toMatchObject({ kind: "protocol" });
   });
 });
 
