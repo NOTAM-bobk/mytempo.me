@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { StickyNote } from "lucide-react";
+import { CalendarDays, StickyNote } from "lucide-react";
 import { ComplianceBadge } from "@/components/calendar/compliance-badge";
 import { LimitedBadge } from "@/components/ui/limited-badge";
 import { SPORT_TONES } from "@/components/ui/sport-mark";
@@ -150,6 +150,7 @@ export function PlannedEventChip({
   className?: string;
 }) {
   const isNote = event.category === "NOTE";
+  const isImported = event.category === "IMPORTED";
   const group = getSportGroup(event.type);
   const time = getEventTimeLabel(event.startDateLocal);
   const state = compliance?.state ?? "upcoming";
@@ -172,9 +173,11 @@ export function PlannedEventChip({
   const load = loadText(event.plannedLoad);
   const ariaState = isNote
     ? "note"
-    : percent !== null && state !== "upcoming"
-      ? `${stateLabel.toLowerCase()} ${percent} percent`
-      : stateLabel.toLowerCase();
+    : isImported
+      ? "imported calendar"
+      : percent !== null && state !== "upcoming"
+        ? `${stateLabel.toLowerCase()} ${percent} percent`
+        : stateLabel.toLowerCase();
 
   return (
     <button
@@ -182,7 +185,7 @@ export function PlannedEventChip({
       onClick={onOpenDay}
       aria-label={`${event.name}, ${ariaState}${
         meta.length ? `, ${meta.join(", ")}` : ""
-      }${isNote ? "" : `, load ${load}`}. Open day insights`}
+      }${isNote || isImported ? "" : `, load ${load}`}. Open day insights`}
       className={cn(
         "flex w-full items-stretch overflow-hidden rounded-lg border border-dashed border-outline-strong bg-transparent text-left transition-colors duration-150 hover:bg-surface-muted/50",
         className,
@@ -208,8 +211,15 @@ export function PlannedEventChip({
                 aria-hidden="true"
                 className="size-3.5 shrink-0 text-muted"
               />
+            ) : isImported ? (
+              <CalendarDays
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted"
+              />
             ) : null}
-            <ComplianceBadge note={isNote} state={state} percent={percent} />
+            {isImported ? null : (
+              <ComplianceBadge note={isNote} state={state} percent={percent} />
+            )}
           </span>
           {isNote && event.description ? (
             <span className="mt-1 line-clamp-2 whitespace-pre-line text-[0.72rem] leading-relaxed text-muted">
@@ -222,8 +232,13 @@ export function PlannedEventChip({
               ))}
             </span>
           ) : null}
+          {isImported && event.description ? (
+            <span className="mt-1 line-clamp-2 whitespace-pre-line text-[0.72rem] leading-relaxed text-muted">
+              {event.description}
+            </span>
+          ) : null}
         </span>
-        {!isNote ? (
+        {!isNote && !isImported ? (
           <span className="shrink-0 text-right">
             <span className="block text-[0.62rem] text-muted">Load</span>
             <span className="tnum block text-[0.85rem] font-medium text-on-surface">

@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyCustomHrZones,
+  applyCustomHrZonesToGroups,
+  formatHrZoneRange,
+  hrZoneBounds,
+  hrZoneSettingsSchema,
+  standardHrZoneUpper,
+  suggestHrZones,
+} from "@/lib/hr-zones";
+import type { SportZoneGroup } from "@/lib/intervals/types";
+
+const settings = { maxHr: 190, restingHr: 50, upper: [114, 133, 152, 171] };
+
+function group(overrides: Partial<SportZoneGroup> = {}): SportZoneGroup {
+  return {
+    id: "run",
+    label: "Run",
+    types: ["Run"],
+    other: false,
+    ftpWatts: null,
+    indoorFtpWatts: null,
+    lthr: 168,
+    maxHeartRate: 190,
+    thresholdPaceMps: null,
+    heartRateZones: [1, 2, 3, 4, 5].map((zone) => ({
+      zone,
+      name: `Z${zone}`,
+      lower: zone === 1 ? null : zone * 20,
+      upper: zone === 5 ? null : zone * 20,
+    })),
+    powerZones: [],
+    paceZones: [],
+    ...overrides,
+  };
+}
+
+describe("hr zones", () => {
+  it("validates that upper limits go up and stay below max HR", () => {
+    expect(hrZoneSettingsSchema.safeParse(settings).success).toBe(true);
+    expect(
+      hrZoneSettingsSchema.safeParse({ ...settings, upper: [114, 133, 133, 171] })
+        .success,
+    ).toBe(false);
+    expect(
+      hrZoneSettingsSchema.safeParse({ ...settings, upper: [114, 133, 152, 190] })
+        .success,
+    ).toBe(false);
+    expect(
+      hrZoneSettingsSchema.safeParse({ ...settings, restingHr: 120 }).success,
+    ).toBe(false);
+    expect(
+      hrZoneSettingsSchema.safeParse({ ...settings, upper: [114, 133, 152] })
+        .success,
+    ).toBe(false);
+  });
+
+  it("computes inclusive bpm bounds and range labels", () => {
+    expect(hrZoneBounds(1, settings.upper)).toEqual({ lower: null, upper: 114 });
+    expect(hrZoneBounds(2, settings.upper)).toEqual({ lower: 115, upper: 133 });
+    expect(hrZoneBounds(5, settings.upper)).toEqual({ lower: 172, upper: null });
+    expect(formatHrZoneRange(1, settings.upper)).toBe("≤ 114 bpm");
+    expect(formatHrZoneRange(3, settings.upper)).toBe("134–152 bpm");
+    expect(formatHrZoneRange(5, settings.upper)).toBe("≥ 172 bpm");
+  });
+
+  it("builds standard zones from max HR", () => {
+    expect(standardHrZoneUpper(190)).toEqual([114, 133, 152, 171]);
+    expect(standardHrZoneUpper(100)).toEqual([60, 70, 80, 90]);
+  });
+
+  it("replaces heart-rate zones and keeps other zones", () => {
+    const base = group({
+      powerZones: [{ zone: 1, name: null, lower: null, upper: 55 }],
+    });
+    const applied = applyCustomHrZones(base, settings);
+    expect(applied.maxHeartRate).toBe(190);
+    expect(applied.heartRateZones).toHaveLength(5);
+    expect(applied.heartRateZones[1]).toEqual({
+      zone: 2,
+      name: "Z2",
+      lower: 115,
+      upper: 133,
+    });
+    expect(applied.heartRateZones[4]).toEqual({
+      zone: 5,
+      name: "Z5",
+      lower: 172,
+      upper: null,
+    });
+    expect(applied.powerZones).toEqual(base.powerZones);
+  });
+
+  it("applies custom zones only to groups that show heart rate", () => {
+    const run = group();
+    const strength = group({
+      id: "strength",
+      label: "Strength",
+      other: true,
+      heartRateZones: [],
+    });
+    const applied = applyCustomHrZonesToGroups([run, strength], settings);
+    expect(applied[0]!.heartRateZones[0]!.upper).toBe(114);
+    expect(applied[1]!.heartRateZones).toEqual([]);
+    expect(applyCustomHrZonesToGroups([run], null)[0]!.heartRateZones[0]!.upper).toBe(
+      20,
+    );
+  });
+
+  it("suggests zones from intervals.icu sport settings", () => {
+    const suggestion = suggestHrZones([
+      group({
+        heartRateZones: [
+          { zone: 1, name: null, lower: null, upper: 120 },
+          { zone: 2, name: null, lower: 121, upper: 140 },
+          { zone: 3, name: null, lower: 141, upper: 155 },
+          { zone: 4, name: null, lower: 156, upper: 170 },
+          { zone: 5, name: null, lower: 171, upper: null },
+        ],
+        maxHeartRate: 190,
+      }),
+    ]);
+    expect(suggestion).toEqual({
+      maxHr: 190,
+      restingHr: null,
+      upper: [120, 140, 155, 170],
+    });
+    expect(suggestHrZones([])).toBeNull();
+  });
+});

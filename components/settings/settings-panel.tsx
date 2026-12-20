@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { LoaderCircle, RefreshCw } from "lucide-react";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
@@ -11,6 +11,10 @@ import {
   AddConnectionForm,
   RemoveConnectionButton,
 } from "@/components/settings/connection-forms";
+import { HrZonesSettings } from "@/components/settings/hr-zones-settings";
+import { ImportCalendarSettings } from "@/components/settings/import-calendar-settings";
+import { NotificationSettings } from "@/components/settings/notification-settings";
+import { SettingRow } from "@/components/settings/setting-row";
 import { AccentPicker } from "@/components/ui/accent-picker";
 import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -47,32 +51,6 @@ const VIEW_OPTIONS: readonly SegmentedOption<CalendarView>[] = [
   { value: "month", label: "Month" },
   { value: "agenda", label: "Agenda" },
 ];
-
-function SettingRow({
-  labelId,
-  title,
-  description,
-  control,
-}: {
-  labelId: string;
-  title: string;
-  description: string;
-  control: ReactNode;
-}) {
-  return (
-    <div className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-8 sm:px-6">
-      <div>
-        <p id={labelId} className="text-sm font-medium text-on-surface">
-          {title}
-        </p>
-        <p className="mt-0.5 max-w-md text-sm leading-relaxed text-muted">
-          {description}
-        </p>
-      </div>
-      <div className="min-w-0 sm:justify-self-end">{control}</div>
-    </div>
-  );
-}
 
 function ProviderStatusPill({ connected }: { connected: boolean }) {
   return (
@@ -604,6 +582,12 @@ export function SettingsPanel({
           />
         </div>
       </section>
+
+      <NotificationSettings />
+
+      <HrZonesSettings intervalsConnected={providers.intervals} />
+
+      <ImportCalendarSettings />
 
       <p className="px-1 text-xs leading-relaxed text-muted">
         Preferences stay on this device.{" "}

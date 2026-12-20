@@ -25,6 +25,12 @@ describe("preferences", () => {
       offlineSnapshot: false,
       progressEnabled: true,
       progressInlineBadges: false,
+      notificationsEnabled: false,
+      notifyActivities: true,
+      notifyPlanned: true,
+      notifyReminders: true,
+      notifyNotes: true,
+      hrZones: null,
     });
   });
 
@@ -43,6 +49,12 @@ describe("preferences", () => {
       offlineSnapshot: true,
       progressEnabled: false,
       progressInlineBadges: true,
+      notificationsEnabled: true,
+      notifyActivities: false,
+      notifyPlanned: false,
+      notifyReminders: true,
+      notifyNotes: true,
+      hrZones: { maxHr: 190, restingHr: 50, upper: [114, 133, 152, 171] },
     });
     expect(parsePreferences(stored)).toEqual({
       units: "imperial",
@@ -58,6 +70,12 @@ describe("preferences", () => {
       offlineSnapshot: true,
       progressEnabled: false,
       progressInlineBadges: true,
+      notificationsEnabled: true,
+      notifyActivities: false,
+      notifyPlanned: false,
+      notifyReminders: true,
+      notifyNotes: true,
+      hrZones: { maxHr: 190, restingHr: 50, upper: [114, 133, 152, 171] },
     });
   });
 
@@ -81,6 +99,12 @@ describe("preferences", () => {
       offlineSnapshot: false,
       progressEnabled: true,
       progressInlineBadges: false,
+      notificationsEnabled: false,
+      notifyActivities: true,
+      notifyPlanned: true,
+      notifyReminders: true,
+      notifyNotes: true,
+      hrZones: null,
     });
   });
 

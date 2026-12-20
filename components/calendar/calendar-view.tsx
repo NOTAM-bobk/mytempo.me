@@ -50,6 +50,9 @@ import { WeekView } from "@/components/calendar/week-view";
 import { ProgressWeekPill } from "@/components/progress/progress-week-pill";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { useCalendarState } from "@/hooks/use-calendar-state";
+import { useImportedCalendar } from "@/hooks/use-imported-calendar";
+import { toImportedCalendarEvent } from "@/lib/calendar-import";
 import { saveCalendarOfflineSnapshot } from "@/lib/offline-snapshot";
 import { buttonClassName } from "@/components/ui/button";
 import {
@@ -247,15 +250,15 @@ export function CalendarView({
   const unitSystem = useUnitSystem();
   const queryClient = useQueryClient();
 
-  // Null overrides fall back to today and the saved default view. Once the
-  // user navigates or changes view, the override takes over.
-  const [anchorOverride, setAnchorOverride] = useState<DateKey | null>(null);
-  const [viewOverride, setViewOverride] = useState<CalendarViewMode | null>(
-    null,
-  );
-  const [screenMode, setScreenMode] = useState<CalendarScreenMode>("calendar");
-  const view = viewOverride ?? preferences.defaultCalendarView;
-  const anchorKey = anchorOverride ?? todayKey;
+  // The saved month, day, and view stay the same when you come back to the
+  // calendar or switch between week, month, and agenda. Missing values fall
+  // back to today and the default calendar view setting.
+  const { state: savedCalendarState, setState: setCalendarState } =
+    useCalendarState();
+  const { calendar: importedCalendar } = useImportedCalendar();
+  const view = savedCalendarState.view ?? preferences.defaultCalendarView;
+  const anchorKey = savedCalendarState.anchor ?? todayKey;
+  const screenMode = savedCalendarState.screenMode;
   const [selectedSports, setSelectedSports] = useState<Set<SportGroupId>>(
     () => new Set(),
   );
@@ -392,7 +395,14 @@ export function CalendarView({
   );
 
   const activities = useMemo(() => data?.activities ?? [], [data]);
-  const allEvents = useMemo(() => data?.events ?? [], [data]);
+  const importedEvents = useMemo(
+    () => importedCalendar?.events.map(toImportedCalendarEvent) ?? [],
+    [importedCalendar],
+  );
+  const allEvents = useMemo(
+    () => [...(data?.events ?? []), ...importedEvents],
+    [data, importedEvents],
+  );
 
   useEffect(() => {
     if (!preferences.offlineSnapshot || !todayKey || !data || !covered) return;
@@ -636,12 +646,12 @@ export function CalendarView({
   }
 
   function changeView(next: CalendarViewMode) {
-    setViewOverride(next);
+    setCalendarState({ view: next });
     resetMapRange();
   }
 
   function changeScreenMode(next: CalendarScreenMode) {
-    setScreenMode(next);
+    setCalendarState({ screenMode: next });
     if (next === "map") setSelectedDay(null);
   }
 
@@ -649,22 +659,22 @@ export function CalendarView({
     if (!anchorKey) return;
     resetMapRange();
     const next = shiftCalendarAnchor(view, anchorKey, direction);
-    if (next < MIN_DATE_KEY) setAnchorOverride(MIN_DATE_KEY);
-    else if (next > MAX_DATE_KEY) setAnchorOverride(MAX_DATE_KEY);
-    else setAnchorOverride(next);
+    if (next < MIN_DATE_KEY) setCalendarState({ anchor: MIN_DATE_KEY });
+    else if (next > MAX_DATE_KEY) setCalendarState({ anchor: MAX_DATE_KEY });
+    else setCalendarState({ anchor: next });
   }
 
   function goToToday() {
     resetMapRange();
-    if (todayKey) setAnchorOverride(todayKey);
+    if (todayKey) setCalendarState({ anchor: todayKey });
   }
 
   function handlePickDate(value: string) {
     if (!isValidDateKey(value)) return;
     resetMapRange();
-    if (value < MIN_DATE_KEY) setAnchorOverride(MIN_DATE_KEY);
-    else if (value > MAX_DATE_KEY) setAnchorOverride(MAX_DATE_KEY);
-    else setAnchorOverride(value);
+    if (value < MIN_DATE_KEY) setCalendarState({ anchor: MIN_DATE_KEY });
+    else if (value > MAX_DATE_KEY) setCalendarState({ anchor: MAX_DATE_KEY });
+    else setCalendarState({ anchor: value });
   }
 
   function clearSports() {
@@ -673,8 +683,7 @@ export function CalendarView({
 
   function openWeek(weekStart: DateKey) {
     resetMapRange();
-    setAnchorOverride(weekStart);
-    setViewOverride("week");
+    setCalendarState({ anchor: weekStart, view: "week" });
   }
 
   function handleRefresh() {
@@ -713,7 +722,7 @@ export function CalendarView({
 
   function handleSelectSearchDay(day: DateKey) {
     setSearchOpen(false);
-    setAnchorOverride(day);
+    setCalendarState({ anchor: day });
     setSelectedDay(day);
   }
 

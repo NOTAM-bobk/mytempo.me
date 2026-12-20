@@ -653,6 +653,31 @@
   }
 }
 
+/* Slim loading bar fixed to the top of the page. */
+.top-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 70;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.top-progress-bar {
+  height: 100%;
+  border-radius: 0 999px 999px 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--primary) 80%, white),
+    var(--primary),
+    var(--secondary, var(--primary))
+  );
+  box-shadow:
+    0 0 10px color-mix(in oklab, var(--primary) 65%, transparent),
+    0 0 4px color-mix(in oklab, var(--primary) 45%, transparent);
+  transition: width 180ms ease-out;
+}
+
 @keyframes page-enter {
   from {
     opacity: 0;
