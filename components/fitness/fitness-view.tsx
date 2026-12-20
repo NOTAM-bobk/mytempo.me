@@ -36,6 +36,7 @@ import {
 } from "@/hooks/use-fitness-data";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
+import { MascotBadge } from "@/components/ui/mascot";
 import { formatDayShort } from "@/lib/calendar-format";
 import type { DateRange } from "@/lib/calendar";
 import {
@@ -446,6 +447,18 @@ export function FitnessView() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
+      <header className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
+            Fitness &amp; wellness
+          </h1>
+          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+            Training load, form, and recovery trends.
+          </p>
+        </div>
+        <MascotBadge pose="run" size={52} className="hidden sm:inline-grid" />
+      </header>
+
       <div className="flex justify-end">
         <div className="flex items-center gap-2">
           <span id="fitness-range-label" className="sr-only">
@@ -484,6 +497,7 @@ export function FitnessView() {
                 className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
               >
                 <EmptyPanel
+                  pose="stretch"
                   icon={TrendingUp}
                   title="No fitness data yet"
                   body="Sync wellness data in intervals.icu to see fitness, form, and recovery."
@@ -613,6 +627,7 @@ export function FitnessView() {
                 ) : (
                   <div className="mt-4">
                     <EmptyPanel
+                      pose="stretch"
                       icon={TrendingUp}
                       title="No fitness data in this range"
                       body="Choose a longer range."
@@ -679,6 +694,7 @@ export function FitnessView() {
                 ) : workloadPoints.length === 0 ? (
                   <div className="mt-4">
                     <EmptyPanel
+                      pose="run"
                       icon={Activity}
                       title="No training load in this range"
                       body="Sessions with training load will map your load balance here."
@@ -816,6 +832,7 @@ export function FitnessView() {
         ) : !hasVolume || !volumeSeries ? (
           <div className="mt-4">
             <EmptyPanel
+              pose="run"
               icon={Activity}
               title="No completed activities in this range"
               body="Completed sessions will appear here."
@@ -914,6 +931,7 @@ export function FitnessView() {
           />
         ) : !hasZones ? (
           <EmptyPanel
+            pose="search"
             icon={HeartPulse}
             title="No zone data in this range"
             body="Activities with zone times will add up here."

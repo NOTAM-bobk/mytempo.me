@@ -21,7 +21,7 @@ export default function NotFound() {
                 This page does not exist
               </h1>
             </div>
-            <MascotBadge size={56} className="mt-0.5" />
+            <MascotBadge pose="oops" size={56} className="mt-0.5" />
           </div>
           <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-muted">
             The address does not match a page in mytempo.me. Go back to the

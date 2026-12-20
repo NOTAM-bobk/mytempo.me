@@ -109,7 +109,7 @@ export function MessagesView({
       />
       <div className="relative mx-auto flex min-h-full w-full max-w-4xl flex-col justify-center px-4 py-6 sm:px-6 sm:py-8">
         <div className="flex flex-col items-center text-center">
-          <MascotBadge size={60} />
+          <MascotBadge pose="wave" size={60} />
           <p className="mt-3 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-primary">
             Messages
           </p>

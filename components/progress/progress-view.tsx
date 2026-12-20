@@ -34,6 +34,7 @@ import { useProgressData } from "@/hooks/use-progress-data";
 import { useProgressLedger } from "@/hooks/use-progress-state";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
+import { MascotBadge } from "@/components/ui/mascot";
 import { formatWeekLabel } from "@/lib/calendar-format";
 import type { WeekAnalysis } from "@/lib/progress/compliance";
 import { addDays, startOfWeekKey, type DateKey } from "@/lib/date-keys";
@@ -76,14 +77,25 @@ const TABS: readonly { id: ProgressTab; label: string }[] = [
 function ProgressToolbar() {
   const { preferences, setPreference } = usePreferences();
   return (
-    <div className="flex justify-end">
-      <ProgressToggle
-        enabled={preferences.progressEnabled}
-        onToggle={() =>
-          setPreference({ progressEnabled: !preferences.progressEnabled })
-        }
-      />
-    </div>
+    <header className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
+          Progress
+        </h1>
+        <p className="mt-1 hidden max-w-xl text-sm leading-relaxed text-muted sm:block">
+          Weekly habits, quests, and personal bests. Rest days count.
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-3">
+        <MascotBadge pose="cheer" size={48} className="hidden md:inline-grid" />
+        <ProgressToggle
+          enabled={preferences.progressEnabled}
+          onToggle={() =>
+            setPreference({ progressEnabled: !preferences.progressEnabled })
+          }
+        />
+      </div>
+    </header>
   );
 }
 
@@ -330,6 +342,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
         <ProgressToolbar />
         <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <EmptyPanel
+            pose="cheer"
             icon={Award}
             title="Progress is turned off"
             body="Your quest, badges, PRs, XP history, and activity streak stay on this device. Turn Progress back on to see them again."
@@ -350,6 +363,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
         <ProgressToolbar />
         <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <EmptyPanel
+            pose="cheer"
             icon={Award}
             title="Connect a data source"
             body="Progress reads from intervals.icu and Garmin Connect. Connect one to start scoring weeks, badges, and quests."

@@ -5,7 +5,7 @@ export const TOOL_IDS = [
   "curves",
   "predictor",
   "splits",
-  "shoes",
+  "gear",
   "convert",
   "form",
   "stamina",

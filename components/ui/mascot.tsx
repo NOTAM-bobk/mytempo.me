@@ -1,56 +1,62 @@
+import { mascotPoseMeta, type MascotPose } from "@/lib/mascot";
 import { cn } from "@/lib/utils";
 
 /**
- * The golden hare from the mytempo.me app icon. Decorative by default;
- * pass `alt` only when the image is the main content of a section.
+ * The golden hare from the mytempo.me app icon. Pick a `pose` so the hare
+ * acts out the page or state. Decorative by default; pass `alt` only when the
+ * image is the main content of a section.
+ *
+ * Pass `bare` to use the transparent cutout, so the hare sits directly on the
+ * page with no tile or frame behind it.
  */
 export function Mascot({
   size = 72,
+  pose = "rest",
+  bare = false,
   className,
   alt,
 }: {
   size?: number;
+  pose?: MascotPose;
+  bare?: boolean;
   className?: string;
   alt?: string;
 }) {
+  const meta = mascotPoseMeta(pose);
   return (
-    // The mark is a fixed local image, so a plain image element stays crisp
-    // at every size without an image optimizer round trip.
+    // Poses are fixed local images, so plain image elements stay crisp at
+    // every size without an image optimizer round trip.
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src="/icons/brand-mark.png"
+      src={bare ? meta.cutoutSrc : meta.src}
       width={size}
       height={size}
       alt={alt ?? ""}
       aria-hidden={alt ? undefined : "true"}
       draggable={false}
+      data-pose={pose}
+      data-bare={bare ? "true" : undefined}
       className={cn(
-        "shrink-0 select-none rounded-[28%] object-cover",
+        "shrink-0 select-none",
+        bare ? "object-contain" : "rounded-[28%] object-cover",
         className,
       )}
     />
   );
 }
 
-/** Mascot in a soft halo frame for welcome, empty, and error screens. */
+/**
+ * Mascot for welcome, empty, and error screens. It sits straight on the page
+ * with no card or halo behind it. Decorative only.
+ */
 export function MascotBadge({
   size = 72,
+  pose = "rest",
   className,
 }: {
   size?: number;
+  pose?: MascotPose;
   className?: string;
 }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn("relative inline-grid shrink-0 place-items-center", className)}
-      style={{ width: size, height: size }}
-    >
-      <span className="absolute inset-0 rounded-[32%] bg-[radial-gradient(circle_at_30%_20%,color-mix(in_oklab,var(--primary)_28%,transparent),transparent_70%)] blur-md" />
-      <Mascot
-        size={size}
-        className="relative rounded-[28%] shadow-panel ring-1 ring-outline"
-      />
-    </span>
-  );
+  return <Mascot bare size={size} pose={pose} className={className} />;
 }

@@ -902,6 +902,7 @@ export function ActivityHeatmap({
         ) : null}
         <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/50 p-4">
           <EmptyPanel
+            pose="plan"
             icon={MapPin}
             title="No routed activities in this period"
             body="Activities with a GPS route appear on the map. Load older or all activities, move to another period, or clear the sport filter."
@@ -926,6 +927,7 @@ export function ActivityHeatmap({
         ) : null}
         <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/50 p-4">
           <EmptyPanel
+            pose="plan"
             icon={MapPin}
             title="No GPS routes in this period"
             body="None of the activities in this period recorded a route. Load older activities or load all activities to reach earlier routes."

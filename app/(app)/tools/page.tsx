@@ -9,7 +9,11 @@ export const metadata: Metadata = {
 
 function parseToolId(value: string | string[] | undefined): ToolId {
   const raw = Array.isArray(value) ? value[0] : value;
-  return TOOL_IDS.includes(raw as ToolId) ? (raw as ToolId) : "zones";
+  // ?tool=shoes is the old name of the gear tracker; keep old links working.
+  const normalized = raw === "shoes" ? "gear" : raw;
+  return TOOL_IDS.includes(normalized as ToolId)
+    ? (normalized as ToolId)
+    : "zones";
 }
 
 export default async function ToolsPage({

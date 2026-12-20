@@ -1,16 +1,27 @@
 "use client";
 
-import { useMemo } from "react";
-import { ArrowUpRight, Gauge } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowUpRight, Gauge, Pencil, X } from "lucide-react";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { SectionError } from "@/components/fitness/section-error";
+import {
+  DEFAULT_HR_ZONE_SETTINGS,
+  HrZoneEditor,
+  type HrZoneFeedback,
+} from "@/components/tools/hr-zone-editor";
 import { buttonClassName } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSportSettings } from "@/hooks/use-tools-data";
 import { useUnitSystem } from "@/hooks/use-unit-system";
-import { applySportHrZonesToGroups } from "@/lib/hr-zones";
+import {
+  applySportHrZonesToGroups,
+  getZoneSportGroup,
+  suggestHrZones,
+  type HrZoneSettings,
+} from "@/lib/hr-zones";
 import type { SportZoneGroup } from "@/lib/intervals/types";
+import { SPORT_GROUPS } from "@/lib/sports";
 import {
   formatHeartRateZoneRows,
   formatPaceZoneRows,
@@ -106,6 +117,44 @@ function SportZoneCard({
   group: SportZoneGroup;
   unitSystem: UnitSystem;
 }) {
+  const { preferences, setPreference } = usePreferences();
+  const [editing, setEditing] = useState(false);
+  const [feedback, setFeedback] = useState<HrZoneFeedback | null>(null);
+  const sport = getZoneSportGroup(group);
+  const sportLabel = SPORT_GROUPS[sport].label;
+  const customZones = preferences.sportHrZones[sport] ?? null;
+  const editorSettings: HrZoneSettings =
+    customZones ??
+    suggestHrZones([group]) ??
+    preferences.hrZones ??
+    DEFAULT_HR_ZONE_SETTINGS;
+  const editorKey = `${group.id}:${sport}:${JSON.stringify(editorSettings)}`;
+
+  function toggleEditor() {
+    setEditing((open) => !open);
+    setFeedback(null);
+  }
+
+  function handleSave(settings: HrZoneSettings) {
+    setPreference({
+      sportHrZones: { ...preferences.sportHrZones, [sport]: settings },
+    });
+    setFeedback({
+      tone: "success",
+      text: `${sportLabel} heart-rate zones saved. They now apply here and on ${sportLabel} activity zone charts.`,
+    });
+  }
+
+  function handleReset() {
+    const next = { ...preferences.sportHrZones };
+    delete next[sport];
+    setPreference({ sportHrZones: next });
+    setFeedback({
+      tone: "success",
+      text: `Custom ${sportLabel} zones removed. Default zones are back.`,
+    });
+  }
+
   const heartRateRows = formatHeartRateZoneRows(group);
   const powerRows = formatPowerZoneRows(group);
   const paceRows = formatPaceZoneRows(group, unitSystem);
@@ -153,9 +202,34 @@ function SportZoneCard({
             <p className="mt-0.5 text-xs text-muted">{group.types.join(" · ")}</p>
           ) : null}
         </div>
-        {group.other ? (
-          <span className="text-xs font-medium text-muted">Other sports</span>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-2">
+          {group.other ? (
+            <span className="text-xs font-medium text-muted">Other sports</span>
+          ) : null}
+          <button
+            type="button"
+            onClick={toggleEditor}
+            aria-expanded={editing}
+            aria-controls={`zone-editor-${group.id}`}
+            aria-label={`Edit heart-rate zones for ${sportLabel}`}
+            className={buttonClassName({
+              variant: editing ? "outline" : "ghost",
+              size: "sm",
+              className: "h-8 px-2.5 text-xs",
+            })}
+          >
+            {editing ? (
+              <X aria-hidden="true" className="size-3.5" strokeWidth={1.9} />
+            ) : (
+              <Pencil
+                aria-hidden="true"
+                className="size-3.5"
+                strokeWidth={1.9}
+              />
+            )}
+            {editing ? "Close" : "Edit HR zones"}
+          </button>
+        </div>
       </div>
 
       {thresholds.length > 0 ? (
@@ -164,6 +238,30 @@ function SportZoneCard({
             <ThresholdChip key={item.label} label={item.label} value={item.value} />
           ))}
         </dl>
+      ) : null}
+
+      {editing ? (
+        <div
+          id={`zone-editor-${group.id}`}
+          className="mt-5 border-t border-outline pt-5"
+        >
+          <p className="max-w-2xl text-xs leading-relaxed text-muted">
+            Edit heart-rate zones for {sportLabel} in beats per minute. Saved
+            zones apply here and on {sportLabel} activity zone charts. Power
+            and pace zones stay in intervals.icu.
+          </p>
+          <HrZoneEditor
+            key={editorKey}
+            settings={editorSettings}
+            customActive={customZones !== null}
+            feedback={feedback}
+            onFeedback={setFeedback}
+            onSave={handleSave}
+            onReset={handleReset}
+            resetLabel="Reset to default"
+            className="mt-4"
+          />
+        </div>
       ) : null}
 
       <div className="mt-5 grid gap-x-6 gap-y-6 border-t border-outline pt-5 md:grid-cols-3">
@@ -213,6 +311,7 @@ export function ZonesViewer() {
         className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
       >
         <EmptyPanel
+          pose="search"
           icon={Gauge}
           title="No training zones found"
           body="Add heart-rate, power, or pace zones in intervals.icu sport settings."

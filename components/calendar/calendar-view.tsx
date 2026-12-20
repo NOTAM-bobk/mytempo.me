@@ -1074,6 +1074,7 @@ export function CalendarView({
                   ) : (
                     <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/50 p-4">
                       <EmptyPanel
+                        pose="stretch"
                         icon={MapIcon}
                         title="Activities are hidden"
                         body="Turn activities on in Settings → Calendar display to see your routes and heatmap."

@@ -10,12 +10,13 @@ import { GapCalculator } from "@/components/tools/gap-calculator";
 import { InstagramPost } from "@/components/tools/instagram-post";
 import { PaceBand } from "@/components/tools/pace-band";
 import { RacePredictor } from "@/components/tools/race-predictor";
-import { ShoeTracker } from "@/components/tools/shoe-tracker";
+import { GearTracker } from "@/components/tools/gear-tracker";
 import { SplitsCalculator } from "@/components/tools/splits-calculator";
 import { StaminaCalculator } from "@/components/tools/stamina-calculator";
 import { TrackCalculator } from "@/components/tools/track-calculator";
 import { TrainingPaces } from "@/components/tools/training-paces";
 import { ZonesViewer } from "@/components/tools/zones-viewer";
+import { MascotBadge } from "@/components/ui/mascot";
 import { TOOL_IDS, type ToolId } from "@/lib/tool-ids";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +28,7 @@ const TOOL_LABELS: Record<ToolId, string> = {
   curves: "Curves",
   predictor: "Predictor",
   splits: "Splits",
-  shoes: "Shoes",
+  gear: "Gear",
   convert: "Convert",
   form: "Form",
   stamina: "Stamina",
@@ -50,7 +51,7 @@ const TOOL_PANELS: Record<ToolId, () => React.JSX.Element> = {
   curves: CurveExplorer,
   predictor: RacePredictor,
   splits: SplitsCalculator,
-  shoes: ShoeTracker,
+  gear: GearTracker,
   convert: DistanceConverter,
   form: FormCalculator,
   stamina: StaminaCalculator,
@@ -78,6 +79,18 @@ export function ToolsView({
 
   return (
     <div className="space-y-6">
+      <header className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
+            Tools
+          </h1>
+          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+            Calculators and charts for zones, pace, power, and race times.
+          </p>
+        </div>
+        <MascotBadge pose="search" size={52} className="hidden sm:inline-grid" />
+      </header>
+
       <div
         role="tablist"
         aria-label="Training tool"
@@ -113,10 +126,10 @@ export function ToolsView({
                 document.getElementById(`tool-tab-${next.value}`)?.focus();
               }}
               className={cn(
-                "-mb-px whitespace-nowrap border-b-2 px-2.5 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "relative whitespace-nowrap px-2.5 py-2.5 text-sm font-medium transition-colors duration-150 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary",
                 active
-                  ? "border-primary text-on-surface"
-                  : "border-transparent text-muted hover:text-on-surface",
+                  ? "text-on-surface after:bg-primary"
+                  : "text-muted after:bg-transparent hover:text-on-surface",
               )}
             >
               {option.label}

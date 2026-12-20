@@ -134,6 +134,9 @@ export function describePreferencePatch(patch: PreferencesPatch): string {
             : "turn inline progress badges off",
         );
         break;
+      case "chatMascotPose":
+        parts.push(`chat hare pose set to ${preferenceValue(value)}`);
+        break;
       case "hiddenNavItems": {
         const items = Array.isArray(value) ? value : [];
         if (items.length === 0) {

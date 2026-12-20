@@ -1,9 +1,19 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CalendarClock, Sparkles } from "lucide-react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  Bike,
+  CalendarClock,
+  Footprints,
+  Sparkles,
+  Trophy,
+  Waves,
+  type LucideIcon,
+} from "lucide-react";
 import { PlanCalendarAction } from "@/components/planning/plan-calendar-action";
 import { PlanPreview } from "@/components/planning/plan-preview";
+import { PlanningField } from "@/components/planning/planning-field";
+import { PlanningStep } from "@/components/planning/planning-step";
 import { usePlanCalendar } from "@/components/planning/use-plan-calendar";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -25,63 +35,6 @@ import {
   type TrainingPlan,
 } from "@/lib/plan-templates";
 import { cn } from "@/lib/utils";
-
-function Field({
-  label,
-  htmlFor,
-  error,
-  errorId,
-  hint,
-  optional = false,
-  className,
-  children,
-}: {
-  label: string;
-  htmlFor?: string;
-  error?: string;
-  errorId?: string;
-  hint?: string;
-  optional?: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={className}>
-      {htmlFor ? (
-        <label
-          htmlFor={htmlFor}
-          className="flex items-baseline justify-between gap-2 text-xs font-semibold text-on-surface"
-        >
-          <span>{label}</span>
-          {optional ? (
-            <span className="text-[0.68rem] font-normal text-muted">
-              Optional
-            </span>
-          ) : null}
-        </label>
-      ) : (
-        <span className="flex items-baseline justify-between gap-2 text-xs font-semibold text-on-surface">
-          <span>{label}</span>
-          {optional ? (
-            <span className="text-[0.68rem] font-normal text-muted">
-              Optional
-            </span>
-          ) : null}
-        </span>
-      )}
-      <div className="mt-1.5">{children}</div>
-      {error ? (
-        <p id={errorId} className="mt-1.5 text-xs font-medium text-error">
-          {error}
-        </p>
-      ) : hint ? (
-        <p id={errorId} className="mt-1.5 text-[0.68rem] leading-relaxed text-muted">
-          {hint}
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 const FIELD_IDS: Record<PlanFormField, string> = {
   raceDate: "plan-raceDate",
@@ -105,9 +58,26 @@ function errorIdFor(field: PlanFormField): string {
   return `${FIELD_IDS[field]}-error`;
 }
 
+const TEMPLATE_ICONS: Record<PlanTemplateId, LucideIcon> = {
+  "5k": Footprints,
+  "10k": Footprints,
+  half: Footprints,
+  marathon: Footprints,
+  cycling: Bike,
+  swimming: Waves,
+  triathlon: Trophy,
+};
+
+const WEEKLY_DISTANCE_HINTS: Partial<Record<PlanTemplateId, string>> = {
+  cycling: "Average ride distance each week.",
+  swimming: "Average pool or open-water distance each week.",
+  triathlon: "Total swim, bike, and run distance each week.",
+};
+
 /**
- * Race plan templates (5K, 10K, half marathon, marathon) with a short form
- * that scales the schedule to the athlete's race date, mileage, and level.
+ * Race and event plan templates (running, cycling, swimming, and sprint
+ * triathlon with bricks) with a short form that scales the schedule to the
+ * athlete's date, weekly distance, and level.
  */
 export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean }) {
   const todayKey = useTodayKey();
@@ -190,13 +160,13 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
     calendar.reset();
   }
 
-  const errorDescribedBy = (field: PlanFormField, hint?: string) =>
-    errors[field] || hint ? errorIdFor(field) : undefined;
+  const errorDescribedBy = (field: PlanFormField) =>
+    errors[field] ? errorIdFor(field) : undefined;
 
   return (
-    <section aria-labelledby="race-plan-heading" className="space-y-4">
-      <div className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel">
-        <div className="space-y-5 px-5 py-5 sm:px-6 sm:py-6">
+    <div className="space-y-4">
+      <div className="overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel">
+        <div className="space-y-6 px-5 py-5 sm:px-6 sm:py-6">
           <div className="flex items-start gap-3">
             <span
               aria-hidden="true"
@@ -212,27 +182,24 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                 Plan for a race
               </h2>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                Pick a distance, add your race date and training details, and
-                get a week-by-week plan with quality days, long runs, cutback
-                weeks, and a taper.
+                Pick a sport and distance, then your race day. We build the
+                weeks, key sessions, cutback weeks, and taper.
               </p>
             </div>
           </div>
 
-          <div>
-            <p
-              id="plan-template-label"
-              className="text-xs font-semibold text-on-surface"
-            >
-              Race distance
-            </p>
+          <PlanningStep step={1} title="Sport & distance">
             <div
               role="radiogroup"
               aria-labelledby="plan-template-label"
-              className="mt-2 grid grid-cols-2 gap-2.5 lg:grid-cols-4"
+              className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-4"
             >
+              <span id="plan-template-label" className="sr-only">
+                Sport and distance
+              </span>
               {PLAN_TEMPLATES.map((option) => {
                 const selected = option.id === templateId;
+                const Icon = TEMPLATE_ICONS[option.id];
                 return (
                   <button
                     key={option.id}
@@ -248,12 +215,22 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                     )}
                   >
                     <span className="flex w-full items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-on-surface">
-                        {option.name}
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <Icon
+                          aria-hidden="true"
+                          className={cn(
+                            "size-3.5 shrink-0",
+                            selected ? "text-primary" : "text-muted",
+                          )}
+                          strokeWidth={1.9}
+                        />
+                        <span className="truncate text-sm font-semibold text-on-surface">
+                          {option.name}
+                        </span>
                       </span>
                       <span
                         className={cn(
-                          "tnum rounded-full px-2 py-0.5 text-[0.65rem] font-semibold",
+                          "tnum shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.65rem] font-semibold",
                           selected
                             ? "bg-primary text-on-primary"
                             : "bg-surface-muted text-muted",
@@ -269,78 +246,75 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                 );
               })}
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-muted">
-              {template.description} From {template.minWeeks} weeks up to{" "}
+            <p className="mt-2.5 text-xs leading-relaxed text-muted">
+              {template.description} Plans run from {template.minWeeks} to{" "}
               {template.maxWeeks} weeks.
             </p>
-          </div>
+          </PlanningStep>
 
           <form
             ref={formRef}
             onSubmit={handleSubmit}
             noValidate
             aria-label="Personalize your race plan"
-            className="space-y-4 border-t border-outline pt-5"
+            className="border-t border-outline pt-6"
           >
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              <Field
-                label="Race date"
-                htmlFor={FIELD_IDS.raceDate}
-                error={errors.raceDate}
-                errorId={errorIdFor("raceDate")}
-                hint="Plan starts today and ends on race day."
-              >
-                <input
-                  id={FIELD_IDS.raceDate}
-                  name="raceDate"
-                  type="date"
-                  value={form.raceDate}
-                  min={todayKey ?? undefined}
-                  onChange={(event) => update("raceDate", event.target.value)}
-                  aria-invalid={errors.raceDate ? true : undefined}
-                  aria-describedby={errorDescribedBy(
-                    "raceDate",
-                    "Plan starts today and ends on race day.",
-                  )}
-                  className={cn(inputClassName(Boolean(errors.raceDate)), "tnum")}
-                />
-              </Field>
-
-              <Field
-                label="Days per week"
-                htmlFor={FIELD_IDS.daysPerWeek}
-                error={errors.daysPerWeek}
-                errorId={errorIdFor("daysPerWeek")}
-                hint="3 to 6 training days, including the long run."
-              >
-                <select
-                  id={FIELD_IDS.daysPerWeek}
-                  name="daysPerWeek"
-                  value={form.daysPerWeek}
-                  onChange={(event) => update("daysPerWeek", event.target.value)}
-                  aria-invalid={errors.daysPerWeek ? true : undefined}
-                  aria-describedby={errorDescribedBy(
-                    "daysPerWeek",
-                    "3 to 6 training days, including the long run.",
-                  )}
-                  className={inputClassName(Boolean(errors.daysPerWeek))}
+            <PlanningStep step={2} title="Race details">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <PlanningField
+                  label="Race date"
+                  htmlFor={FIELD_IDS.raceDate}
+                  error={errors.raceDate}
+                  errorId={errorIdFor("raceDate")}
                 >
-                  {["3", "4", "5", "6"].map((value) => (
-                    <option key={value} value={value}>
-                      {value} days
-                    </option>
-                  ))}
-                </select>
-              </Field>
+                  <input
+                    id={FIELD_IDS.raceDate}
+                    name="raceDate"
+                    type="date"
+                    value={form.raceDate}
+                    min={todayKey ?? undefined}
+                    onChange={(event) => update("raceDate", event.target.value)}
+                    aria-invalid={errors.raceDate ? true : undefined}
+                    aria-describedby={errorDescribedBy("raceDate")}
+                    className={cn(
+                      inputClassName(Boolean(errors.raceDate)),
+                      "tnum",
+                    )}
+                  />
+                </PlanningField>
 
-              <Field
-                label="Current weekly distance"
-                htmlFor={FIELD_IDS.weeklyDistance}
-                error={errors.weeklyDistance}
-                errorId={errorIdFor("weeklyDistance")}
-                hint="Roughly how far you run in a normal week."
-              >
-                <div className="relative">
+                <PlanningField
+                  label="Days per week"
+                  htmlFor={FIELD_IDS.daysPerWeek}
+                  error={errors.daysPerWeek}
+                  errorId={errorIdFor("daysPerWeek")}
+                >
+                  <select
+                    id={FIELD_IDS.daysPerWeek}
+                    name="daysPerWeek"
+                    value={form.daysPerWeek}
+                    onChange={(event) =>
+                      update("daysPerWeek", event.target.value)
+                    }
+                    aria-invalid={errors.daysPerWeek ? true : undefined}
+                    aria-describedby={errorDescribedBy("daysPerWeek")}
+                    className={inputClassName(Boolean(errors.daysPerWeek))}
+                  >
+                    {["3", "4", "5", "6"].map((value) => (
+                      <option key={value} value={value}>
+                        {value} days
+                      </option>
+                    ))}
+                  </select>
+                </PlanningField>
+
+                <PlanningField
+                  label={`${template.weeklyDistanceLabel} (${distanceUnit})`}
+                  htmlFor={FIELD_IDS.weeklyDistance}
+                  error={errors.weeklyDistance}
+                  errorId={errorIdFor("weeklyDistance")}
+                  hint={WEEKLY_DISTANCE_HINTS[template.id]}
+                >
                   <input
                     id={FIELD_IDS.weeklyDistance}
                     name="weeklyDistance"
@@ -354,96 +328,103 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                       update("weeklyDistance", event.target.value)
                     }
                     aria-invalid={errors.weeklyDistance ? true : undefined}
-                    aria-describedby={errorDescribedBy(
-                      "weeklyDistance",
-                      "Roughly how far you run in a normal week.",
-                    )}
+                    aria-describedby={errorDescribedBy("weeklyDistance")}
                     className={cn(
                       inputClassName(Boolean(errors.weeklyDistance)),
-                      "tnum pr-12",
+                      "tnum",
                     )}
                   />
-                  <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
-                    {distanceUnit}
+                </PlanningField>
+
+                <div>
+                  <span
+                    id={`${FIELD_IDS.level}-label`}
+                    className="block text-xs font-semibold text-on-surface"
+                  >
+                    Training level
                   </span>
+                  <div className="mt-1.5">
+                    <SegmentedControl
+                      name="plan-level"
+                      labelledBy={`${FIELD_IDS.level}-label`}
+                      value={form.level}
+                      options={PLAN_LEVEL_OPTIONS}
+                      onChange={(value) => update("level", value)}
+                    />
+                  </div>
+                  {errors.level ? (
+                    <p
+                      id={errorIdFor("level")}
+                      className="mt-1.5 text-xs font-medium text-error"
+                    >
+                      {errors.level}
+                    </p>
+                  ) : null}
                 </div>
-              </Field>
 
-              <Field label="Training level" error={errors.level}>
-                <SegmentedControl
-                  name="plan-level"
-                  labelledBy={`${FIELD_IDS.level}-label`}
-                  value={form.level}
-                  options={PLAN_LEVEL_OPTIONS}
-                  onChange={(value) => update("level", value)}
-                />
-                <span id={`${FIELD_IDS.level}-label`} className="sr-only">
-                  Training level
-                </span>
-              </Field>
-
-              <Field
-                label="Goal time"
-                htmlFor={FIELD_IDS.targetTime}
-                error={errors.targetTime}
-                errorId={errorIdFor("targetTime")}
-                hint={`For example ${template.targetTimeExample}. Adds a race-day target to your plan.`}
-                optional
-              >
-                <input
-                  id={FIELD_IDS.targetTime}
-                  name="targetTime"
-                  type="text"
-                  inputMode="numeric"
-                  value={form.targetTime}
-                  onChange={(event) => update("targetTime", event.target.value)}
-                  placeholder={template.targetTimeExample}
-                  autoComplete="off"
-                  aria-invalid={errors.targetTime ? true : undefined}
-                  aria-describedby={errorDescribedBy(
-                    "targetTime",
-                    `For example ${template.targetTimeExample}. Adds a race-day target to your plan.`,
-                  )}
-                  className={cn(
-                    inputClassName(Boolean(errors.targetTime)),
-                    "tnum",
-                  )}
-                />
-              </Field>
-
-              <Field
-                label="Long-run day"
-                htmlFor={FIELD_IDS.longRunDay}
-                error={errors.longRunDay}
-                errorId={errorIdFor("longRunDay")}
-              >
-                <select
-                  id={FIELD_IDS.longRunDay}
-                  name="longRunDay"
-                  value={form.longRunDay}
-                  onChange={(event) => update("longRunDay", event.target.value)}
-                  aria-invalid={errors.longRunDay ? true : undefined}
-                  aria-describedby={errorDescribedBy("longRunDay")}
-                  className={inputClassName(Boolean(errors.longRunDay))}
+                <PlanningField
+                  label="Goal time"
+                  htmlFor={FIELD_IDS.targetTime}
+                  error={errors.targetTime}
+                  errorId={errorIdFor("targetTime")}
+                  optional
                 >
-                  {LONG_RUN_DAY_OPTIONS.map((option) => (
-                    <option key={option.value} value={String(option.value)}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
+                  <input
+                    id={FIELD_IDS.targetTime}
+                    name="targetTime"
+                    type="text"
+                    inputMode="numeric"
+                    value={form.targetTime}
+                    onChange={(event) =>
+                      update("targetTime", event.target.value)
+                    }
+                    placeholder={template.targetTimeExample}
+                    autoComplete="off"
+                    aria-invalid={errors.targetTime ? true : undefined}
+                    aria-describedby={errorDescribedBy("targetTime")}
+                    className={cn(
+                      inputClassName(Boolean(errors.targetTime)),
+                      "tnum",
+                    )}
+                  />
+                </PlanningField>
 
-            <div className="flex flex-wrap items-center gap-3">
+                <PlanningField
+                  label={template.longDayLabel}
+                  htmlFor={FIELD_IDS.longRunDay}
+                  error={errors.longRunDay}
+                  errorId={errorIdFor("longRunDay")}
+                >
+                  <select
+                    id={FIELD_IDS.longRunDay}
+                    name="longRunDay"
+                    value={form.longRunDay}
+                    onChange={(event) =>
+                      update("longRunDay", event.target.value)
+                    }
+                    aria-invalid={errors.longRunDay ? true : undefined}
+                    aria-describedby={errorDescribedBy("longRunDay")}
+                    className={inputClassName(Boolean(errors.longRunDay))}
+                  >
+                    {LONG_RUN_DAY_OPTIONS.map((option) => (
+                      <option key={option.value} value={String(option.value)}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </PlanningField>
+              </div>
+            </PlanningStep>
+
+            <div className="mt-6 border-t border-outline pt-5">
               <Button type="submit" disabled={!todayKey} className="h-10 px-5">
-                <Sparkles aria-hidden="true" className="size-4" strokeWidth={1.8} />
+                <Sparkles
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={1.8}
+                />
                 Build my plan
               </Button>
-              <p className="text-xs text-muted">
-                Plans are a guide. Skip or swap a session when you feel run
-                down.
-              </p>
             </div>
           </form>
         </div>
@@ -468,6 +449,6 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
           }
         />
       ) : null}
-    </section>
+    </div>
   );
 }
