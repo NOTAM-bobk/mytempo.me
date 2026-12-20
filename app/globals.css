@@ -630,6 +630,16 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Hide scrollbars on horizontal tab strips without turning off scrolling. */
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
   .page-enter {
     animation: page-enter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
@@ -860,5 +870,69 @@
   .sheet-panel,
   .sheet-dialog::backdrop {
     animation: none;
+  }
+}
+
+/* Pace band printing: hide the app and print only the band. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .pace-band-print,
+  .pace-band-print * {
+    visibility: visible !important;
+  }
+
+  .pace-band-print {
+    position: absolute !important;
+    top: 0;
+    left: 0;
+    width: 100%;
+    margin: 0 !important;
+  }
+
+  .page-enter,
+  .row-enter,
+  .stagger > * {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .pace-band {
+    color: #000 !important;
+    background: #fff !important;
+    border: 1px solid #000 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .pace-band * {
+    color: #000 !important;
+    background: transparent !important;
+    border-color: #000 !important;
+    opacity: 1 !important;
+  }
+
+  .pace-band-print ol {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    border-right: 1px solid #000 !important;
+    border-bottom: 1px solid #000 !important;
+    background: transparent !important;
+  }
+
+  .pace-band-print li {
+    border: 0 !important;
+    border-top: 1px solid #000 !important;
+    border-left: 1px solid #000 !important;
   }
 }

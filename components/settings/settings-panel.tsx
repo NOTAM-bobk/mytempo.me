@@ -40,6 +40,7 @@ import {
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import { useUnitSystem } from "@/hooks/use-unit-system";
+import { MascotBadge } from "@/components/ui/mascot";
 import { getNavUnavailableReason, NAV_ITEM_META } from "@/lib/nav";
 import type { CalendarView, NavItemId, ThemePreference } from "@/lib/prefs";
 import type { ProviderId, ProviderStatus } from "@/lib/providers";
@@ -463,6 +464,18 @@ export function SettingsPanel({
 
   return (
     <div className="space-y-6">
+      <header className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
+            Settings
+          </h1>
+          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+            Connections, display, and preferences for this device.
+          </p>
+        </div>
+        <MascotBadge pose="wave" size={52} className="hidden sm:inline-grid" />
+      </header>
+
       {garminMcpNotice ? (
         <InlineAlert tone={garminMcpNotice.tone}>
           {garminMcpNotice.message}

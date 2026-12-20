@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { hrZoneSettingsSchema, sportHrZonesSchema } from "@/lib/hr-zones";
+import { DEFAULT_CHAT_MASCOT_POSE, MASCOT_POSES } from "@/lib/mascot";
 
 export const UNIT_SYSTEMS = ["metric", "imperial"] as const;
 export const THEMES = ["system", "light", "dark"] as const;
@@ -41,6 +42,7 @@ export const preferencesSchema = z.object({
   notifyNotes: z.boolean().default(true),
   hrZones: hrZoneSettingsSchema.nullable().default(null),
   sportHrZones: sportHrZonesSchema.default({}),
+  chatMascotPose: z.enum(MASCOT_POSES).default(DEFAULT_CHAT_MASCOT_POSE),
   hiddenNavItems: z
     .array(z.enum(NAV_ITEM_IDS))
     .max(NAV_ITEM_IDS.length)
@@ -76,6 +78,7 @@ export const preferencesPatchSchema = z
     streakEnabled: z.boolean().optional(),
     hrZones: hrZoneSettingsSchema.nullable().optional(),
     sportHrZones: sportHrZonesSchema.optional(),
+    chatMascotPose: z.enum(MASCOT_POSES).optional(),
     hiddenNavItems: z
       .array(z.enum(NAV_ITEM_IDS))
       .max(NAV_ITEM_IDS.length)
@@ -118,6 +121,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   notifyNotes: true,
   hrZones: null,
   sportHrZones: {},
+  chatMascotPose: DEFAULT_CHAT_MASCOT_POSE,
   hiddenNavItems: [],
 };
 

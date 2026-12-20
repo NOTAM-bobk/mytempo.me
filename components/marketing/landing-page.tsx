@@ -147,7 +147,7 @@ export function LandingPage() {
         >
           <div className="min-w-0 lg:pt-2">
             <div className="mb-5 flex items-center gap-3">
-              <MascotBadge size={48} />
+              <MascotBadge pose="wave" size={48} />
               <span className="text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-muted">
                 Your training, your tempo
               </span>
@@ -212,7 +212,7 @@ export function LandingPage() {
                     are checked before a session starts.
                   </p>
                 </div>
-                <MascotBadge size={44} className="mt-0.5" />
+                <MascotBadge pose="stretch" size={44} className="mt-0.5" />
               </div>
 
               <ConnectForm />
@@ -242,7 +242,7 @@ export function LandingPage() {
         >
           <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end lg:gap-14">
             <div className="flex items-center gap-3.5">
-              <MascotBadge size={52} />
+              <MascotBadge pose="run" size={52} />
               <h2
                 id="features-heading"
                 className="display-title max-w-[14ch] text-[clamp(1.7rem,3.2vw,2.4rem)] text-on-surface"
@@ -303,7 +303,7 @@ export function LandingPage() {
 
           <div className="mt-4 flex flex-col gap-4 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:flex-row sm:items-start sm:p-6">
             <span className="relative mt-0.5 inline-grid size-11 shrink-0 place-items-center">
-              <Mascot size={44} className="rounded-xl" />
+              <Mascot pose="rest" size={44} bare />
               <span
                 aria-hidden="true"
                 className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-data-soft text-data ring-2 ring-surface"
@@ -338,7 +338,7 @@ export function LandingPage() {
       <footer className="border-t border-outline">
         <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-3 px-5 py-5 text-xs leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <div className="flex items-start gap-2.5">
-            <Mascot size={24} className="mt-0.5 rounded-md" />
+            <Mascot pose="sleep" size={24} bare className="mt-0.5" />
             <p className="max-w-[40rem]">
               mytempo.me is an independent app. Not affiliated with
               intervals.icu or Garmin.

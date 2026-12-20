@@ -86,7 +86,7 @@ function SetupState({
   return (
     <div className="relative mx-3 mb-3 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5">
       <div className="mx-auto flex max-w-xl flex-col items-center px-5 py-8 text-center sm:px-8 sm:py-10">
-        <MascotBadge size={72} />
+        <MascotBadge pose="plan" size={72} />
         <p className="mt-4 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
           Mytempo Group
         </p>
@@ -448,7 +448,7 @@ export function MyTempoInbox({
       ) : overviewError && !overview ? (
         <div className="relative mx-3 mb-3 flex min-h-0 flex-1 items-center justify-center overflow-y-auto rounded-2xl border border-outline bg-surface p-6 shadow-panel sm:mx-6 sm:mb-5">
           <div className="w-full max-w-sm text-center">
-            <MascotBadge size={64} className="mx-auto" />
+            <MascotBadge pose="oops" size={64} className="mx-auto" />
             <h2 className="display-title mt-4 text-xl text-on-surface">
               Could not load Mytempo Group
             </h2>
@@ -517,7 +517,7 @@ export function MyTempoInbox({
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
               {!hasGroups ? (
                 <div className="flex flex-col items-center px-4 py-8 text-center">
-                  <MascotBadge size={48} />
+                  <MascotBadge pose="search" size={48} />
                   <p className="mt-3 text-sm font-semibold text-on-surface">
                     No groups yet
                   </p>
@@ -651,7 +651,7 @@ export function MyTempoInbox({
                   scrollToBottomSignal={sentTick}
                   empty={
                     <div className="max-w-xs text-center">
-                      <MascotBadge size={52} className="mx-auto" />
+                      <MascotBadge pose="wave" size={52} className="mx-auto" />
                       <p className="mt-3 text-sm font-semibold text-on-surface">
                         No messages yet
                       </p>
@@ -677,7 +677,7 @@ export function MyTempoInbox({
               </>
             ) : (
               <NoConversationPanel
-                mascot={<MascotBadge size={64} />}
+                mascot={<MascotBadge pose="rest" size={64} />}
                 title={hasGroups ? "Pick a group" : "Start a group chat"}
                 body={
                   hasGroups

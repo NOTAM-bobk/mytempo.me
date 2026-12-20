@@ -19,6 +19,7 @@ import { SportFilter } from "@/components/ui/sport-filter";
 import { useActivitiesRange } from "@/hooks/use-activities";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
+import { MascotBadge } from "@/components/ui/mascot";
 import {
   ACTIVITY_PAGE_SIZE,
   ACTIVITY_RANGE_PRESETS,
@@ -322,6 +323,18 @@ export function ActivitiesView({
 
   return (
     <div className="space-y-5 sm:space-y-6">
+      <header className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
+            Activities
+          </h1>
+          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+            Every session, with the details behind it.
+          </p>
+        </div>
+        <MascotBadge pose="run" size={52} className="hidden sm:inline-grid" />
+      </header>
+
       <section
         aria-label="Activity filters"
         className="rounded-xl border border-outline bg-surface p-3 shadow-panel sm:p-4"
@@ -570,6 +583,7 @@ export function ActivitiesView({
         >
           {rangeActivities.length === 0 ? (
             <>
+              <MascotBadge pose="rest" size={64} className="mb-4" />
               <h2 className="display-title text-[1.45rem] text-on-surface">
                 {dateMode === "all"
                   ? "No activities yet"
@@ -598,6 +612,7 @@ export function ActivitiesView({
             </>
           ) : (
             <>
+              <MascotBadge pose="search" size={64} className="mb-4" />
               <h2 className="display-title text-[1.45rem] text-on-surface">
                 No matching activities
               </h2>

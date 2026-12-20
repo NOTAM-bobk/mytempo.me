@@ -410,7 +410,7 @@ export function ConnectForm() {
         {isDemoLoading ? "Loading demo..." : "Explore with demo data"}
       </Button>
       <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted">
-        <Mascot size={18} className="rounded-md" />
+        <Mascot pose="wave" size={18} className="rounded-md" />
         See the app with a sample athlete. No keys needed.
       </p>
 

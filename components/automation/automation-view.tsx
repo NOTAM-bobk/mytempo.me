@@ -18,7 +18,6 @@ import {
   Sparkles,
   Tag,
   Trash2,
-  Workflow,
 } from "lucide-react";
 import {
   RuleEditor,
@@ -38,6 +37,7 @@ import {
   useStravaAutomationState,
 } from "@/hooks/use-strava-automation";
 import { useTodayKey } from "@/hooks/use-today-key";
+import { MascotBadge } from "@/components/ui/mascot";
 import {
   AUTOMATION_TEMPLATES,
   WEEKDAY_SHORT,
@@ -525,7 +525,21 @@ export function AutomationView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="min-w-0">
+            <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
+              Automation
+            </h1>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              {stravaConnected
+                ? "Rules that rename, describe, tag, and assign gear on new Strava activities."
+                : "Rules that test with AI before anything changes."}
+            </p>
+          </div>
+          <MascotBadge pose="plan" size={48} className="hidden sm:inline-grid" />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
         {stravaConnected ? (
           <>
             <span className="inline-flex h-9 max-w-full items-center gap-2 rounded-lg border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-3 text-[0.8125rem] font-medium text-on-surface">
@@ -588,7 +602,8 @@ export function AutomationView({
           <Plus aria-hidden="true" className="size-4" strokeWidth={1.9} />
           New rule
         </Button>
-      </div>
+        </div>
+      </header>
 
       {stravaNotice ? (
         <InlineAlert tone={stravaNotice.tone}>
@@ -858,9 +873,7 @@ export function AutomationView({
 
         {rules.length === 0 ? (
           <div className="rounded-xl border border-dashed border-outline-strong bg-surface px-5 py-8 text-center shadow-panel">
-            <span className="mx-auto grid size-11 place-items-center rounded-xl bg-surface-container text-muted">
-              <Workflow aria-hidden="true" className="size-5" strokeWidth={1.75} />
-            </span>
+            <MascotBadge pose="plan" size={56} className="mx-auto" />
             <h3 className="display-title mt-3 text-[1.15rem] text-on-surface">
               No automation rules yet
             </h3>

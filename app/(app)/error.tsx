@@ -4,6 +4,7 @@ import Link from "next/link";
 import { RefreshCw, TriangleAlert } from "lucide-react";
 import { PageHeading } from "@/components/app/page-heading";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { MascotBadge } from "@/components/ui/mascot";
 
 export default function AppError({
   reset,
@@ -13,7 +14,9 @@ export default function AppError({
 }) {
   return (
     <div className="space-y-6">
-      <PageHeading title="Something went wrong" icon={TriangleAlert} />
+      <PageHeading title="Something went wrong" icon={TriangleAlert}>
+        <MascotBadge pose="oops" size={48} />
+      </PageHeading>
       <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
         <div className="flex items-start gap-3.5">
           <TriangleAlert

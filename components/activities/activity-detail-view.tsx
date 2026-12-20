@@ -26,7 +26,7 @@ import { ActivityAnalytics } from "@/components/activities/activity-analytics";
 import { ActivityChart } from "@/components/activities/activity-chart";
 import { ActivityIntervals } from "@/components/activities/activity-intervals";
 import { ActivityMap } from "@/components/activities/activity-map";
-import { ActivityShoeCard } from "@/components/activities/activity-shoe-card";
+import { ActivityGearCard } from "@/components/activities/activity-gear-card";
 import { ActivitySplits } from "@/components/activities/activity-splits";
 import { ActivityZones } from "@/components/activities/activity-zones";
 import { DataError } from "@/components/app/data-error";
@@ -631,9 +631,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
         </div>
       </header>
 
-      {group === "run" && !detail.limited ? (
-        <ActivityShoeCard activity={detail} />
-      ) : null}
+      {!detail.limited ? <ActivityGearCard activity={detail} /> : null}
 
       {detail.limited ? (
         <section

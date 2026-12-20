@@ -181,6 +181,7 @@ export function ProgressionSection({
         {!fitness.hasCtl && !fitness.hasLoad ? (
           <div className="mt-4">
             <EmptyPanel
+              pose="run"
               icon={TrendingUp}
               title="No fitness progression in this range"
               body="Sync wellness and activities to intervals.icu to see long-term fitness here."
@@ -260,6 +261,7 @@ export function ProgressionSection({
         ) : !activeSport ? (
           <div className="mt-4">
             <EmptyPanel
+              pose="run"
               icon={Activity}
               title="No sport progression in this range"
               body="Completed sessions in this range add up here."

@@ -17,6 +17,9 @@ import {
   getCurvePeriod,
   getPreviousCurvePeriod,
   getZoneColorClass,
+  parseDecimalInput,
+  parseNonNegativeInput,
+  parsePositiveInput,
   pickDefaultEffort,
   predictRaceTimes,
   riegelTime,
@@ -484,5 +487,27 @@ describe("race predictor", () => {
     expect(
       formatRaceTime(0),
     ).toBe("0:00");
+  });
+});
+
+describe("number input parsing", () => {
+  it("reads decimals with a comma or a dot", () => {
+    expect(parseDecimalInput(" 12,5 ")).toBe(12.5);
+    expect(parseDecimalInput("6.21")).toBe(6.21);
+    expect(parseDecimalInput("")).toBeNull();
+    expect(parseDecimalInput("abc")).toBeNull();
+    expect(parseDecimalInput("Infinity")).toBeNull();
+  });
+
+  it("requires positive values and treats an empty climb as zero", () => {
+    expect(parsePositiveInput("10")).toBe(10);
+    expect(parsePositiveInput("0")).toBeNull();
+    expect(parsePositiveInput("-3")).toBeNull();
+    expect(parsePositiveInput("")).toBeNull();
+    expect(parseNonNegativeInput("")).toBe(0);
+    expect(parseNonNegativeInput("0")).toBe(0);
+    expect(parseNonNegativeInput("100")).toBe(100);
+    expect(parseNonNegativeInput("-1")).toBeNull();
+    expect(parseNonNegativeInput("x")).toBeNull();
   });
 });
