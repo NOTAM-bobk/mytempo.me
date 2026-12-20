@@ -2,6 +2,7 @@ import {
   isWorkoutCreateTool,
   isWorkoutScheduleTool,
 } from "@/lib/garmin-mcp/tools";
+import type { PreferencesPatch } from "@/lib/prefs";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -10,6 +11,8 @@ export type ChatAction = {
   label: string;
   ok: boolean;
   detail: string;
+  /** Set when a confirmed settings change should be applied in the browser. */
+  preferences?: PreferencesPatch;
 };
 
 export type PendingAction = {
@@ -59,6 +62,97 @@ function firstArgument(
   return null;
 }
 
+const NAV_ITEM_LABELS: Record<string, string> = {
+  calendar: "Calendar",
+  activities: "Activities",
+  fitness: "Fitness & wellness",
+  recovery: "Recovery",
+  tools: "Tools",
+  progress: "Progress",
+  ai: "AI",
+  automation: "Automation",
+  planning: "Planning",
+};
+
+function preferenceValue(value: unknown): string {
+  return typeof value === "string" ? value : String(value);
+}
+
+/** Plain-language summary of a partial settings change. */
+export function describePreferencePatch(patch: PreferencesPatch): string {
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(patch)) {
+    switch (key) {
+      case "theme":
+        parts.push(`theme set to ${preferenceValue(value)}`);
+        break;
+      case "accent":
+        parts.push(`accent color set to ${preferenceValue(value)}`);
+        break;
+      case "units":
+        parts.push(
+          value === null
+            ? "units follow profile default"
+            : `units set to ${preferenceValue(value)}`,
+        );
+        break;
+      case "firstDayOfWeek":
+        parts.push(value === 1 ? "week starts on Monday" : "week starts on Sunday");
+        break;
+      case "defaultCalendarView":
+        parts.push(`calendar view set to ${preferenceValue(value)}`);
+        break;
+      case "sidebarCollapsed":
+        parts.push(value ? "collapse sidebar" : "expand sidebar");
+        break;
+      case "calendarShowActivities":
+        parts.push(
+          value ? "show calendar activities" : "hide calendar activities",
+        );
+        break;
+      case "calendarShowPlanned":
+        parts.push(value ? "show planned events" : "hide planned events");
+        break;
+      case "calendarShowNotes":
+        parts.push(value ? "show calendar notes" : "hide calendar notes");
+        break;
+      case "calendarShowMetrics":
+        parts.push(value ? "show daily metrics" : "hide daily metrics");
+        break;
+      case "offlineSnapshot":
+        parts.push(
+          value ? "turn offline snapshot on" : "turn offline snapshot off",
+        );
+        break;
+      case "progressEnabled":
+        parts.push(value ? "turn progress on" : "turn progress off");
+        break;
+      case "progressInlineBadges":
+        parts.push(
+          value
+            ? "turn inline progress badges on"
+            : "turn inline progress badges off",
+        );
+        break;
+      case "hiddenNavItems": {
+        const items = Array.isArray(value) ? value : [];
+        if (items.length === 0) {
+          parts.push("show all sidebar items");
+        } else {
+          const names = items.map(
+            (item) => NAV_ITEM_LABELS[String(item)] ?? String(item),
+          );
+          parts.push(`hide in sidebar: ${names.join(", ")}`);
+        }
+        break;
+      }
+      default:
+        parts.push(`${key} changed`);
+    }
+  }
+  return parts.join(", ");
+}
+
 const LOCAL_TOOL_LABELS: Record<string, string> = {
   get_training_overview: "Get training overview",
   get_recent_activities: "Get recent activities",
@@ -97,6 +191,48 @@ export function describeToolCall(
   name: string,
   args: Record<string, unknown>,
 ): string {
+  if (name === "mytempo_create_calendar_event") {
+    const eventName = firstArgument(args, ["name"]);
+    const date = firstArgument(args, ["date"]);
+    if (eventName && date) return `Create calendar event: ${eventName} on ${date}`;
+    if (eventName) return `Create calendar event: ${eventName}`;
+    return "Create calendar event";
+  }
+  if (name === "mytempo_update_calendar_event") {
+    const eventName = firstArgument(args, ["name"]);
+    const date = firstArgument(args, ["date"]);
+    if (eventName && date) return `Update calendar event: ${eventName} on ${date}`;
+    if (eventName) return `Update calendar event: ${eventName}`;
+    return "Update calendar event";
+  }
+  if (name === "mytempo_delete_calendar_event") {
+    const eventName = firstArgument(args, ["name"]);
+    const eventId = firstArgument(args, ["eventId", "id"]);
+    const date = firstArgument(args, ["date"]);
+    if (eventName && date) return `Delete calendar event: ${eventName} on ${date}`;
+    if (eventName) return `Delete calendar event: ${eventName}`;
+    if (eventId) return `Delete calendar event #${eventId}`;
+    return "Delete calendar event";
+  }
+  if (name === "mytempo_get_calendar_events") {
+    const oldest = firstArgument(args, ["oldest"]);
+    const newest = firstArgument(args, ["newest"]);
+    return oldest && newest
+      ? `Check calendar ${oldest} to ${newest}`
+      : "Check calendar events";
+  }
+  if (name === "mytempo_get_activities") {
+    const oldest = firstArgument(args, ["oldest"]);
+    const newest = firstArgument(args, ["newest"]);
+    return oldest && newest
+      ? `Check activities ${oldest} to ${newest}`
+      : "Check recent activities";
+  }
+  if (name === "mytempo_update_preferences") {
+    const summary = describePreferencePatch(args as PreferencesPatch);
+    return summary ? `Update settings: ${summary}`.slice(0, 180) : "Update settings";
+  }
+
   const localLabel = describeLocalToolCall(name, args);
   if (localLabel) return localLabel;
   const workoutName = firstArgument(args, [

@@ -31,6 +31,12 @@ const storedPrSchema = z.object({
   type: z.enum([
     "power_hr_20m",
     "fastest_5k_block",
+    "fastest_10k_block",
+    "longest_run",
+    "longest_ride",
+    "biggest_climb",
+    "biggest_week",
+    "best_swim_pace",
     "lowest_rhr_7d",
     "aerobic_efficiency",
   ]),

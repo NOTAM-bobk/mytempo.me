@@ -200,7 +200,15 @@ describe("built-in AI tools", () => {
       messages: { role: string; content: string }[];
     };
     const toolNames = (first.tools ?? []).map((entry) => entry.function.name);
-    expect(toolNames).toEqual(LOCAL_AI_TOOLS.map((tool) => tool.name));
+    expect(toolNames).toEqual([
+      "mytempo_create_calendar_event",
+      "mytempo_update_calendar_event",
+      "mytempo_delete_calendar_event",
+      "mytempo_get_calendar_events",
+      "mytempo_get_activities",
+      "mytempo_update_preferences",
+      ...LOCAL_AI_TOOLS.map((tool) => tool.name),
+    ]);
     expect(first.messages[0]?.content).toContain("get_recent_activities");
     expect(events).toContainEqual({
       type: "status",

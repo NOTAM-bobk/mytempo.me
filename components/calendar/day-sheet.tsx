@@ -649,9 +649,6 @@ export function DaySheet({
                 Add event
               </button>
             ) : null}
-            <span className="mr-auto text-xs font-medium text-muted">
-              Built By Sawyer Schulz.
-            </span>
             <Link
               href={`/activities?from=${encodeURIComponent(
                 dateKey,

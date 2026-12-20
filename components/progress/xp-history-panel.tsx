@@ -8,8 +8,19 @@ import {
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
 import { formatDayShort } from "@/lib/calendar-format";
-import type { XpEvent, XpEventType } from "@/lib/progress/types";
-import { MAX_COMPLETED_XP_PER_DAY, XP_RULES } from "@/lib/progress/xp";
+import type {
+  XpEvent,
+  XpEventType,
+  XpLimitPeriod,
+} from "@/lib/progress/types";
+import {
+  DAILY_XP_LIMIT,
+  MAX_COMPLETED_XP_PER_DAY,
+  MONTHLY_XP_LIMIT,
+  WEEKLY_XP_LIMIT,
+  XP_RULES,
+} from "@/lib/progress/xp";
+import { cn } from "@/lib/utils";
 
 type XpFilter = "all" | "training" | "recovery" | "bonus";
 
@@ -44,6 +55,12 @@ const TYPE_LABEL: Record<XpEventType, string> = {
 };
 
 const MAX_ROWS = 150;
+
+const LIMIT_LABEL: Record<XpLimitPeriod, string> = {
+  daily: "Daily limit",
+  weekly: "Weekly limit",
+  monthly: "Monthly limit",
+};
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -82,12 +99,15 @@ export function XpHistoryPanel({
         <div>
           <h3 className="text-sm font-semibold text-on-surface">XP history</h3>
           <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-muted">
-            Every point has a reason. Workouts pay {XP_RULES.plannedWorkoutCompleted}{" "}
-            XP (max {MAX_COMPLETED_XP_PER_DAY} per day), easy-day discipline{" "}
-            {XP_RULES.easyDayDiscipline} XP, rest days {XP_RULES.restDayHonored}{" "}
-            XP, recovery swaps {XP_RULES.smartRecoverySwap} XP, and weeks at
-            80% or higher {XP_RULES.weeklyComplianceBonus} XP. Extra volume
-            earns nothing.
+            Every point has a reason. Workouts earn{" "}
+            {XP_RULES.plannedWorkoutCompletedBase}–
+            {XP_RULES.plannedWorkoutCompletedBase +
+              XP_RULES.plannedWorkoutBonusMax}{" "}
+            XP based on duration (max {MAX_COMPLETED_XP_PER_DAY} per day), rank
+            multiplies every award, and limits cap XP at{" "}
+            {DAILY_XP_LIMIT.toLocaleString("en-US")} per day,{" "}
+            {WEEKLY_XP_LIMIT.toLocaleString("en-US")} per week, and{" "}
+            {MONTHLY_XP_LIMIT.toLocaleString("en-US")} per month.
           </p>
         </div>
       </div>
@@ -128,6 +148,11 @@ export function XpHistoryPanel({
         <ul className="mt-3 divide-y divide-outline border-t border-outline">
           {visible.map((event) => {
             const day = event.timestampIso.slice(0, 10);
+            const multiplier = event.rankMultiplier ?? 1;
+            const rawXp = event.rawXp ?? event.xp;
+            const showBreakdown =
+              event.baseXp !== undefined &&
+              (multiplier !== 1 || event.limitedBy !== undefined);
             return (
               <li
                 key={event.id}
@@ -139,6 +164,11 @@ export function XpHistoryPanel({
                     <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.65rem] font-semibold text-muted">
                       {TYPE_LABEL[event.type]}
                     </span>
+                    {event.limitedBy ? (
+                      <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.65rem] font-semibold text-muted">
+                        {LIMIT_LABEL[event.limitedBy]}
+                      </span>
+                    ) : null}
                   </p>
                   <p className="tnum mt-0.5 text-xs text-muted">
                     {formatDayShort(day, true)}
@@ -161,8 +191,24 @@ export function XpHistoryPanel({
                       </>
                     ) : null}
                   </p>
+                  {showBreakdown ? (
+                    <p className="tnum mt-0.5 text-[0.7rem] leading-relaxed text-muted">
+                      Base {event.baseXp} XP
+                      {multiplier !== 1
+                        ? ` · Rank ×${multiplier.toFixed(1)} = ${rawXp} XP`
+                        : null}
+                      {event.limitedBy
+                        ? ` · ${LIMIT_LABEL[event.limitedBy]} reached, paid ${event.xp} XP`
+                        : null}
+                    </p>
+                  ) : null}
                 </div>
-                <span className="tnum shrink-0 text-sm font-semibold text-secondary">
+                <span
+                  className={cn(
+                    "tnum shrink-0 text-sm font-semibold",
+                    event.xp > 0 ? "text-secondary" : "text-muted",
+                  )}
+                >
                   +{event.xp} XP
                 </span>
               </li>

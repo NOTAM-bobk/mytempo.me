@@ -1,3 +1,8 @@
+import {
+  prepareAppWriteAction,
+  type PreparedAppAction,
+} from "@/lib/ai/app-tools";
+import type { ChatResult, PendingAction } from "@/lib/ai/chat-events";
 import type { AiTrainingPlan } from "@/lib/ai/plan";
 import {
   applyRuleToResult,
@@ -11,8 +16,15 @@ import {
   diffDays,
   isValidDateKey,
   startOfWeekKey,
+  weekdayOfKey,
   type DateKey,
 } from "@/lib/date-keys";
+import type { PlannedEventCategory } from "@/lib/planning";
+import type {
+  NavItemId,
+  Preferences,
+  PreferencesPatch,
+} from "@/lib/prefs";
 import {
   buildTrainingPlan,
   defaultPlanForm,
@@ -51,21 +63,539 @@ function timeOfDayLabel(startedAt: string | null | undefined): string {
   return "Evening";
 }
 
+/* -------------------------------------------------------------------------- */
+/* Demo chat actions                                                          */
+/* -------------------------------------------------------------------------- */
+
+type DemoChatOptions = {
+  today?: DateKey;
+  preferences?: Preferences;
+};
+
+const DEMO_WEEKDAY_PATTERNS: Array<[RegExp, number]> = [
+  [/\bsunday\b/, 0],
+  [/\bmonday\b/, 1],
+  [/\btuesday\b/, 2],
+  [/\bwednesday\b/, 3],
+  [/\bthursday\b/, 4],
+  [/\bfriday\b/, 5],
+  [/\bsaturday\b/, 6],
+];
+
+const DEMO_NAV_WORDS: Array<[RegExp, NavItemId]> = [
+  [/\bcalendar\b/, "calendar"],
+  [/\bactivities\b/, "activities"],
+  [/\bfitness\b/, "fitness"],
+  [/\brecovery\b/, "recovery"],
+  [/\btools\b/, "tools"],
+  [/\bprogress\b/, "progress"],
+  [/\bai\b|\bassistant\b/, "ai"],
+  [/\bautomation\b/, "automation"],
+  [/\bplanning\b/, "planning"],
+];
+
+const DEMO_NAV_ORDER: readonly NavItemId[] = [
+  "calendar",
+  "activities",
+  "fitness",
+  "recovery",
+  "tools",
+  "progress",
+  "ai",
+  "automation",
+  "planning",
+];
+
+const HIDE_VERB = /\b(?:hide|remove|turn off|disable)\b/;
+const SHOW_VERB = /\b(?:show|unhide|restore|bring back|turn on|enable)\b/;
+
+function stripWrappingQuotes(value: string): string {
+  return value.trim().replace(/^["“”]+|["“”]+$/g, "").trim();
+}
+
+function parseDemoDate(text: string, today: DateKey): DateKey | null {
+  const explicit = /\b(\d{4}-\d{2}-\d{2})\b/.exec(text);
+  if (explicit?.[1] && isValidDateKey(explicit[1])) return explicit[1];
+  if (/\btoday\b/.test(text)) return today;
+  if (/\btomorrow\b/.test(text)) return addDays(today, 1);
+  for (const [pattern, day] of DEMO_WEEKDAY_PATTERNS) {
+    if (!pattern.test(text)) continue;
+    const delta = (day - weekdayOfKey(today) + 7) % 7;
+    return addDays(today, delta);
+  }
+  return null;
+}
+
+function parseDemoEventId(text: string): string | null {
+  const match =
+    /(?:event|id|#)\s*#?(\d{1,15})\b/i.exec(text) ?? /#(\d{1,15})\b/.exec(text);
+  const value = match?.[1];
+  if (!value || !/^[1-9]\d{0,15}$/.test(value)) return null;
+  return value;
+}
+
+function extractQuotedName(text: string): string | null {
+  const quoted = /["“”]([^"“”]{2,120})["“”]/.exec(text);
+  if (quoted?.[1]) return stripWrappingQuotes(quoted[1]).slice(0, 160);
+  const named =
+    /\b(?:called|named|titled)\s+([^.;\n]{2,120}?)(?=\s+(?:on|for|at|this|next|tomorrow|today)\b|[.;,\n]|$)/i.exec(
+      text,
+    );
+  if (named?.[1]) return stripWrappingQuotes(named[1]).slice(0, 160);
+  return null;
+}
+
+function extractRenamedName(text: string): string | null {
+  const renamed =
+    /\b(?:rename|call it|title it)\b[^.]*?\bto\s+([^.;,\n]{2,120}?)(?=\s+on\s+|\s+for\s+|$)/i.exec(
+      text,
+    );
+  if (!renamed?.[1]) return null;
+  const cleaned = stripWrappingQuotes(renamed[1]);
+  return cleaned.length >= 1 ? cleaned.slice(0, 160) : null;
+}
+
+function demoEventCategory(text: string): PlannedEventCategory {
+  if (/\bnotes?\b/.test(text)) return "NOTE";
+  if (/\brace\b|\bmarathon\b|\bhalf\b|\b5k\b|\b10k\b|\bparkrun\b/.test(text)) {
+    return "RACE_A";
+  }
+  return "WORKOUT";
+}
+
+function demoEventSport(text: string): string {
+  if (/\bswim|swimming|pool\b/.test(text)) return "Swim";
+  if (/\bride|bike|cycling|cycle\b/.test(text)) return "Ride";
+  if (/\b(?:strength|gym|lift|lifting|weights)\b/.test(text)) {
+    return "WeightTraining";
+  }
+  if (/\b(?:hike|hiking)\b/.test(text)) return "Hike";
+  if (/\btrail\b/.test(text)) return "TrailRun";
+  return "Run";
+}
+
+function deriveDemoEventName(
+  text: string,
+  category: PlannedEventCategory,
+  sport: string,
+): string {
+  if (category === "NOTE") return "Note";
+  if (/\btempo\b/.test(text)) {
+    return sport === "Ride"
+      ? "Tempo ride"
+      : sport === "Swim"
+        ? "Tempo swim"
+        : "Tempo run";
+  }
+  if (/\bintervals?\b/.test(text)) {
+    return sport === "Run" ? "Intervals" : `Interval ${sport.toLowerCase()}`;
+  }
+  if (/\blong run\b/.test(text)) return "Long run";
+  if (/\blong ride\b/.test(text)) return "Long ride";
+  if (/\beasy\b/.test(text) && sport === "Run") return "Easy run";
+  if (category === "RACE_A") return "Race";
+  if (sport === "Run") return "Run";
+  return `${sport} session`;
+}
+
+function buildDemoCreateEventArgs(
+  rawText: string,
+  today: DateKey,
+): { ok: true; args: Record<string, unknown> } | { ok: false; reply: string } {
+  const text = rawText.toLowerCase();
+  const date = parseDemoDate(text, today);
+  if (!date) {
+    return {
+      ok: false,
+      reply:
+        "What day should I add it to? Use a date like 2026-12-24 or a weekday like Friday.",
+    };
+  }
+  const category = demoEventCategory(text);
+  const sport = category === "NOTE" ? undefined : demoEventSport(text);
+  const name =
+    extractQuotedName(rawText) ??
+    deriveDemoEventName(text, category, sport ?? "Run");
+  const args: Record<string, unknown> = { name, date, category };
+  if (sport) args.sport = sport;
+  if (category !== "NOTE") {
+    const isRepeat = /\d+\s*[x×]\s*\d+/i.test(text);
+    if (!isRepeat) {
+      const duration = /\b(\d{1,3})\s*(?:min|mins|minutes?)\b/i.exec(text);
+      if (duration?.[1]) {
+        const minutes = Number(duration[1]);
+        if (minutes >= 1 && minutes <= 10080) args.durationMinutes = minutes;
+      }
+      const distance =
+        /\b(\d+(?:\.\d+)?)\s*(km|kilometers?|kilometres?|k|mi|miles?)\b/i.exec(
+          text,
+        );
+      if (distance?.[1]) {
+        const value = Number(distance[1]);
+        const unit = distance[2]!.toLowerCase();
+        if (Number.isFinite(value) && value > 0) {
+          const km = unit.startsWith("mi") ? value * 1.609344 : value;
+          const rounded = Math.round(km * 100) / 100;
+          if (rounded > 0 && rounded <= 1000) args.distanceKm = rounded;
+        }
+      }
+    }
+  }
+  return { ok: true, args };
+}
+
+function parseDemoSettingsPatch(
+  text: string,
+  current?: Preferences,
+): PreferencesPatch {
+  const patch: Record<string, unknown> = {};
+
+  const hasThemeWord = /\b(?:theme|mode)\b/.test(text);
+  if (
+    hasThemeWord ||
+    /\b(?:switch|change|set|turn|make)\b[^.]*\b(?:dark|light|system)\b/.test(
+      text,
+    )
+  ) {
+    if (/\bdark\b/.test(text)) patch.theme = "dark";
+    else if (/\blight\b/.test(text)) patch.theme = "light";
+    else if (/\bsystem\b/.test(text)) patch.theme = "system";
+  }
+
+  if (/\b(?:accent|color|colour)\b/.test(text)) {
+    for (const accent of ["papaya", "teal", "blue", "violet", "rose"] as const) {
+      if (new RegExp(`\\b${accent}\\b`).test(text)) {
+        patch.accent = accent;
+        break;
+      }
+    }
+  }
+
+  if (
+    /\bunits?\b/.test(text) &&
+    /\b(?:profile|default)\b/.test(text) &&
+    !/\b(?:metric|imperial)\b/.test(text)
+  ) {
+    patch.units = null;
+  } else if (/\bmetric\b/.test(text) || /\bimperial\b/.test(text)) {
+    const metricIndex = text.lastIndexOf("metric");
+    const imperialIndex = text.lastIndexOf("imperial");
+    patch.units = imperialIndex > metricIndex ? "imperial" : "metric";
+  }
+
+  if (
+    /\b(?:sunday|monday)\b/.test(text) &&
+    /\b(?:week|calendar|default)\b/.test(text) &&
+    /\b(?:start|starts|starting|begin|begins|first)\b/.test(text)
+  ) {
+    patch.firstDayOfWeek = /\bsunday\b/.test(text) ? 0 : 1;
+  }
+
+  if (/\bview\b/.test(text)) {
+    const viewMatch = /\b(week|month|agenda)\b/.exec(text);
+    if (
+      viewMatch?.[1] &&
+      /\b(?:default|open|opens|set|change|switch|use)\b/.test(text)
+    ) {
+      patch.defaultCalendarView = viewMatch[1];
+    }
+  }
+
+  if (
+    /\bcollapse\b[^.]*\bsidebar\b|\bsidebar\b[^.]*\bcollapsed?\b/.test(text)
+  ) {
+    patch.sidebarCollapsed = true;
+  } else if (/\b(?:expand|uncollapse|open)\b[^.]*\bsidebar\b/.test(text)) {
+    patch.sidebarCollapsed = false;
+  }
+
+  const sidebarContext = /\b(?:sidebar|nav|navigation|menu)\b/.test(text);
+  const hidden = new Set<NavItemId>(current?.hiddenNavItems ?? []);
+  let hiddenChanged = false;
+  const clauses = text
+    .split(/\b(?:and|then)\b|[,;]/)
+    .map((clause) => clause.trim())
+    .filter(Boolean);
+
+  let lastHide = false;
+  let lastShow = false;
+  for (const clause of clauses) {
+    const clauseHide = HIDE_VERB.test(clause);
+    const clauseShow = SHOW_VERB.test(clause);
+    let hide = clauseHide;
+    let show = clauseShow;
+    if (!hide && !show) {
+      // "hide calendar notes and daily metrics" shares the verb with the
+      // second clause, so reuse the previous clause's verb.
+      if (!lastHide && !lastShow) continue;
+      hide = lastHide;
+      show = lastShow;
+    } else {
+      lastHide = clauseHide;
+      lastShow = clauseShow;
+    }
+    const on = show && !hide;
+
+    let navClause = false;
+    if (sidebarContext) {
+      const otherPreferenceWords =
+        /\b(?:notes?|planned|metrics?|activities|accent|theme|units?|week|view|offline|snapshot)\b/.test(
+          clause,
+        );
+      const sidebarWordInClause = /\b(?:sidebar|nav|navigation|menu)\b/.test(
+        clause,
+      );
+      if (sidebarWordInClause || !otherPreferenceWords) {
+        if (/\b(?:all|everything)\b/.test(clause)) {
+          if (show && !hide) hidden.clear();
+          else if (hide && !show) {
+            for (const id of DEMO_NAV_ORDER) hidden.add(id);
+          }
+          hiddenChanged = true;
+          navClause = true;
+        } else {
+          for (const [pattern, id] of DEMO_NAV_WORDS) {
+            if (!pattern.test(clause)) continue;
+            navClause = true;
+            hiddenChanged = true;
+            if (hide) hidden.add(id);
+            else hidden.delete(id);
+          }
+        }
+      }
+    }
+    if (navClause) continue;
+
+    if (/\binline\b/.test(clause) && /\b(?:progress|badges?)\b/.test(clause)) {
+      patch.progressInlineBadges = on;
+    } else if (/\bprogress\b/.test(clause)) {
+      patch.progressEnabled = on;
+    }
+    if (/\boffline\b|\bsnapshot\b/.test(clause)) {
+      patch.offlineSnapshot = on;
+    }
+    if (/\bnotes?\b/.test(clause)) {
+      patch.calendarShowNotes = on;
+    }
+    if (/\bplanned(?:\s+events?)?\b/.test(clause)) {
+      patch.calendarShowPlanned = on;
+    }
+    if (/\b(?:daily\s+)?metrics?\b/.test(clause)) {
+      patch.calendarShowMetrics = on;
+    }
+    if (/\b(?:completed\s+)?activities\b/.test(clause)) {
+      patch.calendarShowActivities = on;
+    }
+  }
+
+  if (hiddenChanged) {
+    patch.hiddenNavItems = DEMO_NAV_ORDER.filter((id) => hidden.has(id));
+  }
+
+  return patch as PreferencesPatch;
+}
+
+function demoPendingReply(
+  prepared: Extract<PreparedAppAction, { ok: true }>,
+  reply: string,
+): ChatResult {
+  const pending: PendingAction = {
+    id: "demo-pending-1",
+    tool: prepared.tool,
+    label: prepared.label,
+    arguments: prepared.arguments,
+  };
+  return { reply, actions: [], pending: [pending] };
+}
+
 /** Canned chat reply for the demo session. No network or AI key is used. */
-export function buildDemoChatReply(messages: ChatMessage[]): {
-  reply: string;
-  actions: never[];
-} {
+export function buildDemoChatReply(
+  messages: ChatMessage[],
+  options: DemoChatOptions = {},
+): ChatResult {
   const last =
     [...messages].reverse().find((message) => message.role === "user")
       ?.content ?? "";
   const text = last.toLowerCase();
+  const today =
+    options.today && isValidDateKey(options.today)
+      ? options.today
+      : new Date().toISOString().slice(0, 10);
+
+  if (
+    /\b(?:what can you do|what do you do|how can you help|what are your (?:skills|abilities))\b/.test(
+      text,
+    ) ||
+    text.trim() === "help"
+  ) {
+    return {
+      reply:
+        "In the demo I can answer training questions from the sample week, change app settings in this browser (theme, accent, units, calendar display, and sidebar items), and prepare calendar events, notes, and edits to show how confirmation works. Demo calendar changes are read-only. Connect your own account to create real calendar events, manage Garmin workouts, and use live training data.",
+      actions: [],
+      pending: [],
+    };
+  }
+
+  const explicitEventWord = /\b(?:events?|races?|notes?)\b/.test(text);
+  const calendarWord = /\bcalendar\b/.test(text);
+  const deleteVerb = /\b(?:delete|remove|cancel|drop)\b/.test(text);
+  const updateVerb = /\b(?:update|move|reschedule|rename|edit|change)\b/.test(text);
+  const createVerb = /\b(?:add|create|new|put|schedule|book)\b/.test(text);
+  const activityWords =
+    /\b(?:workout|run|ride|swim|session|tempo|intervals?|race|note|event)\b/.test(
+      text,
+    );
+  const datePhrase =
+    /\b(?:on|for)\s+(?:today|tomorrow|next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{4}-\d{2}-\d{2})\b/.test(
+      text,
+    );
+
+  if (
+    deleteVerb &&
+    (explicitEventWord || (calendarWord && activityWords))
+  ) {
+    const eventId = parseDemoEventId(last);
+    if (!eventId) {
+      return {
+        reply:
+          'Tell me which event to delete with its event id, like "delete event 123". You can ask what is on your calendar to find ids.',
+        actions: [],
+        pending: [],
+      };
+    }
+    const args: Record<string, unknown> = { eventId };
+    const name = extractQuotedName(last);
+    if (name) args.name = name;
+    const date = parseDemoDate(text, today);
+    if (date) args.date = date;
+    const prepared = prepareAppWriteAction(
+      "mytempo_delete_calendar_event",
+      args,
+    );
+    if (!prepared.ok) return { reply: prepared.error, actions: [], pending: [] };
+    return demoPendingReply(
+      prepared,
+      "I prepared this calendar change. Demo mode is read-only, so confirming it shows the read-only message instead of changing data.",
+    );
+  }
+
+  if (
+    updateVerb &&
+    (explicitEventWord || (calendarWord && activityWords)) &&
+    !deleteVerb
+  ) {
+    const eventId = parseDemoEventId(last);
+    if (!eventId) {
+      return {
+        reply:
+          'Tell me which event to change with its event id, like "move event 123 to Friday". You can ask what is on your calendar to find ids.',
+        actions: [],
+        pending: [],
+      };
+    }
+    const category = demoEventCategory(text);
+    const sport = category === "NOTE" ? undefined : demoEventSport(text);
+    const date = parseDemoDate(text, today) ?? today;
+    const name =
+      extractQuotedName(last) ??
+      extractRenamedName(last) ??
+      deriveDemoEventName(text, category, sport ?? "Run");
+    const args: Record<string, unknown> = { eventId, name, date, category };
+    if (sport) args.sport = sport;
+    const prepared = prepareAppWriteAction(
+      "mytempo_update_calendar_event",
+      args,
+    );
+    if (!prepared.ok) return { reply: prepared.error, actions: [], pending: [] };
+    return demoPendingReply(
+      prepared,
+      "I prepared this calendar change. Demo mode is read-only, so confirming it shows the read-only message instead of changing data.",
+    );
+  }
+
+  if (
+    createVerb &&
+    activityWords &&
+    (calendarWord || explicitEventWord || datePhrase)
+  ) {
+    const built = buildDemoCreateEventArgs(last, today);
+    if (!built.ok) return { reply: built.reply, actions: [], pending: [] };
+    const prepared = prepareAppWriteAction(
+      "mytempo_create_calendar_event",
+      built.args,
+    );
+    if (!prepared.ok) return { reply: prepared.error, actions: [], pending: [] };
+    return demoPendingReply(
+      prepared,
+      `I prepared "${String(prepared.arguments.name)}" for ${String(
+        prepared.arguments.date,
+      )}. Demo mode is read-only, so confirming it shows the read-only message instead of saving.`,
+    );
+  }
+
+  if (
+    /\b(?:what|which|any|list|show|see|check|tell)\b/.test(text) &&
+    /\b(?:events?|races?|planned|schedule|calendar)\b/.test(text) &&
+    !createVerb &&
+    !deleteVerb &&
+    !updateVerb
+  ) {
+    return {
+      reply:
+        "In the sample week, you have a 6 km easy run, an intervals session, and a long ride planned.",
+      actions: [],
+      pending: [],
+    };
+  }
+
+  if (
+    /\b(?:what are|what's|show|list|see|view)\b[^.]*\b(?:settings|preferences)\b/.test(
+      text,
+    ) &&
+    !/\b(?:change|switch|set|update|turn|hide|enable|disable)\b/.test(text) &&
+    options.preferences
+  ) {
+    const current = options.preferences;
+    return {
+      reply: `Current app settings: theme ${current.theme}, accent ${current.accent}, units ${
+        current.units ?? "profile default"
+      }, week starts on ${
+        current.firstDayOfWeek === 1 ? "Monday" : "Sunday"
+      }, default calendar view ${current.defaultCalendarView}, sidebar ${
+        current.sidebarCollapsed ? "collapsed" : "expanded"
+      }, hidden sidebar items: ${
+        current.hiddenNavItems.length > 0
+          ? current.hiddenNavItems.join(", ")
+          : "none"
+      }.`,
+      actions: [],
+      pending: [],
+    };
+  }
+
+  const patch = parseDemoSettingsPatch(text, options.preferences);
+  if (Object.keys(patch).length > 0) {
+    const prepared = prepareAppWriteAction(
+      "mytempo_update_preferences",
+      patch as Record<string, unknown>,
+    );
+    if (prepared.ok) {
+      return demoPendingReply(
+        prepared,
+        `I prepared a settings change (${prepared.label.replace(
+          /^Update settings:\s*/,
+          "",
+        )}). Confirm it below to apply it in this browser.`,
+      );
+    }
+  }
 
   if (/\b(workout|plan|schedule|create|build|add)\b/.test(text)) {
     return {
       reply:
         "Demo mode cannot create workouts or change your calendar. Connect your account and Garmin MCP to plan real sessions. In the sample week, you have a 6 km easy run, an intervals session, and a long ride planned.",
       actions: [],
+      pending: [],
     };
   }
   if (/\b(load|week|training|form|fitness|session|run)\b/.test(text)) {
@@ -73,6 +603,7 @@ export function buildDemoChatReply(messages: ChatMessage[]): {
       reply:
         "Sample training snapshot: last week had 5 sessions (3 runs, 1 ride, 1 strength), about 42 km of running, and a training load near 312. Fitness is steady and form is neutral. Open Fitness & wellness for the full charts.",
       actions: [],
+      pending: [],
     };
   }
   if (/\b(shoe|mileage|alert)\b/.test(text)) {
@@ -80,12 +611,14 @@ export function buildDemoChatReply(messages: ChatMessage[]): {
       reply:
         "Shoes live in Tools → Shoes. Add a shoe, set an alert mileage, and choose which runs count. In demo mode you can test the tracker with sample runs, but changes stay in this browser.",
       actions: [],
+      pending: [],
     };
   }
   return {
     reply:
-      "This is the mytempo.me demo. You are looking at sample athlete Alex Morgan. Everything is read-only, and changes you make to shoes or automation rules stay in this browser. Connect your own account to use real training data.",
+      'This is the mytempo.me demo. You are looking at sample athlete Alex Morgan. Training data is read-only, and app settings, shoes, and automation rules stay in this browser. Ask "what can you do" to see what the assistant can prepare. Connect your own account to use real training data.',
     actions: [],
+    pending: [],
   };
 }
 

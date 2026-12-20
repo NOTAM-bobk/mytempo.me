@@ -1,8 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { runAiChat, type ChatMessage } from "@/lib/ai/chat";
+import {
+  runAiChat,
+  type ChatMessage,
+  type ChatResult,
+  type ChatStreamEvent,
+} from "@/lib/ai/chat";
 import { resolveAiConfig } from "@/lib/ai/config";
 import { aiChatFailure } from "@/lib/ai/errors";
+import { encodeNdjsonEvent } from "@/lib/ai/ndjson";
 import {
   isValidDateKey,
   MAX_DATE_KEY,
@@ -11,6 +17,7 @@ import {
 } from "@/lib/date-keys";
 import { buildDemoChatReply } from "@/lib/demo/ai";
 import { jsonError } from "@/lib/http";
+import { preferencesSchema } from "@/lib/prefs";
 import { aiRateLimiter } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import { readSessionFromCookies } from "@/lib/session-server";
@@ -48,14 +55,29 @@ const chatRequestSchema = z
       .optional(),
     weekStartsOn: z.union([z.literal(0), z.literal(1)]).optional(),
     units: z.enum(["metric", "imperial"]).optional(),
+    preferences: preferencesSchema.optional(),
   })
   .strict();
 
-function noStoreJson(payload: unknown): NextResponse {
-  const response = NextResponse.json(payload);
+function ndjsonResponse(stream: ReadableStream<Uint8Array>): NextResponse {
+  const response = new NextResponse(stream, { status: 200 });
+  response.headers.set("Content-Type", "application/x-ndjson; charset=utf-8");
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("Vary", "Cookie");
   return response;
+}
+
+/** One done event for replies that do not stream (demo mode). */
+function singleResultStream(result: ChatResult): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(
+        encoder.encode(encodeNdjsonEvent({ type: "done", result })),
+      );
+      controller.close();
+    },
+  });
 }
 
 async function readJsonBody(
@@ -144,30 +166,66 @@ export async function POST(request: NextRequest) {
   }
 
   if (session.demo) {
-    return noStoreJson(buildDemoChatReply(parsed.data.messages));
+    const demoToday =
+      parsed.data.today ??
+      session.demoDate ??
+      new Date().toISOString().slice(0, 10);
+    const result = buildDemoChatReply(parsed.data.messages, {
+      today: demoToday,
+      preferences: parsed.data.preferences,
+    });
+    return ndjsonResponse(singleResultStream(result));
   }
 
   const today: DateKey =
     parsed.data.today ?? new Date().toISOString().slice(0, 10);
   const units: UnitSystem = parsed.data.units ?? "metric";
-
-  try {
-    const result = await runAiChat({
-      messages: parsed.data.messages as ChatMessage[],
-      today,
-      weekStartsOn: parsed.data.weekStartsOn ?? 1,
-      units,
-      session,
-      signal: request.signal,
-    });
-    return noStoreJson(result);
-  } catch (error) {
-    const failure = aiChatFailure(error);
-    return jsonError(failure.status, failure.code, failure.message, {
-      headers:
-        failure.retryAfterSeconds !== undefined
-          ? { "Retry-After": String(failure.retryAfterSeconds) }
-          : undefined,
-    });
-  }
+  const encoder = new TextEncoder();
+  let closed = false;
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: ChatStreamEvent) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(encodeNdjsonEvent(event)));
+        } catch {
+          closed = true;
+        }
+      };
+      try {
+        const result = await runAiChat(
+          {
+            messages: parsed.data.messages as ChatMessage[],
+            today,
+            weekStartsOn: parsed.data.weekStartsOn ?? 1,
+            units,
+            session,
+            ...(parsed.data.preferences
+              ? { preferences: parsed.data.preferences }
+              : {}),
+            signal: request.signal,
+          },
+          { onEvent: send },
+        );
+        send({ type: "done", result });
+      } catch (error) {
+        // Errors after the stream opens arrive as an event so the chat UI can
+        // show the message and offer a retry.
+        send({ type: "error", error: aiChatFailure(error) });
+      } finally {
+        if (!closed) {
+          closed = true;
+          try {
+            controller.close();
+          } catch {
+            // The client already closed the stream.
+          }
+        }
+      }
+    },
+    cancel() {
+      closed = true;
+    },
+  });
+  return ndjsonResponse(stream);
 }

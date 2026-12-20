@@ -9,8 +9,11 @@ import type {
 } from "@/lib/intervals/types";
 import { getSportGroup } from "@/lib/sports";
 import {
+  formatDistanceShort,
   formatDuration,
+  formatElevation,
   formatPace,
+  formatSwimPace,
   type UnitSystem,
 } from "@/lib/units";
 import { getPrimaryZoneSet } from "./compliance";
@@ -32,6 +35,12 @@ const TEST_EFFORT_PATTERN = /\b(race|parkrun|time\s*trial|tt|test)\b/i;
 const MIN_20M_SECONDS = 20 * 60;
 const MAX_20M_SECONDS = 75 * 60;
 const MIN_AEROBIC_SECONDS = 45 * 60;
+const MIN_LONG_RUN_METERS = 8_000;
+const MIN_LONG_RIDE_METERS = 20_000;
+const MIN_CLIMB_METERS = 100;
+const MIN_SWIM_METERS = 1_000;
+const MIN_WEEK_LOAD = 100;
+const CLIMB_GROUPS = new Set(["run", "ride", "walk"]);
 
 function isUsablePastActivity(
   activity: ActivitySummary,
@@ -326,6 +335,196 @@ function detectAerobicEfficiencyPrs(
   return results;
 }
 
+/* -------------------------------------------------------------------------- */
+/* Fastest 10K block inside a longer training run                             */
+/* -------------------------------------------------------------------------- */
+
+function detectFastest10kPr(input: SilentPrInput): SilentPr | null {
+  let best: { activity: ActivitySummary; day: DateKey; pacePerKm: number } | null =
+    null;
+
+  for (const activity of input.activities) {
+    const day = isUsablePastActivity(activity, input.today);
+    if (!day) continue;
+    if (getSportGroup(activity.type) !== "run") continue;
+    if (isDeliberateTest(activity.name)) continue;
+    const distance = activity.distanceMeters ?? 0;
+    const moving = activity.movingTimeSeconds ?? 0;
+    if (distance < 10_000 || distance > 15_000 || moving <= 0) continue;
+    const pacePerKm = moving / (distance / 1_000);
+    if (
+      !best ||
+      pacePerKm < best.pacePerKm ||
+      (pacePerKm === best.pacePerKm && activity.id < best.activity.id)
+    ) {
+      best = { activity, day, pacePerKm };
+    }
+  }
+
+  if (!best) return null;
+  const distance = best.activity.distanceMeters ?? 10_000;
+  const moving = best.activity.movingTimeSeconds ?? 0;
+  const estimated10k = (moving * 10_000) / distance;
+  return {
+    id: `fastest_10k_block:${best.activity.id}`,
+    type: "fastest_10k_block",
+    title: "Fastest 10K block",
+    metricLabel: `${formatDuration(estimated10k)} · ${formatPace(best.pacePerKm, input.unitSystem)}`,
+    achievedDateIso: best.day,
+    activityId: best.activity.id,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Longest run and longest ride                                               */
+/* -------------------------------------------------------------------------- */
+
+function detectLongestBySport(
+  input: SilentPrInput,
+  args: {
+    type: "longest_run" | "longest_ride";
+    group: "run" | "ride";
+    minMeters: number;
+    title: string;
+  },
+): SilentPr | null {
+  let best: { activity: ActivitySummary; day: DateKey; distance: number } | null =
+    null;
+
+  for (const activity of input.activities) {
+    const day = isUsablePastActivity(activity, input.today);
+    if (!day) continue;
+    if (getSportGroup(activity.type) !== args.group) continue;
+    const distance = activity.distanceMeters ?? 0;
+    if (distance < args.minMeters) continue;
+    if (
+      !best ||
+      distance > best.distance ||
+      (distance === best.distance && activity.id < best.activity.id)
+    ) {
+      best = { activity, day, distance };
+    }
+  }
+
+  if (!best) return null;
+  return {
+    id: `${args.type}:${best.activity.id}`,
+    type: args.type,
+    title: args.title,
+    metricLabel: formatDistanceShort(best.distance, input.unitSystem),
+    achievedDateIso: best.day,
+    activityId: best.activity.id,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Biggest climb in one session                                               */
+/* -------------------------------------------------------------------------- */
+
+function detectBiggestClimbPr(input: SilentPrInput): SilentPr | null {
+  let best: { activity: ActivitySummary; day: DateKey; elevation: number } | null =
+    null;
+
+  for (const activity of input.activities) {
+    const day = isUsablePastActivity(activity, input.today);
+    if (!day) continue;
+    if (!CLIMB_GROUPS.has(getSportGroup(activity.type))) continue;
+    const elevation = activity.elevationGainMeters ?? 0;
+    if (!Number.isFinite(elevation) || elevation < MIN_CLIMB_METERS) continue;
+    if (
+      !best ||
+      elevation > best.elevation ||
+      (elevation === best.elevation && activity.id < best.activity.id)
+    ) {
+      best = { activity, day, elevation };
+    }
+  }
+
+  if (!best) return null;
+  return {
+    id: `biggest_climb:${best.activity.id}`,
+    type: "biggest_climb",
+    title: "Biggest climb",
+    metricLabel: `${formatElevation(best.elevation, input.unitSystem)} climb`,
+    achievedDateIso: best.day,
+    activityId: best.activity.id,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Best swim pace over at least 1000 m                                        */
+/* -------------------------------------------------------------------------- */
+
+function detectBestSwimPacePr(input: SilentPrInput): SilentPr | null {
+  let best: { activity: ActivitySummary; day: DateKey; pacePer100: number } | null =
+    null;
+
+  for (const activity of input.activities) {
+    const day = isUsablePastActivity(activity, input.today);
+    if (!day) continue;
+    if (getSportGroup(activity.type) !== "swim") continue;
+    const distance = activity.distanceMeters ?? 0;
+    const moving = activity.movingTimeSeconds ?? 0;
+    if (distance < MIN_SWIM_METERS || moving <= 0) continue;
+    const pacePer100 = moving / (distance / 100);
+    if (
+      !best ||
+      pacePer100 < best.pacePer100 ||
+      (pacePer100 === best.pacePer100 && activity.id < best.activity.id)
+    ) {
+      best = { activity, day, pacePer100 };
+    }
+  }
+
+  if (!best) return null;
+  return {
+    id: `best_swim_pace:${best.activity.id}`,
+    type: "best_swim_pace",
+    title: "Best swim pace",
+    metricLabel: `${formatSwimPace(best.pacePer100, input.unitSystem)} · ${formatDistanceShort(best.activity.distanceMeters ?? 0, input.unitSystem)}`,
+    achievedDateIso: best.day,
+    activityId: best.activity.id,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Biggest 7-day training load                                                */
+/* -------------------------------------------------------------------------- */
+
+function detectBiggestWeekPr(input: SilentPrInput): SilentPr | null {
+  const loadByDay = new Map<DateKey, number>();
+  for (const activity of input.activities) {
+    const day = isUsablePastActivity(activity, input.today);
+    if (!day) continue;
+    const load = activity.trainingLoad ?? 0;
+    if (!Number.isFinite(load) || load <= 0) continue;
+    loadByDay.set(day, (loadByDay.get(day) ?? 0) + load);
+  }
+  const days = [...loadByDay.keys()].sort();
+
+  let best: { day: DateKey; load: number } | null = null;
+  for (const endDay of days) {
+    const startDay = addDays(endDay, -6);
+    let sum = 0;
+    for (const day of days) {
+      if (day < startDay) continue;
+      if (day > endDay) break;
+      sum += loadByDay.get(day) ?? 0;
+    }
+    if (sum < MIN_WEEK_LOAD) continue;
+    if (!best || sum > best.load) best = { day: endDay, load: sum };
+  }
+
+  if (!best) return null;
+  return {
+    id: `biggest_week:${best.day}`,
+    type: "biggest_week",
+    title: "Biggest training week",
+    metricLabel: `${Math.round(best.load).toLocaleString("en-US")} load · 7 days`,
+    achievedDateIso: best.day,
+  };
+}
+
 /**
  * Detect the current silent PRs (efficiency wins) from synced data. Each PR
  * has a stable id tied to the activity or date that earned it.
@@ -339,6 +538,28 @@ export function detectSilentPrs(input: SilentPrInput): SilentPr[] {
   if (power) results.push(power);
   const fast5k = detectFastest5kPr(input);
   if (fast5k) results.push(fast5k);
+  const fast10k = detectFastest10kPr(input);
+  if (fast10k) results.push(fast10k);
+  const longestRun = detectLongestBySport(input, {
+    type: "longest_run",
+    group: "run",
+    minMeters: MIN_LONG_RUN_METERS,
+    title: "Longest run",
+  });
+  if (longestRun) results.push(longestRun);
+  const longestRide = detectLongestBySport(input, {
+    type: "longest_ride",
+    group: "ride",
+    minMeters: MIN_LONG_RIDE_METERS,
+    title: "Longest ride",
+  });
+  if (longestRide) results.push(longestRide);
+  const climb = detectBiggestClimbPr(input);
+  if (climb) results.push(climb);
+  const swim = detectBestSwimPacePr(input);
+  if (swim) results.push(swim);
+  const week = detectBiggestWeekPr(input);
+  if (week) results.push(week);
   const rhr = detectLowestRhrPr(input);
   if (rhr) results.push(rhr);
   results.push(...detectAerobicEfficiencyPrs(input, zones));

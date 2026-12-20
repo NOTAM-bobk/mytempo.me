@@ -22,7 +22,8 @@ import {
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import { useUnitSystem } from "@/hooks/use-unit-system";
-import type { CalendarView, ThemePreference } from "@/lib/prefs";
+import { getNavUnavailableReason, NAV_ITEM_META } from "@/lib/nav";
+import type { CalendarView, NavItemId, ThemePreference } from "@/lib/prefs";
 import type { ProviderId, ProviderStatus } from "@/lib/providers";
 import type { UnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
@@ -125,6 +126,13 @@ export function SettingsPanel({
     } finally {
       setRetrying(false);
     }
+  }
+
+  function setNavItemVisible(id: NavItemId, visible: boolean) {
+    const remaining = preferences.hiddenNavItems.filter((item) => item !== id);
+    setPreference({
+      hiddenNavItems: visible ? remaining : [...remaining, id],
+    });
   }
 
   const bothConnected = providers.intervals && providers.garmin;
@@ -619,6 +627,51 @@ export function SettingsPanel({
               />
             }
           />
+
+          <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-on-surface">
+                Sidebar navigation
+              </h3>
+              {preferences.hiddenNavItems.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setPreference({ hiddenNavItems: [] })}
+                  className="rounded-md text-xs font-medium text-secondary underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  Show all
+                </button>
+              ) : null}
+            </div>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+              Choose which pages appear in the sidebar, mobile menu, and bottom
+              bar. Hidden pages still open from direct links.
+            </p>
+          </div>
+
+          {NAV_ITEM_META.map((item) => {
+            const unavailable = getNavUnavailableReason(
+              item.id,
+              providers,
+              preferences,
+            );
+            return (
+              <SettingRow
+                key={item.id}
+                labelId={`nav-${item.id}-label`}
+                title={item.label}
+                description={unavailable ?? item.description}
+                control={
+                  <ToggleSwitch
+                    labelledBy={`nav-${item.id}-label`}
+                    checked={!preferences.hiddenNavItems.includes(item.id)}
+                    disabled={unavailable !== null}
+                    onChange={(value) => setNavItemVisible(item.id, value)}
+                  />
+                }
+              />
+            );
+          })}
 
           <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
             <h3 className="text-sm font-semibold text-on-surface">

@@ -12,6 +12,7 @@ import Link from "next/link";
 import {
   Activity,
   CalendarClock,
+  CalendarPlus,
   Check,
   CircleAlert,
   FileSearch,
@@ -21,6 +22,7 @@ import {
   LoaderCircle,
   Send,
   ShieldAlert,
+  SlidersHorizontal,
   Sparkles,
   Square,
   SquarePen,
@@ -138,6 +140,24 @@ const WORKOUT_TOOL: AiToolCard = {
   tone: "var(--primary)",
 };
 
+const CALENDAR_TOOL: AiToolCard = {
+  icon: CalendarPlus,
+  label: "Add to calendar",
+  detail:
+    "Create, update, or delete intervals.icu calendar events. You confirm before anything changes.",
+  example: "Add a tempo run to my calendar for tomorrow",
+  tone: "var(--sport-ride)",
+};
+
+const SETTINGS_TOOL: AiToolCard = {
+  icon: SlidersHorizontal,
+  label: "Change settings",
+  detail:
+    "Switch theme, units, calendar display, and sidebar items. You confirm before anything changes.",
+  example: "Switch to dark theme and hide Tools in the sidebar",
+  tone: "var(--secondary)",
+};
+
 const MAX_HISTORY = 16;
 const MAX_MESSAGE_CHARS = 4000;
 
@@ -193,7 +213,7 @@ function StatusDot({ on }: { on: boolean }) {
 
 export function AiChat({ providers }: { providers: ProviderStatus }) {
   const todayKey = useTodayKey();
-  const { preferences } = usePreferences();
+  const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
 
   const [entries, setEntries] = useState<ChatEntry[]>([]);
@@ -301,6 +321,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
           today: todayKey,
           weekStartsOn: preferences.firstDayOfWeek,
           units: unitSystem,
+          preferences,
         }),
       });
 
@@ -457,6 +478,13 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
           }),
         },
       );
+      // Settings changes are stored in this browser; apply confirmed patches
+      // right away so the app updates without a reload.
+      for (const action of data.actions) {
+        if (action.ok && action.preferences) {
+          setPreference(action.preferences);
+        }
+      }
       updateEntry(entryId, (entry) => ({
         ...entry,
         pending: undefined,
@@ -521,9 +549,12 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     );
   }
 
-  const toolCards: readonly AiToolCard[] = providers.garminMcp
-    ? [WORKOUT_TOOL, ...AI_TOOLS]
-    : AI_TOOLS;
+  const toolCards: readonly AiToolCard[] = [
+    ...(providers.garminMcp ? [WORKOUT_TOOL] : []),
+    ...(providers.intervals ? [CALENDAR_TOOL] : []),
+    SETTINGS_TOOL,
+    ...AI_TOOLS,
+  ];
   const suggestions = toolCards.slice(0, 4);
 
   return (
@@ -597,10 +628,11 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                   </p>
                   <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
                     Pick a tool below or type your own question. The assistant
-                    reads your intervals.icu data and your calendar
+                    reads your training data, can manage calendar events and
+                    app settings, and{" "}
                     {providers.garminMcp
-                      ? ", and can prepare Garmin workouts for you to confirm."
-                      : ". Connect Garmin MCP in Settings to prepare workouts."}
+                      ? "can prepare Garmin workouts for you to confirm."
+                      : "can prepare Garmin workouts once Garmin MCP is connected in Settings."}
                   </p>
                 </div>
 
@@ -635,8 +667,9 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                 </ul>
 
                 <p className="text-xs leading-relaxed text-muted">
-                  Workouts from Garmin MCP wait for your confirmation. AI
-                  answers can be wrong and are not medical advice.
+                  Workouts from Garmin MCP, calendar events, and settings
+                  changes wait for your confirmation. AI answers can be wrong
+                  and are not medical advice.
                 </p>
               </div>
             ) : (
@@ -758,8 +791,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                                 ))}
                               </ul>
                               <p className="mt-1.5 text-xs leading-relaxed text-muted">
-                                Nothing changes in Garmin Connect until you
-                                confirm.
+                                Nothing changes until you confirm.
                               </p>
                               {confirmationError?.entryId === entry.id ? (
                                 <p
@@ -795,7 +827,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                                     />
                                   )}
                                   {confirmingEntryId === entry.id
-                                    ? "Saving..."
+                                    ? "Applying..."
                                     : "Confirm"}
                                 </Button>
                                 <Button
@@ -893,7 +925,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                   onKeyDown={handleKeyDown}
                   maxLength={MAX_MESSAGE_CHARS}
                   disabled={isPending}
-                  placeholder="Ask about your training, or ask for a workout..."
+                  placeholder="Ask about training, calendar events, or settings..."
                   className={cn(
                     inputClassName(false),
                     "h-auto min-h-11 min-w-0 flex-1 resize-none border-transparent bg-transparent py-2.5 leading-relaxed focus:border-transparent",
@@ -1012,12 +1044,23 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
               </Link>
             </p>
           ) : null}
+          {!providers.intervals ? (
+            <p className="mt-2 text-[0.7rem] leading-relaxed text-muted">
+              Calendar events need intervals.icu.{" "}
+              <Link
+                href="/settings"
+                className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
+              >
+                Connect in Settings
+              </Link>
+            </p>
+          ) : null}
         </div>
 
         <p className="text-[0.7rem] leading-relaxed text-muted">
           The assistant only reads data through mytempo.me and waits for your
-          confirmation before any workout change. It can be wrong and is not
-          medical advice.
+          confirmation before any workout, calendar, or settings change. It
+          can be wrong and is not medical advice.
         </p>
       </aside>
     </div>

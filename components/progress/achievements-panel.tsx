@@ -69,7 +69,7 @@ export function AchievementsPanel({
                       {achievement.title}
                     </h4>
                     <span className="tnum text-[0.7rem] font-semibold text-muted">
-                      +{achievement.xpReward} XP
+                      {achievement.xpReward} XP base
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs leading-relaxed text-muted">
