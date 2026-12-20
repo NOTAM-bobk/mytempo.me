@@ -23,12 +23,14 @@ import { PrsCard } from "@/components/progress/prs-card";
 import { QuestBanner } from "@/components/progress/quest-banner";
 import { QuestDialog } from "@/components/progress/quest-dialog";
 import { RadarCard } from "@/components/progress/radar-card";
+import { RanksDialog } from "@/components/progress/ranks-dialog";
 import {
   ShareCardDialog,
   type ShareCardData,
 } from "@/components/progress/share-card-dialog";
 import { SilentPrsPanel } from "@/components/progress/silent-prs-panel";
 import { XpHistoryPanel } from "@/components/progress/xp-history-panel";
+import { XpRulesCard } from "@/components/progress/xp-rules-card";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,9 +41,16 @@ import { useUnitSystem } from "@/hooks/use-unit-system";
 import { formatWeekLabel } from "@/lib/calendar-format";
 import type { WeekAnalysis } from "@/lib/progress/compliance";
 import { addDays, startOfWeekKey, type DateKey } from "@/lib/date-keys";
-import type { CalendarEventSummary } from "@/lib/intervals/types";
+import type {
+  ActivitySummary,
+  CalendarEventSummary,
+} from "@/lib/intervals/types";
 import { buildQuestRecord, evaluateQuest } from "@/lib/progress/quests";
-import { computeXpSummary, getRankProgress } from "@/lib/progress/xp";
+import {
+  RANK_TIERS,
+  computeXpSummary,
+  getRankProgress,
+} from "@/lib/progress/xp";
 import { AVATAR_BADGES, getAvailableXp } from "@/lib/progress/shop";
 import type {
   Achievement,
@@ -54,6 +63,7 @@ import { cn } from "@/lib/utils";
 const NO_ACHIEVEMENTS: Achievement[] = [];
 const NO_PRS: SilentPr[] = [];
 const NO_WEEKS: WeekAnalysis[] = [];
+const NO_ACTIVITIES: ActivitySummary[] = [];
 
 type ProgressTab = "achievements" | "prs" | "shop" | "xp";
 
@@ -159,6 +169,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
   const [activeTab, setActiveTab] = useState<ProgressTab>("achievements");
   const [questDialogOpen, setQuestDialogOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [ranksOpen, setRanksOpen] = useState(false);
   const detailsRef = useRef<HTMLElement>(null);
 
   const currentWeekStart =
@@ -175,6 +186,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
 
   const appliedAchievements = ledger.appliedAchievements;
   const appliedPrs = ledger.appliedPrs;
+  const activities = data?.activities ?? NO_ACTIVITIES;
 
   const xpSummary = useMemo(
     () =>
@@ -182,8 +194,9 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
         history,
         achievements: appliedAchievements,
         prs: appliedPrs,
+        activities,
       }),
-    [appliedAchievements, appliedPrs, history],
+    [appliedAchievements, appliedPrs, activities, history],
   );
   const rank = useMemo(
     () =>
@@ -369,6 +382,11 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
     scrollToDetails();
   }
 
+  function handleViewXpHistory() {
+    setActiveTab("xp");
+    scrollToDetails();
+  }
+
   return (
     <div className="space-y-5 sm:space-y-6">
       <ProgressToolbar />
@@ -385,22 +403,37 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
         className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
       >
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setRanksOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={`View all ranks. Current rank: ${rank.current.name}`}
+            className="group -mx-1.5 flex min-w-0 items-center gap-3 rounded-xl px-1.5 py-1 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
             <span
               aria-hidden="true"
               className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-container text-on-primary-container"
             >
               <Award className="size-5" strokeWidth={1.9} />
             </span>
-            <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+            <span className="min-w-0">
+              <span className="block text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
                 Current rank
-              </p>
-              <p className="display-title truncate text-[1.3rem] text-on-surface">
+              </span>
+              <span className="display-title flex items-center gap-1 truncate text-[1.3rem] text-on-surface">
                 {rank.current.name}
-              </p>
-            </div>
-          </div>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5"
+                  strokeWidth={1.9}
+                />
+              </span>
+              <span className="mt-0.5 block text-[0.7rem] font-medium text-secondary">
+                View all {RANK_TIERS.length} ranks · ×
+                {rank.current.xpMultiplier.toFixed(1)} XP
+              </span>
+            </span>
+          </button>
           <div className="min-w-[13rem] flex-1">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs">
               <span className="tnum font-semibold text-on-surface">
@@ -452,6 +485,8 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
           </div>
         </div>
       </section>
+
+      <XpRulesCard onViewHistory={handleViewXpHistory} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1">
@@ -615,6 +650,10 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
           data={shareData}
           onClose={() => setShareOpen(false)}
         />
+      ) : null}
+
+      {ranksOpen ? (
+        <RanksDialog rank={rank} onClose={() => setRanksOpen(false)} />
       ) : null}
     </div>
   );

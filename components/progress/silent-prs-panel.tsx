@@ -2,9 +2,15 @@ import Link from "next/link";
 import {
   Activity,
   ArrowUpRight,
+  Bike,
+  CalendarDays,
+  Gauge,
   HeartPulse,
+  Mountain,
+  Route,
   Timer,
   TrendingUp,
+  Waves,
   type LucideIcon,
 } from "lucide-react";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
@@ -15,6 +21,12 @@ import { SILENT_PR_XP } from "@/lib/progress/xp";
 export const PR_ICONS: Record<SilentPrType, LucideIcon> = {
   power_hr_20m: TrendingUp,
   fastest_5k_block: Timer,
+  fastest_10k_block: Gauge,
+  longest_run: Route,
+  longest_ride: Bike,
+  biggest_climb: Mountain,
+  biggest_week: CalendarDays,
+  best_swim_pace: Waves,
   lowest_rhr_7d: HeartPulse,
   aerobic_efficiency: Activity,
 };
@@ -22,6 +34,12 @@ export const PR_ICONS: Record<SilentPrType, LucideIcon> = {
 export const PR_KIND_LABEL: Record<SilentPrType, string> = {
   power_hr_20m: "Power at low heart rate",
   fastest_5k_block: "Fastest 5K block",
+  fastest_10k_block: "Fastest 10K block",
+  longest_run: "Longest run",
+  longest_ride: "Longest ride",
+  biggest_climb: "Biggest climb",
+  biggest_week: "Biggest training week",
+  best_swim_pace: "Best swim pace",
   lowest_rhr_7d: "Resting heart rate",
   aerobic_efficiency: "Aerobic efficiency",
 };
@@ -46,7 +64,7 @@ export function PrRow({ pr }: { pr: SilentPr }) {
           {pr.metricLabel}
         </span>
         <span className="tnum rounded-full bg-surface-muted px-2 py-0.5 text-[0.7rem] font-semibold text-muted">
-          +{SILENT_PR_XP[pr.type]} XP
+          Base {SILENT_PR_XP[pr.type]} XP
         </span>
         {pr.activityId ? (
           <Link
@@ -73,7 +91,7 @@ export function SilentPrsPanel({ prs }: { prs: readonly SilentPr[] }) {
       <EmptyPanel
         icon={TrendingUp}
         title="No silent PRs yet"
-        body="Silent PRs mark quiet fitness wins, not race times or leaderboards: strong power or pace at a lower heart rate, a faster 5K block inside a normal run, a lower 7-day resting heart rate, and better aerobic efficiency."
+        body="Silent PRs mark quiet fitness wins, not race times or leaderboards: strong power or pace at a lower heart rate, fast 5K and 10K blocks inside normal runs, your longest run or ride, biggest climb, biggest training week, best swim pace, a lower 7-day resting heart rate, and better aerobic efficiency."
       />
     );
   }

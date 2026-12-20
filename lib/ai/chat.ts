@@ -18,12 +18,21 @@ import {
   toPublicEvents,
   toPublicWellnessList,
 } from "@/lib/intervals/sanitize";
+import type { Preferences } from "@/lib/prefs";
 import type { SessionPayload } from "@/lib/session";
 import {
   formatDistanceShort,
   formatDurationShort,
   type UnitSystem,
 } from "@/lib/units";
+import {
+  buildAppToolDefinitions,
+  executeAppReadTool,
+  isAppReadToolName,
+  isAppToolName,
+  isConfirmableAppTool,
+  prepareAppWriteAction,
+} from "./app-tools";
 import { resolveAiConfig, type AiConfig } from "./config";
 import {
   cleanActionDetail,
@@ -50,6 +59,8 @@ export type ChatRequestInput = {
   weekStartsOn: 0 | 1;
   units: UnitSystem;
   session: SessionPayload;
+  /** Current browser-stored app settings, when the client shares them. */
+  preferences?: Preferences;
   signal?: AbortSignal;
 };
 
@@ -266,7 +277,10 @@ function toParameters(schema: unknown): Record<string, unknown> {
   }
 }
 
-function buildToolDefinitions(tools: readonly McpTool[]): {
+function buildToolDefinitions(
+  tools: readonly McpTool[],
+  reservedNames: ReadonlySet<string> = new Set(),
+): {
   definitions: OpenAiToolDef[];
   bySafeName: Map<string, McpTool>;
 } {
@@ -277,7 +291,7 @@ function buildToolDefinitions(tools: readonly McpTool[]): {
       tool.name.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 60) || "tool";
     let safe = base;
     let suffix = 2;
-    while (bySafeName.has(safe)) {
+    while (bySafeName.has(safe) || reservedNames.has(safe)) {
       safe = `${base.slice(0, 55)}_${suffix}`;
       suffix += 1;
     }
@@ -297,6 +311,27 @@ function buildToolDefinitions(tools: readonly McpTool[]): {
   return { definitions, bySafeName };
 }
 
+function describeSettings(preferences: Preferences): string {
+  return [
+    `theme ${preferences.theme}`,
+    `accent ${preferences.accent}`,
+    preferences.units === null
+      ? "units follow profile default"
+      : `units ${preferences.units}`,
+    `week starts ${preferences.firstDayOfWeek === 1 ? "Monday" : "Sunday"}`,
+    `default calendar view ${preferences.defaultCalendarView}`,
+    `sidebar ${preferences.sidebarCollapsed ? "collapsed" : "expanded"}`,
+    `calendar shows activities ${preferences.calendarShowActivities ? "on" : "off"}, planned events ${preferences.calendarShowPlanned ? "on" : "off"}, notes ${preferences.calendarShowNotes ? "on" : "off"}, daily metrics ${preferences.calendarShowMetrics ? "on" : "off"}`,
+    `offline snapshot ${preferences.offlineSnapshot ? "on" : "off"}`,
+    `progress ${preferences.progressEnabled ? "on" : "off"}, inline progress badges ${preferences.progressInlineBadges ? "on" : "off"}`,
+    `hidden sidebar items: ${
+      preferences.hiddenNavItems.length > 0
+        ? preferences.hiddenNavItems.join(", ")
+        : "none"
+    }`,
+  ].join("; ");
+}
+
 function buildSystemPrompt(args: {
   today: DateKey;
   weekStartsOn: 0 | 1;
@@ -305,20 +340,31 @@ function buildSystemPrompt(args: {
   mcpConnected: boolean;
   mcpWrite: boolean;
   mcpWarning: string | null;
+  hasIntervals: boolean;
+  preferences?: Preferences;
 }): string {
   const pieces = [
-    "You are mytempo.me's training assistant. You help one athlete understand training and plan workouts.",
-    "Use the provided Garmin MCP tools to read the athlete's data and to prepare or schedule workouts when the athlete asks.",
-    "Only call a tool that creates or schedules a workout when the athlete clearly asks for one.",
-    "Workout changes need the athlete's confirmation. When you call a create or schedule tool, mytempo.me holds the change and shows a Confirm button. Nothing is created, saved, or scheduled until the athlete confirms it. Never say a workout was created, saved, or scheduled before that. After you prepare one, give a short preview and ask the athlete to confirm it below.",
+    "You are mytempo.me's training assistant. You help one athlete understand training, plan workouts, manage their calendar, and change app settings.",
+    "Use the provided Garmin MCP tools to read Garmin data and to prepare or schedule Garmin Connect workouts when the athlete asks. Only call a tool that creates or schedules a workout when the athlete clearly asks for one.",
+    "Use the mytempo_* tools for the athlete's intervals.icu calendar and mytempo.me app settings. Calendar events are separate from Garmin workouts: use mytempo calendar tools for events on the calendar, and Garmin tools only for Garmin Connect workouts.",
+    "Before updating or deleting a calendar event, look it up with mytempo_get_calendar_events to get its event id and details. Updates replace every editable field, so pass the full event details.",
+    "To change app settings, call mytempo_update_preferences with only the settings to change. For hiddenNavItems, always pass the complete list of sidebar items to hide based on the current app settings. Do not change settings the athlete did not ask to change.",
+    "Workout changes, calendar event changes, and settings changes all need the athlete's confirmation. When you call one of those tools, mytempo.me holds the change and shows a Confirm button. Nothing is created, saved, scheduled, or changed until the athlete confirms it. Never say a change was made before that. After you prepare one, give a short preview and ask the athlete to confirm it below.",
     "If the athlete asks for a workout, build a sensible structured session that fits their recent training and constraints. Ask one short question first only when a key detail is missing, such as the sport or the day.",
     'Use the athlete\'s units. Garmin workout pace targets use min/km, like "4:30".',
-    "Keep replies short and plain. For questions about training, use the snapshot and tool results. For a prepared workout, name the workout, the sport, the main steps, and the scheduled date if any.",
+    "Keep replies short and plain. For questions about training, use the snapshot and tool results. For a prepared change, name what will change and any date.",
+    "Never ask for API keys, passwords, or other secrets in chat. If the athlete wants to connect or disconnect an account or change a key, tell them to open Settings.",
     args.mcpConnected
       ? args.mcpWrite
         ? "Garmin MCP is connected."
         : "Garmin MCP is connected in read-only mode. You can read Garmin data and answer questions, but you cannot create or schedule workouts. Tell the athlete to connect Garmin Community MCP or MissingMCP to create workouts."
       : "Garmin MCP is not connected. You cannot create or schedule workouts. Tell the athlete to connect Garmin MCP in Settings.",
+    args.hasIntervals
+      ? "intervals.icu is connected. Calendar event and activity tools are available."
+      : "intervals.icu is not connected. You cannot read or change calendar events. Tell the athlete to connect intervals.icu in Settings.",
+    args.preferences
+      ? `Current app settings: ${describeSettings(args.preferences)}`
+      : "Current app settings were not shared. If you need to change sidebar visibility, ask which items to show or hide instead of guessing.",
     `Today is ${args.today}. First day of week is ${
       args.weekStartsOn === 1 ? "Monday" : "Sunday"
     }. Units: ${
@@ -664,7 +710,16 @@ export async function runAiChat(
     }
   }
 
-  const { definitions, bySafeName } = buildToolDefinitions(mcpTools);
+  const hasIntervals = Boolean(input.session.apiKey && input.session.athleteId);
+  const appDefinitions = buildAppToolDefinitions({ hasIntervals });
+  const reservedNames = new Set(
+    appDefinitions.map((definition) => definition.function.name),
+  );
+  const { definitions: mcpDefinitions, bySafeName } = buildToolDefinitions(
+    mcpTools,
+    reservedNames,
+  );
+  const definitions: OpenAiToolDef[] = [...appDefinitions, ...mcpDefinitions];
   const mcpWrite = mcpTools.some((tool) => isWorkoutCreateTool(tool.name));
   const modelMessages: OpenAiMessage[] = [
     {
@@ -677,6 +732,8 @@ export async function runAiChat(
         mcpConnected: Boolean(mcpConfig),
         mcpWrite,
         mcpWarning,
+        hasIntervals,
+        preferences: input.preferences,
       }),
     },
     ...input.messages.map(
@@ -719,7 +776,10 @@ export async function runAiChat(
 
     for (let index = 0; index < result.toolCalls.length; index += 1) {
       const call = result.toolCalls[index]!;
-      const tool = bySafeName.get(call.function.name);
+      const appToolName = isAppToolName(call.function.name)
+        ? call.function.name
+        : null;
+      const tool = appToolName ? undefined : bySafeName.get(call.function.name);
       let args: Record<string, unknown> = {};
       let argError: string | null = null;
       try {
@@ -730,16 +790,66 @@ export async function runAiChat(
         argError = "Tool arguments were not valid JSON.";
       }
 
-      const resolvedName = tool?.name ?? call.function.name;
+      const resolvedName = appToolName ?? tool?.name ?? call.function.name;
       const isWorkoutWrite =
         isWorkoutCreateTool(resolvedName) || isWorkoutScheduleTool(resolvedName);
+      const isAppWrite =
+        appToolName !== null && isConfirmableAppTool(appToolName);
+      const isAppRead = appToolName !== null && isAppReadToolName(appToolName);
+      const isIntervalsTool =
+        appToolName !== null && appToolName !== "mytempo_update_preferences";
       const label = describeToolCall(resolvedName, args);
+      let actionLabel = label;
       let ok = false;
       let text = "";
       let isPending = false;
 
       if (argError) {
         text = `Error: ${argError}`;
+      } else if (appToolName) {
+        if (
+          isIntervalsTool &&
+          !(input.session.apiKey && input.session.athleteId)
+        ) {
+          text =
+            "Error: intervals.icu is not connected. Ask the athlete to connect it in Settings.";
+        } else if (isAppWrite) {
+          const prepared = prepareAppWriteAction(appToolName, args);
+          if (!prepared.ok) {
+            text = `Error: ${prepared.error}`;
+          } else if (pending.length >= MAX_PENDING_ACTIONS) {
+            text =
+              "Error: Too many changes are waiting for confirmation. Ask the athlete to confirm or discard them first.";
+          } else {
+            const pendingAction: PendingAction = {
+              id: `pending-${round}-${index}`,
+              tool: prepared.tool,
+              label: prepared.label,
+              arguments: prepared.arguments,
+            };
+            pending.push(pendingAction);
+            actionLabel = prepared.label;
+            isPending = true;
+            emit?.({
+              type: "status",
+              label: `Waiting for confirmation: ${prepared.label}`,
+            });
+            text = `Waiting for athlete confirmation. The app shows a Confirm button for "${prepared.label}". Nothing has been changed yet. Do not say it is done.`;
+          }
+        } else if (isAppRead) {
+          emit?.({ type: "status", label: `Checking ${label}` });
+          const readResult = await executeAppReadTool(appToolName, args, {
+            session: input.session,
+            today: input.today,
+            signal: input.signal,
+          });
+          ok = readResult.ok;
+          text =
+            readResult.text ||
+            (ok ? "Done." : "The request could not be completed.");
+        } else {
+          text = `Error: Tool ${call.function.name} is not available.`;
+        }
       } else if (!tool) {
         text = `Error: Tool ${call.function.name} is not available.`;
       } else if (!mcpConfig) {
@@ -784,15 +894,22 @@ export async function runAiChat(
       }
 
       // Read-only lookups that succeed stay out of the action list; the
-      // athlete only needs to see workout changes and failures.
-      if (!isPending && (isWorkoutWrite || !ok)) {
+      // athlete only needs to see changes and failures.
+      if (!isPending && (isAppWrite || isWorkoutWrite || !ok)) {
+        const fallback = appToolName
+          ? ok
+            ? "Done."
+            : "The change could not be completed."
+          : ok
+            ? "Done."
+            : "The Garmin tool reported an error.";
         actions.push({
           tool: resolvedName,
-          label,
+          label: actionLabel,
           ok,
           detail: cleanActionDetail(
-            text,
-            ok ? "Done." : "The Garmin tool reported an error.",
+            appToolName ? text.replace(/^Error:\s*/i, "") : text,
+            fallback,
           ),
         });
       }
@@ -821,7 +938,7 @@ export async function runAiChat(
   if (!reply) {
     reply =
       pending.length > 0
-        ? "Review the workout change below and confirm it to continue."
+        ? "Review the change below and confirm it to continue."
         : "I could not finish that request. Try again.";
   }
 

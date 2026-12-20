@@ -30,13 +30,16 @@ import {
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Brand } from "@/components/ui/brand";
 import { useAthleteProfile } from "@/hooks/use-athlete";
+import { isNavItemHidden } from "@/lib/nav";
+import type { NavItemId } from "@/lib/prefs";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
 const INTERVALS_NAV = [
-  { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/activities", label: "Activities", icon: List },
+  { id: "calendar", href: "/calendar", label: "Calendar", icon: CalendarDays },
+  { id: "activities", href: "/activities", label: "Activities", icon: List },
   {
+    id: "fitness",
     href: "/fitness",
     label: "Fitness & wellness",
     shortLabel: "Fitness",
@@ -45,11 +48,12 @@ const INTERVALS_NAV = [
 ] as const;
 
 const TOOLS_NAV = [
-  { href: "/tools", label: "Tools", icon: Compass },
+  { id: "tools", href: "/tools", label: "Tools", icon: Compass },
 ] as const;
 
 const PROGRESS_NAV = [
   {
+    id: "progress",
     href: "/progress",
     label: "Progress",
     icon: Award,
@@ -58,13 +62,13 @@ const PROGRESS_NAV = [
 ] as const;
 
 const GARMIN_NAV = [
-  { href: "/insights", label: "Recovery", icon: BatteryCharging },
+  { id: "recovery", href: "/insights", label: "Recovery", icon: BatteryCharging },
 ] as const;
 
 const CREATE_NAV = [
-  { href: "/ai", label: "AI", icon: Bot },
-  { href: "/automation", label: "Automation", icon: Workflow },
-  { href: "/planning", label: "Planning", icon: CalendarClock },
+  { id: "ai", href: "/ai", label: "AI", icon: Bot },
+  { id: "automation", href: "/automation", label: "Automation", icon: Workflow },
+  { id: "planning", href: "/planning", label: "Planning", icon: CalendarClock },
 ] as const;
 
 const SOON_NAV = [
@@ -95,17 +99,27 @@ export function AppShell({
   const drawerRef = useRef<HTMLDivElement>(null);
   const restoreMenuFocusRef = useRef(false);
 
+  const showNavItem = (id: NavItemId) => !isNavItemHidden(preferences, id);
   const progressNav =
     preferences.progressEnabled && (providers.intervals || providers.garmin)
-      ? PROGRESS_NAV
+      ? PROGRESS_NAV.filter((item) => showNavItem(item.id))
       : [];
   const navItems = [
-    ...(providers.intervals ? INTERVALS_NAV : []),
-    ...(providers.garmin ? GARMIN_NAV : []),
-    ...(providers.intervals ? TOOLS_NAV : []),
+    ...(providers.intervals
+      ? INTERVALS_NAV.filter((item) => showNavItem(item.id))
+      : []),
+    ...(providers.garmin
+      ? GARMIN_NAV.filter((item) => showNavItem(item.id))
+      : []),
+    ...(providers.intervals
+      ? TOOLS_NAV.filter((item) => showNavItem(item.id))
+      : []),
     ...progressNav,
   ];
-  const drawerItems = [...navItems, ...CREATE_NAV];
+  const drawerItems = [
+    ...navItems,
+    ...CREATE_NAV.filter((item) => showNavItem(item.id)),
+  ];
   const accountPending = providers.intervals && isPending;
 
   useEffect(() => {
@@ -256,27 +270,6 @@ export function AppShell({
                 />
               )}
             </button>
-            <div
-              title="Built By Sawyer Schulz."
-              className={cn(
-                "flex h-12 items-center rounded-lg text-xs font-medium text-muted",
-                collapsed
-                  ? "justify-center px-0"
-                  : "justify-between gap-2 px-2.5",
-              )}
-            >
-              {collapsed ? (
-                <span
-                  aria-hidden="true"
-                  className="text-[0.68rem] font-semibold tracking-wide"
-                >
-                  SS
-                </span>
-              ) : null}
-              <span className={cn("min-w-0 truncate", collapsed && "sr-only")}>
-                Built By Sawyer Schulz.
-              </span>
-            </div>
           </div>
         </div>
       </aside>
@@ -362,11 +355,12 @@ export function AppShell({
         </main>
       </div>
 
-      <nav
-        aria-label="Primary"
-        inert={mobileNavOpen || undefined}
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-outline bg-[color-mix(in_oklab,var(--surface)_84%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
-      >
+      {navItems.length > 0 ? (
+        <nav
+          aria-label="Primary"
+          inert={mobileNavOpen || undefined}
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-outline bg-[color-mix(in_oklab,var(--surface)_84%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        >
         <ul
           className={cn(
             "mx-auto flex items-stretch",
@@ -411,8 +405,9 @@ export function AppShell({
               </li>
             );
           })}
-        </ul>
-      </nav>
+          </ul>
+        </nav>
+      ) : null}
 
       {mobileNavOpen ? (
         <div
@@ -461,11 +456,6 @@ export function AppShell({
               </div>
             </div>
 
-            <div className="shrink-0 border-t border-outline p-3">
-              <p className="flex items-center rounded-lg px-2.5 py-2 text-xs font-medium text-muted">
-                Built By Sawyer Schulz.
-              </p>
-            </div>
           </div>
         </div>
       ) : null}

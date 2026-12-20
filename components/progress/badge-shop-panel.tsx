@@ -2,13 +2,22 @@
 
 import { useState } from "react";
 import {
+  Bike,
   Check,
+  Compass,
   Crown,
   Flame,
+  Footprints,
+  Gem,
   HeartPulse,
   Leaf,
   Mountain,
+  Rocket,
   ShieldCheck,
+  Sparkles,
+  Star,
+  Trophy,
+  Waves,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -27,11 +36,20 @@ import { cn } from "@/lib/utils";
 const BADGE_ICONS: Record<AvatarBadgeIcon, LucideIcon> = {
   sprout: Leaf,
   flame: Flame,
+  star: Star,
   zap: Zap,
   mountain: Mountain,
+  footprints: Footprints,
   heart: HeartPulse,
+  bike: Bike,
   shield: ShieldCheck,
+  waves: Waves,
+  rocket: Rocket,
   crown: Crown,
+  compass: Compass,
+  sparkles: Sparkles,
+  gem: Gem,
+  trophy: Trophy,
 };
 
 type ShopMessage = { tone: "success" | "error"; text: string };

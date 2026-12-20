@@ -248,13 +248,15 @@ describe("POST /api/ai/confirm", () => {
     expect(readSessionFromCookies).not.toHaveBeenCalled();
   });
 
-  it("requires a session and a Garmin MCP connection", async () => {
+  it("requires a session and reports missing Garmin MCP per action", async () => {
     readSessionFromCookies.mockResolvedValueOnce(null);
     const missingSession = await POST(
       makeRequest({ actions: [{ tool: "create_workout", arguments: {} }] }),
     );
     expect(missingSession.status).toBe(401);
 
+    // Confirm now handles per action, so calendar- or settings-only sessions
+    // can use it without Garmin MCP. Garmin actions fail with a clear detail.
     readSessionFromCookies.mockResolvedValueOnce({
       v: 1,
       sid: "route-test-session-123456",
@@ -262,11 +264,24 @@ describe("POST /api/ai/confirm", () => {
       exp: 1_800_000_000,
     });
     const missingMcp = await POST(
-      makeRequest({ actions: [{ tool: "create_workout", arguments: {} }] }),
+      makeRequest({
+        actions: [{ tool: "create_workout", arguments: { name: "Run" } }],
+      }),
     );
-    expect(missingMcp.status).toBe(409);
-    const body = (await missingMcp.json()) as { error: { code: string } };
-    expect(body.error.code).toBe("garmin_mcp_not_connected");
+    expect(missingMcp.status).toBe(200);
+    const body = (await missingMcp.json()) as {
+      ok: boolean;
+      actions: { tool: string; ok: boolean; detail: string }[];
+    };
+    expect(body.ok).toBe(true);
+    expect(body.actions).toEqual([
+      {
+        tool: "create_workout",
+        label: "Create workout: Run",
+        ok: false,
+        detail: "Garmin MCP is not connected.",
+      },
+    ]);
   });
 
   it("rejects invalid JSON content types and payloads", async () => {

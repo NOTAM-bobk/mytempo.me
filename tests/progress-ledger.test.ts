@@ -145,6 +145,43 @@ describe("progress ledger storage", () => {
   });
 });
 
+describe("new silent PR types in storage", () => {
+  it("round-trips every new PR type through storage", () => {
+    const state: ProgressLedgerState = {
+      ...defaultProgressState(),
+      prs: {
+        "longest_ride:r1": {
+          id: "longest_ride:r1",
+          type: "longest_ride",
+          title: "Longest ride",
+          metricLabel: "65 km",
+          achievedDateIso: "2026-12-09",
+          activityId: "r1",
+          unlockedAtIso: "2026-12-09T12:00:00",
+        },
+        "fastest_10k_block:run1": {
+          id: "fastest_10k_block:run1",
+          type: "fastest_10k_block",
+          title: "Fastest 10K block",
+          metricLabel: "41:40 · 4:10 /km",
+          achievedDateIso: "2026-12-05",
+          activityId: "run1",
+          unlockedAtIso: "2026-12-05T12:00:00",
+        },
+        "biggest_week:2026-12-10": {
+          id: "biggest_week:2026-12-10",
+          type: "biggest_week",
+          title: "Biggest training week",
+          metricLabel: "500 load · 7 days",
+          achievedDateIso: "2026-12-10",
+          unlockedAtIso: "2026-12-10T12:00:00",
+        },
+      },
+    };
+    expect(parseProgressState(serializeProgressState(state))).toEqual(state);
+  });
+});
+
 describe("mergeDetectedLedger", () => {
   it("adds newly unlocked badges and PRs, then stays stable", () => {
     const state = defaultProgressState();

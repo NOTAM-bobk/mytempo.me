@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { getNavUnavailableReason, isNavItemHidden } from "@/lib/nav";
 import {
   DEFAULT_PREFERENCES,
+  NAV_ITEM_IDS,
   PREFERENCES_STORAGE_KEY,
   getThemeInitScript,
   parsePreferences,
+  preferencesPatchSchema,
   resolveTheme,
 } from "@/lib/prefs";
 
@@ -25,6 +28,7 @@ describe("preferences", () => {
       offlineSnapshot: false,
       progressEnabled: true,
       progressInlineBadges: false,
+      hiddenNavItems: [],
     });
   });
 
@@ -43,6 +47,7 @@ describe("preferences", () => {
       offlineSnapshot: true,
       progressEnabled: false,
       progressInlineBadges: true,
+      hiddenNavItems: ["tools", "ai", "tools"],
     });
     expect(parsePreferences(stored)).toEqual({
       units: "imperial",
@@ -58,6 +63,7 @@ describe("preferences", () => {
       offlineSnapshot: true,
       progressEnabled: false,
       progressInlineBadges: true,
+      hiddenNavItems: ["tools", "ai"],
     });
   });
 
@@ -81,6 +87,7 @@ describe("preferences", () => {
       offlineSnapshot: false,
       progressEnabled: true,
       progressInlineBadges: false,
+      hiddenNavItems: [],
     });
   });
 
@@ -102,6 +109,77 @@ describe("preferences", () => {
     expect(
       parsePreferences(JSON.stringify({ accent: "neon", theme: "dark" })),
     ).toEqual(DEFAULT_PREFERENCES);
+    expect(
+      parsePreferences(JSON.stringify({ hiddenNavItems: ["calendar", "bogus"] })),
+    ).toEqual(DEFAULT_PREFERENCES);
+  });
+
+  it("validates partial preference patches for account tools", () => {
+    expect(NAV_ITEM_IDS).toEqual([
+      "calendar",
+      "activities",
+      "fitness",
+      "recovery",
+      "tools",
+      "progress",
+      "ai",
+      "automation",
+      "planning",
+    ]);
+    const parsed = preferencesPatchSchema.safeParse({
+      theme: "dark",
+      hiddenNavItems: ["tools", "planning", "tools"],
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data).toEqual({
+        theme: "dark",
+        hiddenNavItems: ["tools", "planning"],
+      });
+    }
+    expect(preferencesPatchSchema.safeParse({}).success).toBe(true);
+    expect(
+      preferencesPatchSchema.safeParse({ hiddenNavItems: ["bogus"] }).success,
+    ).toBe(false);
+    expect(
+      preferencesPatchSchema.safeParse({ theme: "neon" }).success,
+    ).toBe(false);
+  });
+
+  it("reports hidden and unavailable navigation items", () => {
+    const preferences = {
+      ...DEFAULT_PREFERENCES,
+      hiddenNavItems: ["tools" as const],
+    };
+    expect(isNavItemHidden(preferences, "tools")).toBe(true);
+    expect(isNavItemHidden(preferences, "calendar")).toBe(false);
+    const providers = {
+      intervals: false,
+      garmin: false,
+      garminMcp: false,
+      ai: false,
+    };
+    expect(getNavUnavailableReason("calendar", providers, preferences)).toMatch(
+      /intervals\.icu/,
+    );
+    expect(getNavUnavailableReason("recovery", providers, preferences)).toMatch(
+      /Garmin/,
+    );
+    expect(getNavUnavailableReason("ai", providers, preferences)).toBeNull();
+    expect(
+      getNavUnavailableReason(
+        "progress",
+        { intervals: true, garmin: false, garminMcp: false, ai: false },
+        { progressEnabled: false },
+      ),
+    ).toMatch(/Progress & Achievements/);
+    expect(
+      getNavUnavailableReason(
+        "progress",
+        { intervals: true, garmin: false, garminMcp: false, ai: false },
+        { progressEnabled: true },
+      ),
+    ).toBeNull();
   });
 
   it("returns a fresh object so callers cannot mutate the defaults", () => {

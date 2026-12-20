@@ -48,16 +48,28 @@ type ConfirmationError = { entryId: string; message: string };
 const MAX_HISTORY = 16;
 const MAX_MESSAGE_CHARS = 4000;
 
-const WORKOUT_SUGGESTIONS = [
+const WORKOUT_AND_CALENDAR_SUGGESTIONS = [
   "Create a 5 × 1 km interval run for Tuesday",
-  "Plan an easy 40 minute ride this week",
+  "Add a tempo run to my calendar for tomorrow",
+  "Switch to dark theme and hide Tools in the sidebar",
+] as const;
+
+const WORKOUT_ONLY_SUGGESTIONS = [
+  "Create a 5 × 1 km interval run for Tuesday",
+  "Switch to dark theme and hide Tools in the sidebar",
   "How has my training load looked this week?",
 ] as const;
 
-const QUESTION_SUGGESTIONS = [
+const CALENDAR_ONLY_SUGGESTIONS = [
+  "Add a tempo run to my calendar for tomorrow",
+  "What events do I have this week?",
+  "Switch to dark theme and hide Tools in the sidebar",
+] as const;
+
+const SETTINGS_SUGGESTIONS = [
+  "What can you do?",
+  "Switch to dark theme and hide Tools in the sidebar",
   "How has my training load looked this week?",
-  "How is my fitness and form trending?",
-  "What should I focus on in my next session?",
 ] as const;
 
 function apiErrorFromPayload(status: number, payload: unknown): ApiClientError {
@@ -77,7 +89,7 @@ function apiErrorFromPayload(status: number, payload: unknown): ApiClientError {
 
 export function AiChat({ providers }: { providers: ProviderStatus }) {
   const todayKey = useTodayKey();
-  const { preferences } = usePreferences();
+  const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
 
   const [entries, setEntries] = useState<ChatEntry[]>([]);
@@ -185,6 +197,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
           today: todayKey,
           weekStartsOn: preferences.firstDayOfWeek,
           units: unitSystem,
+          preferences,
         }),
       });
 
@@ -344,6 +357,13 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
           }),
         },
       );
+      // Settings changes are stored in this browser; apply confirmed patches
+      // right away so the app updates without a reload.
+      for (const action of data.actions) {
+        if (action.ok && action.preferences) {
+          setPreference(action.preferences);
+        }
+      }
       updateEntry(entryId, (entry) => ({
         ...entry,
         pending: undefined,
@@ -395,8 +415,12 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   }
 
   const suggestions = providers.garminMcp
-    ? WORKOUT_SUGGESTIONS
-    : QUESTION_SUGGESTIONS;
+    ? providers.intervals
+      ? WORKOUT_AND_CALENDAR_SUGGESTIONS
+      : WORKOUT_ONLY_SUGGESTIONS
+    : providers.intervals
+      ? CALENDAR_ONLY_SUGGESTIONS
+      : SETTINGS_SUGGESTIONS;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -418,11 +442,14 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
         </div>
       ) : null}
 
-      {!providers.garminMcp ? (
+      {!providers.garminMcp || !providers.intervals ? (
         <InlineAlert tone="info">
           <span>
-            Garmin MCP is not connected. The assistant can answer questions but
-            cannot prepare workouts.{" "}
+            {!providers.garminMcp && !providers.intervals
+              ? "Garmin MCP and intervals.icu are not connected. The assistant can answer questions and change app settings, but cannot prepare workouts or calendar events."
+              : !providers.garminMcp
+                ? "Garmin MCP is not connected. The assistant can answer questions, manage calendar events, and change app settings, but cannot prepare Garmin workouts."
+                : "intervals.icu is not connected. The assistant can answer questions, prepare Garmin workouts, and change app settings, but cannot read or change calendar events."}{" "}
             <Link
               href="/settings"
               className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
@@ -446,12 +473,12 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
             <div className="flex h-full flex-col items-center justify-center gap-4 py-4 text-center">
               <div className="max-w-md">
                 <p className="text-sm font-medium text-on-surface">
-                  Ask about your training, or ask for a workout.
+                  Ask about your training, or ask for a change.
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
-                  {providers.garminMcp
-                    ? "Workouts you ask for are prepared here. Nothing is sent to Garmin Connect until you confirm it."
-                    : "Connect Garmin MCP in Settings to prepare workouts."}
+                  {providers.garminMcp || providers.intervals
+                    ? "Workouts, calendar events, and settings you ask for are prepared here. Nothing changes until you confirm."
+                    : "Settings you ask for are prepared here. Nothing changes until you confirm."}
                 </p>
               </div>
               <ul className="flex w-full max-w-md flex-col gap-2">
@@ -581,7 +608,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                             ))}
                           </ul>
                           <p className="mt-1.5 text-xs leading-relaxed text-muted">
-                            Nothing changes in Garmin Connect until you confirm.
+                            Nothing changes until you confirm.
                           </p>
                           {confirmationError?.entryId === entry.id ? (
                             <p
@@ -614,7 +641,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                                 />
                               )}
                               {confirmingEntryId === entry.id
-                                ? "Saving..."
+                                ? "Applying..."
                                 : "Confirm"}
                             </Button>
                             <Button
@@ -680,7 +707,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                 onKeyDown={handleKeyDown}
                 maxLength={MAX_MESSAGE_CHARS}
                 disabled={isPending}
-                placeholder="Ask for a workout or about your training..."
+                placeholder="Ask about training, workouts, calendar events, or settings..."
                 className={cn(
                   inputClassName(false),
                   "h-auto min-h-11 min-w-0 flex-1 resize-none py-2.5 leading-relaxed",

@@ -30,10 +30,18 @@ const ZAP_COST = getAvatarBadge("zap")!.costXp;
 const CROWN_COST = getAvatarBadge("crown")!.costXp;
 
 describe("avatar badge catalog", () => {
-  it("has unique ids, positive costs, and valid colors", () => {
-    expect(AVATAR_BADGES.length).toBeGreaterThanOrEqual(6);
+  it("has at least 14 badges with unique ids, icons, positive costs, and valid colors", () => {
+    expect(AVATAR_BADGES.length).toBeGreaterThanOrEqual(14);
     const ids = AVATAR_BADGES.map((badge) => badge.id);
     expect(new Set(ids).size).toBe(ids.length);
+    const icons = AVATAR_BADGES.map((badge) => badge.icon);
+    expect(new Set(icons).size).toBe(icons.length);
+    const names = AVATAR_BADGES.map((badge) => badge.name);
+    expect(new Set(names).size).toBe(names.length);
+    const costs = AVATAR_BADGES.map((badge) => badge.costXp);
+    for (let index = 1; index < costs.length; index += 1) {
+      expect(costs[index]!).toBeGreaterThan(costs[index - 1]!);
+    }
     for (const badge of AVATAR_BADGES) {
       expect(isAvatarBadgeId(badge.id)).toBe(true);
       expect(badge.costXp).toBeGreaterThan(0);
@@ -207,8 +215,15 @@ describe("demo mode PRs", () => {
       zoneSummaries,
     });
     const types = new Set(prs.map((pr) => pr.type));
-    expect(prs.length).toBeGreaterThanOrEqual(2);
+    expect(prs.length).toBeGreaterThanOrEqual(5);
+    expect(types.size).toBeGreaterThanOrEqual(6);
     expect(types.has("power_hr_20m")).toBe(true);
     expect(types.has("fastest_5k_block")).toBe(true);
+    expect(types.has("fastest_10k_block")).toBe(true);
+    expect(types.has("longest_run")).toBe(true);
+    expect(types.has("longest_ride")).toBe(true);
+    expect(types.has("biggest_climb")).toBe(true);
+    expect(types.has("best_swim_pace")).toBe(true);
+    expect(types.has("biggest_week")).toBe(true);
   });
 });

@@ -11,6 +11,10 @@ import {
   isWorkoutScheduleTool,
 } from "@/lib/garmin-mcp/tools";
 import type { SessionPayload } from "@/lib/session";
+import {
+  executeConfirmedAppAction,
+  isConfirmableAppTool,
+} from "./app-tools";
 import { cleanActionDetail, describeToolCall, type ChatAction } from "./chat-events";
 import { MAX_PENDING_ACTIONS } from "./chat";
 
@@ -152,5 +156,55 @@ export async function executeConfirmedWorkoutActions(
     }
   }
 
+  return results;
+}
+
+/**
+ * Run every action the athlete confirmed. App actions (calendar events and
+ * settings) are handled first-party; Garmin workout create/schedule actions
+ * still go through the connected Garmin MCP server. Anything else is refused.
+ */
+export async function executeConfirmedActions(
+  session: Pick<
+    SessionPayload,
+    | "sid"
+    | "apiKey"
+    | "athleteId"
+    | "demo"
+    | "garminMcpUrl"
+    | "garminMcpToken"
+  >,
+  actions: readonly ConfirmActionInput[],
+  options: { signal?: AbortSignal } = {},
+): Promise<ChatAction[]> {
+  const garminInputs = actions.filter((action) =>
+    isConfirmableWorkoutTool(action.tool),
+  );
+  const garminResults =
+    garminInputs.length > 0
+      ? await executeConfirmedWorkoutActions(session, garminInputs, options)
+      : [];
+
+  const results: ChatAction[] = [];
+  let garminIndex = 0;
+  for (const action of actions) {
+    if (isConfirmableWorkoutTool(action.tool)) {
+      results.push(garminResults[garminIndex]!);
+      garminIndex += 1;
+      continue;
+    }
+    if (isConfirmableAppTool(action.tool)) {
+      results.push(
+        await executeConfirmedAppAction(session, action, options),
+      );
+      continue;
+    }
+    results.push({
+      tool: action.tool,
+      label: describeToolCall(action.tool, action.arguments),
+      ok: false,
+      detail: "This action cannot be confirmed from the assistant.",
+    });
+  }
   return results;
 }

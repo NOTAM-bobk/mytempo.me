@@ -4,6 +4,17 @@ export const UNIT_SYSTEMS = ["metric", "imperial"] as const;
 export const THEMES = ["system", "light", "dark"] as const;
 export const ACCENTS = ["papaya", "teal", "blue", "violet", "rose"] as const;
 export const CALENDAR_VIEWS = ["week", "month", "agenda"] as const;
+export const NAV_ITEM_IDS = [
+  "calendar",
+  "activities",
+  "fitness",
+  "recovery",
+  "tools",
+  "progress",
+  "ai",
+  "automation",
+  "planning",
+] as const;
 
 export const preferencesSchema = z.object({
   units: z.enum(UNIT_SYSTEMS).nullable(),
@@ -19,12 +30,53 @@ export const preferencesSchema = z.object({
   offlineSnapshot: z.boolean().default(false),
   progressEnabled: z.boolean().default(true),
   progressInlineBadges: z.boolean().default(false),
+  hiddenNavItems: z
+    .array(z.enum(NAV_ITEM_IDS))
+    .max(NAV_ITEM_IDS.length)
+    .default([])
+    .transform((items) => [...new Set(items)]),
 });
 
 export type Preferences = z.infer<typeof preferencesSchema>;
 export type ThemePreference = Preferences["theme"];
 export type AccentPreference = Preferences["accent"];
 export type CalendarView = Preferences["defaultCalendarView"];
+export type NavItemId = (typeof NAV_ITEM_IDS)[number];
+
+/**
+ * Partial preference update for tools that change account settings. Fields
+ * have no defaults here, so a patch only contains the keys the caller sent.
+ */
+export const preferencesPatchSchema = z
+  .object({
+    units: z.enum(UNIT_SYSTEMS).nullable().optional(),
+    theme: z.enum(THEMES).optional(),
+    accent: z.enum(ACCENTS).optional(),
+    firstDayOfWeek: z.union([z.literal(0), z.literal(1)]).optional(),
+    defaultCalendarView: z.enum(CALENDAR_VIEWS).optional(),
+    sidebarCollapsed: z.boolean().optional(),
+    calendarShowActivities: z.boolean().optional(),
+    calendarShowPlanned: z.boolean().optional(),
+    calendarShowNotes: z.boolean().optional(),
+    calendarShowMetrics: z.boolean().optional(),
+    offlineSnapshot: z.boolean().optional(),
+    progressEnabled: z.boolean().optional(),
+    progressInlineBadges: z.boolean().optional(),
+    hiddenNavItems: z
+      .array(z.enum(NAV_ITEM_IDS))
+      .max(NAV_ITEM_IDS.length)
+      .transform((items) => [...new Set(items)])
+      .optional(),
+  })
+  .strict();
+export type PreferencesPatch = z.infer<typeof preferencesPatchSchema>;
+
+export function isNavItemId(value: unknown): value is NavItemId {
+  return (
+    typeof value === "string" &&
+    (NAV_ITEM_IDS as readonly string[]).includes(value)
+  );
+}
 
 export const PREFERENCES_STORAGE_KEY = "splitline:preferences:v2";
 
@@ -43,6 +95,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   offlineSnapshot: false,
   progressEnabled: true,
   progressInlineBadges: false,
+  hiddenNavItems: [],
 };
 
 /** Swatch colours shown in the accent picker. */

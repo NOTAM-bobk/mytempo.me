@@ -1,0 +1,112 @@
+import type { NavItemId, Preferences } from "@/lib/prefs";
+import type { ProviderStatus } from "@/lib/providers";
+
+export type NavItemMeta = {
+  id: NavItemId;
+  label: string;
+  description: string;
+  href: string;
+};
+
+/**
+ * Every item that can appear in the sidebar, mobile drawer, or bottom bar.
+ * Settings uses this list to show the sidebar visibility switches.
+ */
+export const NAV_ITEM_META: readonly NavItemMeta[] = [
+  {
+    id: "calendar",
+    label: "Calendar",
+    description: "Training calendar, planned events, and daily notes.",
+    href: "/calendar",
+  },
+  {
+    id: "activities",
+    label: "Activities",
+    description: "Completed activities and activity details.",
+    href: "/activities",
+  },
+  {
+    id: "fitness",
+    label: "Fitness & wellness",
+    description: "Fitness trends, wellness, and training load.",
+    href: "/fitness",
+  },
+  {
+    id: "recovery",
+    label: "Recovery",
+    description: "Garmin recovery, sleep, and readiness.",
+    href: "/insights",
+  },
+  {
+    id: "tools",
+    label: "Tools",
+    description: "Pace, time, and training calculators.",
+    href: "/tools",
+  },
+  {
+    id: "progress",
+    label: "Progress",
+    description: "XP, PRs, badges, quests, and achievements.",
+    href: "/progress",
+  },
+  {
+    id: "ai",
+    label: "AI",
+    description: "AI chat assistant and plan builder.",
+    href: "/ai",
+  },
+  {
+    id: "automation",
+    label: "Automation",
+    description: "Automation rules and scheduled workflows.",
+    href: "/automation",
+  },
+  {
+    id: "planning",
+    label: "Planning",
+    description: "Training plans and race planning.",
+    href: "/planning",
+  },
+];
+
+export function isNavItemHidden(
+  preferences: Pick<Preferences, "hiddenNavItems">,
+  id: NavItemId,
+): boolean {
+  return preferences.hiddenNavItems.includes(id);
+}
+
+/**
+ * Why a navigation item is not available right now, or null when it can be
+ * shown. Hidden preferences for unavailable items are kept for later.
+ */
+export function getNavUnavailableReason(
+  id: NavItemId,
+  providers: ProviderStatus,
+  preferences: Pick<Preferences, "progressEnabled">,
+): string | null {
+  switch (id) {
+    case "calendar":
+    case "activities":
+    case "fitness":
+    case "tools":
+      return providers.intervals
+        ? null
+        : "Unavailable until intervals.icu is connected.";
+    case "recovery":
+      return providers.garmin
+        ? null
+        : "Unavailable until Garmin is connected.";
+    case "progress":
+      if (!preferences.progressEnabled) {
+        return "Unavailable while Progress & Achievements is off.";
+      }
+      return providers.intervals || providers.garmin
+        ? null
+        : "Unavailable until intervals.icu or Garmin is connected.";
+    case "ai":
+    case "automation":
+    case "planning":
+      return null;
+  }
+}

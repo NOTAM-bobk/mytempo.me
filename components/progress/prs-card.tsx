@@ -39,8 +39,9 @@ export function PrsCard({
             </h2>
             <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted">
               Personal records detected from your training: power or pace at a
-              low heart rate, fast 5K blocks, resting heart rate, and aerobic
-              efficiency.
+              low heart rate, fast 5K and 10K blocks, longest run and ride,
+              biggest climb, biggest training week, swim pace, resting heart
+              rate, and aerobic efficiency.
             </p>
           </div>
         </div>
