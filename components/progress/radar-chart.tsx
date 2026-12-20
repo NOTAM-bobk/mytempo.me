@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 const CX = 180;
 const CY = 160;
 const RADIUS = 104;
-const LABEL_RX = 148;
+const LABEL_RX = 124;
 const LABEL_RY = 126;
 const VIEW_WIDTH = 360;
 const VIEW_HEIGHT = 320;
@@ -221,7 +221,7 @@ export function RadarChart({ axes }: { axes: readonly RadarAxis[] }) {
 
       <ul
         aria-label="Profile axes"
-        className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2"
+        className="mt-3 grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
       >
         {axes.map((axis) => {
           const selected = activeKey === axis.key;

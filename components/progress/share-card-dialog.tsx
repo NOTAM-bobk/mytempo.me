@@ -360,10 +360,10 @@ export function ShareCardDialog({
                     ? "no weekly score"
                     : `${data.complianceScore}% weekly compliance`
                 }`}
-                className="mx-auto block w-full max-w-[320px] rounded-xl border border-outline"
+                className="mx-auto block h-auto max-h-[48dvh] w-auto max-w-[320px] rounded-xl border border-outline"
               />
             ) : (
-              <Skeleton className="mx-auto aspect-[4/5] w-full max-w-[320px]" rounded="xl" />
+              <Skeleton className="mx-auto aspect-[4/5] w-full max-w-[280px]" rounded="xl" />
             )}
             <p className="mt-3 text-center text-xs leading-relaxed text-muted">
               The image is drawn on this device. Nothing is uploaded or shared
