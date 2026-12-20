@@ -58,6 +58,9 @@ describe("progress ledger storage", () => {
       quest: null,
       achievements: {},
       prs: {},
+      spentXp: 0,
+      ownedBadgeIds: [],
+      equippedBadgeId: null,
     });
   });
 
@@ -77,6 +80,9 @@ describe("progress ledger storage", () => {
           unlockedAtIso: "2026-12-07T12:00:00",
         },
       },
+      spentXp: 450,
+      ownedBadgeIds: ["sprout", "flame", "zap"],
+      equippedBadgeId: "flame",
     };
     expect(parseProgressState(serializeProgressState(state))).toEqual(state);
 
@@ -95,7 +101,7 @@ describe("progress ledger storage", () => {
       ),
     ).toEqual(defaultProgressState());
 
-    // Older payloads without achievement or PR maps still load.
+    // Older payloads without achievement, PR, or shop fields still load.
     expect(
       parseProgressState(JSON.stringify({ version: 1, quest: QUEST })),
     ).toEqual({
@@ -103,7 +109,39 @@ describe("progress ledger storage", () => {
       quest: QUEST,
       achievements: {},
       prs: {},
+      spentXp: 0,
+      ownedBadgeIds: [],
+      equippedBadgeId: null,
     });
+  });
+
+  it("cleans shop fields: drops unknown badges and unequips badges not owned", () => {
+    const parsed = parseProgressState(
+      JSON.stringify({
+        version: 1,
+        spentXp: 300,
+        ownedBadgeIds: ["flame", "unknown-badge", "flame", 42],
+        equippedBadgeId: "crown",
+      }),
+    );
+    expect(parsed.spentXp).toBe(300);
+    expect(parsed.ownedBadgeIds).toEqual(["flame"]);
+    expect(parsed.equippedBadgeId).toBeNull();
+
+    const equipped = parseProgressState(
+      JSON.stringify({
+        version: 1,
+        spentXp: 450,
+        ownedBadgeIds: ["flame", "zap"],
+        equippedBadgeId: "zap",
+      }),
+    );
+    expect(equipped.equippedBadgeId).toBe("zap");
+
+    const badSpent = parseProgressState(
+      JSON.stringify({ version: 1, spentXp: -50 }),
+    );
+    expect(badSpent).toEqual(defaultProgressState());
   });
 });
 
@@ -158,6 +196,9 @@ describe("applyLedger", () => {
     const state: ProgressLedgerState = {
       version: 1,
       quest: QUEST,
+      spentXp: 0,
+      ownedBadgeIds: [],
+      equippedBadgeId: null,
       achievements: {
         "actually-rested": "2026-11-08T12:00:00",
         "zero-ego-day": "2026-12-07T12:00:00",

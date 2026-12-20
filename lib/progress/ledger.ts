@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  isAvatarBadgeId,
+  normalizeOwnedBadgeIds,
+  type AvatarBadgeId,
+} from "./shop";
 import type {
   Achievement,
   QuestRecord,
@@ -45,6 +50,12 @@ export type ProgressLedgerState = {
   achievements: Record<string, string>;
   /** Silent PR id to the stored PR record. */
   prs: Record<string, StoredPr>;
+  /** XP spent on avatar badges in the shop. */
+  spentXp: number;
+  /** Avatar badges bought with XP. */
+  ownedBadgeIds: AvatarBadgeId[];
+  /** Badge shown on the avatar, or null for none. */
+  equippedBadgeId: AvatarBadgeId | null;
 };
 
 const progressStateSchema = z.object({
@@ -52,6 +63,9 @@ const progressStateSchema = z.object({
   quest: questRecordSchema.nullable().default(null),
   achievements: z.record(z.string(), z.string().min(1).max(64)).default({}),
   prs: z.record(z.string(), storedPrSchema).default({}),
+  spentXp: z.number().finite().min(0).default(0),
+  ownedBadgeIds: z.array(z.unknown()).default([]),
+  equippedBadgeId: z.string().max(40).nullable().default(null),
 });
 
 export function defaultProgressState(): ProgressLedgerState {
@@ -60,6 +74,9 @@ export function defaultProgressState(): ProgressLedgerState {
     quest: null,
     achievements: {},
     prs: {},
+    spentXp: 0,
+    ownedBadgeIds: [],
+    equippedBadgeId: null,
   };
 }
 
@@ -80,11 +97,20 @@ export function parseProgressState(raw: string | null): ProgressLedgerState {
   try {
     const parsed = progressStateSchema.safeParse(JSON.parse(raw) as unknown);
     if (!parsed.success) return defaultProgressState();
+    const ownedBadgeIds = normalizeOwnedBadgeIds(parsed.data.ownedBadgeIds);
+    const equippedBadgeId =
+      isAvatarBadgeId(parsed.data.equippedBadgeId) &&
+      ownedBadgeIds.includes(parsed.data.equippedBadgeId)
+        ? parsed.data.equippedBadgeId
+        : null;
     return {
       version: PROGRESS_LEDGER_VERSION,
       quest: parsed.data.quest ? normalizeQuest(parsed.data.quest) : null,
       achievements: { ...parsed.data.achievements },
       prs: { ...parsed.data.prs },
+      spentXp: Math.floor(parsed.data.spentXp),
+      ownedBadgeIds,
+      equippedBadgeId,
     };
   } catch {
     return defaultProgressState();

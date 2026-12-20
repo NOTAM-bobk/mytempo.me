@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import "leaflet/dist/leaflet.css";
 import type { CircleMarker, Map as LeafletMap, Polyline } from "leaflet";
 import {
+  CalendarDays,
   ChevronRight,
   Download,
+  Globe,
   History,
   LoaderCircle,
   MapPin,
@@ -54,24 +56,42 @@ function resolveColor(variable: string, fallback: string): string {
   return color && color !== "rgba(0, 0, 0, 0)" ? color : fallback;
 }
 
-let heatSprite: HTMLCanvasElement | null = null;
+type HeatSprites = { glow: HTMLCanvasElement; core: HTMLCanvasElement };
+let heatSprites: HeatSprites | null = null;
 
-/** Soft orange blob drawn once and stamped along each route for the heat layer. */
-function getHeatSprite(): HTMLCanvasElement | null {
-  if (heatSprite) return heatSprite;
+function makeRadialSprite(stops: Array<[number, string]>): HTMLCanvasElement | null {
   const sprite = document.createElement("canvas");
   sprite.width = 64;
   sprite.height = 64;
   const ctx = sprite.getContext("2d");
   if (!ctx) return null;
   const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gradient.addColorStop(0, "rgba(255, 158, 64, 0.95)");
-  gradient.addColorStop(0.4, "rgba(255, 108, 24, 0.55)");
-  gradient.addColorStop(1, "rgba(255, 90, 0, 0)");
+  for (const [offset, color] of stops) gradient.addColorStop(offset, color);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 64, 64);
-  heatSprite = sprite;
   return sprite;
+}
+
+/**
+ * Two soft blobs stamped along each route for the heat layer. With lighter
+ * blending, overlapping routes add up: a warm orange halo outside and a hot
+ * yellow-white core where the athlete trains most.
+ */
+function getHeatSprites(): HeatSprites | null {
+  if (heatSprites) return heatSprites;
+  const glow = makeRadialSprite([
+    [0, "rgba(255, 96, 20, 0.78)"],
+    [0.5, "rgba(255, 72, 12, 0.34)"],
+    [1, "rgba(255, 60, 0, 0)"],
+  ]);
+  const core = makeRadialSprite([
+    [0, "rgba(255, 226, 120, 0.95)"],
+    [0.45, "rgba(255, 165, 48, 0.55)"],
+    [1, "rgba(255, 120, 20, 0)"],
+  ]);
+  if (!glow || !core) return null;
+  heatSprites = { glow, core };
+  return heatSprites;
 }
 
 type LayerState = {
@@ -195,35 +215,79 @@ function HeatmapCanvas({
             currentMap.containerPointToLayerPoint([0, 0]),
           );
           const ctx = currentCanvas.getContext("2d");
-          const sprite = getHeatSprite();
-          if (!ctx || !sprite) return;
+          const sprites = getHeatSprites();
+          if (!ctx || !sprites) return;
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           ctx.clearRect(0, 0, size.x, size.y);
           ctx.globalCompositeOperation = "lighter";
-          const radius = 22;
+
+          const layers = [
+            { sprite: sprites.glow, radius: 30, spacing: 9, alpha: 0.06 },
+            { sprite: sprites.core, radius: 13, spacing: 10, alpha: 0.085 },
+          ] as const;
+
           for (const route of routesRef.current) {
             const count = route.points.length;
-            const step = Math.max(1, Math.ceil(count / 90));
-            for (let index = 0; index < count; index += step) {
+            if (count < 2) continue;
+            // Project once, then stamp at a steady pixel spacing along each
+            // segment so long routes never get gaps between stamps.
+            const pixels: Array<[number, number]> = new Array(count);
+            for (let index = 0; index < count; index += 1) {
               const point = route.points[index];
               if (!point) continue;
-              const projected = currentMap.latLngToContainerPoint(point);
-              if (
-                projected.x < -radius ||
-                projected.y < -radius ||
-                projected.x > size.x + radius ||
-                projected.y > size.y + radius
-              ) {
-                continue;
+              const pixel = currentMap.latLngToContainerPoint(point);
+              pixels[index] = [pixel.x, pixel.y];
+            }
+            for (const layer of layers) {
+              const { sprite, radius, spacing, alpha } = layer;
+              ctx.globalAlpha = alpha;
+              let carry = spacing * 0.5;
+              for (let index = 1; index < count; index += 1) {
+                const a = pixels[index - 1];
+                const b = pixels[index];
+                if (!a || !b) continue;
+                // Skip segments that lie fully outside the visible canvas.
+                if (
+                  (a[0] < -radius && b[0] < -radius) ||
+                  (a[1] < -radius && b[1] < -radius) ||
+                  (a[0] > size.x + radius && b[0] > size.x + radius) ||
+                  (a[1] > size.y + radius && b[1] > size.y + radius)
+                ) {
+                  carry = spacing * 0.5;
+                  continue;
+                }
+                const dx = b[0] - a[0];
+                const dy = b[1] - a[1];
+                const length = Math.hypot(dx, dy);
+                if (length < 0.01) continue;
+                let position = spacing - carry;
+                if (position > length) {
+                  carry += length;
+                  continue;
+                }
+                const stampSize = radius * 2;
+                while (position <= length) {
+                  const t = position / length;
+                  const x = a[0] + dx * t;
+                  const y = a[1] + dy * t;
+                  if (
+                    x >= -radius &&
+                    y >= -radius &&
+                    x <= size.x + radius &&
+                    y <= size.y + radius
+                  ) {
+                    ctx.drawImage(
+                      sprite,
+                      x - radius,
+                      y - radius,
+                      stampSize,
+                      stampSize,
+                    );
+                  }
+                  position += spacing;
+                }
+                carry = length - (position - spacing);
               }
-              ctx.globalAlpha = 0.085;
-              ctx.drawImage(
-                sprite,
-                projected.x - radius,
-                projected.y - radius,
-                radius * 2,
-                radius * 2,
-              );
             }
           }
           ctx.globalAlpha = 1;
@@ -452,6 +516,12 @@ function HeatmapCanvas({
       line.on("click", () => {
         router.push(`/activities/${encodeURIComponent(route.activity.id)}`);
       });
+      line.on("mouseover", () => {
+        map.getContainer().style.cursor = "pointer";
+      });
+      line.on("mouseout", () => {
+        map.getContainer().style.cursor = "";
+      });
 
       const first = route.points[0];
       if (first) {
@@ -525,42 +595,61 @@ function HeatmapCanvas({
   );
 }
 
+const ROUTES_PREVIEW_LIMIT = 25;
+
 export function ActivityHeatmap({
   activities,
+  totalCandidates,
   unitSystem,
   periodLabel,
   onLoadOlder,
   loadingOlder = false,
+  onLoadAll,
+  loadingAll = false,
+  allLoaded = false,
+  onShowPeriod,
   olderError = false,
   canLoadOlder = true,
+  canLoadAll = true,
   downloadFilename = "mytempo-map.png",
 }: {
   activities: readonly ActivitySummary[];
+  /** Route candidates in the loaded source, before the safety cap. */
+  totalCandidates?: number;
   unitSystem: UnitSystem;
   periodLabel: string;
   onLoadOlder?: () => void;
   loadingOlder?: boolean;
+  onLoadAll?: () => void;
+  loadingAll?: boolean;
+  allLoaded?: boolean;
+  onShowPeriod?: () => void;
   olderError?: boolean;
   canLoadOlder?: boolean;
+  canLoadAll?: boolean;
   downloadFilename?: string;
 }) {
   const todayKey = useTodayKey();
-  const { routes, pending } = useHeatmapRoutes(activities);
+  const { routes, pending, total } = useHeatmapRoutes(activities);
   const exportRef = useRef<(() => Promise<void>) | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [showAllList, setShowAllList] = useState(false);
+  const anyLoading = loadingOlder || loadingAll;
   const alertMessage =
     downloadError ??
-    (olderError && !loadingOlder
-      ? "Could not load older activities. Try again."
+    (olderError && !anyLoading
+      ? "Could not load more activities. Try again."
       : null);
+  const truncated =
+    typeof totalCandidates === "number" && totalCandidates > activities.length;
 
   const loadOlderButton = onLoadOlder ? (
     <Button
       variant="outline"
       size="sm"
       onClick={onLoadOlder}
-      disabled={loadingOlder || !canLoadOlder}
+      disabled={anyLoading || !canLoadOlder}
       title={!canLoadOlder ? "No earlier dates to load" : undefined}
     >
       {loadingOlder ? (
@@ -574,6 +663,47 @@ export function ActivityHeatmap({
       {loadingOlder ? "Loading older..." : "Load older"}
     </Button>
   ) : null;
+
+  const loadAllButton =
+    onLoadAll && !allLoaded ? (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={onLoadAll}
+        disabled={anyLoading || !canLoadAll}
+        title={!canLoadAll ? "All activities are already loaded" : undefined}
+      >
+        {loadingAll ? (
+          <LoaderCircle
+            aria-hidden="true"
+            className="size-3.5 animate-spin"
+          />
+        ) : (
+          <Globe aria-hidden="true" className="size-3.5" />
+        )}
+        {loadingAll ? "Loading all..." : "Load all"}
+      </Button>
+    ) : null;
+
+  const showPeriodButton = onShowPeriod ? (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={onShowPeriod}
+      title="Show only this period"
+    >
+      <CalendarDays aria-hidden="true" className="size-3.5" />
+      Show period
+    </Button>
+  ) : null;
+
+  const rangeControls = (
+    <>
+      {showPeriodButton}
+      {loadOlderButton}
+      {loadAllButton}
+    </>
+  );
 
   async function handleDownload() {
     if (downloading) return;
@@ -590,12 +720,32 @@ export function ActivityHeatmap({
     }
   }
 
+  if (routes.length === 0 && (pending > 0 || anyLoading)) {
+    return (
+      <div className="space-y-3">
+        {onShowPeriod ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {showPeriodButton}
+          </div>
+        ) : null}
+        <div
+          aria-busy="true"
+          aria-label="Loading activity map"
+          className="rounded-2xl border border-outline"
+        >
+          <span className="sr-only">Loading activity routes...</span>
+          <Skeleton className="h-[420px] w-full sm:h-[520px]" rounded="2xl" />
+        </div>
+      </div>
+    );
+  }
+
   if (activities.length === 0) {
     return (
       <div className="space-y-3">
-        {loadOlderButton ? (
+        {onLoadOlder || onLoadAll || onShowPeriod ? (
           <div className="flex flex-wrap items-center gap-2">
-            {loadOlderButton}
+            {rangeControls}
           </div>
         ) : null}
         {alertMessage ? (
@@ -607,22 +757,9 @@ export function ActivityHeatmap({
           <EmptyPanel
             icon={MapPin}
             title="No routed activities in this period"
-            body="Activities with a GPS route appear on the map. Load older activities, move to another period, or clear the sport filter."
+            body="Activities with a GPS route appear on the map. Load older or all activities, move to another period, or clear the sport filter."
           />
         </div>
-      </div>
-    );
-  }
-
-  if (routes.length === 0 && pending > 0) {
-    return (
-      <div
-        aria-busy="true"
-        aria-label="Loading activity map"
-        className="rounded-2xl border border-outline"
-      >
-        <span className="sr-only">Loading activity routes...</span>
-        <Skeleton className="h-[420px] w-full sm:h-[520px]" rounded="2xl" />
       </div>
     );
   }
@@ -630,9 +767,9 @@ export function ActivityHeatmap({
   if (routes.length === 0) {
     return (
       <div className="space-y-3">
-        {loadOlderButton ? (
+        {onLoadOlder || onLoadAll || onShowPeriod ? (
           <div className="flex flex-wrap items-center gap-2">
-            {loadOlderButton}
+            {rangeControls}
           </div>
         ) : null}
         {alertMessage ? (
@@ -644,7 +781,7 @@ export function ActivityHeatmap({
           <EmptyPanel
             icon={MapPin}
             title="No GPS routes in this period"
-            body="None of the activities in this period recorded a route. Load older activities to reach earlier routes."
+            body="None of the activities in this period recorded a route. Load older activities or load all activities to reach earlier routes."
           />
         </div>
       </div>
@@ -658,6 +795,12 @@ export function ActivityHeatmap({
     (sum, route) => sum + (route.activity.distanceMeters ?? 0),
     0,
   );
+  const loadedCount = Math.max(0, total - pending);
+  const progressPercent =
+    total > 0 ? Math.round((loadedCount / total) * 100) : 0;
+  const visibleRoutes = showAllList
+    ? routes
+    : routes.slice(0, ROUTES_PREVIEW_LIMIT);
 
   return (
     <div className="space-y-3">
@@ -669,6 +812,12 @@ export function ActivityHeatmap({
             <span className="tnum font-semibold text-on-surface">
               {formatDistanceShort(totalMeters, unitSystem)}
             </span>
+            {truncated ? (
+              <span className="tnum">
+                {" "}
+                · newest {activities.length} of {totalCandidates}
+              </span>
+            ) : null}
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.68rem] text-muted">
             <span className="inline-flex items-center gap-1.5">
@@ -678,7 +827,7 @@ export function ActivityHeatmap({
                 className="h-2 w-14 rounded-full"
                 style={{
                   background:
-                    "linear-gradient(90deg, rgba(255,108,24,0.25), rgba(255,180,70,0.85), rgba(255,235,150,0.95))",
+                    "linear-gradient(90deg, rgba(255,96,20,0.35), rgba(255,170,50,0.9), rgba(255,240,160,1))",
                 }}
               />
             </span>
@@ -693,9 +842,32 @@ export function ActivityHeatmap({
               </span>
             ))}
           </div>
+          {pending > 0 ? (
+            <div className="max-w-xs pt-0.5" role="status">
+              <div className="flex items-baseline justify-between gap-3 text-[0.68rem] text-muted">
+                <span>Loading routes...</span>
+                <span className="tnum">
+                  {loadedCount} of {total}
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Loading routes"
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={loadedCount}
+                className="mt-1 h-1 overflow-hidden rounded-full bg-surface-muted"
+              >
+                <div
+                  className="h-full rounded-full bg-primary transition-[width] duration-300"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+            </div>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {loadOlderButton}
+          {rangeControls}
           <Button
             variant="outline"
             size="sm"
@@ -731,9 +903,10 @@ export function ActivityHeatmap({
         />
       </div>
 
-      {pending > 0 ? (
-        <p role="status" className="text-xs text-muted">
-          Loading {pending} more {pending === 1 ? "route" : "routes"}...
+      {allLoaded && pending === 0 ? (
+        <p className="text-xs text-muted">
+          All activities are loaded on the map. Use Show period to return to
+          the current period only.
         </p>
       ) : null}
 
@@ -742,7 +915,7 @@ export function ActivityHeatmap({
         className="overflow-hidden rounded-2xl border border-outline bg-surface"
       >
         <ul className="divide-y divide-outline">
-          {routes.map((route) => {
+          {visibleRoutes.map((route) => {
             const date = route.date;
             const meta = [
               SPORT_GROUPS[route.group].label,
@@ -784,6 +957,19 @@ export function ActivityHeatmap({
             );
           })}
         </ul>
+        {routes.length > ROUTES_PREVIEW_LIMIT ? (
+          <div className="border-t border-outline px-4 py-2.5 text-center">
+            <button
+              type="button"
+              onClick={() => setShowAllList((value) => !value)}
+              className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {showAllList
+                ? "Show fewer activities"
+                : `Show all ${routes.length} activities`}
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <p className="sr-only">

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   autoAssignShoe,
+  buildQuickShoeInput,
   buildShoeInput,
   computeShoeStats,
+  defaultQuickShoeDraft,
   describeShoeAuto,
   displayPaceToPerKm,
   formatShoeDistance,
@@ -111,6 +113,58 @@ describe("shoe form input", () => {
     expect(
       buildShoeInput({ ...base, paceRule: "faster", pace: "fast" }, "metric"),
     ).toMatchObject({ ok: false, field: "pace" });
+  });
+
+  it("builds a quick add-shoe form with unit defaults", () => {
+    expect(defaultQuickShoeDraft("metric")).toEqual({
+      name: "",
+      starting: "0",
+      alert: "650",
+    });
+    expect(defaultQuickShoeDraft("imperial")).toEqual({
+      name: "",
+      starting: "0",
+      alert: "400",
+    });
+
+    const metric = buildQuickShoeInput(
+      { name: "  Pegasus 41 ", starting: "", alert: "650" },
+      "metric",
+    );
+    expect(metric.ok).toBe(true);
+    if (metric.ok) {
+      expect(metric.input).toEqual({
+        name: "Pegasus 41",
+        startingMeters: 0,
+        alertMeters: 650_000,
+        autoAssign: true,
+        paceRule: "any",
+        paceSecondsPerKm: null,
+      });
+    }
+
+    const imperial = buildQuickShoeInput(
+      { name: "Ghost 16", starting: "25", alert: "400" },
+      "imperial",
+    );
+    expect(imperial.ok).toBe(true);
+    if (imperial.ok) {
+      expect(imperial.input.startingMeters).toBe(40_234);
+      expect(imperial.input.alertMeters).toBe(643_738);
+    }
+
+    expect(
+      buildQuickShoeInput({ name: " ", starting: "0", alert: "650" }, "metric"),
+    ).toMatchObject({ ok: false, field: "name" });
+    expect(
+      buildQuickShoeInput(
+        { name: "Shoe", starting: "fast", alert: "650" },
+        "metric",
+      ),
+    ).toMatchObject({ ok: false, field: "starting" });
+    expect(
+      buildQuickShoeInput({ name: "Shoe", starting: "0", alert: "0" }, "metric"),
+    ).toMatchObject({ ok: false, field: "alert" });
   });
 
   it("parses and formats pace values", () => {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeading } from "@/components/app/page-heading";
 import { AgeCalculator } from "@/components/tools/age-calculator";
 import { CurveExplorer } from "@/components/tools/curve-explorer";
 import { DistanceConverter } from "@/components/tools/distance-converter";
@@ -52,8 +51,6 @@ export function ToolsView({
 
   return (
     <div className="space-y-6">
-      <PageHeading title="Tools" />
-
       <div
         role="tablist"
         aria-label="Training tool"

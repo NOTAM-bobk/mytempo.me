@@ -12,19 +12,60 @@ import { formatDayShort } from "@/lib/calendar-format";
 import type { SilentPr, SilentPrType } from "@/lib/progress/types";
 import { SILENT_PR_XP } from "@/lib/progress/xp";
 
-const PR_ICONS: Record<SilentPrType, LucideIcon> = {
+export const PR_ICONS: Record<SilentPrType, LucideIcon> = {
   power_hr_20m: TrendingUp,
   fastest_5k_block: Timer,
   lowest_rhr_7d: HeartPulse,
   aerobic_efficiency: Activity,
 };
 
-const PR_KIND_LABEL: Record<SilentPrType, string> = {
+export const PR_KIND_LABEL: Record<SilentPrType, string> = {
   power_hr_20m: "Power at low heart rate",
   fastest_5k_block: "Fastest 5K block",
   lowest_rhr_7d: "Resting heart rate",
   aerobic_efficiency: "Aerobic efficiency",
 };
+
+/** One PR row shared by the PRs card and the full PRs tab. */
+export function PrRow({ pr }: { pr: SilentPr }) {
+  const Icon = PR_ICONS[pr.type];
+  const day = pr.achievedDateIso;
+  return (
+    <div className="flex flex-wrap items-center gap-3 py-3 sm:flex-nowrap">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-container text-on-primary-container">
+        <Icon aria-hidden="true" className="size-4" strokeWidth={1.9} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-on-surface">{pr.title}</p>
+        <p className="mt-0.5 text-xs text-muted">
+          {PR_KIND_LABEL[pr.type]} · {formatDayShort(day, true)}
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
+        <span className="tnum text-sm font-semibold text-on-surface">
+          {pr.metricLabel}
+        </span>
+        <span className="tnum rounded-full bg-surface-muted px-2 py-0.5 text-[0.7rem] font-semibold text-muted">
+          +{SILENT_PR_XP[pr.type]} XP
+        </span>
+        {pr.activityId ? (
+          <Link
+            href={`/activities/${encodeURIComponent(pr.activityId)}`}
+            className="inline-flex items-center gap-0.5 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            Activity
+            <ArrowUpRight
+              aria-hidden="true"
+              className="size-3"
+              strokeWidth={1.8}
+            />
+            <span className="sr-only"> for {pr.title}</span>
+          </Link>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 export function SilentPrsPanel({ prs }: { prs: readonly SilentPr[] }) {
   if (prs.length === 0) {
@@ -40,55 +81,21 @@ export function SilentPrsPanel({ prs }: { prs: readonly SilentPr[] }) {
   return (
     <div>
       <div>
-        <h3 className="text-sm font-semibold text-on-surface">Silent PRs</h3>
+        <h3 className="text-sm font-semibold text-on-surface">
+          Personal records
+        </h3>
         <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-muted">
-          Private wins from training and recovery. They never use race times or
-          compare you to other athletes. Saved PRs stay in your device history.
+          Silent PRs are private wins from training and recovery. They never use
+          race times or compare you to other athletes. Saved PRs stay in your
+          device history.
         </p>
       </div>
       <ul className="mt-3 divide-y divide-outline border-t border-outline">
-        {prs.map((pr) => {
-          const Icon = PR_ICONS[pr.type];
-          const day = pr.achievedDateIso;
-          return (
-            <li
-              key={pr.id}
-              className="flex flex-wrap items-center gap-3 py-3 sm:flex-nowrap"
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-container text-on-primary-container">
-                <Icon aria-hidden="true" className="size-4" strokeWidth={1.9} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-on-surface">{pr.title}</p>
-                <p className="mt-0.5 text-xs text-muted">
-                  {PR_KIND_LABEL[pr.type]} · {formatDayShort(day, true)}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-3">
-                <span className="tnum text-sm font-semibold text-on-surface">
-                  {pr.metricLabel}
-                </span>
-                <span className="tnum rounded-full bg-surface-muted px-2 py-0.5 text-[0.7rem] font-semibold text-muted">
-                  +{SILENT_PR_XP[pr.type]} XP
-                </span>
-                {pr.activityId ? (
-                  <Link
-                    href={`/activities/${encodeURIComponent(pr.activityId)}`}
-                    className="inline-flex items-center gap-0.5 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline"
-                  >
-                    Activity
-                    <ArrowUpRight
-                      aria-hidden="true"
-                      className="size-3"
-                      strokeWidth={1.8}
-                    />
-                    <span className="sr-only"> for {pr.title}</span>
-                  </Link>
-                ) : null}
-              </div>
-            </li>
-          );
-        })}
+        {prs.map((pr) => (
+          <li key={pr.id}>
+            <PrRow pr={pr} />
+          </li>
+        ))}
       </ul>
     </div>
   );

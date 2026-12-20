@@ -1,4 +1,18 @@
-import { UserRound } from "lucide-react";
+import {
+  Crown,
+  Flame,
+  HeartPulse,
+  Leaf,
+  Mountain,
+  ShieldCheck,
+  UserRound,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  getAvatarBadge,
+  type AvatarBadgeIcon,
+} from "@/lib/progress/shop";
 import { cn, getInitials } from "@/lib/utils";
 
 const sizeClasses = {
@@ -7,20 +21,43 @@ const sizeClasses = {
   lg: "size-12 text-sm",
 } as const;
 
+const badgeSizeClasses = {
+  sm: "size-3.5",
+  md: "size-4",
+  lg: "size-5",
+} as const;
+
+const BADGE_ICONS: Record<AvatarBadgeIcon, LucideIcon> = {
+  sprout: Leaf,
+  flame: Flame,
+  zap: Zap,
+  mountain: Mountain,
+  heart: HeartPulse,
+  shield: ShieldCheck,
+  crown: Crown,
+};
+
 export function AthleteAvatar({
   name,
   size = "md",
   className,
+  badgeId = null,
 }: {
   name?: string | null;
   size?: keyof typeof sizeClasses;
   className?: string;
+  /** Equipped avatar badge from the Progress shop. */
+  badgeId?: string | null;
 }) {
+  const badge = getAvatarBadge(badgeId);
+  const BadgeIcon = badge ? BADGE_ICONS[badge.icon] : null;
+
   return (
     <span
       aria-hidden="true"
+      data-avatar-badge={badge?.id}
       className={cn(
-        "grid shrink-0 place-items-center rounded-full bg-surface-container font-medium text-on-surface ring-1 ring-outline",
+        "relative grid shrink-0 place-items-center rounded-full bg-surface-container font-medium text-on-surface ring-1 ring-outline",
         sizeClasses[size],
         className,
       )}
@@ -30,6 +67,22 @@ export function AthleteAvatar({
       ) : (
         <UserRound className="size-[45%]" strokeWidth={1.75} />
       )}
+      {badge && BadgeIcon ? (
+        <span
+          title={badge.name}
+          style={{ backgroundColor: badge.color }}
+          className={cn(
+            "absolute -bottom-1 -right-1 grid place-items-center rounded-full text-white shadow-sm ring-2 ring-surface",
+            badgeSizeClasses[size],
+          )}
+        >
+          <BadgeIcon
+            className="size-[64%] shrink-0"
+            strokeWidth={2.4}
+            aria-hidden="true"
+          />
+        </span>
+      ) : null}
     </span>
   );
 }

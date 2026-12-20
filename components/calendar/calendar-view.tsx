@@ -25,12 +25,16 @@ import {
   X,
 } from "lucide-react";
 import { DataError } from "@/components/app/data-error";
-import { useTopBarSlot } from "@/components/app/top-bar-slot";
+import {
+  useTopBarLeadingSlot,
+  useTopBarSlot,
+} from "@/components/app/top-bar-slot";
 import { ActivityHeatmap } from "@/components/calendar/activity-heatmap";
 import { ActivityUploadDialog } from "@/components/calendar/activity-upload-dialog";
 import { AgendaView } from "@/components/calendar/agenda-view";
 import { CalendarSearchDialog } from "@/components/calendar/calendar-search-dialog";
 import {
+  CalendarModeSwitcher,
   CalendarTopBar,
   type CalendarScreenMode,
 } from "@/components/calendar/calendar-top-bar";
@@ -64,7 +68,10 @@ import { useEventMutations } from "@/hooks/use-planning";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
+  allHeatmapStart,
+  countHeatmapCandidates,
   olderHeatmapStart,
+  selectAllHeatmapActivities,
   selectHeatmapActivities,
   selectHeatmapActivitiesWithOlder,
 } from "@/lib/activity-heatmap";
@@ -257,7 +264,9 @@ export function CalendarView({
   const [uploadOpen, setUploadOpen] = useState(initialUploadOpen);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mapOlderFrom, setMapOlderFrom] = useState<DateKey | null>(null);
+  const [mapAll, setMapAll] = useState(false);
   const topBarSlot = useTopBarSlot();
+  const topBarLeadingSlot = useTopBarLeadingSlot();
   const [notice, setNotice] = useState<{
     tone: "success" | "error";
     message: string;
@@ -479,10 +488,21 @@ export function CalendarView({
     [metricsByDate, showMetrics],
   );
 
+  const allRange = useMemo<DateRange | null>(() => {
+    if (screenMode !== "map" || !showActivities || !mapAll || !calendarWindow) {
+      return null;
+    }
+    return {
+      from: allHeatmapStart(calendarWindow.visibleEnd),
+      to: calendarWindow.visibleEnd,
+    };
+  }, [calendarWindow, mapAll, screenMode, showActivities]);
+
   const olderRange = useMemo<DateRange | null>(() => {
     if (
       screenMode !== "map" ||
       !showActivities ||
+      mapAll ||
       !mapOlderFrom ||
       !calendarWindow ||
       mapOlderFrom >= calendarWindow.visibleStart
@@ -490,46 +510,72 @@ export function CalendarView({
       return null;
     }
     return { from: mapOlderFrom, to: calendarWindow.visibleEnd };
-  }, [calendarWindow, mapOlderFrom, screenMode, showActivities]);
+  }, [calendarWindow, mapAll, mapOlderFrom, screenMode, showActivities]);
+
+  const extendedMapRange = allRange ?? olderRange;
 
   const {
     data: olderActivities,
     isFetching: olderFetching,
     isError: olderIsError,
-  } = useHeatmapActivities(olderRange);
-
+  } = useHeatmapActivities(extendedMapRange);
 
   const mapSourceActivities =
-    olderRange && olderActivities ? olderActivities : activities;
-  const mapRangeStart = olderRange
-    ? olderRange.from
-    : (calendarWindow?.visibleStart ?? null);
+    extendedMapRange && olderActivities ? olderActivities : activities;
+  const mapRangeStart = allRange
+    ? allRange.from
+    : olderRange
+      ? olderRange.from
+      : (calendarWindow?.visibleStart ?? null);
+  const mapFilteredSource = useMemo(
+    () =>
+      showActivities
+        ? filterActivitiesBySports(mapSourceActivities, selectedSports)
+        : [],
+    [mapSourceActivities, selectedSports, showActivities],
+  );
   const mapActivities = useMemo(() => {
     if (!calendarWindow || !showActivities) return [];
-    const filtered = filterActivitiesBySports(
-      mapSourceActivities,
-      selectedSports,
-    );
+    if (allRange) {
+      return selectAllHeatmapActivities(
+        mapFilteredSource,
+        allRange.from,
+        calendarWindow.visibleEnd,
+      );
+    }
     if (olderRange) {
       return selectHeatmapActivitiesWithOlder(
-        filtered,
+        mapFilteredSource,
         calendarWindow.visibleStart,
         calendarWindow.visibleEnd,
         olderRange.from,
       );
     }
     return selectHeatmapActivities(
-      filtered,
+      mapFilteredSource,
       calendarWindow.visibleStart,
       calendarWindow.visibleEnd,
     );
   }, [
+    allRange,
     calendarWindow,
-    mapSourceActivities,
+    mapFilteredSource,
     olderRange,
-    selectedSports,
     showActivities,
   ]);
+  const mapCandidateCount = useMemo(() => {
+    if (!calendarWindow || !showActivities) return 0;
+    const start = allRange
+      ? allRange.from
+      : olderRange
+        ? olderRange.from
+        : calendarWindow.visibleStart;
+    return countHeatmapCandidates(
+      mapFilteredSource,
+      start,
+      calendarWindow.visibleEnd,
+    );
+  }, [allRange, calendarWindow, mapFilteredSource, olderRange, showActivities]);
 
   const activitiesByDate = useMemo(
     () => groupActivitiesByDate(visibleActivities),
@@ -560,14 +606,17 @@ export function CalendarView({
     anchorKey && calendarWindow
       ? formatCalendarTitle(view, anchorKey, weekStartsOn)
       : "";
-  const mapPeriodLabel =
-    olderRange && calendarWindow
+  const mapPeriodLabel = mapAll
+    ? "All activities"
+    : olderRange && calendarWindow
       ? formatDateRange(olderRange.from, calendarWindow.visibleEnd)
       : periodTitle;
   const mapDownloadName = calendarWindow
-    ? `mytempo-map-${
-        olderRange ? olderRange.from : calendarWindow.visibleStart
-      }-to-${calendarWindow.visibleEnd}.png`
+    ? mapAll
+      ? `mytempo-map-all-${calendarWindow.visibleEnd}.png`
+      : `mytempo-map-${
+          olderRange ? olderRange.from : calendarWindow.visibleStart
+        }-to-${calendarWindow.visibleEnd}.png`
     : "mytempo-map.png";
   const periodUnit = view === "week" ? "week" : "month";
   const todayInView = Boolean(
@@ -581,9 +630,14 @@ export function CalendarView({
   const showBodyError = isError && !covered;
   const showBodySkeleton = !showBodyError && (!covered || isPending || !data);
 
+  function resetMapRange() {
+    setMapAll(false);
+    setMapOlderFrom(null);
+  }
+
   function changeView(next: CalendarViewMode) {
     setViewOverride(next);
-    setMapOlderFrom(null);
+    resetMapRange();
   }
 
   function changeScreenMode(next: CalendarScreenMode) {
@@ -593,7 +647,7 @@ export function CalendarView({
 
   function shiftPeriod(direction: -1 | 1) {
     if (!anchorKey) return;
-    setMapOlderFrom(null);
+    resetMapRange();
     const next = shiftCalendarAnchor(view, anchorKey, direction);
     if (next < MIN_DATE_KEY) setAnchorOverride(MIN_DATE_KEY);
     else if (next > MAX_DATE_KEY) setAnchorOverride(MAX_DATE_KEY);
@@ -601,13 +655,13 @@ export function CalendarView({
   }
 
   function goToToday() {
-    setMapOlderFrom(null);
+    resetMapRange();
     if (todayKey) setAnchorOverride(todayKey);
   }
 
   function handlePickDate(value: string) {
     if (!isValidDateKey(value)) return;
-    setMapOlderFrom(null);
+    resetMapRange();
     if (value < MIN_DATE_KEY) setAnchorOverride(MIN_DATE_KEY);
     else if (value > MAX_DATE_KEY) setAnchorOverride(MAX_DATE_KEY);
     else setAnchorOverride(value);
@@ -618,7 +672,7 @@ export function CalendarView({
   }
 
   function openWeek(weekStart: DateKey) {
-    setMapOlderFrom(null);
+    resetMapRange();
     setAnchorOverride(weekStart);
     setViewOverride("week");
   }
@@ -633,11 +687,21 @@ export function CalendarView({
 
   function handleLoadOlder() {
     if (!calendarWindow) return;
+    setMapAll(false);
     const base =
       mapOlderFrom && mapOlderFrom < calendarWindow.visibleStart
         ? mapOlderFrom
         : calendarWindow.visibleStart;
     setMapOlderFrom(olderHeatmapStart(base));
+  }
+
+  function handleLoadAll() {
+    setMapOlderFrom(null);
+    setMapAll(true);
+  }
+
+  function handleShowPeriod() {
+    resetMapRange();
   }
 
   function handleUploadDone(message: string) {
@@ -792,11 +856,19 @@ export function CalendarView({
         </div>
       ) : null}
 
+      {topBarLeadingSlot && todayKey && anchorKey && calendarWindow
+        ? createPortal(
+            <CalendarModeSwitcher
+              screenMode={screenMode}
+              onScreenModeChange={changeScreenMode}
+            />,
+            topBarLeadingSlot,
+          )
+        : null}
+
       {topBarSlot && todayKey && anchorKey && calendarWindow
         ? createPortal(
             <CalendarTopBar
-              screenMode={screenMode}
-              onScreenModeChange={changeScreenMode}
               onUpload={() => setUploadOpen(true)}
               onSearch={() => setSearchOpen(true)}
               onRefresh={handleRefresh}
@@ -948,14 +1020,27 @@ export function CalendarView({
                   {showActivities ? (
                     <ActivityHeatmap
                       activities={mapActivities}
+                      totalCandidates={mapCandidateCount}
                       unitSystem={unitSystem}
                       periodLabel={mapPeriodLabel}
                       onLoadOlder={handleLoadOlder}
                       loadingOlder={olderFetching && olderRange !== null}
+                      onLoadAll={handleLoadAll}
+                      loadingAll={olderFetching && allRange !== null}
+                      allLoaded={mapAll}
+                      onShowPeriod={
+                        mapAll || mapOlderFrom !== null
+                          ? handleShowPeriod
+                          : undefined
+                      }
                       olderError={olderIsError}
-                      canLoadOlder={Boolean(
-                        mapRangeStart && mapRangeStart > MIN_DATE_KEY,
-                      )}
+                      canLoadOlder={
+                        !mapAll &&
+                        Boolean(
+                          mapRangeStart && mapRangeStart > MIN_DATE_KEY,
+                        )
+                      }
+                      canLoadAll={!mapAll}
                       downloadFilename={mapDownloadName}
                     />
                   ) : (

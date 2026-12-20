@@ -105,7 +105,6 @@ function ActivityDetailSkeleton() {
             <Skeleton className="size-12 shrink-0" rounded="2xl" />
             <div className="min-w-0 flex-1">
               <Skeleton className="h-3 w-20" rounded="full" />
-              <Skeleton className="mt-3 h-9 w-72 max-w-full" rounded="xl" />
               <Skeleton className="mt-3 h-4 w-56 max-w-full" rounded="md" />
             </div>
           </div>
@@ -579,7 +578,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-xs font-medium text-muted">
+                <p className="text-sm font-semibold text-on-surface">
                   {sportLabel}
                 </p>
                 {detail.limited ? <LimitedBadge /> : null}
@@ -592,10 +591,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                   </span>
                 ))}
               </div>
-              <h1 className="display-title mt-1.5 break-words text-[clamp(1.9rem,6vw,2.7rem)] text-on-surface">
-                {detail.name}
-              </h1>
-              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                 {dateLabel ? (
                   <span className="inline-flex items-center gap-1.5">
                     <CalendarDays

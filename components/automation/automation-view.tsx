@@ -14,7 +14,6 @@ import {
   Trash2,
   Workflow,
 } from "lucide-react";
-import { PageHeading } from "@/components/app/page-heading";
 import { RuleEditor } from "@/components/automation/rule-editor";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -306,31 +305,29 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
 
   return (
     <div className="space-y-6">
-      <PageHeading title="Automation">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            title="Strava sync is not available yet"
-            className={buttonClassName({
-              variant: "outline",
-              size: "md",
-              className: "cursor-not-allowed opacity-50 grayscale",
-            })}
-          >
-            <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
-            Connect with Strava
-            <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-muted">
-              Soon
-            </span>
-          </button>
-          <Button size="md" onClick={startCreate} disabled={editing !== null}>
-            <Plus aria-hidden="true" className="size-4" strokeWidth={1.9} />
-            New rule
-          </Button>
-        </div>
-      </PageHeading>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          title="Strava sync is not available yet"
+          className={buttonClassName({
+            variant: "outline",
+            size: "md",
+            className: "cursor-not-allowed opacity-50 grayscale",
+          })}
+        >
+          <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+          Connect with Strava
+          <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-muted">
+            Soon
+          </span>
+        </button>
+        <Button size="md" onClick={startCreate} disabled={editing !== null}>
+          <Plus aria-hidden="true" className="size-4" strokeWidth={1.9} />
+          New rule
+        </Button>
+      </div>
 
       <InlineAlert tone="info">
         <span>

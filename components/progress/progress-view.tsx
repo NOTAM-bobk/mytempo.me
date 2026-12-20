@@ -1,13 +1,20 @@
 "use client";
 
-import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import Link from "next/link";
 import { Award, ChevronLeft, ChevronRight, Power } from "lucide-react";
-import { PageHeading } from "@/components/app/page-heading";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { SectionError } from "@/components/fitness/section-error";
 import { AchievementsPanel } from "@/components/progress/achievements-panel";
+import { BadgeShopPanel } from "@/components/progress/badge-shop-panel";
 import { ComplianceCard } from "@/components/progress/compliance-card";
+import { PrsCard } from "@/components/progress/prs-card";
 import { QuestBanner } from "@/components/progress/quest-banner";
 import { QuestDialog } from "@/components/progress/quest-dialog";
 import { RadarCard } from "@/components/progress/radar-card";
@@ -30,6 +37,7 @@ import { addDays, startOfWeekKey, type DateKey } from "@/lib/date-keys";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
 import { buildQuestRecord, evaluateQuest } from "@/lib/progress/quests";
 import { computeXpSummary, getRankProgress } from "@/lib/progress/xp";
+import { AVATAR_BADGES, getAvailableXp } from "@/lib/progress/shop";
 import type {
   Achievement,
   QuestPresetId,
@@ -42,13 +50,30 @@ const NO_ACHIEVEMENTS: Achievement[] = [];
 const NO_PRS: SilentPr[] = [];
 const NO_WEEKS: WeekAnalysis[] = [];
 
-type ProgressTab = "achievements" | "prs" | "xp";
+type ProgressTab = "achievements" | "prs" | "shop" | "xp";
 
 const TABS: readonly { id: ProgressTab; label: string }[] = [
   { id: "achievements", label: "Achievements" },
-  { id: "prs", label: "Silent PRs" },
-  { id: "xp", label: "XP History" },
+  { id: "prs", label: "PRs" },
+  { id: "shop", label: "Shop" },
+  { id: "xp", label: "XP history" },
 ];
+
+/** On/off switch shown at the top of Progress. The top bar already shows the
+ * page name, so there is no repeated page title here. */
+function ProgressToolbar() {
+  const { preferences, setPreference } = usePreferences();
+  return (
+    <div className="flex justify-end">
+      <ProgressToggle
+        enabled={preferences.progressEnabled}
+        onToggle={() =>
+          setPreference({ progressEnabled: !preferences.progressEnabled })
+        }
+      />
+    </div>
+  );
+}
 
 function ArrowButton({
   label,
@@ -135,13 +160,6 @@ function ProgressSkeleton() {
     >
       <span className="sr-only">Loading Progress...</span>
       <div aria-hidden="true" className="space-y-5 sm:space-y-6">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <Skeleton className="h-8 w-40" rounded="md" />
-            <Skeleton className="mt-2 h-4 w-72 max-w-full" rounded="md" />
-          </div>
-          <Skeleton className="h-8 w-24" rounded="lg" />
-        </div>
         <Skeleton className="h-[92px] w-full" rounded="xl" />
         <div className="grid gap-4 lg:grid-cols-2">
           <Skeleton className="h-[430px] w-full" rounded="xl" />
@@ -180,6 +198,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
   const [activeTab, setActiveTab] = useState<ProgressTab>("achievements");
   const [questDialogOpen, setQuestDialogOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const detailsRef = useRef<HTMLElement>(null);
 
   const currentWeekStart =
     data?.currentWeekStart ?? (today ? startOfWeekKey(today, 1) : null);
@@ -282,8 +301,8 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
 
   if (!preferences.progressEnabled) {
     return (
-      <div className="space-y-6">
-        <PageHeading title="Progress" />
+      <div className="space-y-5 sm:space-y-6">
+        <ProgressToolbar />
         <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <EmptyPanel
             icon={Award}
@@ -302,8 +321,8 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
 
   if (!hasSource) {
     return (
-      <div className="space-y-6">
-        <PageHeading title="Progress" />
+      <div className="space-y-5 sm:space-y-6">
+        <ProgressToolbar />
         <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <EmptyPanel
             icon={Award}
@@ -324,8 +343,8 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
 
   if (query.isError) {
     return (
-      <div className="space-y-6">
-        <PageHeading title="Progress" />
+      <div className="space-y-5 sm:space-y-6">
+        <ProgressToolbar />
         <SectionError
           title="Could not load Progress"
           error={query.error}
@@ -339,9 +358,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
   if (!today || query.isPending || !data || !ledger.ready) {
     return (
       <div className="space-y-5 sm:space-y-6">
-        <PageHeading title="Progress">
-          <ProgressToggle enabled onToggle={() => {}} disabled />
-        </PageHeading>
+        <ProgressToolbar />
         <ProgressSkeleton />
       </div>
     );
@@ -359,15 +376,34 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
     (item) => item.unlockedAtIso,
   ).length;
   const progressPercent = Math.round(rank.progressRatio * 100);
+  const availableXp = getAvailableXp(
+    xpSummary.totalXp,
+    ledger.state.spentXp,
+  );
+  const ownedBadgeCount = ledger.state.ownedBadgeIds.length;
+
+  function scrollToDetails() {
+    window.requestAnimationFrame(() => {
+      detailsRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+  }
+
+  function handleViewAllPrs() {
+    setActiveTab("prs");
+    scrollToDetails();
+  }
+
+  function handleOpenShop() {
+    setActiveTab("shop");
+    scrollToDetails();
+  }
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <PageHeading title="Progress">
-        <ProgressToggle
-          enabled
-          onToggle={() => setPreference({ progressEnabled: false })}
-        />
-      </PageHeading>
+      <ProgressToolbar />
 
       {data.partial ? (
         <p className="text-xs text-muted">
@@ -437,6 +473,14 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
                     } at 80% or higher.`
                 : `${rank.consistentWeeks} consistent weeks at 80% or higher.`}
             </p>
+            <button
+              type="button"
+              onClick={handleOpenShop}
+              className="mt-1.5 rounded-md text-left text-xs font-semibold text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {availableXp.toLocaleString("en-US")} XP available · Open badge
+              shop
+            </button>
           </div>
         </div>
       </section>
@@ -490,6 +534,8 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
         <RadarCard axes={data.radar} onShare={() => setShareOpen(true)} />
       </div>
 
+      <PrsCard prs={appliedPrs} onViewAll={handleViewAllPrs} />
+
       <QuestBanner
         ready={ledger.ready}
         evaluation={questEvaluation}
@@ -499,8 +545,9 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
       />
 
       <section
+        ref={detailsRef}
         aria-label="Progress details"
-        className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+        className="scroll-mt-20 overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
       >
         <div
           role="tablist"
@@ -515,7 +562,9 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
                 ? `${earnedBadges}/${appliedAchievements.length}`
                 : tab.id === "prs"
                   ? String(appliedPrs.length)
-                  : String(xpSummary.events.length);
+                  : tab.id === "shop"
+                    ? `${ownedBadgeCount}/${AVATAR_BADGES.length}`
+                    : String(xpSummary.events.length);
             return (
               <button
                 key={tab.id}
@@ -558,6 +607,15 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
             <AchievementsPanel achievements={appliedAchievements} />
           ) : activeTab === "prs" ? (
             <SilentPrsPanel prs={appliedPrs} />
+          ) : activeTab === "shop" ? (
+            <BadgeShopPanel
+              totalXp={xpSummary.totalXp}
+              spentXp={ledger.state.spentXp}
+              ownedBadgeIds={ledger.state.ownedBadgeIds}
+              equippedBadgeId={ledger.state.equippedBadgeId}
+              onBuy={ledger.buyBadge}
+              onEquip={ledger.equipBadge}
+            />
           ) : (
             <XpHistoryPanel
               events={xpSummary.events}
@@ -571,7 +629,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
       <p className="px-1 text-xs leading-relaxed text-muted">
         Progress is calculated on this device from intervals.icu and Garmin
         data. It is not a leaderboard, and it never rewards extra volume or
-        skipping rest.
+        skipping rest. XP can be spent on avatar badges in the Shop tab.
       </p>
 
       {questDialogOpen ? (

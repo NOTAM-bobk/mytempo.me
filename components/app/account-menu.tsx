@@ -11,6 +11,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
+import { useEquippedBadge } from "@/hooks/use-progress-state";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import type { ThemePreference } from "@/lib/prefs";
 import type { ProviderStatus } from "@/lib/providers";
@@ -50,6 +51,7 @@ export function AccountMenu({
   const unitsLabelId = `${panelId}-units`;
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem(providers.intervals);
+  const { badgeId, badge } = useEquippedBadge();
 
   useEffect(() => {
     if (!open) return;
@@ -106,7 +108,7 @@ export function AccountMenu({
         {pending ? (
           <span className="skeleton block size-8 shrink-0 rounded-full" />
         ) : (
-          <AthleteAvatar name={avatarName} size="sm" />
+          <AthleteAvatar name={avatarName} size="sm" badgeId={badgeId} />
         )}
         <span className="hidden min-w-0 sm:block">
           {pending ? (
@@ -155,7 +157,7 @@ export function AccountMenu({
             {pending ? (
               <span className="skeleton block size-9 shrink-0 rounded-full" />
             ) : (
-              <AthleteAvatar name={avatarName} size="md" />
+              <AthleteAvatar name={avatarName} size="md" badgeId={badgeId} />
             )}
             <div className="min-w-0">
               {pending ? (
@@ -180,6 +182,16 @@ export function AccountMenu({
                         )}
                       />
                       {accountMeta}
+                    </p>
+                  ) : null}
+                  {badge ? (
+                    <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2 py-0.5 text-[0.65rem] font-semibold text-muted">
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 rounded-full"
+                        style={{ backgroundColor: badge.color }}
+                      />
+                      {badge.name}
                     </p>
                   ) : null}
                 </>

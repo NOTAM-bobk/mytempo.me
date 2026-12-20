@@ -26,11 +26,30 @@ function normalizePath(pathname: string): string {
   return withoutQuery;
 }
 
+/** Activity id for `/activities/<id>` routes, or null on other pages. */
+export function getActivityIdFromPath(pathname: string): string | null {
+  const path = normalizePath(pathname);
+  const segments = path.split("/").filter(Boolean);
+  if (segments[0] !== "activities" || segments.length !== 2) return null;
+  const raw = segments[1];
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 /**
  * Breadcrumb trail for the app top bar. The first crumb is the sidebar
- * section; detail screens add one trailing crumb.
+ * section; detail screens add one trailing crumb. Pass the loaded activity
+ * name so the trailing crumb shows the activity title instead of a generic
+ * "Activity" label.
  */
-export function getBreadcrumbs(pathname: string): Breadcrumb[] {
+export function getBreadcrumbs(
+  pathname: string,
+  options: { activityName?: string | null } = {},
+): Breadcrumb[] {
   const path = normalizePath(pathname);
   const segments = path.split("/").filter(Boolean);
   const section = segments[0];
@@ -43,13 +62,14 @@ export function getBreadcrumbs(pathname: string): Breadcrumb[] {
   ];
 
   if (section === "activities" && segments.length > 1) {
-    crumbs.push({ href: null, label: "Activity" });
+    const name = options.activityName?.trim();
+    crumbs.push({ href: null, label: name ? name : "Activity" });
   }
 
   return crumbs;
 }
 
-/** Name of the current tab for the top bar, such as "Calendar". */
+/** Name of the current tab for the top bar, such as "Fitness & wellness". */
 export function getPageTitle(pathname: string): string {
   const crumbs = getBreadcrumbs(pathname);
   return crumbs[crumbs.length - 1]?.label ?? "";

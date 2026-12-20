@@ -11,7 +11,6 @@ import {
   Footprints,
   Waves,
 } from "lucide-react";
-import { PageHeading } from "@/components/app/page-heading";
 import { RecoveryChart } from "@/components/garmin/recovery-chart";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -246,9 +245,7 @@ export function InsightsView({
   if (!today || !range || insightsQuery.isPending) {
     return (
       <div className="space-y-6 sm:space-y-8">
-        <PageHeading title="Recovery">
-          {rangeControl}
-        </PageHeading>
+        <div className="flex justify-end">{rangeControl}</div>
         <InsightsSkeleton />
       </div>
     );
@@ -263,9 +260,7 @@ export function InsightsView({
         error.code === "garmin_key_rejected");
     return (
       <div className="space-y-6 sm:space-y-8">
-        <PageHeading title="Recovery">
-          {rangeControl}
-        </PageHeading>
+        <div className="flex justify-end">{rangeControl}</div>
         <section
           role="alert"
           className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
@@ -302,9 +297,7 @@ export function InsightsView({
   if (!insights || (days.length === 0 && insights.activities.length === 0)) {
     return (
       <div className="space-y-6 sm:space-y-8">
-        <PageHeading title="Recovery">
-          {rangeControl}
-        </PageHeading>
+        <div className="flex justify-end">{rangeControl}</div>
         <section
           aria-label="No Garmin data"
           className="rounded-xl border border-dashed border-outline-strong bg-surface px-5 py-8 text-center"
@@ -334,9 +327,7 @@ export function InsightsView({
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeading title="Recovery">
-        {rangeControl}
-      </PageHeading>
+      <div className="flex justify-end">{rangeControl}</div>
 
       {insights.partial ? (
         <p className="text-xs text-muted">Some Garmin data did not load.</p>

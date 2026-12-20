@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getBreadcrumbs, getPageTitle } from "@/lib/breadcrumbs";
+import {
+  getActivityIdFromPath,
+  getBreadcrumbs,
+  getPageTitle,
+} from "@/lib/breadcrumbs";
 
 describe("getBreadcrumbs", () => {
   it("maps each app tab to its top bar name", () => {
@@ -26,6 +30,28 @@ describe("getBreadcrumbs", () => {
       { href: "/activities", label: "Activities" },
       { href: null, label: "Activity" },
     ]);
+  });
+
+  it("uses the activity name for the trailing crumb when it is loaded", () => {
+    expect(
+      getBreadcrumbs("/activities/a1", { activityName: "Evening Run" }),
+    ).toEqual([
+      { href: "/activities", label: "Activities" },
+      { href: null, label: "Evening Run" },
+    ]);
+    expect(
+      getBreadcrumbs("/activities/a1", { activityName: "   " }),
+    ).toEqual([
+      { href: "/activities", label: "Activities" },
+      { href: null, label: "Activity" },
+    ]);
+  });
+
+  it("reads and decodes the activity id from detail paths", () => {
+    expect(getActivityIdFromPath("/activities/demo-run-1")).toBe("demo-run-1");
+    expect(getActivityIdFromPath("/activities/a%2Fb")).toBe("a/b");
+    expect(getActivityIdFromPath("/activities")).toBeNull();
+    expect(getActivityIdFromPath("/calendar")).toBeNull();
   });
 
   it("returns no crumbs for the landing page", () => {
