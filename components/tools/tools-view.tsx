@@ -2,31 +2,47 @@
 
 import { useState } from "react";
 import { AgeCalculator } from "@/components/tools/age-calculator";
+import { CalorieCalculator } from "@/components/tools/calorie-calculator";
 import { CurveExplorer } from "@/components/tools/curve-explorer";
 import { DistanceConverter } from "@/components/tools/distance-converter";
 import { FormCalculator } from "@/components/tools/form-calculator";
+import { GapCalculator } from "@/components/tools/gap-calculator";
 import { InstagramPost } from "@/components/tools/instagram-post";
+import { PaceBand } from "@/components/tools/pace-band";
 import { RacePredictor } from "@/components/tools/race-predictor";
 import { ShoeTracker } from "@/components/tools/shoe-tracker";
 import { SplitsCalculator } from "@/components/tools/splits-calculator";
 import { StaminaCalculator } from "@/components/tools/stamina-calculator";
+import { TrackCalculator } from "@/components/tools/track-calculator";
+import { TrainingPaces } from "@/components/tools/training-paces";
 import { ZonesViewer } from "@/components/tools/zones-viewer";
+import { TOOL_IDS, type ToolId } from "@/lib/tool-ids";
 import { cn } from "@/lib/utils";
 
-const TOOL_OPTIONS = [
-  { value: "zones", label: "Zones" },
-  { value: "insta", label: "Insta" },
-  { value: "curves", label: "Curves" },
-  { value: "predictor", label: "Predictor" },
-  { value: "splits", label: "Splits" },
-  { value: "shoes", label: "Shoes" },
-  { value: "convert", label: "Convert" },
-  { value: "form", label: "Form" },
-  { value: "stamina", label: "Stamina" },
-  { value: "age", label: "Age" },
-] as const;
+export type { ToolId };
 
-export type ToolId = (typeof TOOL_OPTIONS)[number]["value"];
+const TOOL_LABELS: Record<ToolId, string> = {
+  zones: "Zones",
+  insta: "Insta",
+  curves: "Curves",
+  predictor: "Predictor",
+  splits: "Splits",
+  shoes: "Shoes",
+  convert: "Convert",
+  form: "Form",
+  stamina: "Stamina",
+  age: "Age",
+  paces: "Paces",
+  gap: "GAP",
+  track: "Track",
+  band: "Pace band",
+  calories: "Calories",
+};
+
+const TOOL_OPTIONS = TOOL_IDS.map((value) => ({
+  value,
+  label: TOOL_LABELS[value],
+}));
 
 const TOOL_PANELS: Record<ToolId, () => React.JSX.Element> = {
   zones: ZonesViewer,
@@ -39,6 +55,11 @@ const TOOL_PANELS: Record<ToolId, () => React.JSX.Element> = {
   form: FormCalculator,
   stamina: StaminaCalculator,
   age: AgeCalculator,
+  paces: TrainingPaces,
+  gap: GapCalculator,
+  track: TrackCalculator,
+  band: PaceBand,
+  calories: CalorieCalculator,
 };
 
 export function ToolsView({
@@ -60,7 +81,7 @@ export function ToolsView({
       <div
         role="tablist"
         aria-label="Training tool"
-        className="flex gap-1 overflow-x-auto border-b border-outline"
+        className="flex flex-wrap gap-x-1 border-b border-outline"
       >
         {TOOL_OPTIONS.map((option) => {
           const active = option.value === tool;
@@ -92,7 +113,7 @@ export function ToolsView({
                 document.getElementById(`tool-tab-${next.value}`)?.focus();
               }}
               className={cn(
-                "-mb-px whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "-mb-px whitespace-nowrap border-b-2 px-2.5 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                 active
                   ? "border-primary text-on-surface"
                   : "border-transparent text-muted hover:text-on-surface",

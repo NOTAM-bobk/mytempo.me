@@ -2,6 +2,7 @@ export type UnitSystem = "metric" | "imperial";
 
 export const METERS_PER_KM = 1_000;
 export const METERS_PER_MILE = 1_609.344;
+export const METERS_PER_FOOT = 0.3048;
 const FEET_PER_METER = 3.280_839_895;
 export const POUNDS_PER_KG = 2.204_622_622;
 
