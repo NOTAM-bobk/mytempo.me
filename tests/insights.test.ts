@@ -487,6 +487,71 @@ describe("buildAdaptiveTips", () => {
     expect(tips.every((tip) => tip.tone !== "watch")).toBe(true);
   });
 
+  it("does not say to build when a load jump already calls for slowing down", () => {
+    const wellnessRecords: WellnessDay[] = [];
+    for (let offset = 0; offset < 35; offset += 1) {
+      wellnessRecords.push(
+        wellness(addDays(TODAY, -offset), {
+          hrv: 60,
+          restingHeartRate: 48,
+          sleepSeconds: 8 * 3_600,
+        }),
+      );
+    }
+    // Ramp rate is steady, but the 7-day load is well above the 4-week baseline.
+    wellnessRecords.push(wellness(TODAY, { ctl: 60, atl: 52, rampRate: 2 }));
+    const activities = [
+      activity("recent-1", TODAY, { trainingLoad: 100 }),
+      activity("recent-2", addDays(TODAY, -1), { trainingLoad: 100 }),
+      activity("base-1", addDays(TODAY, -14), { trainingLoad: 100 }),
+      activity("base-2", addDays(TODAY, -21), { trainingLoad: 100 }),
+      activity("base-3", addDays(TODAY, -28), { trainingLoad: 100 }),
+      activity("base-4", addDays(TODAY, -33), { trainingLoad: 100 }),
+    ];
+    const snapshot = buildTrainingSnapshot({
+      today: TODAY,
+      wellness: wellnessRecords,
+      activities,
+    });
+    expect(snapshot.load.changePercent).toBeGreaterThan(35);
+    expect(snapshot.pmc?.rampRate).toBe(2);
+
+    const tips = buildAdaptiveTips(snapshot);
+    expect(tips.some((tip) => tip.id === "slow-the-build")).toBe(true);
+    expect(tips.some((tip) => tip.id === "good-time-to-build")).toBe(false);
+    expect(tips.some((tip) => tip.id === "keep-the-rhythm")).toBe(false);
+  });
+
+  it("does not say to build while recovery markers ask for recovery", () => {
+    const snapshot = buildTrainingSnapshot({
+      today: TODAY,
+      wellness: [
+        wellness(TODAY, {
+          ctl: 20,
+          atl: 65,
+          rampRate: 1,
+          hrv: 60,
+          restingHeartRate: 48,
+          sleepSeconds: 8 * 3_600,
+        }),
+        wellness(addDays(TODAY, -10), {
+          hrv: 60,
+          restingHeartRate: 48,
+          sleepSeconds: 8 * 3_600,
+        }),
+      ],
+      activities: [
+        activity("today", TODAY, { trainingLoad: 40 }),
+        activity("base-1", addDays(TODAY, -14), { trainingLoad: 40 }),
+        activity("base-2", addDays(TODAY, -21), { trainingLoad: 40 }),
+        activity("base-3", addDays(TODAY, -28), { trainingLoad: 40 }),
+      ],
+    });
+    const tips = buildAdaptiveTips(snapshot);
+    expect(tips.some((tip) => tip.id === "take-a-recovery-day")).toBe(true);
+    expect(tips.some((tip) => tip.id === "good-time-to-build")).toBe(false);
+  });
+
   it("asks for recovery data when wellness is missing", () => {
     const snapshot = buildTrainingSnapshot({
       today: TODAY,
