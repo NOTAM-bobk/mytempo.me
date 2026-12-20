@@ -35,6 +35,7 @@ import { AgendaView } from "@/components/calendar/agenda-view";
 import { CalendarSearchDialog } from "@/components/calendar/calendar-search-dialog";
 import {
   CalendarModeSwitcher,
+  CalendarMoreMenu,
   CalendarTopBar,
   type CalendarScreenMode,
 } from "@/components/calendar/calendar-top-bar";
@@ -908,15 +909,15 @@ export function CalendarView({
             className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
           >
             <div className="border-b border-outline">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:px-4">
-                <div className="flex min-w-0 flex-wrap items-center gap-1">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2.5 px-3 py-3 md:flex md:flex-wrap md:gap-2 md:px-4 md:py-2">
+                <div className="col-span-2 flex min-w-0 items-center gap-1 md:order-1 md:col-span-1 md:flex-none">
                   {orderedPeriodControls.map(({ direction, label, Icon }) => (
                     <button
                       key={direction}
                       type="button"
                       onClick={() => shiftPeriod(direction)}
                       aria-label={label}
-                      className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-95"
+                      className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-95 md:size-8"
                     >
                       <Icon aria-hidden="true" className="size-4" />
                     </button>
@@ -924,11 +925,11 @@ export function CalendarView({
                   <h2 aria-live="polite" className="sr-only">
                     {periodTitle}
                   </h2>
-                  <label className="relative ml-1 inline-flex items-center">
+                  <label className="relative inline-flex min-w-0 flex-1 items-center md:ml-1 md:flex-none">
                     <span className="sr-only">Jump to date</span>
                     <CalendarDays
                       aria-hidden="true"
-                      className="pointer-events-none absolute left-2.5 size-3.5 text-muted"
+                      className="pointer-events-none absolute left-2.5 size-4 text-muted md:size-3.5"
                     />
                     <input
                       type="date"
@@ -937,33 +938,30 @@ export function CalendarView({
                       min={MIN_DATE_KEY}
                       max={MAX_DATE_KEY}
                       onChange={(event) => handlePickDate(event.target.value)}
-                      className="tnum h-8 w-[10.5rem] rounded-lg border border-outline bg-transparent pl-8 pr-2 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="tnum h-9 w-full min-w-0 rounded-lg border border-outline bg-transparent pl-8 pr-2 text-base font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:h-8 md:w-[10.5rem] md:text-xs"
                     />
                   </label>
                   <button
                     type="button"
                     onClick={goToToday}
                     disabled={todayInView}
-                    className="inline-flex h-8 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-xs font-medium text-on-surface transition-[background-color,transform] duration-150 hover:bg-surface-muted active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
+                    className={cn(
+                      "inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-[13px] font-medium text-on-surface transition-[background-color,transform] duration-150 hover:bg-surface-muted active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 md:h-8 md:text-xs",
+                      todayInView && "hidden md:inline-flex",
+                    )}
                   >
                     Today
                   </button>
                   <span role="status" className="sr-only">
                     {isFetching && !isPending ? "Updating calendar" : ""}
                   </span>
-                  {sportGroups.length > 0 ? (
-                    <SportDropdown
-                      className="ml-1"
-                      groups={sportGroups}
-                      selected={selectedSports}
-                      onChange={setSelectedSports}
-                    />
-                  ) : null}
                 </div>
 
-                <div className="ml-auto flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2 md:order-3 md:ml-auto">
                   {preferences.progressEnabled ? (
-                    <ProgressWeekPill providers={providers} />
+                    <span className="hidden sm:inline-flex">
+                      <ProgressWeekPill providers={providers} />
+                    </span>
                   ) : null}
                   {screenMode === "calendar" ? (
                     <SegmentedControl
@@ -971,12 +969,29 @@ export function CalendarView({
                       value={view}
                       options={VIEW_OPTIONS}
                       onChange={changeView}
+                      size="md"
                     />
                   ) : (
-                    <p className="tnum text-xs font-medium text-muted">
+                    <p className="tnum text-[13px] font-medium text-muted md:text-xs">
                       {mapPeriodLabel}
                     </p>
                   )}
+                </div>
+
+                <div className="flex items-center justify-end gap-1 md:order-2 md:ml-1">
+                  {sportGroups.length > 0 ? (
+                    <SportDropdown
+                      groups={sportGroups}
+                      selected={selectedSports}
+                      onChange={setSelectedSports}
+                    />
+                  ) : null}
+                  <CalendarMoreMenu
+                    onUpload={() => setUploadOpen(true)}
+                    onSearch={() => setSearchOpen(true)}
+                    onRefresh={handleRefresh}
+                    refreshing={isFetching || olderFetching}
+                  />
                 </div>
               </div>
             </div>

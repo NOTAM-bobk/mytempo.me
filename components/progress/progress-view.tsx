@@ -24,6 +24,7 @@ import {
   type ShareCardData,
 } from "@/components/progress/share-card-dialog";
 import { SilentPrsPanel } from "@/components/progress/silent-prs-panel";
+import { ActivityStreakCard } from "@/components/progress/streak-card";
 import { XpHistoryPanel } from "@/components/progress/xp-history-panel";
 import { XpRulesCard } from "@/components/progress/xp-rules-card";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -47,6 +48,7 @@ import {
   getRankProgress,
 } from "@/lib/progress/xp";
 import { AVATAR_BADGES, getAvailableXp } from "@/lib/progress/shop";
+import { activityDaysFromActivities } from "@/lib/progress/streak";
 import type {
   Achievement,
   QuestPresetId,
@@ -196,10 +198,16 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
   });
   const data = query.data ?? null;
 
+  const streakSync = useMemo(
+    () =>
+      data && today ? { activities: data.activities, today } : null,
+    [data, today],
+  );
   const ledger = useProgressLedger({
     achievements: data?.achievements ?? NO_ACHIEVEMENTS,
     detectedPrs: data?.detectedPrs ?? NO_PRS,
     enabled: preferences.progressEnabled,
+    streakSync,
   });
   const { setQuest: saveQuest, clearQuest } = ledger;
 
@@ -226,6 +234,10 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
   const appliedAchievements = ledger.appliedAchievements;
   const appliedPrs = ledger.appliedPrs;
   const activities = data?.activities ?? NO_ACTIVITIES;
+  const activeDays = useMemo(
+    () => activityDaysFromActivities(activities),
+    [activities],
+  );
 
   const xpSummary = useMemo(
     () =>
@@ -320,7 +332,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
           <EmptyPanel
             icon={Award}
             title="Progress is turned off"
-            body="Your quest, badges, PRs, and XP history stay on this device. Turn Progress back on to see them again."
+            body="Your quest, badges, PRs, XP history, and activity streak stay on this device. Turn Progress back on to see them again."
           >
             <Button onClick={() => setPreference({ progressEnabled: true })}>
               <Power aria-hidden="true" className="size-4" strokeWidth={2} />
@@ -511,12 +523,18 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
               onClick={handleOpenShop}
               className="mt-1.5 rounded-md text-left text-xs font-semibold text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              {availableXp.toLocaleString("en-US")} XP available · Open badge
-              shop
+              {availableXp.toLocaleString("en-US")} XP available · Open shop
             </button>
           </div>
         </div>
       </section>
+
+      <ActivityStreakCard
+        streak={ledger.state.streak}
+        today={today}
+        activeDays={activeDays}
+        onOpenShop={handleOpenShop}
+      />
 
       <XpRulesCard onViewHistory={handleViewXpHistory} />
 
@@ -648,8 +666,13 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
               spentXp={ledger.state.spentXp}
               ownedBadgeIds={ledger.state.ownedBadgeIds}
               equippedBadgeId={ledger.state.equippedBadgeId}
+              dayFreezes={ledger.state.streak.dayFreezes}
+              weekFreezes={ledger.state.streak.weekFreezes}
+              weekFreezeUntil={ledger.state.streak.weekFreezeUntil}
+              today={today}
               onBuy={ledger.buyBadge}
               onEquip={ledger.equipBadge}
+              onBuyFreeze={ledger.buyStreakFreeze}
             />
           ) : (
             <XpHistoryPanel
@@ -664,7 +687,8 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
       <p className="px-1 text-xs leading-relaxed text-muted">
         Progress is calculated on this device from intervals.icu and Garmin
         data. It is not a leaderboard, and it never rewards extra volume or
-        skipping rest. XP can be spent on avatar badges in the Shop tab.
+        skipping rest. XP can be spent on streak freezes and avatar badges in
+        the Shop tab.
       </p>
 
       {questDialogOpen ? (

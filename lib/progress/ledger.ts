@@ -4,6 +4,11 @@ import {
   normalizeOwnedBadgeIds,
   type AvatarBadgeId,
 } from "./shop";
+import {
+  defaultStreakState,
+  normalizeStreakState,
+  type StreakState,
+} from "./streak";
 import type {
   Achievement,
   QuestRecord,
@@ -62,6 +67,8 @@ export type ProgressLedgerState = {
   ownedBadgeIds: AvatarBadgeId[];
   /** Badge shown on the avatar, or null for none. */
   equippedBadgeId: AvatarBadgeId | null;
+  /** Activity streak, freeze inventory, and weekly free-freeze grants. */
+  streak: StreakState;
 };
 
 const progressStateSchema = z.object({
@@ -72,6 +79,8 @@ const progressStateSchema = z.object({
   spentXp: z.number().finite().min(0).default(0),
   ownedBadgeIds: z.array(z.unknown()).default([]),
   equippedBadgeId: z.string().max(40).nullable().default(null),
+  // Unknown here so a malformed streak block never discards badges or PRs.
+  streak: z.unknown().optional(),
 });
 
 export function defaultProgressState(): ProgressLedgerState {
@@ -83,6 +92,7 @@ export function defaultProgressState(): ProgressLedgerState {
     spentXp: 0,
     ownedBadgeIds: [],
     equippedBadgeId: null,
+    streak: defaultStreakState(),
   };
 }
 
@@ -117,6 +127,7 @@ export function parseProgressState(raw: string | null): ProgressLedgerState {
       spentXp: Math.floor(parsed.data.spentXp),
       ownedBadgeIds,
       equippedBadgeId,
+      streak: normalizeStreakState(parsed.data.streak),
     };
   } catch {
     return defaultProgressState();

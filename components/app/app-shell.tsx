@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarHeart,
+  ChevronRight,
+  Ellipsis,
   Footprints,
   HeartPulse,
   Leaf,
-  Menu,
   MessagesSquare,
   NotebookPen,
   PanelLeftClose,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
 import { NotificationWatcher } from "@/components/app/notification-watcher";
+import { StreakIndicator } from "@/components/app/streak-indicator";
 import { TopBarBreadcrumb } from "@/components/app/top-bar-breadcrumb";
 import { TopProgressBar } from "@/components/app/top-progress-bar";
 import { TopBarSlotProvider } from "@/components/app/top-bar-slot";
@@ -125,17 +127,16 @@ export function AppShell({
   const collapsed = preferences.sidebarCollapsed;
   const { data: athlete, isPending } = useAthleteProfile(providers.intervals);
   const homeHref = providers.intervals ? "/calendar" : "/insights";
-  // The drawer is tied to the path it opened on, so a route change closes it
-  // without an effect.
-  const [mobileNavPath, setMobileNavPath] = useState<string | null>(null);
-  const mobileNavOpen = mobileNavPath === pathname;
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  // The More sheet holds the pages that are not in the phone tab bar.
+  // It closes on link click, Escape, backdrop click, or a resize to desktop.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
   const [topBarSlotEl, setTopBarSlotEl] = useState<HTMLDivElement | null>(null);
   const [topBarLeadingEl, setTopBarLeadingEl] =
     useState<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const drawerRef = useRef<HTMLDivElement>(null);
-  const restoreMenuFocusRef = useRef(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const restoreMoreFocusRef = useRef(false);
 
   const showNavItem = (id: NavItemId) => !isNavItemHidden(preferences, id);
   const progressNav =
@@ -154,18 +155,20 @@ export function AppShell({
       : []),
     ...progressNav,
   ];
-  const drawerItems = [
-    ...navItems,
-    ...CREATE_NAV.filter(
-      (item) =>
-        showNavItem(item.id) &&
-        (item.id !== "messages" || providers.intervals),
-    ),
-  ];
+  const moreItems = CREATE_NAV.filter(
+    (item) =>
+      showNavItem(item.id) &&
+      (item.id !== "messages" || providers.intervals),
+  );
+  const sidebarItems = [...navItems, ...moreItems];
+  const moreActive = moreItems.some((item) =>
+    isActivePath(pathname, item.href),
+  );
+  const tabCount = navItems.length + (moreItems.length > 0 ? 1 : 0);
   const accountPending = providers.intervals && isPending;
 
   useEffect(() => {
-    if (!mobileNavOpen) return;
+    if (!moreOpen) return;
     closeButtonRef.current?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -175,12 +178,12 @@ export function AppShell({
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        restoreMenuFocusRef.current = true;
-        setMobileNavPath(null);
+        restoreMoreFocusRef.current = true;
+        setMoreOpen(false);
         return;
       }
       if (event.key !== "Tab") return;
-      const container = drawerRef.current;
+      const container = sheetRef.current;
       if (!container) return;
       const focusable = Array.from(
         container.querySelectorAll<HTMLElement>(focusableSelector),
@@ -202,24 +205,30 @@ export function AppShell({
         first.focus();
       }
     };
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const onDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setMoreOpen(false);
+    };
     document.addEventListener("keydown", onKeyDown);
+    desktop.addEventListener("change", onDesktop);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
+      desktop.removeEventListener("change", onDesktop);
       document.body.style.overflow = previousOverflow;
     };
-  }, [mobileNavOpen]);
+  }, [moreOpen]);
 
-  // The menu button sits in an inert container while the drawer is open, so
-  // focus returns only after the drawer closes and the page is interactive.
+  // The More tab sits in an inert bar while the sheet is open, so focus
+  // returns only after the sheet closes and the page is interactive again.
   useEffect(() => {
-    if (mobileNavOpen || !restoreMenuFocusRef.current) return;
-    restoreMenuFocusRef.current = false;
-    menuButtonRef.current?.focus();
-  }, [mobileNavOpen]);
+    if (moreOpen || !restoreMoreFocusRef.current) return;
+    restoreMoreFocusRef.current = false;
+    moreButtonRef.current?.focus();
+  }, [moreOpen]);
 
-  function closeMobileNav() {
-    restoreMenuFocusRef.current = true;
-    setMobileNavPath(null);
+  function closeMore() {
+    restoreMoreFocusRef.current = true;
+    setMoreOpen(false);
   }
 
   const isCalendar = pathname === "/calendar";
@@ -236,7 +245,7 @@ export function AppShell({
       <a
         href="#main"
         className="skip-link"
-        inert={mobileNavOpen || undefined}
+        inert={moreOpen || undefined}
       >
         Skip to content
       </a>
@@ -244,7 +253,7 @@ export function AppShell({
       <aside
         id="app-sidebar"
         aria-label="Sidebar"
-        inert={mobileNavOpen || undefined}
+        inert={moreOpen || undefined}
         className={cn(
           "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-outline bg-surface transition-[width] duration-200 ease-out md:flex",
           collapsed ? "w-[4.5rem]" : "w-56",
@@ -265,7 +274,7 @@ export function AppShell({
             collapsed ? "px-2" : "px-3",
           )}
         >
-          <SidebarNav items={drawerItems} collapsed={collapsed} />
+          <SidebarNav items={sidebarItems} collapsed={collapsed} />
         </div>
 
         <div
@@ -293,13 +302,13 @@ export function AppShell({
               {collapsed ? (
                 <PanelLeftOpen
                   aria-hidden="true"
-                  className="size-[1.125rem] shrink-0"
+                  className="size-5 shrink-0"
                   strokeWidth={1.75}
                 />
               ) : (
                 <PanelLeftClose
                   aria-hidden="true"
-                  className="size-[1.375rem] shrink-0"
+                  className="size-5 shrink-0"
                   strokeWidth={1.75}
                 />
               )}
@@ -309,38 +318,19 @@ export function AppShell({
       </aside>
 
       <div
-        inert={mobileNavOpen || undefined}
+        inert={moreOpen || undefined}
         className={cn(
           "flex min-h-dvh flex-col transition-[padding-left] duration-200 ease-out",
           collapsed ? "md:pl-[4.5rem]" : "md:pl-56",
         )}
       >
-        <header className="sticky top-0 z-30 grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-outline bg-[color-mix(in_oklab,var(--surface)_82%,transparent)] px-4 backdrop-blur-md md:flex md:h-14 md:gap-2 md:px-6">
-          <div className="col-start-1 row-start-1 flex h-14 min-w-0 items-center gap-2 md:h-auto md:flex-1">
-            <button
-              ref={menuButtonRef}
-              type="button"
-              onClick={() => setMobileNavPath(pathname)}
-              aria-label="Open menu"
-              aria-expanded={mobileNavOpen}
-              aria-controls="mobile-nav"
-              className="-ml-1 grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
-            >
-              <Menu
-                aria-hidden="true"
-                className="size-5"
-                strokeWidth={1.75}
-              />
-            </button>
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-outline bg-[color-mix(in_oklab,var(--surface)_82%,transparent)] px-4 backdrop-blur-md md:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <Brand
               href={homeHref}
               size={26}
               compactWordmarkOnMobile
               className="md:hidden"
-            />
-            <span
-              aria-hidden="true"
-              className="h-4 w-px shrink-0 bg-outline md:hidden"
             />
             {isCalendar ? null : <TopBarBreadcrumb pathname={pathname} />}
             <div
@@ -350,15 +340,20 @@ export function AppShell({
             />
           </div>
 
-          {/* On phones the slot becomes a second header row for calendar
-              actions. From md up it is part of the single top bar row. */}
+          {/* On phones the slot holds only the calendar Add button and sits
+              beside the account avatar. From md up it joins the header row. */}
           <div
             id="top-bar-slot"
             ref={setTopBarSlotEl}
-            className="col-span-2 row-start-2 flex min-w-0 items-center gap-1 overflow-x-auto border-t border-outline/70 py-1.5 empty:hidden md:contents"
+            className="flex min-w-0 shrink-0 items-center gap-1 empty:hidden md:contents"
           />
 
-          <div className="col-start-2 row-start-1 shrink-0 justify-self-end md:col-auto md:row-auto md:justify-self-auto">
+          <div className="flex shrink-0 items-center gap-1">
+            {!isCalendar &&
+            preferences.progressEnabled &&
+            (providers.intervals || providers.garmin) ? (
+              <StreakIndicator />
+            ) : null}
             <AccountMenu
               providers={providers}
               athleteName={athlete?.name}
@@ -369,6 +364,7 @@ export function AppShell({
 
         <main
           id="main"
+          tabIndex={-1}
           className={cn(
             "flex-1",
             (isCalendar || isAi || isMessages) && "flex min-h-0 flex-col",
@@ -377,7 +373,7 @@ export function AppShell({
           {isCalendar ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-3.5rem)]"
+              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-3.5rem)]"
             >
               {children}
             </div>
@@ -399,85 +395,127 @@ export function AppShell({
         </main>
       </div>
 
-      {navItems.length > 0 ? (
+      {tabCount > 0 ? (
         <nav
           aria-label="Primary"
-          inert={mobileNavOpen || undefined}
+          inert={moreOpen || undefined}
           className="fixed inset-x-0 bottom-0 z-40 border-t border-outline bg-[color-mix(in_oklab,var(--surface)_84%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
         >
-        <ul
-          className={cn(
-            "mx-auto flex items-stretch",
-            navItems.length === 1 ? "max-w-xs px-4" : "w-full",
-          )}
-        >
-          {navItems.map((item) => {
-            const active = isActivePath(pathname, item.href);
-            const Icon = item.icon;
-            return (
-              <li key={item.href} className="min-w-0 flex-1">
-                <Link
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+          <ul
+            className={cn(
+              "mx-auto flex items-stretch",
+              tabCount === 1 ? "max-w-xs px-4" : "w-full",
+            )}
+          >
+            {navItems.map((item) => {
+              const active = isActivePath(pathname, item.href);
+              const Icon = item.icon;
+              return (
+                <li key={item.href} className="min-w-0 flex-1">
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+                  >
+                    {active ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
+                      />
+                    ) : null}
+                    <Icon
+                      aria-hidden="true"
+                      className={cn(
+                        "size-5 shrink-0",
+                        active ? "text-primary" : "text-muted",
+                      )}
+                      strokeWidth={active ? 2 : 1.75}
+                    />
+                    <span
+                      className={cn(
+                        "max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
+                        active
+                          ? "font-medium text-on-surface"
+                          : "text-muted",
+                      )}
+                    >
+                      {"shortLabel" in item ? item.shortLabel : item.label}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+            {moreItems.length > 0 ? (
+              <li className="min-w-0 flex-1">
+                <button
+                  ref={moreButtonRef}
+                  type="button"
+                  onClick={() => setMoreOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-expanded={moreOpen}
+                  aria-controls="mobile-more"
+                  className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
                 >
-                  {active ? (
+                  {moreActive ? (
                     <span
                       aria-hidden="true"
                       className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
                     />
                   ) : null}
-                  <Icon
+                  <Ellipsis
                     aria-hidden="true"
                     className={cn(
                       "size-5 shrink-0",
-                      active ? "text-primary" : "text-muted",
+                      moreActive ? "text-primary" : "text-muted",
                     )}
-                    strokeWidth={active ? 2 : 1.75}
+                    strokeWidth={moreActive ? 2 : 1.75}
                   />
                   <span
                     className={cn(
-                      "max-w-full truncate text-[10.5px] leading-none",
-                      active
+                      "max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
+                      moreActive
                         ? "font-medium text-on-surface"
                         : "text-muted",
                     )}
                   >
-                    {"shortLabel" in item ? item.shortLabel : item.label}
+                    More
                   </span>
-                </Link>
+                </button>
               </li>
-            );
-          })}
+            ) : null}
           </ul>
         </nav>
       ) : null}
 
-      {mobileNavOpen ? (
+      {moreOpen ? (
         <div
-          id="mobile-nav"
+          id="mobile-more"
           role="dialog"
           aria-modal="true"
-          aria-label="Menu"
+          aria-label="More pages"
           className="fixed inset-0 z-50 md:hidden"
         >
           <button
             type="button"
             aria-label="Close menu"
             tabIndex={-1}
-            onClick={closeMobileNav}
+            onClick={closeMore}
             className="backdrop-enter absolute inset-0 bg-[color-mix(in_oklab,var(--on-surface)_26%,transparent)] backdrop-blur-sm"
           />
           <div
-            ref={drawerRef}
-            className="drawer-enter absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-outline bg-[color-mix(in_oklab,var(--surface)_90%,transparent)] shadow-panel backdrop-blur-xl"
+            ref={sheetRef}
+            className="sheet-panel absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-outline bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 shadow-panel"
           >
-            <div className="flex h-14 shrink-0 items-center justify-between border-b border-outline pl-5 pr-3">
-              <Brand href={homeHref} size={28} onClick={closeMobileNav} />
+            <div
+              aria-hidden="true"
+              className="mx-auto mb-1 h-1 w-10 rounded-full bg-outline"
+            />
+            <div className="flex items-center justify-between pb-1">
+              <h2 className="text-sm font-semibold text-on-surface">More</h2>
               <button
                 ref={closeButtonRef}
                 type="button"
-                onClick={closeMobileNav}
+                onClick={closeMore}
                 aria-label="Close menu"
                 className="grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
@@ -488,11 +526,41 @@ export function AppShell({
                 />
               </button>
             </div>
-
-            <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-3 py-3">
-              <SidebarNav items={drawerItems} onNavigate={closeMobileNav} />
-            </div>
-
+            <nav aria-label="More pages">
+              <ul role="list" className="flex list-none flex-col gap-0.5">
+                {moreItems.map((item) => {
+                  const active = isActivePath(pathname, item.href);
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={closeMore}
+                        aria-current={active ? "page" : undefined}
+                        className="flex h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        <Icon
+                          aria-hidden="true"
+                          className={cn(
+                            "size-5 shrink-0",
+                            active ? "text-primary" : "text-muted",
+                          )}
+                          strokeWidth={active ? 2 : 1.75}
+                        />
+                        <span className="min-w-0 flex-1 truncate">
+                          {item.label}
+                        </span>
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-muted"
+                          strokeWidth={1.75}
+                        />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
           </div>
         </div>
       ) : null}
