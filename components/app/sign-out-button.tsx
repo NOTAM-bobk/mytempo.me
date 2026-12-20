@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, LogOut } from "lucide-react";
@@ -28,6 +28,25 @@ export function SignOutButton({
   const queryClient = useQueryClient();
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+
+  useEffect(() => {
+    if (!confirmOpen) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    const previousOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    cancelRef.current?.focus();
+    return () => {
+      if (dialog.open) dialog.close();
+      document.documentElement.style.overflow = previousOverflow;
+    };
+  }, [confirmOpen]);
 
   async function handleSignOut() {
     if (isPending) return;
@@ -52,12 +71,24 @@ export function SignOutButton({
     }
   }
 
+  function openConfirm() {
+    if (isPending) return;
+    setError(null);
+    setConfirmOpen(true);
+  }
+
+  function confirmSignOut() {
+    if (isPending) return;
+    setConfirmOpen(false);
+    void handleSignOut();
+  }
+
   return (
     <div className={cn("flex flex-col items-start gap-2", className)}>
       <Button
         variant={variant}
         size={size}
-        onClick={handleSignOut}
+        onClick={openConfirm}
         disabled={isPending}
         className={buttonClassName}
       >
@@ -75,6 +106,68 @@ export function SignOutButton({
         <p role="alert" className="text-sm text-error">
           {error}
         </p>
+      ) : null}
+
+      {confirmOpen ? (
+        <dialog
+          ref={dialogRef}
+          className="sheet-dialog"
+          aria-labelledby={titleId}
+          aria-describedby={descriptionId}
+          onCancel={(event) => {
+            event.preventDefault();
+            setConfirmOpen(false);
+          }}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          <div
+            className="flex h-full w-full items-center justify-center p-4"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setConfirmOpen(false);
+            }}
+          >
+            <div className="sheet-panel w-full max-w-sm rounded-2xl border border-outline bg-surface p-5 text-on-surface shadow-panel sm:p-6">
+              <span
+                aria-hidden="true"
+                className="grid size-11 place-items-center rounded-xl bg-error-surface text-on-error-surface"
+              >
+                <LogOut className="size-5" strokeWidth={1.9} />
+              </span>
+              <h2
+                id={titleId}
+                className="display-title mt-4 text-xl text-on-surface"
+              >
+                Are you sure you want to sign out?
+              </h2>
+              <p
+                id={descriptionId}
+                className="mt-1.5 text-sm leading-relaxed text-muted"
+              >
+                Signing out removes every connection from this device. Your
+                keys stay safe at your providers, but you will need to enter
+                them again to sign back in.
+              </p>
+              <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button
+                  ref={cancelRef}
+                  type="button"
+                  onClick={() => setConfirmOpen(false)}
+                  className="inline-flex h-10 items-center justify-center rounded-lg border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  Cancel
+                </button>
+                <Button onClick={confirmSignOut}>
+                  <LogOut
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={1.75}
+                  />
+                  Sign out
+                </Button>
+              </div>
+            </div>
+          </div>
+        </dialog>
       ) : null}
     </div>
   );

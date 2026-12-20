@@ -748,6 +748,22 @@ export function SettingsPanel({
             }
           />
 
+          <SettingRow
+            labelId="streak-enabled-label"
+            title="Activity streak"
+            description="Show the streak card in Progress and the streak number on your profile. Your streak history stays on this device when off."
+            control={
+              <ToggleSwitch
+                labelledBy="streak-enabled-label"
+                checked={preferences.streakEnabled}
+                disabled={!preferences.progressEnabled}
+                onChange={(value) =>
+                  setPreference({ streakEnabled: value })
+                }
+              />
+            }
+          />
+
           <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-on-surface">

@@ -2,19 +2,13 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  Plus,
-  RefreshCw,
-  UserPlus,
-  UsersRound,
-} from "lucide-react";
+import { Plus, RefreshCw, UserPlus, UsersRound } from "lucide-react";
 import {
   ChatAvatar,
   Composer,
   ConversationSearch,
   MessageThread,
-  MessagesHeader,
+  MessagesTopBar,
   NoConversationPanel,
   formatConversationTime,
   type DisplayMessage,
@@ -419,13 +413,34 @@ export function MyTempoInbox({
         className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(70%_100%_at_20%_0%,color-mix(in_oklab,var(--primary)_12%,transparent),transparent_75%)]"
       />
 
-      <MessagesHeader
-        onBack={onBack}
+      <MessagesTopBar
+        onBack={() => {
+          if (selectedId) openChat(null);
+          else onBack();
+        }}
+        backLabel={
+          selectedId ? "Back to groups" : "Back to messaging options"
+        }
+        title={selectedId ? (selectedGroup?.name ?? "Group chat") : "Messages"}
+        subtitle={
+          selectedId
+            ? readOnly
+              ? "Sample data, read only"
+              : undefined
+            : `Mytempo Group chats${readOnly ? " · Sample data, read only" : ""}`
+        }
         source="mytempo"
         onSwitch={onSwitch}
-        demo={overview?.demo === true}
         refreshing={refreshing}
         onRefresh={() => void handleRefresh()}
+        onNewChat={() => setDialog("new-group")}
+        newChatLabel="New group"
+        newChatDisabled={newGroupDisabled}
+        newChatTitle={
+          readOnly
+            ? "Demo mode is read-only. Connect intervals.icu to create groups."
+            : undefined
+        }
       />
 
       {loadingOverview ? (
@@ -600,28 +615,11 @@ export function MyTempoInbox({
           >
             {selectedGroup ? (
               <>
-                <div className="flex shrink-0 items-center gap-2.5 border-b border-outline px-3 py-2.5 sm:px-4">
-                  <button
-                    type="button"
-                    onClick={() => openChat(null)}
-                    aria-label="Back to groups"
-                    className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
-                  >
-                    <ArrowLeft
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={1.9}
-                    />
-                  </button>
+                <div className="flex shrink-0 items-center gap-2.5 border-b border-outline px-3 py-2 sm:px-4">
                   <ChatAvatar kind="group" name={selectedGroup.name} />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-sm font-semibold text-on-surface">
-                      {selectedGroup.name}
-                    </h2>
-                    <p className="truncate text-xs text-muted">
-                      {memberLine(selectedGroup.members, overview.me.id)}
-                    </p>
-                  </div>
+                  <p className="min-w-0 flex-1 truncate text-xs text-muted">
+                    {memberLine(selectedGroup.members, overview.me.id)}
+                  </p>
                   <Button
                     variant="outline"
                     size="sm"

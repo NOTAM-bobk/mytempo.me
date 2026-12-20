@@ -2,13 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, SquarePen } from "lucide-react";
+import { Plus, SquarePen } from "lucide-react";
 import {
   ChatAvatar,
   Composer,
   ConversationSearch,
   MessageThread,
-  MessagesHeader,
+  MessagesTopBar,
   NoConversationPanel,
   formatConversationTime,
   type DisplayMessage,
@@ -388,13 +388,34 @@ export function IntervalsInbox({
         className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(70%_100%_at_20%_0%,color-mix(in_oklab,var(--data)_12%,transparent),transparent_75%)]"
       />
 
-      <MessagesHeader
-        onBack={onBack}
+      <MessagesTopBar
+        onBack={() => {
+          if (selectedId) openChat(null);
+          else onBack();
+        }}
+        backLabel={
+          selectedId ? "Back to chats" : "Back to messaging options"
+        }
+        title={selectedId ? (activeChat?.name ?? "Chat") : "Messages"}
+        subtitle={
+          selectedId
+            ? readOnly
+              ? "Sample data, read only"
+              : undefined
+            : `Your intervals.icu chats${readOnly ? " · Sample data, read only" : ""}`
+        }
         source="intervals"
         onSwitch={onSwitch}
-        demo={overview?.demo === true}
         refreshing={refreshing}
         onRefresh={() => void handleRefresh()}
+        onNewChat={() => setDialogOpen(true)}
+        newChatLabel="New chat"
+        newChatDisabled={newChatDisabled}
+        newChatTitle={
+          readOnly
+            ? "Demo mode is read-only. Connect intervals.icu to start chats."
+            : undefined
+        }
       />
 
       {loadingOverview ? (
@@ -580,33 +601,16 @@ export function IntervalsInbox({
           >
             {selectedId ? (
               <>
-                <div className="flex shrink-0 items-center gap-2.5 border-b border-outline px-3 py-2.5 sm:px-4">
-                  <button
-                    type="button"
-                    onClick={() => openChat(null)}
-                    aria-label="Back to chats"
-                    className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
-                  >
-                    <ArrowLeft
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={1.9}
-                    />
-                  </button>
+                <div className="flex shrink-0 items-center gap-2.5 border-b border-outline px-3 py-2 sm:px-4">
                   <ChatAvatar
                     kind={activeChat?.kind ?? "private"}
                     name={activeChat?.name ?? "Chat"}
                   />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-sm font-semibold text-on-surface">
-                      {activeChat?.name ?? "Chat"}
-                    </h2>
-                    <p className="truncate text-xs text-muted">
-                      {activeChat
-                        ? chatKindLabel(activeChat.kind)
-                        : "Loading conversation..."}
-                    </p>
-                  </div>
+                  <p className="min-w-0 flex-1 truncate text-xs text-muted">
+                    {activeChat
+                      ? chatKindLabel(activeChat.kind)
+                      : "Loading conversation..."}
+                  </p>
                   {activeChat?.kind === "private" &&
                   activeChat.otherAthleteId ? (
                     <span className="hidden rounded-full border border-outline bg-surface-muted/60 px-2.5 py-1 font-mono text-[0.65rem] text-muted sm:inline">

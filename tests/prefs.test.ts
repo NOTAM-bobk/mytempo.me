@@ -29,12 +29,14 @@ describe("preferences", () => {
       offlineSnapshot: false,
       progressEnabled: true,
       progressInlineBadges: false,
+      streakEnabled: true,
       notificationsEnabled: false,
       notifyActivities: true,
       notifyPlanned: true,
       notifyReminders: true,
       notifyNotes: true,
       hrZones: null,
+      sportHrZones: {},
       hiddenNavItems: [],
     });
   });
@@ -55,12 +57,16 @@ describe("preferences", () => {
       offlineSnapshot: true,
       progressEnabled: false,
       progressInlineBadges: true,
+      streakEnabled: false,
       notificationsEnabled: true,
       notifyActivities: false,
       notifyPlanned: false,
       notifyReminders: true,
       notifyNotes: true,
       hrZones: { maxHr: 190, restingHr: 50, upper: [114, 133, 152, 171] },
+      sportHrZones: {
+        run: { maxHr: 192, restingHr: 48, upper: [116, 134, 154, 173] },
+      },
       hiddenNavItems: ["tools", "ai", "tools"],
     });
     expect(parsePreferences(stored)).toEqual({
@@ -78,12 +84,16 @@ describe("preferences", () => {
       offlineSnapshot: true,
       progressEnabled: false,
       progressInlineBadges: true,
+      streakEnabled: false,
       notificationsEnabled: true,
       notifyActivities: false,
       notifyPlanned: false,
       notifyReminders: true,
       notifyNotes: true,
       hrZones: { maxHr: 190, restingHr: 50, upper: [114, 133, 152, 171] },
+      sportHrZones: {
+        run: { maxHr: 192, restingHr: 48, upper: [116, 134, 154, 173] },
+      },
       hiddenNavItems: ["tools", "ai"],
     });
   });
@@ -109,12 +119,14 @@ describe("preferences", () => {
       offlineSnapshot: false,
       progressEnabled: true,
       progressInlineBadges: false,
+      streakEnabled: true,
       notificationsEnabled: false,
       notifyActivities: true,
       notifyPlanned: true,
       notifyReminders: true,
       notifyNotes: true,
       hrZones: null,
+      sportHrZones: {},
       hiddenNavItems: [],
     });
   });

@@ -9,7 +9,7 @@ import { buttonClassName } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSportSettings } from "@/hooks/use-tools-data";
 import { useUnitSystem } from "@/hooks/use-unit-system";
-import { applyCustomHrZonesToGroups } from "@/lib/hr-zones";
+import { applySportHrZonesToGroups } from "@/lib/hr-zones";
 import type { SportZoneGroup } from "@/lib/intervals/types";
 import {
   formatHeartRateZoneRows,
@@ -181,8 +181,11 @@ export function ZonesViewer() {
   const query = useSportSettings();
   const groups = useMemo(
     () =>
-      applyCustomHrZonesToGroups(query.data ?? [], preferences.hrZones),
-    [query.data, preferences.hrZones],
+      applySportHrZonesToGroups(query.data ?? [], {
+        hrZones: preferences.hrZones,
+        sportHrZones: preferences.sportHrZones,
+      }),
+    [query.data, preferences.hrZones, preferences.sportHrZones],
   );
 
   if (query.isPending) return <ZonesSkeleton />;

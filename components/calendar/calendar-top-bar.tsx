@@ -121,8 +121,8 @@ export function CalendarTopBar({
           <button
             type="button"
             onClick={onSearch}
-            aria-label="Search calendar"
-            title="Search calendar"
+            aria-label="Search the site"
+            title="Search the site"
             className={ICON_CHIP_CLASS}
           >
             <Search
@@ -272,7 +272,7 @@ export function CalendarMoreMenu({
               className="size-4 shrink-0 text-muted"
               strokeWidth={1.75}
             />
-            Search calendar
+            Search site
           </button>
           <button
             type="button"

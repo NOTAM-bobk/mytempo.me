@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { useSportSettings } from "@/hooks/use-tools-data";
@@ -11,9 +12,15 @@ import {
   formatHrZoneRange,
   hrZoneSettingsSchema,
   standardHrZoneUpper,
-  suggestHrZones,
+  suggestHrZonesForSport,
+  type HrZonePreferences,
   type HrZoneSettings,
 } from "@/lib/hr-zones";
+import {
+  SPORT_GROUPS,
+  SPORT_GROUP_IDS,
+  type SportGroupId,
+} from "@/lib/sports";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_MAX_HR = 185;
@@ -280,16 +287,27 @@ export function HrZonesSettings({
   const { preferences, setPreference } = usePreferences();
   const groupsQuery = useSportSettings(intervalsConnected);
   const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
-  const custom = preferences.hrZones;
+  const [sport, setSport] = useState<SportGroupId>("run");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const sportLabel = SPORT_GROUPS[sport].label;
+  const sportCustom = preferences.sportHrZones[sport] ?? null;
+  const hrPreferences = useMemo<HrZonePreferences>(
+    () => ({
+      hrZones: preferences.hrZones,
+      sportHrZones: preferences.sportHrZones,
+    }),
+    [preferences.hrZones, preferences.sportHrZones],
+  );
 
   const suggestion = useMemo<{
     settings: HrZoneSettings;
-    source: "custom" | "profile" | "standard";
+    source: "custom" | "profile" | "all-sports" | "standard";
   }>(() => {
-    if (custom) return { settings: custom, source: "custom" };
-    const fromProfile = suggestHrZones(groups);
+    if (sportCustom) return { settings: sportCustom, source: "custom" };
+    const fromProfile = suggestHrZonesForSport(groups, sport);
     if (fromProfile) return { settings: fromProfile, source: "profile" };
+    const allSports = hrPreferences.hrZones;
+    if (allSports) return { settings: allSports, source: "all-sports" };
     return {
       settings: {
         maxHr: DEFAULT_MAX_HR,
@@ -298,32 +316,43 @@ export function HrZonesSettings({
       },
       source: "standard",
     };
-  }, [custom, groups]);
+  }, [groups, hrPreferences.hrZones, sport, sportCustom]);
 
-  const suggestionKey = JSON.stringify(suggestion.settings);
+  const suggestionKey = `${sport}:${JSON.stringify(suggestion.settings)}`;
+
+  function handleSportChange(next: SportGroupId) {
+    setSport(next);
+    setFeedback(null);
+  }
 
   function handleSave(settings: HrZoneSettings) {
-    setPreference({ hrZones: settings });
+    setPreference({
+      sportHrZones: { ...preferences.sportHrZones, [sport]: settings },
+    });
     setFeedback({
       tone: "success",
-      text: "Heart-rate zones saved. They now replace the intervals.icu zones.",
+      text: `${sportLabel} heart-rate zones saved. They now replace the intervals.icu zones for ${sportLabel}.`,
     });
   }
 
   function handleReset() {
-    setPreference({ hrZones: null });
+    const next = { ...preferences.sportHrZones };
+    delete next[sport];
+    setPreference({ sportHrZones: next });
     setFeedback({
       tone: "success",
-      text: "Using the heart-rate zones from intervals.icu again.",
+      text: `Custom ${sportLabel} zones removed. ${sportLabel} uses the default zones again.`,
     });
   }
 
   const sourceText =
     suggestion.source === "custom"
-      ? "Custom zones are active. They replace the heart-rate zones from intervals.icu in the Zones tool and on activity zone charts."
+      ? `Custom ${sportLabel} zones are active. They replace the intervals.icu heart-rate zones for ${sportLabel} in the Zones tool and on ${sportLabel} activity zone charts.`
       : suggestion.source === "profile"
-        ? "These values come from your intervals.icu sport settings. Change them and save to use your own zones."
-        : "These starting zones use 60 to 90 percent of max HR. Change them and save to use your own zones.";
+        ? `These ${sportLabel} values come from your intervals.icu sport settings. Change them and save to use your own ${sportLabel} zones.`
+        : suggestion.source === "all-sports"
+          ? `These starting ${sportLabel} zones come from your all-sports heart-rate zones. Change them and save to use your own ${sportLabel} zones.`
+          : `These starting ${sportLabel} zones use 60 to 90 percent of max HR. Change them and save to set your own ${sportLabel} zones.`;
 
   return (
     <section
@@ -338,9 +367,28 @@ export function HrZonesSettings({
           Heart rate zones
         </h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-          Set your five heart-rate zones in beats per minute. Saved zones apply
-          in the Zones tool and on activity zone charts.
+          Set heart-rate zones for each sport in beats per minute. Saved zones
+          apply to that sport in the Zones tool and on activity zone charts.
         </p>
+        <div className="mt-4">
+          <span
+            id="hr-zones-sport-label"
+            className="block text-xs font-medium text-muted"
+          >
+            Sport
+          </span>
+          <SegmentedControl<SportGroupId>
+            name="hr-zones-sport"
+            value={sport}
+            options={SPORT_GROUP_IDS.map((id) => ({
+              value: id,
+              label: SPORT_GROUPS[id].label,
+            }))}
+            onChange={handleSportChange}
+            labelledBy="hr-zones-sport-label"
+            className="mt-2"
+          />
+        </div>
         <p className="mt-2 max-w-2xl text-xs leading-relaxed text-muted">
           {sourceText}
         </p>
@@ -349,7 +397,7 @@ export function HrZonesSettings({
       <HrZonesEditor
         key={suggestionKey}
         settings={suggestion.settings}
-        customActive={custom !== null}
+        customActive={sportCustom !== null}
         feedback={feedback}
         onFeedback={setFeedback}
         onSave={handleSave}

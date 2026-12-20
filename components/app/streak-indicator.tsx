@@ -1,48 +1,32 @@
 "use client";
 
-import Link from "next/link";
-import { Flame } from "lucide-react";
 import { useActivityStreak } from "@/hooks/use-progress-state";
 import { cn } from "@/lib/utils";
 
 /**
- * Compact activity streak beside the profile button in the top bar. It hides
- * on the calendar view, where the calendar toolbar uses the full top bar.
+ * Small activity streak number that sits on the corner of the profile avatar
+ * in the top bar. It hides when there is no active streak. The account button
+ * label carries the same information for screen readers.
  */
-export function StreakIndicator() {
+export function StreakBadge({ className }: { className?: string }) {
   const { streak, today, ready } = useActivityStreak();
   const current = streak.current;
-  const active = current > 0;
+  if (!ready || current <= 0) return null;
   const activeToday = today !== null && streak.lastActiveDay === today;
   const dayLabel = current === 1 ? "day" : "days";
-  const label = !ready
-    ? "Activity streak"
-    : active
-      ? `Activity streak: ${current} ${dayLabel}${
-          activeToday ? ", activity logged today" : ""
-        }. Open Progress.`
-      : "Activity streak: 0 days. Open Progress to start a streak.";
 
   return (
-    <Link
-      href="/progress"
-      aria-label={label}
-      title={label}
+    <span
+      aria-hidden="true"
+      title={`Activity streak: ${current} ${dayLabel}${
+        activeToday ? ", activity logged today" : ""
+      }`}
       className={cn(
-        "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-        active
-          ? "border-[color-mix(in_oklab,var(--streak)_32%,var(--outline))] bg-streak-soft/70 text-streak hover:bg-streak-soft"
-          : "border-outline bg-surface text-muted hover:bg-surface-muted hover:text-on-surface",
+        "tnum pointer-events-none absolute -right-1.5 -top-1.5 grid h-[1.1rem] min-w-[1.1rem] place-items-center rounded-full bg-streak px-1 text-[0.6rem] font-bold leading-none text-on-primary ring-2 ring-surface",
+        className,
       )}
     >
-      <Flame
-        aria-hidden="true"
-        className={cn("size-4 shrink-0", active && "fill-current")}
-        strokeWidth={2}
-      />
-      <span className="tnum min-w-[0.6rem] text-center leading-none">
-        {ready ? current : "–"}
-      </span>
-    </Link>
+      {current > 99 ? "99+" : current}
+    </span>
   );
 }

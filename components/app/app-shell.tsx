@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
 import { NotificationWatcher } from "@/components/app/notification-watcher";
-import { StreakIndicator } from "@/components/app/streak-indicator";
 import { TopBarBreadcrumb } from "@/components/app/top-bar-breadcrumb";
 import { TopProgressBar } from "@/components/app/top-progress-bar";
 import { TopBarSlotProvider } from "@/components/app/top-bar-slot";
@@ -326,17 +325,21 @@ export function AppShell({
       >
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-outline bg-[color-mix(in_oklab,var(--surface)_82%,transparent)] px-4 backdrop-blur-md md:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <Brand
-              href={homeHref}
-              size={26}
-              compactWordmarkOnMobile
-              className="md:hidden"
-            />
-            {isCalendar ? null : <TopBarBreadcrumb pathname={pathname} />}
+            {isMessages ? null : (
+              <Brand
+                href={homeHref}
+                size={26}
+                compactWordmarkOnMobile
+                className="md:hidden"
+              />
+            )}
+            {isCalendar || isMessages ? null : (
+              <TopBarBreadcrumb pathname={pathname} />
+            )}
             <div
               id="top-bar-leading"
               ref={setTopBarLeadingEl}
-              className="flex min-w-0 items-center gap-1 empty:hidden"
+              className="flex min-w-0 flex-1 items-center gap-1 empty:hidden"
             />
           </div>
 
@@ -349,15 +352,14 @@ export function AppShell({
           />
 
           <div className="flex shrink-0 items-center gap-1">
-            {!isCalendar &&
-            preferences.progressEnabled &&
-            (providers.intervals || providers.garmin) ? (
-              <StreakIndicator />
-            ) : null}
             <AccountMenu
               providers={providers}
               athleteName={athlete?.name}
               pending={accountPending}
+              showStreak={
+                preferences.progressEnabled &&
+                (providers.intervals || providers.garmin)
+              }
             />
           </div>
         </header>

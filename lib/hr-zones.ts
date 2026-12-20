@@ -1,5 +1,10 @@
 import { z } from "zod";
 import type { SportZoneGroup, TrainingZone } from "@/lib/intervals/types";
+import {
+  getSportGroup,
+  SPORT_GROUP_IDS,
+  type SportGroupId,
+} from "@/lib/sports";
 
 export const HR_ZONE_COUNT = 5;
 export const HR_ZONE_UPPER_COUNT = HR_ZONE_COUNT - 1;
@@ -47,6 +52,45 @@ export const hrZoneSettingsSchema = z
   );
 
 export type HrZoneSettings = z.infer<typeof hrZoneSettingsSchema>;
+
+/** Custom heart-rate zones per sport group. Missing sports use the fallback. */
+export const sportHrZonesSchema = z.object({
+  run: hrZoneSettingsSchema.optional(),
+  ride: hrZoneSettingsSchema.optional(),
+  swim: hrZoneSettingsSchema.optional(),
+  strength: hrZoneSettingsSchema.optional(),
+  walk: hrZoneSettingsSchema.optional(),
+  other: hrZoneSettingsSchema.optional(),
+});
+
+export type SportHrZones = z.infer<typeof sportHrZonesSchema>;
+
+export type HrZonePreferences = {
+  /** One custom zone set for all sports. Older saved preferences use this. */
+  hrZones: HrZoneSettings | null;
+  /** Sport-specific custom zones. These win over `hrZones` for their sport. */
+  sportHrZones?: SportHrZones | null;
+};
+
+/** Which sport selector a heart-rate zone set belongs to. */
+export function getZoneSportGroup(group: SportZoneGroup): SportGroupId {
+  if (group.other) return "other";
+  for (const type of group.types) {
+    const sport = getSportGroup(type);
+    if (sport !== "other") return sport;
+  }
+  const fromLabel = getSportGroup(group.label);
+  if (fromLabel !== "other") return fromLabel;
+  return getSportGroup(group.id);
+}
+
+/** Custom zones for one sport, falling back to the all-sports zones. */
+export function getSportHrZoneSettings(
+  preferences: HrZonePreferences,
+  sport: SportGroupId,
+): HrZoneSettings | null {
+  return preferences.sportHrZones?.[sport] ?? preferences.hrZones ?? null;
+}
 
 /** Inclusive bpm bounds for one zone. Zone 5 has no upper limit. */
 export function hrZoneBounds(
@@ -128,6 +172,46 @@ export function applyCustomHrZonesToGroups(
       : !group.other || !hasMainGroup;
     return applies ? applyCustomHrZones(group, settings) : group;
   });
+}
+
+/**
+ * Apply custom heart-rate zones sport by sport. A sport's own zones win, then
+ * the all-sports fallback. Groups without heart rate stay unchanged unless
+ * that sport has its own custom zones.
+ */
+export function applySportHrZonesToGroups(
+  groups: readonly SportZoneGroup[],
+  preferences: HrZonePreferences,
+): SportZoneGroup[] {
+  const overrides = preferences.sportHrZones ?? {};
+  const hasAny =
+    preferences.hrZones !== null ||
+    SPORT_GROUP_IDS.some((id) => overrides[id] !== undefined);
+  if (!hasAny) return [...groups];
+  const hasHeartRate = groups.some((group) => group.heartRateZones.length > 0);
+  const hasMainGroup = groups.some((group) => !group.other);
+  return groups.map((group) => {
+    const sport = getZoneSportGroup(group);
+    const override = overrides[sport] ?? null;
+    const settings = override ?? preferences.hrZones ?? null;
+    if (!settings) return group;
+    const applies =
+      override !== null ||
+      (hasHeartRate
+        ? group.heartRateZones.length > 0
+        : !group.other || !hasMainGroup);
+    return applies ? applyCustomHrZones(group, settings) : group;
+  });
+}
+
+/** Starting custom zones for one sport from that sport's intervals.icu group. */
+export function suggestHrZonesForSport(
+  groups: readonly SportZoneGroup[],
+  sport: SportGroupId,
+): HrZoneSettings | null {
+  return suggestHrZones(
+    groups.filter((group) => getZoneSportGroup(group) === sport),
+  );
 }
 
 /**

@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   applyCustomHrZones,
   applyCustomHrZonesToGroups,
+  applySportHrZonesToGroups,
   formatHrZoneRange,
+  getSportHrZoneSettings,
+  getZoneSportGroup,
   hrZoneBounds,
   hrZoneSettingsSchema,
   standardHrZoneUpper,
   suggestHrZones,
+  suggestHrZonesForSport,
 } from "@/lib/hr-zones";
 import type { SportZoneGroup } from "@/lib/intervals/types";
 
@@ -126,5 +130,70 @@ describe("hr zones", () => {
       upper: [120, 140, 155, 170],
     });
     expect(suggestHrZones([])).toBeNull();
+  });
+
+  it("maps intervals.icu sport groups to sport selectors", () => {
+    expect(getZoneSportGroup(group())).toBe("run");
+    expect(getZoneSportGroup(group({ types: ["Ride", "VirtualRide"], label: "Ride" }))).toBe(
+      "ride",
+    );
+    expect(getZoneSportGroup(group({ types: ["Swim"], label: "Swim" }))).toBe(
+      "swim",
+    );
+    expect(
+      getZoneSportGroup(group({ types: [], other: true, label: "Other" })),
+    ).toBe("other");
+  });
+
+  it("applies sport-specific zones before the all-sports fallback", () => {
+    const rideZones = { maxHr: 188, restingHr: 52, upper: [108, 126, 144, 162] };
+    const ride = group({ id: "ride", label: "Ride", types: ["Ride"] });
+    const applied = applySportHrZonesToGroups([group(), ride], {
+      hrZones: settings,
+      sportHrZones: { ride: rideZones },
+    });
+    expect(applied[0]!.heartRateZones[0]!.upper).toBe(114);
+    expect(applied[1]!.heartRateZones[0]!.upper).toBe(108);
+    expect(applied[1]!.maxHeartRate).toBe(188);
+
+    const onlySport = applySportHrZonesToGroups([group(), ride], {
+      hrZones: null,
+      sportHrZones: { ride: rideZones },
+    });
+    expect(onlySport[0]!.heartRateZones[0]!.upper).toBe(20);
+    expect(onlySport[1]!.heartRateZones[0]!.upper).toBe(108);
+  });
+
+  it("reads sport zones with the all-sports fallback", () => {
+    const rideZones = { maxHr: 188, restingHr: null, upper: [108, 126, 144, 162] };
+    const preferences = {
+      hrZones: settings,
+      sportHrZones: { ride: rideZones },
+    };
+    expect(getSportHrZoneSettings(preferences, "ride")).toEqual(rideZones);
+    expect(getSportHrZoneSettings(preferences, "run")).toEqual(settings);
+    expect(getSportHrZoneSettings({ hrZones: null }, "run")).toBeNull();
+  });
+
+  it("suggests zones from the matching sport group only", () => {
+    const run = group();
+    const ride = group({
+      id: "ride",
+      label: "Ride",
+      types: ["Ride"],
+      heartRateZones: [1, 2, 3, 4, 5].map((zone) => ({
+        zone,
+        name: null,
+        lower: zone === 1 ? null : 100 + zone * 15,
+        upper: zone === 5 ? null : 100 + zone * 15,
+      })),
+      maxHeartRate: 180,
+    });
+    expect(suggestHrZonesForSport([run, ride], "ride")).toEqual({
+      maxHr: 180,
+      restingHr: null,
+      upper: [115, 130, 145, 160],
+    });
+    expect(suggestHrZonesForSport([run, ride], "swim")).toBeNull();
   });
 });

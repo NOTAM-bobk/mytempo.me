@@ -529,12 +529,14 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
         </div>
       </section>
 
-      <ActivityStreakCard
-        streak={ledger.state.streak}
-        today={today}
-        activeDays={activeDays}
-        onOpenShop={handleOpenShop}
-      />
+      {preferences.streakEnabled ? (
+        <ActivityStreakCard
+          streak={ledger.state.streak}
+          today={today}
+          activeDays={activeDays}
+          onOpenShop={handleOpenShop}
+        />
+      ) : null}
 
       <XpRulesCard onViewHistory={handleViewXpHistory} />
 

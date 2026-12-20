@@ -47,6 +47,12 @@ export function ToolsView({
   initialTool?: ToolId;
 }) {
   const [tool, setTool] = useState<ToolId>(initialTool);
+  const [previousInitial, setPreviousInitial] = useState(initialTool);
+  // Follow a new ?tool= value from site search links while the page is open.
+  if (initialTool !== previousInitial) {
+    setPreviousInitial(initialTool);
+    setTool(initialTool);
+  }
   const Panel = TOOL_PANELS[tool];
 
   return (

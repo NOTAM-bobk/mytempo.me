@@ -7,7 +7,9 @@ import {
   Copy,
   Download,
   Image as ImageIcon,
+  ImagePlus,
   Search,
+  X,
 } from "lucide-react";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { SectionError } from "@/components/fitness/section-error";
@@ -30,11 +32,14 @@ import {
   INSTA_MOODS,
   INSTA_POSITION_OPTIONS,
   INSTA_STYLES,
+  INSTA_TEXT_TOGGLES,
   renderInstagramPost,
   type InstaAlign,
+  type InstaBackgroundImage,
   type InstaFormatId,
   type InstaPosition,
   type InstaPostOptions,
+  type InstaTextToggleKey,
 } from "@/lib/instagram-post";
 import type { ActivitySummary } from "@/lib/intervals/types";
 import { getSportLabel } from "@/lib/sports";
@@ -42,6 +47,11 @@ import { formatDistanceShort, formatDurationShort } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 const RECENT_COUNT = 12;
+const MAX_BACKGROUND_BYTES = 12 * 1024 * 1024;
+
+type CustomBackground = {
+  image: InstaBackgroundImage;
+};
 
 const CHECKER_STYLE = {
   backgroundImage:
@@ -112,7 +122,11 @@ export function InstagramPost() {
   );
   const [status, setStatus] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [background, setBackground] = useState<CustomBackground | null>(null);
+  const [backgroundError, setBackgroundError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const backgroundFileRef = useRef<HTMLInputElement>(null);
+  const backgroundUrlRef = useRef<string | null>(null);
 
   const activities = useMemo(() => {
     const list = query.data ?? [];
@@ -154,20 +168,85 @@ export function InstagramPost() {
     [selected, unitSystem],
   );
 
+  useEffect(
+    () => () => {
+      if (backgroundUrlRef.current) {
+        URL.revokeObjectURL(backgroundUrlRef.current);
+      }
+    },
+    [],
+  );
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !postData) return;
-    const rendered = renderInstagramPost(postData, options);
+    const rendered = renderInstagramPost(
+      postData,
+      options,
+      background ? background.image : null,
+    );
     canvas.width = rendered.width;
     canvas.height = rendered.height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(rendered, 0, 0);
-  }, [postData, options]);
+  }, [postData, options, background]);
 
   function updateOptions(patch: Partial<InstaPostOptions>) {
     setOptions((current) => ({ ...current, ...patch }));
+    setStatus(null);
+    setCopied(false);
+  }
+
+  function updateToggle(key: InstaTextToggleKey, value: boolean) {
+    setOptions((current) => ({ ...current, [key]: value }));
+    setStatus(null);
+    setCopied(false);
+  }
+
+  function handleBackgroundFile(file: File | null) {
+    if (!file) return;
+    setBackgroundError(null);
+    if (!file.type.startsWith("image/")) {
+      setBackgroundError("Choose an image file, such as PNG, JPG, or WebP.");
+      return;
+    }
+    if (file.size > MAX_BACKGROUND_BYTES) {
+      setBackgroundError("That image is over 12 MB. Choose a smaller file.");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      if (backgroundUrlRef.current) {
+        URL.revokeObjectURL(backgroundUrlRef.current);
+      }
+      backgroundUrlRef.current = url;
+      setBackground({
+        image: {
+          image,
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+        },
+      });
+      setStatus(null);
+      setCopied(false);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      setBackgroundError("Could not read that image. Try another file.");
+    };
+    image.src = url;
+  }
+
+  function removeBackground() {
+    if (backgroundUrlRef.current) {
+      URL.revokeObjectURL(backgroundUrlRef.current);
+      backgroundUrlRef.current = null;
+    }
+    setBackground(null);
+    setBackgroundError(null);
     setStatus(null);
     setCopied(false);
   }
@@ -513,25 +592,155 @@ export function InstagramPost() {
             </div>
           </div>
 
-          <div className="mt-4 flex items-start justify-between gap-4 border-t border-outline pt-4">
-            <div className="min-w-0">
-              <p
-                id="insta-bg-label"
-                className="text-sm font-medium text-on-surface"
-              >
-                Background
-              </p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                {options.background
-                  ? "Full backdrop in the style colors."
-                  : "Off gives a transparent PNG with only the content card."}
-              </p>
+          <fieldset className="mt-4 border-t border-outline pt-4">
+            <legend className="text-xs font-medium text-muted">
+              Text on the post
+            </legend>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+              Turn any part of the post text on or off, or add your own line.
+            </p>
+            <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              {INSTA_TEXT_TOGGLES.map((toggle) => (
+                <div
+                  key={toggle.key}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-outline bg-surface-muted/35 px-3 py-2"
+                >
+                  <span className="min-w-0">
+                    <span
+                      id={`insta-text-${toggle.key}`}
+                      className="block text-xs font-semibold text-on-surface"
+                    >
+                      {toggle.label}
+                    </span>
+                    <span className="block text-[0.68rem] leading-snug text-muted">
+                      {toggle.description}
+                    </span>
+                  </span>
+                  <ToggleSwitch
+                    labelledBy={`insta-text-${toggle.key}`}
+                    checked={options[toggle.key]}
+                    onChange={(value) => updateToggle(toggle.key, value)}
+                  />
+                </div>
+              ))}
             </div>
-            <ToggleSwitch
-              checked={options.background}
-              onChange={(background) => updateOptions({ background })}
-              labelledBy="insta-bg-label"
+            <label
+              htmlFor="insta-custom-text"
+              className="mt-3 block text-xs font-semibold text-on-surface"
+            >
+              Custom text
+            </label>
+            <textarea
+              id="insta-custom-text"
+              value={options.customText}
+              onChange={(event) =>
+                updateOptions({ customText: event.target.value })
+              }
+              rows={2}
+              maxLength={120}
+              placeholder="Add your own line, such as a race, shout-out, or @handle"
+              className="mt-1.5 w-full resize-y rounded-xl border border-outline bg-surface px-3 py-2 text-sm font-normal text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             />
+            <p className="mt-1 text-[0.68rem] text-muted">
+              Up to 3 lines. Shown at the bottom of the post.
+            </p>
+          </fieldset>
+
+          <div className="mt-4 border-t border-outline pt-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p
+                  id="insta-bg-label"
+                  className="text-sm font-medium text-on-surface"
+                >
+                  Background
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                  {options.background
+                    ? background
+                      ? "Your own background image, fitted to the post."
+                      : "Full backdrop in the style colors."
+                    : "Off gives a transparent PNG with only the content card."}
+                </p>
+              </div>
+              <ToggleSwitch
+                checked={options.background}
+                onChange={(enabled) => updateOptions({ background: enabled })}
+                labelledBy="insta-bg-label"
+              />
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => backgroundFileRef.current?.click()}
+              >
+                <ImagePlus
+                  aria-hidden="true"
+                  className="size-3.5"
+                  strokeWidth={1.9}
+                />
+                {background ? "Change background" : "Use my background"}
+              </Button>
+              {background ? (
+                <Button variant="ghost" size="sm" onClick={removeBackground}>
+                  <X aria-hidden="true" className="size-3.5" strokeWidth={2} />
+                  Remove
+                </Button>
+              ) : null}
+              <input
+                ref={backgroundFileRef}
+                id="insta-bg-file"
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+                  event.target.value = "";
+                  handleBackgroundFile(file);
+                }}
+              />
+            </div>
+            {background ? (
+              <div className="mt-3">
+                <label
+                  htmlFor="insta-bg-shade"
+                  className="flex items-center justify-between gap-3 text-xs font-medium text-on-surface"
+                >
+                  <span>Background shade</span>
+                  <span className="tnum text-muted">
+                    {options.backgroundShade}%
+                  </span>
+                </label>
+                <input
+                  id="insta-bg-shade"
+                  type="range"
+                  min={0}
+                  max={90}
+                  step={5}
+                  value={options.backgroundShade}
+                  onChange={(event) =>
+                    updateOptions({
+                      backgroundShade: Number(event.target.value),
+                    })
+                  }
+                  className="mt-2 w-full accent-[var(--primary)]"
+                />
+                <p className="mt-1 text-[0.68rem] text-muted">
+                  Tints your image with the style color so the text stays easy
+                  to read.
+                </p>
+              </div>
+            ) : null}
+            {backgroundError ? (
+              <p role="alert" className="mt-2 text-xs text-error">
+                {backgroundError}
+              </p>
+            ) : null}
+            <p className="mt-2 text-[0.68rem] leading-relaxed text-muted">
+              Your background image stays on this device. Nothing is uploaded.
+            </p>
           </div>
         </section>
       </div>

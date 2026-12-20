@@ -10,17 +10,22 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   Activity as ActivityIcon,
   ArrowLeft,
   LoaderCircle,
-  MessagesSquare,
+  Plus,
   RefreshCw,
   Search,
   Send,
   UsersRound,
   X,
 } from "lucide-react";
+import {
+  useTopBarLeadingSlot,
+  useTopBarSlot,
+} from "@/components/app/top-bar-slot";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { inputClassName } from "@/components/ui/secret-input";
@@ -164,102 +169,148 @@ function formatDayLabel(day: string): string {
   }).format(parsed);
 }
 
-/** Shared inbox header with back, source switch, and refresh controls. */
-export function MessagesHeader({
+const SOURCE_OPTIONS: readonly {
+  value: MessageSource;
+  label: string;
+  fullLabel: string;
+}[] = [
+  { value: "mytempo", label: "Mytempo", fullLabel: "Mytempo Group" },
+  { value: "intervals", label: "intervals", fullLabel: "intervals.icu" },
+];
+
+/**
+ * Messages controls that sit in the app top bar: back button, chat name, the
+ * Mytempo/intervals switcher, New chat, and Refresh. Rendered through portals
+ * into the AppShell top bar slots so the inbox card gets the full page height.
+ */
+export function MessagesTopBar({
   onBack,
+  backLabel,
+  title,
+  subtitle,
   source,
   onSwitch,
-  demo,
   refreshing,
   onRefresh,
+  onNewChat,
+  newChatLabel,
+  newChatDisabled = false,
+  newChatTitle,
 }: {
   onBack: () => void;
+  backLabel: string;
+  title: string;
+  subtitle?: string;
   source: MessageSource;
   onSwitch: (source: MessageSource) => void;
-  demo: boolean;
   refreshing: boolean;
   onRefresh: () => void;
+  onNewChat: () => void;
+  newChatLabel: string;
+  newChatDisabled?: boolean;
+  newChatTitle?: string;
 }) {
-  const options: readonly { value: MessageSource; label: string }[] = [
-    { value: "mytempo", label: "Mytempo Group" },
-    { value: "intervals", label: "intervals.icu" },
-  ];
+  const leadingSlot = useTopBarLeadingSlot();
+  const actionsSlot = useTopBarSlot();
 
   return (
-    <header className="relative flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 pb-3 pt-4 sm:px-6">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Back to messaging options"
-          title="All messaging options"
-          className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline bg-surface/80 text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.9} />
-        </button>
-        <span className="hidden size-10 shrink-0 place-items-center rounded-2xl bg-primary-container text-primary sm:grid">
-          <MessagesSquare aria-hidden="true" className="size-5" strokeWidth={1.9} />
-        </span>
-        <div className="min-w-0">
-          <h1 className="display-title text-[1.35rem] leading-tight text-on-surface">
-            Messages
-          </h1>
-          <p className="truncate text-xs text-muted">
-            {source === "mytempo"
-              ? "Mytempo Group chats"
-              : "Your intervals.icu chats"}
-            {demo ? " · Sample data, read only" : ""}
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div
-          role="group"
-          aria-label="Message source"
-          className="flex rounded-lg border border-outline bg-surface-muted p-0.5"
-        >
-          {options.map((option) => {
-            const active = option.value === source;
-            return (
+    <>
+      {leadingSlot
+        ? createPortal(
+            <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
               <button
-                key={option.value}
                 type="button"
-                onClick={() => {
-                  if (!active) onSwitch(option.value);
-                }}
-                aria-pressed={active}
-                className={cn(
-                  "h-8 rounded-md px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-                  active
-                    ? "bg-surface text-on-surface shadow-panel"
-                    : "text-muted hover:text-on-surface",
-                )}
+                onClick={onBack}
+                aria-label={backLabel}
+                title={backLabel}
+                className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:size-9"
               >
-                {option.label}
+                <ArrowLeft
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={1.9}
+                />
               </button>
-            );
-          })}
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onRefresh}
-          disabled={refreshing}
-          aria-label="Refresh messages"
-        >
-          <RefreshCw
-            aria-hidden="true"
-            className={cn(
-              "size-3.5",
-              refreshing && "animate-spin motion-reduce:animate-none",
-            )}
-            strokeWidth={1.8}
-          />
-          <span className="hidden lg:inline">Refresh</span>
-        </Button>
-      </div>
-    </header>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold leading-tight text-on-surface">
+                  {title}
+                </p>
+                {subtitle ? (
+                  <p className="hidden truncate text-[0.68rem] leading-tight text-muted sm:block">
+                    {subtitle}
+                  </p>
+                ) : null}
+              </div>
+            </div>,
+            leadingSlot,
+          )
+        : null}
+      {actionsSlot
+        ? createPortal(
+            <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
+              <div
+                role="group"
+                aria-label="Message source"
+                className="flex shrink-0 rounded-lg border border-outline bg-surface-muted p-0.5"
+              >
+                {SOURCE_OPTIONS.map((option) => {
+                  const active = option.value === source;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => {
+                        if (!active) onSwitch(option.value);
+                      }}
+                      aria-pressed={active}
+                      aria-label={option.fullLabel}
+                      title={option.fullLabel}
+                      className={cn(
+                        "h-7 rounded-md px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-8 sm:px-2.5 sm:text-xs",
+                        active
+                          ? "bg-surface text-on-surface shadow-panel"
+                          : "text-muted hover:text-on-surface",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={onNewChat}
+                disabled={newChatDisabled}
+                aria-label={newChatLabel}
+                title={newChatTitle ?? newChatLabel}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-2.5"
+              >
+                <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
+                <span className="hidden lg:inline">{newChatLabel}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={refreshing}
+                aria-label="Refresh messages"
+                title="Refresh messages"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 sm:h-9 sm:px-2.5"
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={cn(
+                    "size-3.5",
+                    refreshing && "animate-spin motion-reduce:animate-none",
+                  )}
+                  strokeWidth={1.8}
+                />
+                <span className="hidden lg:inline">Refresh</span>
+              </button>
+            </div>,
+            actionsSlot,
+          )
+        : null}
+    </>
   );
 }
 
