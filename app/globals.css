@@ -31,6 +31,12 @@
   --tertiary-container: light-dark(#e5f26d, #3d4800);
   --on-tertiary-container: light-dark(#252d00, #e7f36e);
 
+  /* Streak heat stays warm; freeze protection is cool, like ice on a track. */
+  --streak: light-dark(#b84212, #ffad7d);
+  --streak-soft: light-dark(#fbe8dc, #3b1c10);
+  --freeze: light-dark(#0e7490, #7dd3fc);
+  --freeze-soft: light-dark(#dff1f5, #0d3340);
+
   --error: light-dark(#b3261e, #ffb4ab);
   --error-surface: light-dark(#fdece9, #3a1512);
   --on-error-surface: light-dark(#7a1a14, #ffb4ab);
@@ -213,6 +219,10 @@
   --color-tertiary: var(--tertiary);
   --color-tertiary-container: var(--tertiary-container);
   --color-on-tertiary-container: var(--on-tertiary-container);
+  --color-streak: var(--streak);
+  --color-streak-soft: var(--streak-soft);
+  --color-freeze: var(--freeze);
+  --color-freeze-soft: var(--freeze-soft);
   --color-error: var(--error);
   --color-error-surface: var(--error-surface);
   --color-on-error-surface: var(--on-error-surface);

@@ -6,6 +6,9 @@ import {
   useMemo,
   useSyncExternalStore,
 } from "react";
+import { useTodayKey } from "@/hooks/use-today-key";
+import type { DateKey } from "@/lib/date-keys";
+import type { ActivitySummary } from "@/lib/intervals/types";
 import {
   applyLedger,
   defaultProgressState,
@@ -15,6 +18,13 @@ import {
   serializeProgressState,
   type ProgressLedgerState,
 } from "@/lib/progress/ledger";
+import {
+  previewActivityStreak,
+  purchaseStreakFreeze,
+  syncLedgerActivityStreak,
+  type StreakPurchaseFailure,
+  type StreakState,
+} from "@/lib/progress/streak";
 import type { Achievement, QuestRecord, SilentPr } from "@/lib/progress/types";
 import {
   equipBadge as applyEquipBadge,
@@ -108,19 +118,35 @@ function getHydratedServerSnapshot(): boolean {
   return false;
 }
 
+export type StreakSyncInput = {
+  activities: readonly ActivitySummary[];
+  today: DateKey;
+};
+
+export type BuyStreakFreezeResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason: StreakPurchaseFailure;
+      shortfall?: number;
+    };
+
 /**
  * Device-local Progress ledger. Reads once from localStorage, keeps badge and
- * PR unlock dates when data leaves the fetch window, and stores the active
- * quest. Nothing leaves the device.
+ * PR unlock dates when data leaves the fetch window, stores the active quest,
+ * and syncs the activity streak when real activity data is available. Nothing
+ * leaves the device.
  */
 export function useProgressLedger({
   achievements,
   detectedPrs,
   enabled,
+  streakSync = null,
 }: {
   achievements: readonly Achievement[];
   detectedPrs: readonly SilentPr[];
   enabled: boolean;
+  streakSync?: StreakSyncInput | null;
 }) {
   const stored = useSyncExternalStore(
     subscribe,
@@ -139,23 +165,33 @@ export function useProgressLedger({
     [achievements, detectedPrs, enabled, stored],
   );
 
-  // Persist newly detected badges and PRs once hydration is done. The store
-  // write is an external-system update, so no local state is set here.
+  const synced = useMemo(() => {
+    if (!enabled || !streakSync) return merged;
+    return syncLedgerActivityStreak(
+      merged,
+      streakSync.activities,
+      streakSync.today,
+    );
+  }, [enabled, merged, streakSync]);
+
+  // Persist newly detected badges, PRs, and streak changes once hydration is
+  // done. The store write is an external-system update, so no local state is
+  // set here.
   useEffect(() => {
-    if (!enabled || !hydrated || merged === stored) return;
-    writeStoredState(merged);
-  }, [enabled, hydrated, merged, stored]);
+    if (!enabled || !hydrated || synced === stored) return;
+    writeStoredState(synced);
+  }, [enabled, hydrated, synced, stored]);
 
   const setQuest = useCallback(
     (quest: QuestRecord) => {
-      writeStoredState({ ...merged, quest });
+      writeStoredState({ ...synced, quest });
     },
-    [merged],
+    [synced],
   );
   const clearQuest = useCallback(() => {
-    if (merged.quest === null) return;
-    writeStoredState({ ...merged, quest: null });
-  }, [merged]);
+    if (synced.quest === null) return;
+    writeStoredState({ ...synced, quest: null });
+  }, [synced]);
 
   const buyBadge = useCallback(
     (
@@ -168,7 +204,7 @@ export function useProgressLedger({
           reason: BadgePurchaseFailure;
           shortfall?: number;
         } => {
-      const result = purchaseBadge(merged, badgeId, totalXp);
+      const result = purchaseBadge(synced, badgeId, totalXp);
       if (!result.ok) {
         return {
           ok: false,
@@ -179,40 +215,62 @@ export function useProgressLedger({
         };
       }
       writeStoredState({
-        ...merged,
+        ...synced,
         spentXp: result.state.spentXp,
         ownedBadgeIds: result.state.ownedBadgeIds,
         equippedBadgeId: result.state.equippedBadgeId,
       });
       return { ok: true };
     },
-    [merged],
+    [synced],
   );
 
   const equipBadge = useCallback(
     (
       badgeId: string | null,
     ): { ok: true } | { ok: false; reason: BadgeEquipFailure } => {
-      const result = applyEquipBadge(merged, badgeId);
+      const result = applyEquipBadge(synced, badgeId);
       if (!result.ok) return { ok: false, reason: result.reason };
-      if (result.state !== merged) {
+      if (result.state !== synced) {
         writeStoredState({
-          ...merged,
+          ...synced,
           equippedBadgeId: result.state.equippedBadgeId,
         });
       }
       return { ok: true };
     },
-    [merged],
+    [synced],
+  );
+
+  const buyStreakFreeze = useCallback(
+    (itemId: string, totalXp: number): BuyStreakFreezeResult => {
+      const result = purchaseStreakFreeze(synced, itemId, totalXp);
+      if (!result.ok) {
+        return {
+          ok: false,
+          reason: result.reason,
+          ...(result.shortfall !== undefined
+            ? { shortfall: result.shortfall }
+            : {}),
+        };
+      }
+      writeStoredState({
+        ...synced,
+        spentXp: result.spentXp,
+        streak: result.streak,
+      });
+      return { ok: true };
+    },
+    [synced],
   );
 
   const applied = useMemo(
-    () => applyLedger(achievements, detectedPrs, merged),
-    [achievements, detectedPrs, merged],
+    () => applyLedger(achievements, detectedPrs, synced),
+    [achievements, detectedPrs, synced],
   );
 
   return {
-    state: merged,
+    state: synced,
     ready: hydrated,
     appliedAchievements: applied.achievements,
     appliedPrs: applied.prs,
@@ -220,6 +278,7 @@ export function useProgressLedger({
     clearQuest,
     buyBadge,
     equipBadge,
+    buyStreakFreeze,
   };
 }
 
@@ -241,4 +300,33 @@ export function useEquippedBadge(): EquippedBadge {
   );
   const badge = getAvatarBadge(stored.equippedBadgeId);
   return { badgeId: badge?.id ?? null, badge };
+}
+
+export type ActivityStreakView = {
+  streak: StreakState;
+  /** Today's local date after hydration, or null during SSR. */
+  today: DateKey | null;
+  ready: boolean;
+};
+
+/**
+ * Activity streak for the top bar. It previews finished-day rollovers (weekly
+ * freezes, auto-used freezes, and a broken streak) from the device-local
+ * ledger without waiting for Progress data. Progress writes the real state.
+ */
+export function useActivityStreak(): ActivityStreakView {
+  const today = useTodayKey();
+  const stored = useSyncExternalStore(
+    subscribe,
+    getStoredSnapshot,
+    getServerSnapshot,
+  );
+  const streak = useMemo(
+    () =>
+      today
+        ? previewActivityStreak(stored.streak, today)
+        : stored.streak,
+    [stored.streak, today],
+  );
+  return { streak, today, ready: today !== null };
 }

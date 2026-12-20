@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
 import { NotificationWatcher } from "@/components/app/notification-watcher";
+import { StreakIndicator } from "@/components/app/streak-indicator";
 import { TopBarBreadcrumb } from "@/components/app/top-bar-breadcrumb";
 import { TopProgressBar } from "@/components/app/top-progress-bar";
 import { TopBarSlotProvider } from "@/components/app/top-bar-slot";
@@ -359,7 +360,12 @@ export function AppShell({
             className="flex min-w-0 shrink-0 items-center gap-1 empty:hidden md:contents"
           />
 
-          <div className="shrink-0">
+          <div className="flex shrink-0 items-center gap-1">
+            {!isCalendar &&
+            preferences.progressEnabled &&
+            (providers.intervals || providers.garmin) ? (
+              <StreakIndicator />
+            ) : null}
             <AccountMenu
               providers={providers}
               athleteName={athlete?.name}

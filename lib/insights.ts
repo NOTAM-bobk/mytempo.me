@@ -637,11 +637,11 @@ export function buildAdaptiveTips(snapshot: TrainingSnapshot): AdaptiveTip[] {
     snapshot.lastSessionDate === null
       ? null
       : diffDays(snapshot.today, snapshot.lastSessionDate);
-
-  if (
+  const buildTooFast =
     (rampState?.tone === "fast" && ramp !== null) ||
-    (loadChange !== null && loadChange > 35)
-  ) {
+    (loadChange !== null && loadChange > 35);
+
+  if (buildTooFast) {
     push({
       id: "slow-the-build",
       title: "Slow the build",
@@ -736,11 +736,15 @@ export function buildAdaptiveTips(snapshot: TrainingSnapshot): AdaptiveTip[] {
   }
 
   if (
+    !buildTooFast &&
+    !hrvLow &&
+    !rhrHigh &&
+    formState?.tone !== "overloaded" &&
+    (form === null || form >= -20) &&
     hrvChange !== null &&
     hrvChange >= 0 &&
     sleep !== null &&
-    sleep >= 7 &&
-    rampState?.tone !== "fast"
+    sleep >= 7
   ) {
     push({
       id: "good-time-to-build",
@@ -751,10 +755,10 @@ export function buildAdaptiveTips(snapshot: TrainingSnapshot): AdaptiveTip[] {
   }
 
   if (
+    !buildTooFast &&
     snapshot.load.activeDays >= 4 &&
     sleep !== null &&
     sleep >= 7 &&
-    rampState?.tone !== "fast" &&
     (form === null || form >= -20)
   ) {
     push({
