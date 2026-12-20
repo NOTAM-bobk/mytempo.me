@@ -9,7 +9,7 @@ import type {
 } from "@/lib/intervals/types";
 import { apiRetryDelay, shouldRetryApiQuery } from "@/lib/query-retry";
 
-const TOOLS_STALE_MS = 5 * 60 * 1_000;
+const TOOLS_STALE_MS = 15 * 60 * 1_000;
 
 export const sportSettingsQueryKey = ["sport-settings"] as const;
 
@@ -25,7 +25,7 @@ export function useSportSettings(enabled = true) {
     queryKey: sportSettingsQueryKey,
     queryFn: fetchSportSettings,
     enabled,
-    staleTime: TOOLS_STALE_MS,
+    staleTime: 30 * 60 * 1_000,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,
   });

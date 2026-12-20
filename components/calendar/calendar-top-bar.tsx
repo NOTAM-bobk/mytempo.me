@@ -2,19 +2,34 @@
 
 import type { RefObject } from "react";
 import { LoaderCircle, Plus, RefreshCw, Search, Upload } from "lucide-react";
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from "@/components/ui/segmented-control";
 import { cn } from "@/lib/utils";
 
-const CHIP_CLASS =
-  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:px-2.5";
+export type CalendarScreenMode = "calendar" | "map";
 
-const GHOST_CHIP_CLASS = `${CHIP_CLASS} text-muted hover:bg-surface-muted hover:text-on-surface`;
+const SCREEN_MODE_OPTIONS: readonly SegmentedOption<CalendarScreenMode>[] = [
+  { value: "calendar", label: "Calendar" },
+  { value: "map", label: "Map" },
+];
+
+const ICON_CHIP_CLASS =
+  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-medium text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+const ADD_CHIP_CLASS =
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-on-primary transition-[background-color,color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-60";
 
 /**
  * Calendar actions that sit in the app top bar, in line with the wordmark.
  * Rendered through a portal into the AppShell top bar slot so phones and
- * desktops share the same header row.
+ * desktops share the same header area. Upload, search, and refresh are
+ * icon-only buttons.
  */
 export function CalendarTopBar({
+  screenMode,
+  onScreenModeChange,
   onUpload,
   onSearch,
   onRefresh,
@@ -23,6 +38,8 @@ export function CalendarTopBar({
   addDisabled,
   addEventButtonRef,
 }: {
+  screenMode: CalendarScreenMode;
+  onScreenModeChange: (mode: CalendarScreenMode) => void;
   onUpload: () => void;
   onSearch: () => void;
   onRefresh: () => void;
@@ -35,35 +52,36 @@ export function CalendarTopBar({
     <>
       <nav
         aria-label="Calendar actions"
-        className="flex items-center gap-1"
+        className="flex min-w-0 items-center gap-1"
       >
+        <SegmentedControl
+          name="calendarMode"
+          value={screenMode}
+          options={SCREEN_MODE_OPTIONS}
+          onChange={onScreenModeChange}
+          className="shrink-0"
+        />
+        <span
+          aria-hidden="true"
+          className="mx-0.5 hidden h-5 w-px shrink-0 bg-outline sm:block"
+        />
         <button
           type="button"
           onClick={onUpload}
           aria-label="Upload or add activity"
           title="Upload or add activity"
-          className={GHOST_CHIP_CLASS}
+          className={ICON_CHIP_CLASS}
         >
-          <Upload
-            aria-hidden="true"
-            className="size-4 shrink-0"
-            strokeWidth={1.75}
-          />
-          <span className="hidden lg:inline">Upload activity</span>
+          <Upload aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
         </button>
         <button
           type="button"
           onClick={onSearch}
           aria-label="Search calendar"
           title="Search calendar"
-          className={GHOST_CHIP_CLASS}
+          className={ICON_CHIP_CLASS}
         >
-          <Search
-            aria-hidden="true"
-            className="size-4 shrink-0"
-            strokeWidth={1.75}
-          />
-          <span className="hidden lg:inline">Search</span>
+          <Search aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
         </button>
         <button
           type="button"
@@ -71,7 +89,7 @@ export function CalendarTopBar({
           aria-label="Refresh calendar"
           title="Refresh calendar"
           disabled={refreshing}
-          className={cn(GHOST_CHIP_CLASS, "disabled:opacity-60")}
+          className={cn(ICON_CHIP_CLASS, "disabled:opacity-60")}
         >
           {refreshing ? (
             <LoaderCircle
@@ -86,7 +104,6 @@ export function CalendarTopBar({
               strokeWidth={1.75}
             />
           )}
-          <span className="hidden lg:inline">Refresh</span>
         </button>
         <button
           ref={addEventButtonRef}
@@ -95,16 +112,9 @@ export function CalendarTopBar({
           disabled={addDisabled}
           aria-label="Add event"
           title="Add event"
-          className={cn(
-            CHIP_CLASS,
-            "bg-primary text-on-primary hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-60",
-          )}
+          className={ADD_CHIP_CLASS}
         >
-          <Plus
-            aria-hidden="true"
-            className="size-4 shrink-0"
-            strokeWidth={2}
-          />
+          <Plus aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />
           <span className="hidden lg:inline">Add event</span>
         </button>
       </nav>

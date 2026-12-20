@@ -11,14 +11,21 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
+import { useUnitSystem } from "@/hooks/use-unit-system";
 import type { ThemePreference } from "@/lib/prefs";
 import type { ProviderStatus } from "@/lib/providers";
+import type { UnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 const THEME_OPTIONS: readonly SegmentedOption<ThemePreference>[] = [
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
+];
+
+const UNIT_OPTIONS: readonly SegmentedOption<UnitSystem>[] = [
+  { value: "metric", label: "Metric" },
+  { value: "imperial", label: "Imperial" },
 ];
 
 /**
@@ -40,7 +47,9 @@ export function AccountMenu({
   const panelId = useId();
   const themeLabelId = `${panelId}-theme`;
   const accentLabelId = `${panelId}-accent`;
+  const unitsLabelId = `${panelId}-units`;
   const { preferences, setPreference } = usePreferences();
+  const unitSystem = useUnitSystem(providers.intervals);
 
   useEffect(() => {
     if (!open) return;
@@ -194,6 +203,18 @@ export function AccountMenu({
           </div>
 
           <div className="space-y-3 border-t border-outline px-3.5 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <span id={unitsLabelId} className="text-xs font-medium text-muted">
+                Units
+              </span>
+              <SegmentedControl
+                name="account-units"
+                labelledBy={unitsLabelId}
+                value={unitSystem}
+                options={UNIT_OPTIONS}
+                onChange={(units) => setPreference({ units })}
+              />
+            </div>
             <div className="flex items-center justify-between gap-3">
               <span id={themeLabelId} className="text-xs font-medium text-muted">
                 Theme

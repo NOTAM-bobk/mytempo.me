@@ -30,7 +30,11 @@ import { ActivityHeatmap } from "@/components/calendar/activity-heatmap";
 import { ActivityUploadDialog } from "@/components/calendar/activity-upload-dialog";
 import { AgendaView } from "@/components/calendar/agenda-view";
 import { CalendarSearchDialog } from "@/components/calendar/calendar-search-dialog";
-import { CalendarTopBar } from "@/components/calendar/calendar-top-bar";
+import {
+  CalendarTopBar,
+  type CalendarScreenMode,
+} from "@/components/calendar/calendar-top-bar";
+import { SportDropdown } from "@/components/calendar/sport-dropdown";
 import { EventDragPreview } from "@/components/calendar/calendar-dnd";
 import { DaySheet } from "@/components/calendar/day-sheet";
 import {
@@ -49,7 +53,6 @@ import {
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SportFilter } from "@/components/ui/sport-filter";
 import {
   calendarDataQueryKey,
   fetchCalendarData,
@@ -94,7 +97,7 @@ import {
   metricsFromWellness,
   type DayMetrics,
 } from "@/lib/day-metrics";
-import { ApiClientError } from "@/lib/api-client";
+import { ApiClientError, requestFreshData } from "@/lib/api-client";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
 import type { ProviderStatus } from "@/lib/providers";
 import {
@@ -112,13 +115,6 @@ const VIEW_OPTIONS: readonly SegmentedOption<CalendarViewMode>[] = [
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
   { value: "agenda", label: "Agenda" },
-];
-
-type CalendarScreenMode = "calendar" | "map";
-
-const SCREEN_MODE_OPTIONS: readonly SegmentedOption<CalendarScreenMode>[] = [
-  { value: "calendar", label: "Calendar" },
-  { value: "map", label: "Map" },
 ];
 
 // Drag is pointer and touch only; keyboard users reschedule in the event
@@ -628,6 +624,7 @@ export function CalendarView({
   }
 
   function handleRefresh() {
+    requestFreshData();
     void queryClient.invalidateQueries({ queryKey: ["calendar"] });
     void queryClient.invalidateQueries({ queryKey: ["garmin", "calendar"] });
     void queryClient.invalidateQueries({ queryKey: ["heatmap", "activities"] });
@@ -798,6 +795,8 @@ export function CalendarView({
       {topBarSlot && todayKey && anchorKey && calendarWindow
         ? createPortal(
             <CalendarTopBar
+              screenMode={screenMode}
+              onScreenModeChange={changeScreenMode}
               onUpload={() => setUploadOpen(true)}
               onSearch={() => setSearchOpen(true)}
               onRefresh={handleRefresh}
@@ -820,16 +819,6 @@ export function CalendarView({
           >
             <div className="border-b border-outline">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:px-4">
-                <SegmentedControl
-                  name="calendarMode"
-                  value={screenMode}
-                  options={SCREEN_MODE_OPTIONS}
-                  onChange={changeScreenMode}
-                />
-                <span
-                  aria-hidden="true"
-                  className="hidden h-5 w-px bg-outline sm:block"
-                />
                 <div className="flex min-w-0 flex-wrap items-center gap-1">
                   <button
                     type="button"
@@ -877,6 +866,14 @@ export function CalendarView({
                   <span role="status" className="sr-only">
                     {isFetching && !isPending ? "Updating calendar" : ""}
                   </span>
+                  {sportGroups.length > 0 ? (
+                    <SportDropdown
+                      className="ml-1"
+                      groups={sportGroups}
+                      selected={selectedSports}
+                      onChange={setSelectedSports}
+                    />
+                  ) : null}
                 </div>
 
                 <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -897,23 +894,6 @@ export function CalendarView({
                   )}
                 </div>
               </div>
-
-              {sportGroups.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-outline/70 px-3 py-1.5 sm:px-4">
-                  <span
-                    id="calendar-sport-filter-label"
-                    className="text-[0.7rem] font-medium text-muted"
-                  >
-                    Sport
-                  </span>
-                  <SportFilter
-                    groups={sportGroups}
-                    selected={selectedSports}
-                    onChange={setSelectedSports}
-                    labelledBy="calendar-sport-filter-label"
-                  />
-                </div>
-              ) : null}
             </div>
 
             {isError && data && covered ? (

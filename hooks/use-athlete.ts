@@ -23,7 +23,7 @@ export function useAthleteProfile(enabled = true) {
     queryKey: athleteQueryKey,
     queryFn: fetchAthleteProfile,
     enabled,
-    staleTime: 5 * 60 * 1_000,
+    staleTime: 30 * 60 * 1_000,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,
   });

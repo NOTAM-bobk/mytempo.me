@@ -305,10 +305,7 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
 
   return (
     <div className="space-y-6">
-      <PageHeading
-        title="Automation"
-        description="Build AI rules for new activities or repeating recaps. Test any rule to preview what AI would write."
-      >
+      <PageHeading title="Automation">
         <Button size="md" onClick={startCreate} disabled={editing !== null}>
           <Plus aria-hidden="true" className="size-4" strokeWidth={1.9} />
           New rule

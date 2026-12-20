@@ -7,7 +7,17 @@ import {
 } from "@/lib/garmin/insights";
 import { jsonError } from "@/lib/http";
 import { proxyRateLimiter } from "@/lib/security/rate-limit";
+import { TtlCache } from "@/lib/server-cache";
+import type { GarminInsights } from "@/lib/garmin/types";
 import { readSessionFromCookies } from "@/lib/session-server";
+
+const GARMIN_INSIGHTS_TTL_MS = 5 * 60 * 1_000;
+const garminInsightsCache = new TtlCache<GarminInsights>({ maxEntries: 200 });
+const isCacheEnabled = () => process.env.NODE_ENV !== "test";
+
+function wantsFreshData(request: NextRequest): boolean {
+  return request.headers.get("x-skip-cache") === "1";
+}
 
 export async function GET(request: NextRequest) {
   const session = await readSessionFromCookies();
@@ -44,7 +54,8 @@ export async function GET(request: NextRequest) {
     return response;
   }
 
-  if (!session.garminApiKey) {
+  const garminApiKey = session.garminApiKey;
+  if (!garminApiKey) {
     return jsonError(
       409,
       "garmin_not_connected",
@@ -53,12 +64,15 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const insights = await fetchGarminInsights(
-      session.garminApiKey,
-      start,
-      end,
-      { signal: request.signal },
-    );
+    const loadInsights = () => fetchGarminInsights(garminApiKey, start, end);
+    const insights = isCacheEnabled()
+      ? await garminInsightsCache.getOrLoad(
+          `${session.sid}\0${start}\0${end}`,
+          GARMIN_INSIGHTS_TTL_MS,
+          loadInsights,
+          { bypass: wantsFreshData(request) },
+        )
+      : await loadInsights();
     const response = NextResponse.json({ insights });
     response.headers.set("Cache-Control", "no-store");
     response.headers.set("Vary", "Cookie");

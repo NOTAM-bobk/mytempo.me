@@ -319,10 +319,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <PageHeading
-        title="Planning"
-        description="Build a structured workout and add it to your calendar or send it to Garmin Connect."
-      />
+      <PageHeading title="Planning" />
 
       {!target ? (
         <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">

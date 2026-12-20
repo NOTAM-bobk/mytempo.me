@@ -49,10 +49,7 @@ export function ToolsView({
 
   return (
     <div className="space-y-6">
-      <PageHeading
-        title="Tools"
-        description="Zones, shoe mileage, best efforts, race times, and training calculators."
-      />
+      <PageHeading title="Tools" />
 
       <div
         role="tablist"

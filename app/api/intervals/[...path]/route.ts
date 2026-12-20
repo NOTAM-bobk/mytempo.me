@@ -4,6 +4,14 @@ import { buildDemoProxyPayload, demoTodayKey } from "@/lib/demo/data";
 import { jsonError } from "@/lib/http";
 import { proxyFailure } from "@/lib/intervals/errors";
 import {
+  clearIntervalsSessionCache,
+  intervalsCacheKey,
+  intervalsCacheTtlMs,
+  intervalsResponseCache,
+  isServerCacheEnabled,
+  wantsFreshData,
+} from "@/lib/intervals/cache";
+import {
   resolveEventMutationTarget,
   resolveProxyTarget,
 } from "@/lib/intervals/proxy-policy";
@@ -252,10 +260,18 @@ export async function GET(request: NextRequest, context: RouteContext) {
   }
 
   try {
-    const raw = await intervalsGet(target.upstreamPath, session.apiKey, {
-      signal: request.signal,
-      query: target.query,
-    });
+    const loadUpstream = () =>
+      intervalsGet(target.upstreamPath, session.apiKey, {
+        query: target.query,
+      });
+    const raw = isServerCacheEnabled()
+      ? await intervalsResponseCache.getOrLoad(
+          intervalsCacheKey(session.sid, target.upstreamPath, target.query),
+          intervalsCacheTtlMs(target.resource),
+          loadUpstream,
+          { bypass: wantsFreshData(request) },
+        )
+      : await loadUpstream();
 
     let payload: Record<string, unknown>;
     switch (target.resource) {
@@ -422,6 +438,7 @@ async function handleEventMutation(
       await intervalsWrite("DELETE", target.upstreamPath, session.apiKey, {
         signal: request.signal,
       });
+      if (isServerCacheEnabled()) clearIntervalsSessionCache(session.sid);
       return noStoreJson({ ok: true });
     }
 
@@ -446,6 +463,7 @@ async function handleEventMutation(
     );
     const event = toPublicEvent(raw);
     if (!event) throw new IntervalsRequestError("invalid_response");
+    if (isServerCacheEnabled()) clearIntervalsSessionCache(session.sid);
     return noStoreJson({ event });
   } catch (error) {
     return proxyErrorResponse(error);
@@ -659,6 +677,7 @@ async function handleActivityUpload(
         signal: request.signal,
       },
     );
+    if (isServerCacheEnabled()) clearIntervalsSessionCache(session.sid);
     return noStoreJson({ ok: true });
   } catch (error) {
     return proxyErrorResponse(error);
@@ -694,6 +713,7 @@ async function handleManualActivity(
     );
     const activities = toPublicActivities(Array.isArray(raw) ? raw : [raw]);
     if (!activities) throw new IntervalsRequestError("invalid_response");
+    if (isServerCacheEnabled()) clearIntervalsSessionCache(session.sid);
     return noStoreJson({ ok: true, activities });
   } catch (error) {
     return proxyErrorResponse(error);

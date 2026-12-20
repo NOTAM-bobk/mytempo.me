@@ -20,8 +20,8 @@ import {
   X,
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
+import { TopBarBreadcrumb } from "@/components/app/top-bar-breadcrumb";
 import { TopBarSlotProvider } from "@/components/app/top-bar-slot";
-import { TopBarTools } from "@/components/app/top-bar-tools";
 import {
   isActivePath,
   SidebarNav,
@@ -31,7 +31,6 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { Brand } from "@/components/ui/brand";
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import type { ProviderStatus } from "@/lib/providers";
-import { hasVisibleTopBarTools } from "@/lib/top-bar-tools";
 import { cn } from "@/lib/utils";
 
 const INTERVALS_NAV = [
@@ -283,8 +282,8 @@ export function AppShell({
           collapsed ? "md:pl-[4.5rem]" : "md:pl-56",
         )}
       >
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-outline bg-[color-mix(in_oklab,var(--surface)_82%,transparent)] px-4 backdrop-blur-md md:px-6">
-          <div className="flex min-w-0 items-center gap-2">
+        <header className="sticky top-0 z-30 grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-outline bg-[color-mix(in_oklab,var(--surface)_82%,transparent)] px-4 backdrop-blur-md md:flex md:h-14 md:gap-2 md:px-6">
+          <div className="col-start-1 row-start-1 flex h-14 min-w-0 items-center gap-2 md:h-auto md:flex-1">
             <button
               ref={menuButtonRef}
               type="button"
@@ -306,30 +305,27 @@ export function AppShell({
               compactWordmarkOnMobile
               className="md:hidden"
             />
+            <span
+              aria-hidden="true"
+              className="h-4 w-px shrink-0 bg-outline md:hidden"
+            />
+            <TopBarBreadcrumb pathname={pathname} />
           </div>
 
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2">
-            <div
-              id="top-bar-slot"
-              ref={setTopBarSlotEl}
-              className="contents"
+          {/* On phones the slot becomes a second header row for calendar
+              actions. From md up it is part of the single top bar row. */}
+          <div
+            id="top-bar-slot"
+            ref={setTopBarSlotEl}
+            className="col-span-2 row-start-2 flex min-w-0 items-center gap-1 overflow-x-auto border-t border-outline/70 py-1.5 empty:hidden md:contents"
+          />
+
+          <div className="col-start-2 row-start-1 shrink-0 justify-self-end md:col-auto md:row-auto md:justify-self-auto">
+            <AccountMenu
+              providers={providers}
+              athleteName={athlete?.name}
+              pending={accountPending}
             />
-            {hasVisibleTopBarTools(pathname, providers.intervals) ? (
-              <>
-                <TopBarTools intervalsConnected={providers.intervals} />
-                <span
-                  aria-hidden="true"
-                  className="hidden h-5 w-px shrink-0 bg-outline sm:block"
-                />
-              </>
-            ) : null}
-            <div className="shrink-0">
-              <AccountMenu
-                providers={providers}
-                athleteName={athlete?.name}
-                pending={accountPending}
-              />
-            </div>
           </div>
         </header>
 
@@ -340,7 +336,7 @@ export function AppShell({
           {isCalendar ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-3.5rem)]"
+              className="page-enter flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-3.5rem)]"
             >
               {children}
             </div>

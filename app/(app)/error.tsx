@@ -13,11 +13,7 @@ export default function AppError({
 }) {
   return (
     <div className="space-y-6">
-      <PageHeading
-        title="Something went wrong"
-        description="This screen could not load."
-        icon={TriangleAlert}
-      />
+      <PageHeading title="Something went wrong" icon={TriangleAlert} />
       <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
         <div className="flex items-start gap-3.5">
           <TriangleAlert

@@ -240,10 +240,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
   if (!preferences.progressEnabled) {
     return (
       <div className="space-y-6">
-        <PageHeading
-          title="Progress"
-          description="Weekly compliance, athlete profile, quests, badges, and quiet wins."
-        />
+        <PageHeading title="Progress" />
         <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <EmptyPanel
             icon={Award}
@@ -270,10 +267,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
   if (!hasSource) {
     return (
       <div className="space-y-6">
-        <PageHeading
-          title="Progress"
-          description="Weekly compliance, athlete profile, quests, badges, and quiet wins."
-        />
+        <PageHeading title="Progress" />
         <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <EmptyPanel
             icon={Award}
@@ -295,10 +289,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
   if (query.isError) {
     return (
       <div className="space-y-6">
-        <PageHeading
-          title="Progress"
-          description="Weekly compliance, athlete profile, quests, and quiet wins. Rest days and easy days earn full credit."
-        />
+        <PageHeading title="Progress" />
         <SectionError
           title="Could not load Progress"
           error={query.error}
@@ -312,10 +303,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
   if (!today || query.isPending || !data || !ledger.ready) {
     return (
       <div className="space-y-5 sm:space-y-6">
-        <PageHeading
-          title="Progress"
-          description="Weekly compliance, athlete profile, quests, and quiet wins. Rest days and easy days earn full credit."
-        >
+        <PageHeading title="Progress">
           <Link
             href="/settings"
             className={buttonClassName({ variant: "outline", size: "sm" })}
@@ -348,10 +336,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <PageHeading
-        title="Progress"
-        description="Weekly compliance, athlete profile, quests, and quiet wins. Rest days and easy days earn full credit."
-      >
+      <PageHeading title="Progress">
         <Link
           href="/settings"
           className={buttonClassName({ variant: "outline", size: "sm" })}

@@ -246,10 +246,7 @@ export function InsightsView({
   if (!today || !range || insightsQuery.isPending) {
     return (
       <div className="space-y-6 sm:space-y-8">
-        <PageHeading
-          title="Recovery"
-          description="Sleep, HRV, steps, and activities from Garmin."
-        >
+        <PageHeading title="Recovery">
           {rangeControl}
         </PageHeading>
         <InsightsSkeleton />
@@ -266,10 +263,7 @@ export function InsightsView({
         error.code === "garmin_key_rejected");
     return (
       <div className="space-y-6 sm:space-y-8">
-        <PageHeading
-          title="Recovery"
-          description="Sleep, HRV, steps, and activities from Garmin."
-        >
+        <PageHeading title="Recovery">
           {rangeControl}
         </PageHeading>
         <section
@@ -308,10 +302,7 @@ export function InsightsView({
   if (!insights || (days.length === 0 && insights.activities.length === 0)) {
     return (
       <div className="space-y-6 sm:space-y-8">
-        <PageHeading
-          title="Recovery"
-          description="Sleep, HRV, steps, and activities from Garmin."
-        >
+        <PageHeading title="Recovery">
           {rangeControl}
         </PageHeading>
         <section
@@ -343,10 +334,7 @@ export function InsightsView({
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeading
-        title="Recovery"
-        description="Sleep, HRV, steps, and activities from Garmin."
-      >
+      <PageHeading title="Recovery">
         {rangeControl}
       </PageHeading>
 

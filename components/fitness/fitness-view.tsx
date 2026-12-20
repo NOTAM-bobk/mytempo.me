@@ -356,10 +356,7 @@ export function FitnessView() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeading
-        title="Fitness & wellness"
-        description="Fitness, form, recovery, and daily wellness in one place."
-      >
+      <PageHeading title="Fitness & wellness">
         <div className="flex items-center gap-2">
           <span id="fitness-range-label" className="sr-only">
             Date range

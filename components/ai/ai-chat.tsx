@@ -379,10 +379,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   if (!providers.ai) {
     return (
       <div className="space-y-5 sm:space-y-6">
-        <PageHeading
-          title="AI"
-          description="Ask about your training or ask for a new workout."
-        />
+        <PageHeading title="AI" />
         <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <InlineAlert tone="info">
             Add an AI key in Settings to use the assistant. Messages go to the
@@ -405,10 +402,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <PageHeading
-        title="AI"
-        description="Ask about your training or ask for a new workout."
-      >
+      <PageHeading title="AI">
         {entries.length > 0 ? (
           <Button
             variant="ghost"

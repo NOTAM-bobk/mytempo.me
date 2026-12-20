@@ -28,6 +28,20 @@ type ErrorEnvelope = {
   };
 };
 
+/**
+ * Ask the server to skip its response cache for requests that start within
+ * this window. Used by manual refresh so it always fetches fresh data.
+ */
+let freshDataUntilMs = 0;
+
+export function requestFreshData(windowMs = 5_000): void {
+  freshDataUntilMs = Math.max(freshDataUntilMs, Date.now() + windowMs);
+}
+
+function wantsFreshData(): boolean {
+  return Date.now() < freshDataUntilMs;
+}
+
 async function readJson(response: Response): Promise<unknown> {
   try {
     return (await response.json()) as unknown;
@@ -51,6 +65,10 @@ export async function apiJson<T>(
   headers.set("Accept", "application/json");
   if (typeof init.body === "string") {
     headers.set("Content-Type", "application/json");
+  }
+  const method = (init.method ?? "GET").toUpperCase();
+  if (method === "GET" && wantsFreshData()) {
+    headers.set("X-Skip-Cache", "1");
   }
 
   let response: Response;
