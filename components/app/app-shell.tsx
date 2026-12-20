@@ -212,7 +212,7 @@ export function AppShell({
             )}
           >
             {collapsed ? null : (
-              <p className="px-2.5 pb-1.5 text-[0.68rem] font-medium text-muted">
+              <p className="px-3 pb-2 text-xs font-medium text-muted">
                 Coming soon
               </p>
             )}
@@ -235,23 +235,23 @@ export function AppShell({
               aria-controls="app-sidebar"
               title={collapsed ? "Open sidebar" : "Close sidebar"}
               className={cn(
-                "flex h-12 w-full items-center rounded-lg text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "flex h-11 w-full items-center rounded-lg font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                 collapsed
                   ? "justify-center px-0"
-                  : "justify-between gap-2 px-2.5",
+                  : "justify-between gap-2 px-3 text-sm",
               )}
             >
               {collapsed ? null : <span>Close sidebar</span>}
               {collapsed ? (
                 <PanelLeftOpen
                   aria-hidden="true"
-                  className="size-5 shrink-0"
+                  className="size-[1.125rem] shrink-0"
                   strokeWidth={1.75}
                 />
               ) : (
                 <PanelLeftClose
                   aria-hidden="true"
-                  className="size-5 shrink-0"
+                  className="size-[1.375rem] shrink-0"
                   strokeWidth={1.75}
                 />
               )}
@@ -259,16 +259,16 @@ export function AppShell({
             <div
               title="Built By Sawyer Schulz."
               className={cn(
-                "flex h-12 items-center rounded-lg text-xs font-medium text-muted",
+                "flex h-11 items-center rounded-lg font-medium text-muted",
                 collapsed
                   ? "justify-center px-0"
-                  : "justify-between gap-2 px-2.5",
+                  : "justify-between gap-2 px-3 text-sm",
               )}
             >
               {collapsed ? (
                 <span
                   aria-hidden="true"
-                  className="text-[0.68rem] font-semibold tracking-wide"
+                  className="text-[0.62rem] font-semibold tracking-wide"
                 >
                   SS
                 </span>
@@ -454,7 +454,7 @@ export function AppShell({
               <SidebarNav items={drawerItems} onNavigate={closeMobileNav} />
 
               <div className="mt-4 border-t border-outline pt-3">
-                <p className="px-2.5 pb-1.5 text-[0.68rem] font-medium text-muted">
+                <p className="px-3 pb-2 text-xs font-medium text-muted">
                   Coming soon
                 </p>
                 <SidebarSoonNav items={SOON_NAV} />

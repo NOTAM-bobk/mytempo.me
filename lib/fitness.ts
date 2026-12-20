@@ -33,6 +33,7 @@ import {
 import {
   formatDistanceShort,
   formatDurationShort,
+  formatElevation,
   type UnitSystem,
 } from "@/lib/units";
 
@@ -244,7 +245,12 @@ export function describeRampRate(
 /* Training volume                                                            */
 /* -------------------------------------------------------------------------- */
 
-export const VOLUME_METRICS = ["time", "distance", "load"] as const;
+export const VOLUME_METRICS = [
+  "time",
+  "distance",
+  "load",
+  "elevation",
+] as const;
 export type VolumeMetric = (typeof VOLUME_METRICS)[number];
 
 export const VOLUME_GRANULARITIES = ["week", "month"] as const;
@@ -257,6 +263,7 @@ export const VOLUME_METRIC_OPTIONS: readonly {
   { value: "time", label: "Time" },
   { value: "distance", label: "Distance" },
   { value: "load", label: "Load" },
+  { value: "elevation", label: "Elevation" },
 ];
 
 export const VOLUME_GRANULARITY_OPTIONS: readonly {
@@ -299,6 +306,7 @@ function getVolumeValue(
   if (activity.limited) return 0;
   if (metric === "time") return activity.movingTimeSeconds ?? 0;
   if (metric === "distance") return activity.distanceMeters ?? 0;
+  if (metric === "elevation") return activity.elevationGainMeters ?? 0;
   return activity.trainingLoad ?? 0;
 }
 
@@ -447,6 +455,7 @@ export function formatVolumeValue(
 ): string {
   if (metric === "time") return formatDurationShort(value);
   if (metric === "distance") return formatDistanceShort(value, unitSystem);
+  if (metric === "elevation") return formatElevation(value, unitSystem);
   return integerFormat.format(Math.round(value));
 }
 
@@ -471,7 +480,112 @@ export function formatVolumeAxisTick(
     if (converted >= 10) return String(Math.round(converted));
     return converted.toFixed(1).replace(/\.0$/, "");
   }
+  if (metric === "elevation") {
+    const converted =
+      unitSystem === "imperial" ? value * 3.280_839_895 : value;
+    if (converted <= 0) return "0";
+    if (converted >= 10_000) return `${Math.round(converted / 1_000)}k`;
+    if (converted >= 1_000) {
+      return `${(converted / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
+    }
+    return String(Math.round(converted));
+  }
   return integerFormat.format(Math.round(value));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Workload ratio                                                             */
+/* -------------------------------------------------------------------------- */
+
+export type WorkloadRatioPoint = {
+  date: DateKey;
+  timeMs: number;
+  /** 7-day load divided by the 4-week weekly average load. */
+  ratio: number | null;
+  /** Training load from the 7 days ending on this date. */
+  acuteLoad: number;
+  /** 28-day training load divided by 4. */
+  chronicWeeklyLoad: number | null;
+};
+
+/** Common acute:chronic workload target range. */
+export const WORKLOAD_RATIO_TARGET = { min: 0.8, max: 1.3 } as const;
+
+export function describeWorkloadRatio(
+  ratio: number | null,
+): { label: string; tone: "good" | "watch" | "neutral" } | null {
+  if (ratio === null || !Number.isFinite(ratio)) return null;
+  if (ratio > WORKLOAD_RATIO_TARGET.max) {
+    return { label: "Above target", tone: "watch" };
+  }
+  if (ratio < WORKLOAD_RATIO_TARGET.min) {
+    return { label: "Below target", tone: "neutral" };
+  }
+  return { label: "In target range", tone: "good" };
+}
+
+/**
+ * Compare each day's 7-day training load with the 28-day weekly average.
+ * Activities limited by Strava and sessions without load are skipped. The
+ * caller should include about four weeks before the range start so the first
+ * point already has a full 28-day window.
+ */
+export function buildWorkloadRatioSeries(
+  activities: readonly ActivitySummary[],
+  range: DateRange,
+): WorkloadRatioPoint[] {
+  const loadByDate = new Map<DateKey, number>();
+  let earliest: DateKey | null = null;
+  for (const activity of activities) {
+    if (activity.limited) continue;
+    const date = getActivityDateKey(activity);
+    if (!date || date > range.to) continue;
+    const load = activity.trainingLoad ?? 0;
+    if (load <= 0) continue;
+    loadByDate.set(date, (loadByDate.get(date) ?? 0) + load);
+    if (earliest === null || date < earliest) earliest = date;
+  }
+  if (earliest === null) return [];
+
+  const displayStart = range.from <= MIN_DATE_KEY ? earliest : range.from;
+  if (displayStart > range.to) return [];
+
+  // Daily loads from 27 days before the first visible day, with prefix sums
+  // so each 7-day and 28-day window is exact.
+  const dates: DateKey[] = [];
+  const prefix: number[] = [0];
+  for (
+    let cursor = addDays(displayStart, -27);
+    cursor <= range.to;
+    cursor = addDays(cursor, 1)
+  ) {
+    dates.push(cursor);
+    prefix.push((prefix[prefix.length - 1] ?? 0) + (loadByDate.get(cursor) ?? 0));
+  }
+  const windowSum = (endIndex: number, days: number): number =>
+    (prefix[endIndex + 1] ?? 0) -
+    (prefix[Math.max(0, endIndex + 1 - days)] ?? 0);
+
+  const points: WorkloadRatioPoint[] = [];
+  for (let index = 0; index < dates.length; index += 1) {
+    const date = dates[index]!;
+    if (date < displayStart) continue;
+    const acute = windowSum(index, 7);
+    const chronic = windowSum(index, 28);
+    const chronicWeekly = chronic > 0 ? round1(chronic / 4) : null;
+    points.push({
+      date,
+      timeMs: dateKeyToUtcMs(date),
+      ratio:
+        chronicWeekly !== null && chronicWeekly > 0
+          ? Math.round((acute / chronicWeekly) * 100) / 100
+          : null,
+      acuteLoad: round1(Math.max(0, acute)),
+      chronicWeeklyLoad: chronicWeekly,
+    });
+  }
+
+  return downsampleEvenly(points, MAX_PMC_POINTS);
 }
 
 /* -------------------------------------------------------------------------- */

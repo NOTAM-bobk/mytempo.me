@@ -21,11 +21,12 @@ function summarizeTrend(
   if (!series.latest || series.latest.value === null) {
     return `${definition.label} trend. No readings in this range.`;
   }
-  const latest = formatWellnessValue(
+  const latestValue = formatWellnessValue(
     series.id,
     series.latest.value,
     unitSystem,
   );
+  const latest = series.id === "steps" ? `${latestValue} steps` : latestValue;
   const rolling =
     series.rolling !== null
       ? formatWellnessValue(series.id, series.rolling, unitSystem)
@@ -66,7 +67,7 @@ export function WellnessSection({
         </p>
       </div>
 
-      <dl className="stagger grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-outline bg-outline shadow-panel sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {activeSeries.map((item) => {
           const latest = item.latest;
           if (!latest || latest.value === null) return null;
@@ -77,7 +78,7 @@ export function WellnessSection({
           return (
             <div
               key={item.id}
-              className="min-w-0 bg-surface p-4 transition-colors duration-200 hover:bg-surface-muted/50"
+              className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-colors duration-200 hover:bg-surface-muted/50"
             >
               <dt className="truncate text-xs text-muted">
                 {getWellnessMetric(item.id).label}

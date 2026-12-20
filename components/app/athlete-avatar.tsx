@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Crown,
   Flame,
@@ -9,6 +11,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { useProfileAvatar } from "@/components/providers/profile-avatar-provider";
 import {
   getAvatarBadge,
   type AvatarBadgeIcon,
@@ -19,12 +22,14 @@ const sizeClasses = {
   sm: "size-8 text-[11px]",
   md: "size-9 text-xs",
   lg: "size-12 text-sm",
+  xl: "size-16 text-base",
 } as const;
 
 const badgeSizeClasses = {
   sm: "size-3.5",
   md: "size-4",
   lg: "size-5",
+  xl: "size-6",
 } as const;
 
 const BADGE_ICONS: Record<AvatarBadgeIcon, LucideIcon> = {
@@ -49,6 +54,7 @@ export function AthleteAvatar({
   /** Equipped avatar badge from the Progress shop. */
   badgeId?: string | null;
 }) {
+  const { avatarUrl } = useProfileAvatar();
   const badge = getAvatarBadge(badgeId);
   const BadgeIcon = badge ? BADGE_ICONS[badge.icon] : null;
 
@@ -56,13 +62,23 @@ export function AthleteAvatar({
     <span
       aria-hidden="true"
       data-avatar-badge={badge?.id}
+      data-custom-avatar={avatarUrl ? "true" : undefined}
       className={cn(
         "relative grid shrink-0 place-items-center rounded-full bg-surface-container font-medium text-on-surface ring-1 ring-outline",
         sizeClasses[size],
         className,
       )}
     >
-      {name ? (
+      {avatarUrl ? (
+        // The icon is a device-local data URL, so it needs no image loader.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={avatarUrl}
+          alt=""
+          draggable={false}
+          className="size-full rounded-full object-cover"
+        />
+      ) : name ? (
         getInitials(name)
       ) : (
         <UserRound className="size-[45%]" strokeWidth={1.75} />

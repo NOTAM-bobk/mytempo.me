@@ -86,6 +86,8 @@
   --chart-rolling: #1d5fbf;
   --chart-form-positive: #0b6b60;
   --chart-form-negative: #b84312;
+  --chart-steps: #b07a12;
+  --chart-sleep-score: #b23a6b;
 
   --zone-1: #6b8f8c;
   --zone-2: #2bb8a6;
@@ -164,6 +166,8 @@
   --chart-rolling: #7cb8ff;
   --chart-form-positive: #5fe0cc;
   --chart-form-negative: #ff9a70;
+  --chart-steps: #f2c96b;
+  --chart-sleep-score: #ff9ec4;
 
   --zone-1: #7fa6a2;
   --zone-2: #5fe0cc;

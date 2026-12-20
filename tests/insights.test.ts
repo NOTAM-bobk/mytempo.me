@@ -5,6 +5,7 @@ import {
   buildTrainingSnapshot,
   getTrainingFetchRange,
 } from "@/lib/insights";
+import { formatDayShort } from "@/lib/calendar-format";
 import { addDays, MIN_DATE_KEY } from "@/lib/date-keys";
 import type {
   ActivitySummary,
@@ -146,6 +147,13 @@ describe("buildTrainingSnapshot", () => {
     expect(snapshot.restingHr7d).toBe(52);
     expect(snapshot.restingHrBaseline).toBe(48);
     expect(snapshot.readiness7d).toBe(70);
+    expect(snapshot.readinessBaseline).toBe(65);
+    expect(snapshot.sleepNights7d).toBe(7);
+    expect(snapshot.sleepDebtSeconds7d).toBe(14 * 3_600);
+    expect(snapshot.steps7d).toBeNull();
+    expect(snapshot.stepsBaseline).toBeNull();
+    expect(snapshot.weightLatest).toBeNull();
+    expect(snapshot.weightMonthAgo).toBeNull();
     expect(snapshot.lastSessionDate).toBe(TODAY);
     expect(snapshot.fitnessMonthAgo).toEqual({
       date: addDays(TODAY, -28),
@@ -175,13 +183,18 @@ describe("buildTrainingSnapshot", () => {
       activeDays: 0,
     });
     expect(snapshot.sleepHours7d).toBeNull();
+    expect(snapshot.sleepNights7d).toBe(0);
+    expect(snapshot.sleepDebtSeconds7d).toBeNull();
+    expect(snapshot.steps7d).toBeNull();
+    expect(snapshot.readinessBaseline).toBeNull();
+    expect(snapshot.weightLatest).toBeNull();
     expect(snapshot.fitnessMonthAgo).toBeNull();
     expect(snapshot.pmc).toBeNull();
   });
 });
 
 describe("buildFitnessInsights", () => {
-  it("reports fitness trend, load, sleep, HRV, resting HR, and consistency", () => {
+  it("reports fitness trend, load, recovery markers, and consistency", () => {
     const snapshot = buildTrainingSnapshot({
       today: TODAY,
       ...strainedInput(),
@@ -191,9 +204,12 @@ describe("buildFitnessInsights", () => {
     expect(insights.map((insight) => insight.id)).toEqual([
       "fitness-trend",
       "training-load",
+      "workload-ratio",
       "sleep",
+      "sleep-debt",
       "hrv",
       "resting-hr",
+      "readiness",
       "consistency",
     ]);
 
@@ -213,31 +229,107 @@ describe("buildFitnessInsights", () => {
     });
 
     expect(insights[2]).toMatchObject({
+      label: "Workload ratio",
+      value: "2.4×",
+      detail:
+        "Last 7 days carry 2.4× the load of your 4-week weekly average. The usual target range is 0.8× to 1.3×.",
+      tone: "watch",
+    });
+
+    expect(insights[3]).toMatchObject({
       label: "Sleep (7-day avg)",
       value: "6h",
       detail: "120 min below your 4-week average of 8h.",
       tone: "watch",
     });
 
-    expect(insights[3]).toMatchObject({
+    expect(insights[4]).toMatchObject({
+      label: "Sleep debt (7 days)",
+      value: "14h",
+      detail: "Across 7 nights with sleep data, against an 8h nightly target.",
+      tone: "watch",
+    });
+
+    expect(insights[5]).toMatchObject({
       label: "HRV (7-day avg)",
       value: "50 ms",
       detail: "17% below your 28-day baseline of 60 ms.",
       tone: "watch",
     });
 
-    expect(insights[4]).toMatchObject({
+    expect(insights[6]).toMatchObject({
       label: "Resting HR (7-day avg)",
       value: "52 bpm",
       detail: "4 bpm above your 28-day baseline of 48 bpm.",
       tone: "watch",
     });
 
-    expect(insights[5]).toMatchObject({
+    expect(insights[7]).toMatchObject({
+      label: "Readiness (7-day avg)",
+      value: "70",
+      detail: "5 points above your 28-day baseline of 65.",
+      tone: "good",
+    });
+
+    expect(insights[8]).toMatchObject({
       label: "Active days (last 7)",
       value: "3 of 7",
       detail: "3 sessions in the last 7 days.",
       tone: "neutral",
+    });
+  });
+
+  it("reports steps and weight change with unit conversion", () => {
+    const wellnessRecords: WellnessDay[] = [];
+    for (let offset = 0; offset < 7; offset += 1) {
+      wellnessRecords.push(
+        wellness(addDays(TODAY, -offset), { steps: 12_000, weightKg: 80 }),
+      );
+    }
+    for (let offset = 7; offset < 35; offset += 1) {
+      wellnessRecords.push(
+        wellness(addDays(TODAY, -offset), {
+          steps: 10_000,
+          weightKg: offset === 28 ? 82 : 81,
+        }),
+      );
+    }
+    const snapshot = buildTrainingSnapshot({
+      today: TODAY,
+      wellness: wellnessRecords,
+      activities: [],
+    });
+    const metricById = new Map(
+      buildFitnessInsights(snapshot, "metric").map((insight) => [
+        insight.id,
+        insight,
+      ]),
+    );
+    expect(metricById.get("steps")).toMatchObject({
+      label: "Steps (7-day avg)",
+      value: "12,000",
+      detail: "20% above your 28-day baseline of 10,000 steps a day.",
+      tone: "neutral",
+    });
+
+    const todayLabel = formatDayShort(TODAY, true);
+    const monthAgoLabel = formatDayShort(addDays(TODAY, -28), true);
+    expect(metricById.get("weight")).toMatchObject({
+      label: "Weight (28 days)",
+      value: "-2.0 kg",
+      detail: `Latest weight is 80.0 kg on ${todayLabel}, down from 82.0 kg on ${monthAgoLabel}.`,
+      tone: "neutral",
+    });
+
+    const imperialById = new Map(
+      buildFitnessInsights(snapshot, "imperial").map((insight) => [
+        insight.id,
+        insight,
+      ]),
+    );
+    expect(imperialById.get("weight")).toMatchObject({
+      value: "-4.4 lb",
+      detail: `Latest weight is 176.4 lb on ${todayLabel}, down from 180.8 lb on ${monthAgoLabel}.`,
     });
   });
 
@@ -285,6 +377,14 @@ describe("buildFitnessInsights", () => {
       detail: "7-day average sleep.",
       tone: "good",
     });
+    expect(byId.get("sleep-debt")).toMatchObject({
+      value: "2h",
+      detail: "Across 3 nights with sleep data, against an 8h nightly target.",
+      tone: "neutral",
+    });
+    expect(byId.get("steps")).toBeUndefined();
+    expect(byId.get("weight")).toBeUndefined();
+    expect(byId.get("readiness")).toBeUndefined();
     expect(byId.get("hrv")).toMatchObject({
       value: "62 ms",
       detail: "7-day average.",

@@ -48,8 +48,10 @@ export function SidebarNav({
                   collapsed ? (item.description ?? item.label) : undefined
                 }
                 className={cn(
-                  "group flex items-center gap-2.5 rounded-lg text-[0.8125rem] font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-                  collapsed ? "h-12 justify-center px-0" : "h-9 px-2.5",
+                  "group flex items-center gap-3 rounded-lg font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  collapsed
+                    ? "h-11 justify-center px-0"
+                    : "h-10 px-3 text-sm",
                   active
                     ? "bg-surface-muted text-on-surface"
                     : "text-muted hover:bg-surface-muted/60 hover:text-on-surface",
@@ -59,12 +61,12 @@ export function SidebarNav({
                   aria-hidden="true"
                   className={cn(
                     "shrink-0 transition-[width,height] duration-200",
-                    collapsed ? "size-6" : "size-4",
+                    collapsed ? "size-5" : "size-[1.125rem]",
                     active
                       ? "text-primary"
                       : "text-muted group-hover:text-on-surface",
                   )}
-                  strokeWidth={collapsed ? 1.6 : 1.75}
+                  strokeWidth={1.75}
                 />
                 {collapsed ? null : item.label}
               </Link>
@@ -98,17 +100,19 @@ export function SidebarSoonNav({
                 aria-disabled="true"
                 title={label}
                 className={cn(
-                  "flex cursor-default items-center gap-2.5 rounded-lg text-[0.8125rem] font-medium text-faint",
-                  collapsed ? "h-12 justify-center px-0" : "h-9 px-2.5",
+                  "flex cursor-default items-center gap-3 rounded-lg font-medium text-faint",
+                  collapsed
+                    ? "h-11 justify-center px-0"
+                    : "h-10 px-3 text-sm",
                 )}
               >
                 <Icon
                   aria-hidden="true"
                   className={cn(
                     "shrink-0 transition-[width,height] duration-200",
-                    collapsed ? "size-6" : "size-4",
+                    collapsed ? "size-5" : "size-[1.125rem]",
                   )}
-                  strokeWidth={collapsed ? 1.6 : 1.75}
+                  strokeWidth={1.75}
                 />
                 {collapsed ? (
                   <span className="sr-only">{label}</span>

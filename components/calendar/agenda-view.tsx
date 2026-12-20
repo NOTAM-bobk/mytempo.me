@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   ActivityChip,
   PlannedEventChip,
@@ -65,6 +65,7 @@ function AgendaDay({
   complianceByEvent,
   unitSystem,
   onSelectDay,
+  inverted,
 }: {
   day: DateKey;
   todayKey: DateKey;
@@ -74,6 +75,7 @@ function AgendaDay({
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
+  inverted: boolean;
 }) {
   const { setNodeRef, isOver } = useDayDropTarget(day);
   const items = getDayItems(activities, events);
@@ -119,10 +121,17 @@ function AgendaDay({
             </span>
           ) : null}
         </span>
-        <ChevronRight
-          aria-hidden="true"
-          className="size-4 shrink-0 text-muted transition-colors group-hover:text-on-surface"
-        />
+        {inverted ? (
+          <ChevronLeft
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted transition-colors group-hover:text-on-surface"
+          />
+        ) : (
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted transition-colors group-hover:text-on-surface"
+          />
+        )}
       </button>
 
       {metrics ? <DayMetricsInline metrics={metrics} className="mt-2" /> : null}
@@ -179,6 +188,7 @@ export function AgendaView({
   onClearFilters,
   onToday,
   hasSportFilters,
+  inverted = false,
 }: {
   anchorKey: DateKey;
   todayKey: DateKey;
@@ -195,6 +205,7 @@ export function AgendaView({
   onClearFilters: () => void;
   onToday: () => void;
   hasSportFilters: boolean;
+  inverted?: boolean;
 }) {
   const monthDays = getMonthDays(anchorKey);
   const monthStart = monthDays[0] ?? anchorKey;
@@ -228,12 +239,16 @@ export function AgendaView({
         ),
       };
     })
-    .filter((group) => group.days.length > 0);
+    .filter((group) => group.days.length > 0)
+    .map((group) =>
+      inverted ? { ...group, days: [...group.days].reverse() } : group,
+    );
+  const orderedGroups = inverted ? [...groups].reverse() : groups;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {groups.length === 0 ? (
+        {orderedGroups.length === 0 ? (
           <div className="flex min-h-full flex-col items-center justify-center px-5 py-10 text-center">
             <h3 className="display-title text-[1.15rem] text-on-surface">
               {hasSportFilters
@@ -253,7 +268,7 @@ export function AgendaView({
           </div>
         ) : (
           <div className="divide-y divide-outline">
-            {groups.map(({ weekStart, groupStart, groupEnd, days, summary }) => (
+            {orderedGroups.map(({ weekStart, groupStart, groupEnd, days, summary }) => (
               <section
                 key={weekStart}
                 aria-label={formatDateRange(groupStart, groupEnd)}
@@ -308,8 +323,13 @@ export function AgendaView({
                     onClick={() => onOpenWeek(weekStart)}
                     className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-3 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
                   >
+                    {inverted ? (
+                      <ChevronLeft aria-hidden="true" className="size-3.5" />
+                    ) : null}
                     Open week
-                    <ChevronRight aria-hidden="true" className="size-3.5" />
+                    {inverted ? null : (
+                      <ChevronRight aria-hidden="true" className="size-3.5" />
+                    )}
                   </button>
                 </div>
 
@@ -325,6 +345,7 @@ export function AgendaView({
                       complianceByEvent={complianceByEvent}
                       unitSystem={unitSystem}
                       onSelectDay={onSelectDay}
+                      inverted={inverted}
                     />
                   ))}
                 </ul>

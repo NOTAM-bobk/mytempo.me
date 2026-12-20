@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { LoaderCircle, RefreshCw } from "lucide-react";
+import { Code2, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
@@ -11,6 +11,7 @@ import {
   AddConnectionForm,
   RemoveConnectionButton,
 } from "@/components/settings/connection-forms";
+import { ProfileIconSettings } from "@/components/settings/profile-icon-settings";
 import { AccentPicker } from "@/components/ui/accent-picker";
 import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -25,6 +26,8 @@ import type { CalendarView, ThemePreference } from "@/lib/prefs";
 import type { ProviderId, ProviderStatus } from "@/lib/providers";
 import type { UnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
+
+const SOURCE_CODE_URL = "https://github.com/NOTAM-bobk/mytempo.me";
 
 const UNIT_OPTIONS: readonly SegmentedOption<UnitSystem>[] = [
   { value: "metric", label: "Metric" },
@@ -139,6 +142,26 @@ export function SettingsPanel({
           {garminMcpNotice.message}
         </InlineAlert>
       ) : null}
+
+      <section
+        aria-labelledby="profile-heading"
+        className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+      >
+        <div className="px-5 pt-5 sm:px-6 sm:pt-6">
+          <h2
+            id="profile-heading"
+            className="text-base font-semibold text-on-surface"
+          >
+            Profile
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Make the account yours. Your profile icon stays on this device.
+          </p>
+        </div>
+        <div className="mt-4 border-t border-outline">
+          <ProfileIconSettings name={athlete?.name} />
+        </div>
+      </section>
 
       <section
         aria-labelledby="connections-heading"
@@ -541,6 +564,21 @@ export function SettingsPanel({
             }
           />
 
+          <SettingRow
+            labelId="calendar-inverted-label"
+            title="Invert calendar"
+            description="Mirror the calendar so days run right to left, and list the latest days first in Agenda."
+            control={
+              <ToggleSwitch
+                labelledBy="calendar-inverted-label"
+                checked={preferences.calendarInverted}
+                onChange={(value) =>
+                  setPreference({ calendarInverted: value })
+                }
+              />
+            }
+          />
+
           <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
             <h3 className="text-sm font-semibold text-on-surface">
               Progress
@@ -606,7 +644,7 @@ export function SettingsPanel({
       </section>
 
       <p className="px-1 text-xs leading-relaxed text-muted">
-        Preferences stay on this device.{" "}
+        Preferences and your profile icon stay on this device.{" "}
         <Link
           href="/privacy"
           className="font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary"
@@ -614,6 +652,41 @@ export function SettingsPanel({
           Privacy note
         </Link>
       </p>
+
+      <section
+        aria-labelledby="source-code-heading"
+        className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-6"
+      >
+        <div className="min-w-0">
+          <h2
+            id="source-code-heading"
+            className="text-base font-semibold text-on-surface"
+          >
+            Source code
+          </h2>
+          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+            mytempo.me is open source. Browse the code, report an issue, or run
+            your own copy from GitHub.
+          </p>
+        </div>
+        <a
+          href={SOURCE_CODE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={buttonClassName({
+            variant: "outline",
+            className: "mt-3.5 w-fit shrink-0 sm:mt-0",
+          })}
+        >
+          <Code2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
+          View source code
+          <ExternalLink
+            aria-hidden="true"
+            className="size-3.5"
+            strokeWidth={1.75}
+          />
+        </a>
+      </section>
     </div>
   );
 }
