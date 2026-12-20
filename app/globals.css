@@ -556,10 +556,6 @@
     transform-origin: top right;
   }
 
-  .drawer-enter {
-    animation: drawer-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
   .backdrop-enter {
     animation: sheet-fade 0.2s ease-out both;
   }
@@ -709,17 +705,6 @@
   }
 }
 
-@keyframes drawer-in {
-  from {
-    opacity: 0;
-    transform: translateX(-18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -751,7 +736,6 @@
   .row-enter,
   .stagger > *,
   .menu-enter,
-  .drawer-enter,
   .backdrop-enter,
   .toast-enter {
     animation: none;
