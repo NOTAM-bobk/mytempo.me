@@ -8,12 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import Link from "next/link";
-import {
-  Award,
-  ChevronLeft,
-  ChevronRight,
-  Settings,
-} from "lucide-react";
+import { Award, ChevronLeft, ChevronRight, Power } from "lucide-react";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { SectionError } from "@/components/fitness/section-error";
 import { AchievementsPanel } from "@/components/progress/achievements-panel";
@@ -74,22 +69,18 @@ const TABS: readonly { id: ProgressTab; label: string }[] = [
   { id: "xp", label: "XP history" },
 ];
 
-/** Settings shortcut shown at the top of Progress. The top bar already
- * shows the page name, so there is no repeated page title here. */
+/** On/off switch shown at the top of Progress. The top bar already shows the
+ * page name, so there is no repeated page title here. */
 function ProgressToolbar() {
+  const { preferences, setPreference } = usePreferences();
   return (
     <div className="flex justify-end">
-      <Link
-        href="/settings"
-        className={buttonClassName({ variant: "outline", size: "sm" })}
-      >
-        <Settings
-          aria-hidden="true"
-          className="size-3.5"
-          strokeWidth={1.8}
-        />
-        Settings
-      </Link>
+      <ProgressToggle
+        enabled={preferences.progressEnabled}
+        onToggle={() =>
+          setPreference({ progressEnabled: !preferences.progressEnabled })
+        }
+      />
     </div>
   );
 }
@@ -118,6 +109,54 @@ function ArrowButton({
       ) : (
         <ChevronRight aria-hidden="true" className="size-4" />
       )}
+    </button>
+  );
+}
+
+function ProgressToggle({
+  enabled,
+  onToggle,
+  disabled = false,
+}: {
+  enabled: boolean;
+  onToggle: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={enabled}
+      aria-label={`Turn Progress ${enabled ? "off" : "on"}`}
+      disabled={disabled}
+      onClick={onToggle}
+      className={cn(
+        "inline-flex h-8 items-center gap-2 rounded-full border border-outline-strong bg-surface pl-2.5 pr-1.5 text-xs font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+      )}
+    >
+      <Power
+        aria-hidden="true"
+        className={cn(
+          "size-3.5",
+          enabled ? "text-secondary" : "text-muted",
+        )}
+        strokeWidth={2}
+      />
+      <span>{enabled ? "Progress on" : "Progress off"}</span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-150",
+          enabled ? "bg-primary" : "bg-surface-strong",
+        )}
+      >
+        <span
+          className={cn(
+            "absolute left-0.5 top-0.5 size-4 rounded-full bg-surface shadow-panel transition-transform duration-150",
+            enabled ? "translate-x-4" : "translate-x-0",
+          )}
+        />
+      </span>
     </button>
   );
 }
@@ -283,17 +322,10 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
             title="Progress is turned off"
             body="Your quest, badges, PRs, and XP history stay on this device. Turn Progress back on to see them again."
           >
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => setPreference({ progressEnabled: true })}>
-                Turn on Progress
-              </Button>
-              <Link
-                href="/settings"
-                className={buttonClassName({ variant: "outline" })}
-              >
-                Open settings
-              </Link>
-            </div>
+            <Button onClick={() => setPreference({ progressEnabled: true })}>
+              <Power aria-hidden="true" className="size-4" strokeWidth={2} />
+              Turn on Progress
+            </Button>
           </EmptyPanel>
         </section>
       </div>

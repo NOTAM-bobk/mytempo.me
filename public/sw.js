@@ -1,5 +1,5 @@
 /* mytempo.me service worker: caches the offline page and static assets only. */
-const CACHE_NAME = "mytempo-shell-v4";
+const CACHE_NAME = "mytempo-shell-v5";
 const DATA_CACHE = "mytempo-offline-data-v1";
 const SNAPSHOT_KEY = "/__mytempo/offline-snapshot.json";
 const OFFLINE_CSP =
@@ -8,7 +8,9 @@ const SHELL_URLS = [
   "/offline.html",
   "/offline.css",
   "/manifest.webmanifest",
-  "/icon.svg",
+  "/icon.png",
+  "/icons/brand-mark.png",
+  "/icons/favicon-32.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/icon-maskable-512.png",
@@ -54,7 +56,7 @@ function isStaticAsset(pathname) {
   return (
     pathname.startsWith("/_next/static/") ||
     pathname.startsWith("/icons/") ||
-    pathname === "/icon.svg" ||
+    pathname === "/icon.png" ||
     pathname === "/offline.html" ||
     pathname === "/offline.css" ||
     pathname === "/manifest.webmanifest"

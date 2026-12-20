@@ -112,7 +112,14 @@ describe("buildWellnessSeries", () => {
       "metric",
     );
     expect(series.find((item) => item.id === "hrv")?.latest?.value).toBe(70);
-    for (const id of ["restingHeartRate", "sleep", "weight", "readiness"]) {
+    for (const id of [
+      "restingHeartRate",
+      "sleep",
+      "sleepScore",
+      "readiness",
+      "steps",
+      "weight",
+    ]) {
       const item = series.find((entry) => entry.id === id)!;
       expect(item.latest).toBeNull();
       expect(item.points).toEqual([]);
@@ -173,7 +180,27 @@ describe("wellness formatting", () => {
       "159.8 lb",
     );
     expect(formatWellnessValue("readiness", 78.6, "metric")).toBe("79");
+    expect(formatWellnessValue("sleepScore", 78.4, "metric")).toBe("78");
+    expect(formatWellnessValue("steps", 10432.4, "metric")).toBe("10,432");
     expect(formatWellnessAxisTick("sleep", 7.5, "metric")).toBe("7.5");
     expect(formatWellnessAxisTick("sleep", 10, "metric")).toBe("10");
+    expect(formatWellnessAxisTick("sleepScore", 78.4, "metric")).toBe("78");
+    expect(formatWellnessAxisTick("steps", 9800, "metric")).toBe("9.8k");
+    expect(formatWellnessAxisTick("steps", 12000, "metric")).toBe("12k");
+    expect(formatWellnessAxisTick("steps", 850, "metric")).toBe("850");
+  });
+
+  it("keeps sleep score and steps as daily readings", () => {
+    const series = buildWellnessSeries(
+      [wellness("2026-12-18", { sleepScore: 82, steps: 10432 })],
+      { from: "2026-12-18", to: "2026-12-18" },
+      "metric",
+    );
+    expect(series.find((item) => item.id === "sleepScore")?.latest?.value).toBe(
+      82,
+    );
+    expect(series.find((item) => item.id === "steps")?.latest?.value).toBe(
+      10432,
+    );
   });
 });

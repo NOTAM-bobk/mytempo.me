@@ -2,22 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
-  Award,
-  BatteryCharging,
-  Bot,
-  CalendarClock,
-  CalendarDays,
-  Compass,
-  List,
+  CalendarHeart,
+  Footprints,
+  HeartPulse,
+  Leaf,
   Menu,
-  MessageSquare,
+  MessagesSquare,
+  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
-  TrendingUp,
-  Workflow,
+  Sparkles,
+  Trophy,
+  Wrench,
   X,
+  Zap,
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
 import { TopBarBreadcrumb } from "@/components/app/top-bar-breadcrumb";
@@ -36,19 +36,38 @@ import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
 const INTERVALS_NAV = [
-  { id: "calendar", href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { id: "activities", href: "/activities", label: "Activities", icon: List },
+  {
+    id: "calendar",
+    href: "/calendar",
+    label: "Calendar",
+    icon: CalendarHeart,
+    tone: "var(--sport-run)",
+  },
+  {
+    id: "activities",
+    href: "/activities",
+    label: "Activities",
+    icon: Footprints,
+    tone: "var(--sport-swim)",
+  },
   {
     id: "fitness",
     href: "/fitness",
     label: "Fitness & wellness",
     shortLabel: "Fitness",
-    icon: TrendingUp,
+    icon: HeartPulse,
+    tone: "var(--chart-hr)",
   },
 ] as const;
 
 const TOOLS_NAV = [
-  { id: "tools", href: "/tools", label: "Tools", icon: Compass },
+  {
+    id: "tools",
+    href: "/tools",
+    label: "Tools",
+    icon: Wrench,
+    tone: "var(--sport-strength)",
+  },
 ] as const;
 
 const PROGRESS_NAV = [
@@ -56,23 +75,53 @@ const PROGRESS_NAV = [
     id: "progress",
     href: "/progress",
     label: "Progress",
-    icon: Award,
+    icon: Trophy,
+    tone: "var(--zone-4)",
     description: "Compliance, Athlete Profile, Quests & Achievements",
   },
 ] as const;
 
 const GARMIN_NAV = [
-  { id: "recovery", href: "/insights", label: "Recovery", icon: BatteryCharging },
+  {
+    id: "recovery",
+    href: "/insights",
+    label: "Recovery",
+    icon: Leaf,
+    tone: "var(--lane-aqua)",
+  },
 ] as const;
 
 const CREATE_NAV = [
-  { id: "ai", href: "/ai", label: "AI", icon: Bot },
-  { id: "automation", href: "/automation", label: "Automation", icon: Workflow },
-  { id: "planning", href: "/planning", label: "Planning", icon: CalendarClock },
+  {
+    id: "ai",
+    href: "/ai",
+    label: "AI",
+    icon: Sparkles,
+    tone: "var(--sport-walk)",
+  },
+  {
+    id: "automation",
+    href: "/automation",
+    label: "Automation",
+    icon: Zap,
+    tone: "var(--zone-5)",
+  },
+  {
+    id: "planning",
+    href: "/planning",
+    label: "Planning",
+    icon: NotebookPen,
+    tone: "var(--sport-ride)",
+  },
 ] as const;
 
 const SOON_NAV = [
-  { href: "/messages", label: "Messaging", icon: MessageSquare },
+  {
+    href: "/messages",
+    label: "Messaging",
+    icon: MessagesSquare,
+    tone: "var(--sport-other)",
+  },
 ] as const;
 
 export function AppShell({
@@ -181,6 +230,7 @@ export function AppShell({
   }
 
   const isCalendar = pathname === "/calendar";
+  const isAi = pathname === "/ai";
 
   return (
     <TopBarSlotProvider leading={topBarLeadingEl} actions={topBarSlotEl}>
@@ -226,7 +276,7 @@ export function AppShell({
             )}
           >
             {collapsed ? null : (
-              <p className="px-2.5 pb-1.5 text-[0.68rem] font-medium text-muted">
+              <p className="px-3 pb-2 text-xs font-medium text-muted">
                 Coming soon
               </p>
             )}
@@ -249,23 +299,23 @@ export function AppShell({
               aria-controls="app-sidebar"
               title={collapsed ? "Open sidebar" : "Close sidebar"}
               className={cn(
-                "flex h-12 w-full items-center rounded-lg text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "flex h-11 w-full items-center rounded-lg font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                 collapsed
                   ? "justify-center px-0"
-                  : "justify-between gap-2 px-2.5",
+                  : "justify-between gap-2 px-3 text-sm",
               )}
             >
               {collapsed ? null : <span>Close sidebar</span>}
               {collapsed ? (
                 <PanelLeftOpen
                   aria-hidden="true"
-                  className="size-5 shrink-0"
+                  className="size-[1.125rem] shrink-0"
                   strokeWidth={1.75}
                 />
               ) : (
                 <PanelLeftClose
                   aria-hidden="true"
-                  className="size-5 shrink-0"
+                  className="size-[1.375rem] shrink-0"
                   strokeWidth={1.75}
                 />
               )}
@@ -335,12 +385,22 @@ export function AppShell({
 
         <main
           id="main"
-          className={cn("flex-1", isCalendar && "flex min-h-0 flex-col")}
+          className={cn(
+            "flex-1",
+            (isCalendar || isAi) && "flex min-h-0 flex-col",
+          )}
         >
           {isCalendar ? (
             <div
               key={pathname}
               className="page-enter flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-3.5rem)]"
+            >
+              {children}
+            </div>
+          ) : isAi ? (
+            <div
+              key={pathname}
+              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:h-[calc(100dvh-3.5rem)]"
             >
               {children}
             </div>
@@ -375,7 +435,8 @@ export function AppShell({
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className="relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+                  style={{ "--chip": item.tone } as CSSProperties}
+                  className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   {active ? (
                     <span
@@ -383,14 +444,13 @@ export function AppShell({
                       className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
                     />
                   ) : null}
-                  <Icon
+                  <span
                     aria-hidden="true"
-                    className={cn(
-                      "size-[18px]",
-                      active ? "text-primary" : "text-muted",
-                    )}
-                    strokeWidth={1.75}
-                  />
+                    data-active={active ? "true" : "false"}
+                    className="nav-icon-chip size-8"
+                  >
+                    <Icon className="size-[56%]" strokeWidth={active ? 2.1 : 1.9} />
+                  </span>
                   <span
                     className={cn(
                       "max-w-full truncate text-[10.5px] leading-none",
@@ -449,7 +509,7 @@ export function AppShell({
               <SidebarNav items={drawerItems} onNavigate={closeMobileNav} />
 
               <div className="mt-4 border-t border-outline pt-3">
-                <p className="px-2.5 pb-1.5 text-[0.68rem] font-medium text-muted">
+                <p className="px-3 pb-2 text-xs font-medium text-muted">
                   Coming soon
                 </p>
                 <SidebarSoonNav items={SOON_NAV} />

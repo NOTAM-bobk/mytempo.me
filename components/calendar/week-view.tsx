@@ -225,6 +225,7 @@ function WeekDayCell({
   unitSystem,
   onSelectDay,
   hasSportFilters,
+  inverted,
 }: {
   day: DateKey;
   todayKey: DateKey;
@@ -235,6 +236,7 @@ function WeekDayCell({
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
   hasSportFilters: boolean;
+  inverted: boolean;
 }) {
   const { setNodeRef, isOver } = useDayDropTarget(day);
   const items = getDayItems(activities, events);
@@ -246,7 +248,10 @@ function WeekDayCell({
       ref={setNodeRef}
       aria-label={dayLabel}
       className={cn(
-        "group relative flex min-h-[12rem] min-w-0 flex-col border-r border-outline last:border-r-0 sm:min-h-[22rem]",
+        "group relative flex min-h-[12rem] min-w-0 flex-col sm:min-h-[22rem]",
+        inverted
+          ? "border-l border-outline last:border-l-0"
+          : "border-r border-outline last:border-r-0",
         isToday && "bg-[color-mix(in_oklab,var(--primary)_7%,transparent)]",
         isOver &&
           "bg-secondary-container/30 ring-2 ring-inset ring-secondary/60",
@@ -325,6 +330,7 @@ export function WeekView({
   unitSystem,
   onSelectDay,
   hasSportFilters,
+  inverted = false,
 }: {
   anchorKey: DateKey;
   todayKey: DateKey;
@@ -336,19 +342,24 @@ export function WeekView({
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
   hasSportFilters: boolean;
+  inverted?: boolean;
 }) {
   const weekDays = getWeekDays(anchorKey, weekStartsOn);
+  const orderedDays = inverted ? [...weekDays].reverse() : weekDays;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="grid shrink-0 grid-cols-7 border-b border-outline bg-surface-muted/60">
-        {weekDays.map((day) => {
+        {orderedDays.map((day) => {
           const isToday = day === todayKey;
           return (
             <div
               key={day}
               className={cn(
-                "flex min-w-0 flex-col items-center gap-0.5 border-r border-outline px-1 py-1.5 last:border-r-0 sm:flex-row sm:items-baseline sm:justify-start sm:gap-1.5 sm:px-3",
+                "flex min-w-0 flex-col items-center gap-0.5 px-1 py-1.5 sm:flex-row sm:items-baseline sm:justify-start sm:gap-1.5 sm:px-3",
+                inverted
+                  ? "border-l border-outline last:border-l-0"
+                  : "border-r border-outline last:border-r-0",
                 isToday &&
                   "bg-[color-mix(in_oklab,var(--primary)_7%,transparent)]",
               )}
@@ -374,7 +385,7 @@ export function WeekView({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex min-h-full flex-col">
           <div className="grid flex-1 grid-cols-7">
-            {weekDays.map((day) => (
+            {orderedDays.map((day) => (
               <WeekDayCell
                 key={day}
                 day={day}
@@ -386,6 +397,7 @@ export function WeekView({
                 unitSystem={unitSystem}
                 onSelectDay={onSelectDay}
                 hasSportFilters={hasSportFilters}
+                inverted={inverted}
               />
             ))}
           </div>

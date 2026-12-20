@@ -9,25 +9,18 @@ export function BrandMark({
   className?: string;
 }) {
   return (
-    <svg
-      viewBox="0 0 64 64"
+    // The mark is a fixed local image, so the plain image element keeps it
+    // crisp at every size without an image optimizer round trip.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/icons/brand-mark.png"
       width={size}
       height={size}
+      alt=""
       aria-hidden="true"
-      className={cn("shrink-0", className)}
-    >
-      <rect width="64" height="64" rx="15" fill="var(--brand)" />
-      <g
-        fill="none"
-        stroke="var(--on-brand)"
-        strokeWidth="7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M43.5 14H26.5a9 9 0 0 0 0 18" />
-        <path d="M37.5 32a9 9 0 0 1 0 18h-17" />
-      </g>
-    </svg>
+      draggable={false}
+      className={cn("shrink-0 select-none rounded-[28%]", className)}
+    />
   );
 }
 

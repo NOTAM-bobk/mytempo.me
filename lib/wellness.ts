@@ -18,8 +18,10 @@ export const WELLNESS_METRIC_IDS = [
   "hrv",
   "restingHeartRate",
   "sleep",
-  "weight",
+  "sleepScore",
   "readiness",
+  "steps",
+  "weight",
 ] as const;
 export type WellnessMetricId = (typeof WELLNESS_METRIC_IDS)[number];
 
@@ -34,6 +36,8 @@ export type WellnessMetricDefinition = {
   formatAxis: (value: number, unitSystem: UnitSystem) => string;
 };
 
+
+const integerFormat = new Intl.NumberFormat("en-US");
 
 export const WELLNESS_METRICS: Record<
   WellnessMetricId,
@@ -67,6 +71,29 @@ export const WELLNESS_METRICS: Record<
     formatValue: (value) => formatDurationShort(value * 3_600),
     formatAxis: (value) =>
       value >= 10 ? String(Math.round(value)) : value.toFixed(1),
+  },
+  sleepScore: {
+    id: "sleepScore",
+    label: "Sleep score",
+    description: "Sleep quality score",
+    color: "var(--chart-sleep-score)",
+    getValue: (day) => day.sleepScore,
+    formatValue: (value) => String(Math.round(value)),
+    formatAxis: (value) => String(Math.round(value)),
+  },
+  steps: {
+    id: "steps",
+    label: "Steps",
+    description: "Daily steps",
+    color: "var(--chart-steps)",
+    getValue: (day) => day.steps,
+    formatValue: (value) => integerFormat.format(Math.round(value)),
+    formatAxis: (value) => {
+      if (value < 1_000) return String(Math.round(value));
+      const thousands = value / 1_000;
+      if (thousands >= 10) return `${Math.round(thousands)}k`;
+      return `${thousands.toFixed(1).replace(/\.0$/, "")}k`;
+    },
   },
   weight: {
     id: "weight",

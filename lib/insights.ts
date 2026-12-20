@@ -10,6 +10,7 @@ import {
 import {
   describeForm,
   describeRampRate,
+  describeWorkloadRatio,
   formatOneDecimal,
   formatSigned,
   getLatestPmc,
@@ -23,7 +24,11 @@ import {
   SPORT_GROUP_IDS,
   type SportGroupId,
 } from "@/lib/sports";
-import { formatDurationShort } from "@/lib/units";
+import {
+  formatDurationShort,
+  POUNDS_PER_KG,
+  type UnitSystem,
+} from "@/lib/units";
 
 export const INSIGHT_RECENT_DAYS = 7;
 export const INSIGHT_BASELINE_DAYS = 28;
@@ -88,6 +93,15 @@ export type TrainingSnapshot = {
   restingHr7d: number | null;
   restingHrBaseline: number | null;
   readiness7d: number | null;
+  readinessBaseline: number | null;
+  steps7d: number | null;
+  stepsBaseline: number | null;
+  /** Nights with sleep data in the last 7 days. */
+  sleepNights7d: number;
+  /** Total shortfall against an 8-hour nightly target in the last 7 days. */
+  sleepDebtSeconds7d: number | null;
+  weightLatest: { date: DateKey; kg: number } | null;
+  weightMonthAgo: { date: DateKey; kg: number } | null;
   lastSessionDate: DateKey | null;
   /** True when there is any recent wellness or activity data to reason about. */
   hasData: boolean;
@@ -224,6 +238,10 @@ export function buildTrainingSnapshot({
 
   let hasRecentWellness = false;
   let fitnessMonthAgo: FitnessMonthAgo | null = null;
+  let sleepNights7d = 0;
+  let sleepDebtSeconds = 0;
+  let weightLatest: { date: DateKey; kg: number } | null = null;
+  let weightMonthAgo: { date: DateKey; kg: number } | null = null;
   for (const record of wellness) {
     if (!isValidDateKey(record.date) || record.date > today) continue;
     if (record.date >= baselineFrom) hasRecentWellness = true;
@@ -234,6 +252,25 @@ export function buildTrainingSnapshot({
       (fitnessMonthAgo === null || record.date > fitnessMonthAgo.date)
     ) {
       fitnessMonthAgo = { date: record.date, ctl: record.ctl };
+    }
+    if (record.weightKg !== null && record.weightKg > 0) {
+      if (weightLatest === null || record.date > weightLatest.date) {
+        weightLatest = { date: record.date, kg: record.weightKg };
+      }
+      if (
+        record.date <= monthAgo &&
+        (weightMonthAgo === null || record.date > weightMonthAgo.date)
+      ) {
+        weightMonthAgo = { date: record.date, kg: record.weightKg };
+      }
+    }
+    if (
+      record.date >= recentFrom &&
+      record.sleepSeconds !== null &&
+      record.sleepSeconds > 0
+    ) {
+      sleepNights7d += 1;
+      sleepDebtSeconds += Math.max(0, 8 * 3_600 - record.sleepSeconds);
     }
   }
 
@@ -263,6 +300,23 @@ export function buildTrainingSnapshot({
     restingHr7d: windowAverage(wellness, recentFrom, today, restingHr),
     restingHrBaseline: windowAverage(wellness, baselineFrom, baselineTo, restingHr),
     readiness7d: windowAverage(wellness, recentFrom, today, (day) => day.readiness),
+    readinessBaseline: windowAverage(
+      wellness,
+      baselineFrom,
+      baselineTo,
+      (day) => day.readiness,
+    ),
+    steps7d: windowAverage(wellness, recentFrom, today, (day) => day.steps),
+    stepsBaseline: windowAverage(
+      wellness,
+      baselineFrom,
+      baselineTo,
+      (day) => day.steps,
+    ),
+    sleepNights7d,
+    sleepDebtSeconds7d: sleepNights7d > 0 ? sleepDebtSeconds : null,
+    weightLatest,
+    weightMonthAgo,
     lastSessionDate,
     hasData: hasRecentWellness || anyActivity || pmc !== null,
   };
@@ -273,9 +327,21 @@ function percentChange(recent: number, baseline: number | null): number | null {
   return ((recent - baseline) / baseline) * 100;
 }
 
+const countFormat = new Intl.NumberFormat("en-US");
+
+function formatSteps(value: number): string {
+  return countFormat.format(Math.round(value));
+}
+
+function formatWeightFigure(kg: number, unitSystem: UnitSystem): string {
+  const value = unitSystem === "imperial" ? kg * POUNDS_PER_KG : kg;
+  return `${value.toFixed(1)} ${unitSystem === "imperial" ? "lb" : "kg"}`;
+}
+
 /** Factual readings from the last four weeks of training and recovery. */
 export function buildFitnessInsights(
   snapshot: TrainingSnapshot,
+  unitSystem: UnitSystem = "metric",
 ): FitnessInsight[] {
   if (!snapshot.hasData) return [];
   const insights: FitnessInsight[] = [];
@@ -330,6 +396,22 @@ export function buildFitnessInsights(
     });
   }
 
+  if (
+    load.load > 0 &&
+    load.baselinePerWeek !== null &&
+    load.baselinePerWeek > 0
+  ) {
+    const ratio = load.load / load.baselinePerWeek;
+    const state = describeWorkloadRatio(ratio);
+    insights.push({
+      id: "workload-ratio",
+      label: "Workload ratio",
+      value: `${ratio.toFixed(1)}×`,
+      detail: `Last 7 days carry ${ratio.toFixed(1)}× the load of your 4-week weekly average. The usual target range is 0.8× to 1.3×.`,
+      tone: state?.tone ?? "neutral",
+    });
+  }
+
   if (snapshot.sleepHours7d !== null) {
     const sleep = snapshot.sleepHours7d;
     let detail = "7-day average sleep.";
@@ -351,6 +433,22 @@ export function buildFitnessInsights(
       value: formatDurationShort(sleep * 3_600),
       detail,
       tone: sleep < 7 ? "watch" : "good",
+    });
+  }
+
+  if (
+    snapshot.sleepDebtSeconds7d !== null &&
+    snapshot.sleepNights7d > 0
+  ) {
+    const debt = snapshot.sleepDebtSeconds7d;
+    insights.push({
+      id: "sleep-debt",
+      label: "Sleep debt (7 days)",
+      value: debt < 60 ? "0m" : formatDurationShort(debt),
+      detail: `Across ${snapshot.sleepNights7d} ${
+        snapshot.sleepNights7d === 1 ? "night" : "nights"
+      } with sleep data, against an 8h nightly target.`,
+      tone: debt >= 5 * 3_600 ? "watch" : debt <= 3_600 ? "good" : "neutral",
     });
   }
 
@@ -398,6 +496,71 @@ export function buildFitnessInsights(
     });
   }
 
+  if (snapshot.readiness7d !== null) {
+    const readiness = snapshot.readiness7d;
+    const base = snapshot.readinessBaseline;
+    let detail = "7-day average.";
+    if (base !== null) {
+      const delta = Math.round(readiness - base);
+      detail =
+        Math.abs(delta) < 1
+          ? `In line with your 28-day baseline of ${Math.round(base)}.`
+          : `${Math.abs(delta)} ${Math.abs(delta) === 1 ? "point" : "points"} ${delta > 0 ? "above" : "below"} your 28-day baseline of ${Math.round(base)}.`;
+    }
+    insights.push({
+      id: "readiness",
+      label: "Readiness (7-day avg)",
+      value: String(Math.round(readiness)),
+      detail,
+      tone: readiness < 50 ? "watch" : readiness >= 70 ? "good" : "neutral",
+    });
+  }
+
+  if (snapshot.steps7d !== null) {
+    const steps = snapshot.steps7d;
+    const base = snapshot.stepsBaseline;
+    let detail = "7-day average.";
+    if (base !== null && base > 0) {
+      const pct = ((steps - base) / base) * 100;
+      detail =
+        Math.abs(pct) < 3
+          ? `In line with your 28-day baseline of ${formatSteps(base)} steps a day.`
+          : `${Math.abs(Math.round(pct))}% ${pct > 0 ? "above" : "below"} your 28-day baseline of ${formatSteps(base)} steps a day.`;
+    }
+    insights.push({
+      id: "steps",
+      label: "Steps (7-day avg)",
+      value: formatSteps(steps),
+      detail,
+      tone: "neutral",
+    });
+  }
+
+  if (snapshot.weightLatest && snapshot.weightMonthAgo) {
+    const latest = snapshot.weightLatest;
+    const monthAgo = snapshot.weightMonthAgo;
+    const deltaKg = latest.kg - monthAgo.kg;
+    const rawDelta =
+      Math.round(
+        (unitSystem === "imperial" ? deltaKg * POUNDS_PER_KG : deltaKg) * 10,
+      ) / 10;
+    const delta = Object.is(rawDelta, -0) ? 0 : rawDelta;
+    const unit = unitSystem === "imperial" ? "lb" : "kg";
+    const sign = delta > 0 ? "+" : delta < 0 ? "-" : "";
+    const direction =
+      delta === 0 ? "level with" : delta > 0 ? "up from" : "down from";
+    insights.push({
+      id: "weight",
+      label: "Weight (28 days)",
+      value: `${sign}${Math.abs(delta).toFixed(1)} ${unit}`,
+      detail:
+        delta === 0
+          ? `Latest weight is ${formatWeightFigure(latest.kg, unitSystem)} on ${formatDayShort(latest.date, true)}, level with ${formatDayShort(monthAgo.date, true)}.`
+          : `Latest weight is ${formatWeightFigure(latest.kg, unitSystem)} on ${formatDayShort(latest.date, true)}, ${direction} ${formatWeightFigure(monthAgo.kg, unitSystem)} on ${formatDayShort(monthAgo.date, true)}.`,
+      tone: "neutral",
+    });
+  }
+
   if (load.sessions > 0 || snapshot.lastSessionDate !== null) {
     insights.push({
       id: "consistency",
@@ -430,7 +593,7 @@ export function buildFitnessInsights(
     });
   }
 
-  return insights.slice(0, 7);
+  return insights.slice(0, 12);
 }
 
 const SPORT_VARIETY_TIPS: Record<SportGroupId, string> = {

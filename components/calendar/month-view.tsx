@@ -233,6 +233,7 @@ function MonthDayCell({
   isWeekend,
   isToday,
   isLastRow,
+  inverted,
   items,
   metrics,
   complianceByEvent,
@@ -244,6 +245,7 @@ function MonthDayCell({
   isWeekend: boolean;
   isToday: boolean;
   isLastRow: boolean;
+  inverted: boolean;
   items: readonly DayItem[];
   metrics: DayMetrics | null;
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
@@ -268,7 +270,10 @@ function MonthDayCell({
       ref={setNodeRef}
       aria-label={formatDayLong(day)}
       className={cn(
-        "relative flex min-h-[5.75rem] min-w-0 flex-col border-r border-outline last:border-r-0 sm:min-h-[10.5rem]",
+        "relative flex min-h-[5.75rem] min-w-0 flex-col sm:min-h-[10.5rem]",
+        inverted
+          ? "border-l border-outline last:border-l-0"
+          : "border-r border-outline last:border-r-0",
         isLastRow ? "border-b-0" : "border-b",
         inMonth
           ? isWeekend
@@ -392,6 +397,7 @@ export function MonthView({
   onSelectDay,
   onClearFilters,
   hasSportFilters,
+  inverted = false,
 }: {
   anchorKey: DateKey;
   todayKey: DateKey;
@@ -404,6 +410,7 @@ export function MonthView({
   onSelectDay: (day: DateKey) => void;
   onClearFilters: () => void;
   hasSportFilters: boolean;
+  inverted?: boolean;
 }) {
   const days = getMonthGridDays(anchorKey, weekStartsOn);
   const anchorMonth = anchorKey.slice(0, 7);
@@ -411,9 +418,11 @@ export function MonthView({
     { length: 7 },
     (_, index) => WEEKDAY_NAMES[(weekStartsOn + index) % 7],
   );
+  if (inverted) weekdayLabels.reverse();
   const weeks: DateKey[][] = [];
   for (let index = 0; index < days.length; index += 7) {
-    weeks.push(days.slice(index, index + 7));
+    const week = days.slice(index, index + 7);
+    weeks.push(inverted ? week.reverse() : week);
   }
   const hasAnyItems = days.some(
     (day) =>
@@ -468,6 +477,7 @@ export function MonthView({
                     isWeekend={weekdayNumber === 0 || weekdayNumber === 6}
                     isToday={day === todayKey}
                     isLastRow={weekIndex === weeks.length - 1}
+                    inverted={inverted}
                     items={items}
                     metrics={metricsByDate.get(day) ?? null}
                     complianceByEvent={complianceByEvent}

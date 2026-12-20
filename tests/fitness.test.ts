@@ -3,8 +3,10 @@ import {
   aggregateZoneSets,
   buildPmcSeries,
   buildVolumeSeries,
+  buildWorkloadRatioSeries,
   describeForm,
   describeRampRate,
+  describeWorkloadRatio,
   formatSigned,
   shouldDrawPmcFormBars,
   formatVolumeAxisTick,
@@ -14,6 +16,7 @@ import {
   getWellnessFetchRange,
   toVolumeChartRows,
 } from "@/lib/fitness";
+import { dateKeyToUtcMs } from "@/lib/date-keys";
 import type {
   ActivitySummary,
   ActivityZoneSummary,
@@ -240,27 +243,32 @@ describe("buildVolumeSeries", () => {
     activity("run-1", "2026-12-01", "Run", {
       movingTimeSeconds: 3600,
       distanceMeters: 10000,
+      elevationGainMeters: 120,
       trainingLoad: 60,
     }),
     activity("ride-1", "2026-12-02", "Ride", {
       movingTimeSeconds: 7200,
       distanceMeters: 30000,
+      elevationGainMeters: 450,
       trainingLoad: 100,
     }),
     activity("strava", "2026-12-03", "Run", {
       movingTimeSeconds: 9999,
       distanceMeters: 99999,
+      elevationGainMeters: 9999,
       trainingLoad: 999,
       limited: true,
     }),
     activity("strength-1", "2026-12-09", "WeightTraining", {
       movingTimeSeconds: 1800,
       distanceMeters: 0,
+      elevationGainMeters: 0,
       trainingLoad: 25,
     }),
     activity("old", "2026-11-20", "Run", {
       movingTimeSeconds: 3000,
       distanceMeters: 8000,
+      elevationGainMeters: 80,
       trainingLoad: 50,
     }),
   ];
@@ -311,6 +319,21 @@ describe("buildVolumeSeries", () => {
     const load = buildVolumeSeries(activities, range, "week", 1, "load");
     expect(load.total).toBe(185);
     expect(load.groups).toEqual(["run", "ride", "strength"]);
+
+    const elevation = buildVolumeSeries(
+      activities,
+      range,
+      "week",
+      1,
+      "elevation",
+    );
+    expect(elevation.total).toBe(570);
+    expect(elevation.buckets[0]?.values).toMatchObject({
+      run: 120,
+      ride: 450,
+      strength: 0,
+    });
+    expect(elevation.buckets).toHaveLength(3);
   });
 
   it("starts all-time buckets at the earliest activity with data", () => {
@@ -387,6 +410,128 @@ describe("buildVolumeSeries", () => {
     expect(formatVolumeAxisTick("distance", 10000, "metric")).toBe("10");
     expect(formatVolumeAxisTick("distance", 500, "metric")).toBe("0.5");
     expect(formatVolumeAxisTick("load", 1200, "metric")).toBe("1,200");
+    expect(formatVolumeValue("elevation", 570, "metric")).toBe("570 m");
+    expect(formatVolumeValue("elevation", 1609.344, "imperial")).toBe(
+      "5,280 ft",
+    );
+    expect(formatVolumeAxisTick("elevation", 850, "metric")).toBe("850");
+    expect(formatVolumeAxisTick("elevation", 1200, "metric")).toBe("1.2k");
+    expect(formatVolumeAxisTick("elevation", 12000, "metric")).toBe("12k");
+    expect(formatVolumeAxisTick("elevation", 1609.344, "imperial")).toBe(
+      "5.3k",
+    );
+  });
+});
+
+describe("workload ratio", () => {
+  it("labels ratios against the 0.8 to 1.3 target range", () => {
+    expect(describeWorkloadRatio(0.79)).toEqual({
+      label: "Below target",
+      tone: "neutral",
+    });
+    expect(describeWorkloadRatio(0.8)).toEqual({
+      label: "In target range",
+      tone: "good",
+    });
+    expect(describeWorkloadRatio(1.3)).toEqual({
+      label: "In target range",
+      tone: "good",
+    });
+    expect(describeWorkloadRatio(1.31)).toEqual({
+      label: "Above target",
+      tone: "watch",
+    });
+    expect(describeWorkloadRatio(null)).toBeNull();
+  });
+
+  it("stays near 1.0 for steady daily load", () => {
+    const activities: ActivitySummary[] = [];
+    for (let day = 1; day <= 32; day += 1) {
+      const date = new Date(Date.UTC(2026, 10, 16 + day))
+        .toISOString()
+        .slice(0, 10);
+      activities.push(activity(`day-${day}`, date, "Run", { trainingLoad: 10 }));
+    }
+    const points = buildWorkloadRatioSeries(activities, {
+      from: "2026-12-15",
+      to: "2026-12-18",
+    });
+    expect(points.map((point) => point.date)).toEqual([
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+    ]);
+    for (const point of points) {
+      expect(point.ratio).toBe(1);
+      expect(point.acuteLoad).toBe(70);
+      expect(point.chronicWeeklyLoad).toBe(70);
+    }
+    expect(points[0]?.timeMs).toBe(dateKeyToUtcMs("2026-12-15"));
+  });
+
+  it("uses the 27 lookback days and ignores load outside the window", () => {
+    const points = buildWorkloadRatioSeries(
+      [
+        activity("today", "2026-12-15", "Run", { trainingLoad: 100 }),
+        activity("lookback", "2026-11-19", "Run", { trainingLoad: 100 }),
+        activity("too-old", "2026-11-16", "Run", { trainingLoad: 5000 }),
+        activity("future", "2026-12-19", "Run", { trainingLoad: 900 }),
+      ],
+      { from: "2026-12-15", to: "2026-12-15" },
+    );
+    expect(points).toHaveLength(1);
+    expect(points[0]).toMatchObject({
+      date: "2026-12-15",
+      acuteLoad: 100,
+      chronicWeeklyLoad: 50,
+      ratio: 2,
+    });
+  });
+
+  it("starts all-time at the first activity and skips limited or zero load", () => {
+    const points = buildWorkloadRatioSeries(
+      [
+        activity("a1", "2026-12-10", "Run", { trainingLoad: 100 }),
+        activity("limited", "2026-12-11", "Run", {
+          trainingLoad: 500,
+          limited: true,
+        }),
+        activity("zero", "2026-12-12", "Run", { trainingLoad: 0 }),
+        activity("a2", "2026-12-14", "Run", { trainingLoad: 100 }),
+      ],
+      { from: "2000-01-01", to: "2026-12-18" },
+    );
+    expect(points[0]?.date).toBe("2026-12-10");
+    expect(points[points.length - 1]?.date).toBe("2026-12-18");
+    const byDate = new Map(points.map((point) => [point.date, point]));
+    expect(byDate.get("2026-12-11")).toMatchObject({
+      acuteLoad: 100,
+      chronicWeeklyLoad: 25,
+      ratio: 4,
+    });
+    expect(byDate.get("2026-12-14")).toMatchObject({
+      acuteLoad: 200,
+      chronicWeeklyLoad: 50,
+      ratio: 4,
+    });
+  });
+
+  it("returns no points without usable load", () => {
+    expect(
+      buildWorkloadRatioSeries([], { from: "2026-12-15", to: "2026-12-18" }),
+    ).toEqual([]);
+    expect(
+      buildWorkloadRatioSeries(
+        [
+          activity("limited", "2026-12-15", "Run", {
+            trainingLoad: 100,
+            limited: true,
+          }),
+        ],
+        { from: "2026-12-15", to: "2026-12-18" },
+      ),
+    ).toEqual([]);
   });
 });
 

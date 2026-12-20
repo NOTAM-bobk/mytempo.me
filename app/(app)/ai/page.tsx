@@ -9,9 +9,5 @@ export const metadata: Metadata = {
 
 export default async function AiPage() {
   const session = await requireSession();
-  return (
-    <div className="mx-auto w-full max-w-3xl">
-      <AiChat providers={providersFromSession(session)} />
-    </div>
-  );
+  return <AiChat providers={providersFromSession(session)} />;
 }

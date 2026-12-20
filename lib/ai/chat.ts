@@ -44,6 +44,11 @@ import {
   type PendingAction,
 } from "./chat-events";
 import { AiRequestError } from "./errors";
+import {
+  findLocalAiTool,
+  localToolsForSession,
+  type LocalAiTool,
+} from "./local-tools";
 
 export type {
   ChatAction,
@@ -279,19 +284,40 @@ function toParameters(schema: unknown): Record<string, unknown> {
 
 function buildToolDefinitions(
   tools: readonly McpTool[],
+  localTools: readonly LocalAiTool[] = [],
   reservedNames: ReadonlySet<string> = new Set(),
 ): {
   definitions: OpenAiToolDef[];
   bySafeName: Map<string, McpTool>;
+  localByName: Map<string, LocalAiTool>;
 } {
   const definitions: OpenAiToolDef[] = [];
   const bySafeName = new Map<string, McpTool>();
+  const localByName = new Map<string, LocalAiTool>();
+  // Local and app tool names are fixed and take priority over MCP names.
+  const reserved = new Set([
+    ...localTools.map((tool) => tool.name),
+    ...reservedNames,
+  ]);
+
+  for (const tool of localTools) {
+    localByName.set(tool.name, tool);
+    definitions.push({
+      type: "function",
+      function: {
+        name: tool.name,
+        description: tool.description.slice(0, 700),
+        parameters: toParameters(tool.parameters),
+      },
+    });
+  }
+
   for (const tool of tools) {
     const base =
       tool.name.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 60) || "tool";
     let safe = base;
     let suffix = 2;
-    while (bySafeName.has(safe) || reservedNames.has(safe)) {
+    while (bySafeName.has(safe) || reserved.has(safe)) {
       safe = `${base.slice(0, 55)}_${suffix}`;
       suffix += 1;
     }
@@ -308,7 +334,7 @@ function buildToolDefinitions(
       },
     });
   }
-  return { definitions, bySafeName };
+  return { definitions, bySafeName, localByName };
 }
 
 function describeSettings(preferences: Preferences): string {
@@ -342,10 +368,20 @@ function buildSystemPrompt(args: {
   mcpWarning: string | null;
   hasIntervals: boolean;
   preferences?: Preferences;
+  localTools: readonly LocalAiTool[];
 }): string {
+  const localToolLine =
+    args.localTools.length > 0
+      ? `Built-in read-only tools are available for the athlete's intervals.icu data: ${args.localTools
+          .map((tool) => tool.name)
+          .join(
+            ", ",
+          )}. Use them for questions about training load, recent or single activities, planned events and races, wellness and sleep, training zones, race-time predictions, and pace splits. Call a tool when the answer needs real data instead of guessing.`
+      : null;
   const pieces = [
     "You are mytempo.me's training assistant. You help one athlete understand training, plan workouts, manage their calendar, and change app settings.",
-    "Use the provided Garmin MCP tools to read Garmin data and to prepare or schedule Garmin Connect workouts when the athlete asks. Only call a tool that creates or schedules a workout when the athlete clearly asks for one.",
+    ...(localToolLine ? [localToolLine] : []),
+    "Use the provided Garmin MCP tools to read the athlete's data and to prepare or schedule Garmin Connect workouts when the athlete asks. Only call a tool that creates or schedules a workout when the athlete clearly asks for one.",
     "Use the mytempo_* tools for the athlete's intervals.icu calendar and mytempo.me app settings. Calendar events are separate from Garmin workouts: use mytempo calendar tools for events on the calendar, and Garmin tools only for Garmin Connect workouts.",
     "Before updating or deleting a calendar event, look it up with mytempo_get_calendar_events to get its event id and details. Updates replace every editable field, so pass the full event details.",
     "To change app settings, call mytempo_update_preferences with only the settings to change. For hiddenNavItems, always pass the complete list of sidebar items to hide based on the current app settings. Do not change settings the athlete did not ask to change.",
@@ -711,15 +747,14 @@ export async function runAiChat(
   }
 
   const hasIntervals = Boolean(input.session.apiKey && input.session.athleteId);
+  const localTools = localToolsForSession(input.session);
   const appDefinitions = buildAppToolDefinitions({ hasIntervals });
   const reservedNames = new Set(
     appDefinitions.map((definition) => definition.function.name),
   );
-  const { definitions: mcpDefinitions, bySafeName } = buildToolDefinitions(
-    mcpTools,
-    reservedNames,
-  );
-  const definitions: OpenAiToolDef[] = [...appDefinitions, ...mcpDefinitions];
+  const { definitions: toolDefinitions, bySafeName, localByName } =
+    buildToolDefinitions(mcpTools, localTools, reservedNames);
+  const definitions: OpenAiToolDef[] = [...appDefinitions, ...toolDefinitions];
   const mcpWrite = mcpTools.some((tool) => isWorkoutCreateTool(tool.name));
   const modelMessages: OpenAiMessage[] = [
     {
@@ -734,6 +769,7 @@ export async function runAiChat(
         mcpWarning,
         hasIntervals,
         preferences: input.preferences,
+        localTools,
       }),
     },
     ...input.messages.map(
@@ -780,6 +816,12 @@ export async function runAiChat(
         ? call.function.name
         : null;
       const tool = appToolName ? undefined : bySafeName.get(call.function.name);
+      const localTool =
+        appToolName || tool
+          ? undefined
+          : (localByName.get(call.function.name) ??
+            findLocalAiTool(call.function.name) ??
+            undefined);
       let args: Record<string, unknown> = {};
       let argError: string | null = null;
       try {
@@ -790,15 +832,23 @@ export async function runAiChat(
         argError = "Tool arguments were not valid JSON.";
       }
 
-      const resolvedName = appToolName ?? tool?.name ?? call.function.name;
+      const resolvedName =
+        appToolName ?? localTool?.name ?? tool?.name ?? call.function.name;
       const isWorkoutWrite =
-        isWorkoutCreateTool(resolvedName) || isWorkoutScheduleTool(resolvedName);
+        !appToolName &&
+        !localTool &&
+        (isWorkoutCreateTool(resolvedName) ||
+          isWorkoutScheduleTool(resolvedName));
       const isAppWrite =
         appToolName !== null && isConfirmableAppTool(appToolName);
       const isAppRead = appToolName !== null && isAppReadToolName(appToolName);
       const isIntervalsTool =
         appToolName !== null && appToolName !== "mytempo_update_preferences";
-      const label = describeToolCall(resolvedName, args);
+      const label = appToolName
+        ? describeToolCall(resolvedName, args)
+        : localTool
+          ? localTool.label(args)
+          : describeToolCall(resolvedName, args);
       let actionLabel = label;
       let ok = false;
       let text = "";
@@ -850,6 +900,26 @@ export async function runAiChat(
         } else {
           text = `Error: Tool ${call.function.name} is not available.`;
         }
+      } else if (localTool) {
+        emit?.({ type: "status", label: `Checking ${label}` });
+        try {
+          text = await localTool.execute(args, {
+            session: input.session,
+            today: input.today,
+            units: input.units,
+            signal: input.signal,
+          });
+          ok = true;
+        } catch (error) {
+          const message =
+            error instanceof Error &&
+            error.message &&
+            !/^intervals\.icu request failed/.test(error.message)
+              ? error.message
+              : "The training data could not be read from intervals.icu.";
+          text = `Error: ${message}`;
+          ok = false;
+        }
       } else if (!tool) {
         text = `Error: Tool ${call.function.name} is not available.`;
       } else if (!mcpConfig) {
@@ -900,9 +970,11 @@ export async function runAiChat(
           ? ok
             ? "Done."
             : "The change could not be completed."
-          : ok
-            ? "Done."
-            : "The Garmin tool reported an error.";
+          : localTool
+            ? "The training data could not be read."
+            : ok
+              ? "Done."
+              : "The Garmin tool reported an error.";
         actions.push({
           tool: resolvedName,
           label: actionLabel,
