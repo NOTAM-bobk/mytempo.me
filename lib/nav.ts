@@ -9,7 +9,7 @@ export type NavItemMeta = {
 };
 
 /**
- * Every item that can appear in the sidebar, mobile drawer, or bottom bar.
+ * Every item that can appear in the sidebar, phone More sheet, or bottom bar.
  * Settings uses this list to show the sidebar visibility switches.
  */
 export const NAV_ITEM_META: readonly NavItemMeta[] = [
