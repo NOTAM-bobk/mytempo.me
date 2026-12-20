@@ -1,5 +1,5 @@
 import { CalendarRange, ShieldCheck, Sparkles } from "lucide-react";
-import { formatDayShort } from "@/lib/calendar-format";
+import { formatDateRange, formatDayShort } from "@/lib/calendar-format";
 import {
   COMPLIANCE_COMPONENT_LABELS,
   COMPLIANCE_WEIGHTS,
@@ -82,7 +82,7 @@ function ScoreRow({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-lg bg-surface-muted/60 px-2.5 py-2">
-      <dt className="truncate text-[0.68rem] font-medium text-muted">
+      <dt className="text-[0.68rem] font-medium leading-snug text-muted">
         {label}
       </dt>
       <dd className="tnum mt-0.5 text-sm font-semibold text-on-surface">
@@ -111,10 +111,7 @@ function ScoreHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-          Weekly compliance
-        </p>
-        <div className="mt-1 flex items-end gap-1.5">
+        <div className="flex items-end gap-1.5">
           <span className="display-number text-[3.1rem] leading-[0.9] text-on-surface">
             {hasScore ? breakdown.overallScore : "—"}
           </span>
@@ -192,8 +189,7 @@ export function ComplianceCard({
           id="compliance-heading"
           className="display-title text-[1.3rem] text-on-surface"
         >
-          {formatDayShort(breakdown.weekStartIso, true)} –{" "}
-          {formatDayShort(breakdown.weekEndIso, true)}
+          {formatDateRange(breakdown.weekStartIso, breakdown.weekEndIso)}
         </h2>
         <span className="inline-flex items-center gap-1 text-xs text-muted">
           <CalendarRange aria-hidden="true" className="size-3.5" />
@@ -300,7 +296,7 @@ export function ComplianceCard({
         <p className="text-sm leading-relaxed">{breakdown.summaryNote}</p>
       </div>
 
-      <dl className="mt-4 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
         <Stat
           label="Sessions done"
           value={`${breakdown.completedSessions} / ${breakdown.plannedSessions}`}

@@ -502,7 +502,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
           role="tablist"
           aria-label="Progress sections"
           onKeyDown={handleTabKeyDown}
-          className="flex gap-1 overflow-x-auto border-b border-outline px-2 pt-2 sm:px-3"
+          className="flex gap-0.5 overflow-x-auto border-b border-outline px-1 pt-2 sm:gap-1 sm:px-3"
         >
           {TABS.map((tab) => {
             const selected = activeTab === tab.id;
@@ -524,14 +524,14 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "relative shrink-0 rounded-t-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+                  "relative shrink-0 rounded-t-lg px-1.5 py-2.5 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:px-3 sm:text-sm",
                   selected
                     ? "text-on-surface"
                     : "text-muted hover:text-on-surface",
                 )}
               >
                 {tab.label}
-                <span className="tnum ml-1.5 rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-semibold text-muted">
+                <span className="tnum ml-1.5 hidden rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-semibold text-muted sm:inline">
                   {count}
                 </span>
                 {selected ? (

@@ -48,7 +48,7 @@ const MAX_ROWS = 150;
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-lg bg-surface-muted/60 px-2.5 py-2">
-      <dt className="truncate text-[0.68rem] font-medium text-muted">
+      <dt className="text-[0.68rem] font-medium leading-snug text-muted">
         {label}
       </dt>
       <dd className="tnum mt-0.5 text-sm font-semibold text-on-surface">
