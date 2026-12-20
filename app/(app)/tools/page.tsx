@@ -8,6 +8,7 @@ export const metadata: Metadata = {
 
 const TOOL_IDS: readonly ToolId[] = [
   "zones",
+  "insta",
   "curves",
   "predictor",
   "splits",

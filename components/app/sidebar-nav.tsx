@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
@@ -11,7 +12,13 @@ export type SidebarNavItem = {
   icon: LucideIcon;
   /** Tooltip text shown when the sidebar is collapsed. */
   description?: string;
+  /** CSS colour for the playful icon chip. Falls back to the primary colour. */
+  tone?: string;
 };
+
+function chipStyle(item: SidebarNavItem): CSSProperties {
+  return { "--chip": item.tone ?? "var(--primary)" } as CSSProperties;
+}
 
 export function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -47,8 +54,9 @@ export function SidebarNav({
                 title={
                   collapsed ? (item.description ?? item.label) : undefined
                 }
+                style={chipStyle(item)}
                 className={cn(
-                  "group flex items-center gap-3 rounded-lg font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  "group flex items-center gap-3 rounded-xl font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                   collapsed
                     ? "h-11 justify-center px-0"
                     : "h-10 px-3 text-sm",
@@ -57,18 +65,22 @@ export function SidebarNav({
                     : "text-muted hover:bg-surface-muted/60 hover:text-on-surface",
                 )}
               >
-                <Icon
+                <span
                   aria-hidden="true"
+                  data-active={active ? "true" : "false"}
                   className={cn(
-                    "shrink-0 transition-[width,height] duration-200",
-                    collapsed ? "size-5" : "size-[1.125rem]",
-                    active
-                      ? "text-primary"
-                      : "text-muted group-hover:text-on-surface",
+                    "nav-icon-chip",
+                    collapsed ? "size-7" : "size-8",
                   )}
-                  strokeWidth={1.75}
-                />
-                {collapsed ? null : item.label}
+                >
+                  <Icon
+                    className="size-[58%]"
+                    strokeWidth={active ? 2.1 : 1.9}
+                  />
+                </span>
+                {collapsed ? null : (
+                  <span className="min-w-0 truncate">{item.label}</span>
+                )}
               </Link>
             </li>
           );
@@ -99,21 +111,23 @@ export function SidebarSoonNav({
               <span
                 aria-disabled="true"
                 title={label}
+                style={chipStyle(item)}
                 className={cn(
-                  "flex cursor-default items-center gap-3 rounded-lg font-medium text-faint",
+                  "group flex cursor-default items-center gap-3 rounded-xl font-medium text-faint",
                   collapsed
                     ? "h-11 justify-center px-0"
                     : "h-10 px-3 text-sm",
                 )}
               >
-                <Icon
+                <span
                   aria-hidden="true"
                   className={cn(
-                    "shrink-0 transition-[width,height] duration-200",
-                    collapsed ? "size-5" : "size-[1.125rem]",
+                    "nav-icon-chip opacity-55 saturate-50",
+                    collapsed ? "size-7" : "size-8",
                   )}
-                  strokeWidth={1.75}
-                />
+                >
+                  <Icon className="size-[58%]" strokeWidth={1.9} />
+                </span>
                 {collapsed ? (
                   <span className="sr-only">{label}</span>
                 ) : (

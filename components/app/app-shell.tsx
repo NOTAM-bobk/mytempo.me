@@ -2,22 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
-  Award,
-  BatteryCharging,
-  Bot,
-  CalendarClock,
-  CalendarDays,
-  Compass,
-  List,
+  CalendarHeart,
+  Footprints,
+  HeartPulse,
+  Leaf,
   Menu,
-  MessageSquare,
+  MessagesSquare,
+  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
-  TrendingUp,
-  Workflow,
+  Sparkles,
+  Trophy,
+  Wrench,
   X,
+  Zap,
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
 import { TopBarBreadcrumb } from "@/components/app/top-bar-breadcrumb";
@@ -34,41 +34,83 @@ import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
 const INTERVALS_NAV = [
-  { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/activities", label: "Activities", icon: List },
+  {
+    href: "/calendar",
+    label: "Calendar",
+    icon: CalendarHeart,
+    tone: "var(--sport-run)",
+  },
+  {
+    href: "/activities",
+    label: "Activities",
+    icon: Footprints,
+    tone: "var(--sport-swim)",
+  },
   {
     href: "/fitness",
     label: "Fitness & wellness",
     shortLabel: "Fitness",
-    icon: TrendingUp,
+    icon: HeartPulse,
+    tone: "var(--chart-hr)",
   },
 ] as const;
 
 const TOOLS_NAV = [
-  { href: "/tools", label: "Tools", icon: Compass },
+  {
+    href: "/tools",
+    label: "Tools",
+    icon: Wrench,
+    tone: "var(--sport-strength)",
+  },
 ] as const;
 
 const PROGRESS_NAV = [
   {
     href: "/progress",
     label: "Progress",
-    icon: Award,
+    icon: Trophy,
+    tone: "var(--zone-4)",
     description: "Compliance, Athlete Profile, Quests & Achievements",
   },
 ] as const;
 
 const GARMIN_NAV = [
-  { href: "/insights", label: "Recovery", icon: BatteryCharging },
+  {
+    href: "/insights",
+    label: "Recovery",
+    icon: Leaf,
+    tone: "var(--lane-aqua)",
+  },
 ] as const;
 
 const CREATE_NAV = [
-  { href: "/ai", label: "AI", icon: Bot },
-  { href: "/automation", label: "Automation", icon: Workflow },
-  { href: "/planning", label: "Planning", icon: CalendarClock },
+  {
+    href: "/ai",
+    label: "AI",
+    icon: Sparkles,
+    tone: "var(--sport-walk)",
+  },
+  {
+    href: "/automation",
+    label: "Automation",
+    icon: Zap,
+    tone: "var(--zone-5)",
+  },
+  {
+    href: "/planning",
+    label: "Planning",
+    icon: NotebookPen,
+    tone: "var(--sport-ride)",
+  },
 ] as const;
 
 const SOON_NAV = [
-  { href: "/messages", label: "Messaging", icon: MessageSquare },
+  {
+    href: "/messages",
+    label: "Messaging",
+    icon: MessagesSquare,
+    tone: "var(--sport-other)",
+  },
 ] as const;
 
 export function AppShell({
@@ -167,6 +209,7 @@ export function AppShell({
   }
 
   const isCalendar = pathname === "/calendar";
+  const isAi = pathname === "/ai";
 
   return (
     <TopBarSlotProvider leading={topBarLeadingEl} actions={topBarSlotEl}>
@@ -342,12 +385,22 @@ export function AppShell({
 
         <main
           id="main"
-          className={cn("flex-1", isCalendar && "flex min-h-0 flex-col")}
+          className={cn(
+            "flex-1",
+            (isCalendar || isAi) && "flex min-h-0 flex-col",
+          )}
         >
           {isCalendar ? (
             <div
               key={pathname}
               className="page-enter flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-3.5rem)]"
+            >
+              {children}
+            </div>
+          ) : isAi ? (
+            <div
+              key={pathname}
+              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:h-[calc(100dvh-3.5rem)]"
             >
               {children}
             </div>
@@ -381,7 +434,8 @@ export function AppShell({
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className="relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+                  style={{ "--chip": item.tone } as CSSProperties}
+                  className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   {active ? (
                     <span
@@ -389,14 +443,13 @@ export function AppShell({
                       className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
                     />
                   ) : null}
-                  <Icon
+                  <span
                     aria-hidden="true"
-                    className={cn(
-                      "size-[18px]",
-                      active ? "text-primary" : "text-muted",
-                    )}
-                    strokeWidth={1.75}
-                  />
+                    data-active={active ? "true" : "false"}
+                    className="nav-icon-chip size-8"
+                  >
+                    <Icon className="size-[56%]" strokeWidth={active ? 2.1 : 1.9} />
+                  </span>
                   <span
                     className={cn(
                       "max-w-full truncate text-[10.5px] leading-none",

@@ -59,11 +59,46 @@ function firstArgument(
   return null;
 }
 
+const LOCAL_TOOL_LABELS: Record<string, string> = {
+  get_training_overview: "Get training overview",
+  get_recent_activities: "Get recent activities",
+  get_activity_detail: "Get activity detail",
+  get_planned_events: "Get planned events",
+  get_wellness: "Get wellness",
+  get_zones: "Get zones",
+  predict_race_times: "Predict race times",
+  calculate_splits: "Calculate splits",
+};
+
+function describeLocalToolCall(
+  name: string,
+  args: Record<string, unknown>,
+): string | null {
+  const base = LOCAL_TOOL_LABELS[name];
+  if (!base) return null;
+  if (name === "get_activity_detail") {
+    const value =
+      firstArgument(args, ["query", "activity_id", "id"]) ;
+    return value ? `${base}: ${value}` : base;
+  }
+  if (name === "get_recent_activities") {
+    const sport = firstArgument(args, ["sport"]);
+    return sport ? `${base} (${sport.toLowerCase()})` : base;
+  }
+  if (name === "get_zones") {
+    const sport = firstArgument(args, ["sport"]);
+    return sport ? `${base} (${sport.toLowerCase()})` : base;
+  }
+  return base;
+}
+
 /** Short, plain-language label for a tool call shown to the athlete. */
 export function describeToolCall(
   name: string,
   args: Record<string, unknown>,
 ): string {
+  const localLabel = describeLocalToolCall(name, args);
+  if (localLabel) return localLabel;
   const workoutName = firstArgument(args, [
     "name",
     "title",
