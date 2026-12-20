@@ -35,6 +35,11 @@ import {
   type PendingAction,
 } from "./chat-events";
 import { AiRequestError } from "./errors";
+import {
+  findLocalAiTool,
+  localToolsForSession,
+  type LocalAiTool,
+} from "./local-tools";
 
 export type {
   ChatAction,
@@ -266,18 +271,38 @@ function toParameters(schema: unknown): Record<string, unknown> {
   }
 }
 
-function buildToolDefinitions(tools: readonly McpTool[]): {
+function buildToolDefinitions(
+  tools: readonly McpTool[],
+  localTools: readonly LocalAiTool[] = [],
+): {
   definitions: OpenAiToolDef[];
   bySafeName: Map<string, McpTool>;
+  localByName: Map<string, LocalAiTool>;
 } {
   const definitions: OpenAiToolDef[] = [];
   const bySafeName = new Map<string, McpTool>();
+  const localByName = new Map<string, LocalAiTool>();
+  // Local tool names are fixed and take priority over MCP names.
+  const reserved = new Set(localTools.map((tool) => tool.name));
+
+  for (const tool of localTools) {
+    localByName.set(tool.name, tool);
+    definitions.push({
+      type: "function",
+      function: {
+        name: tool.name,
+        description: tool.description.slice(0, 700),
+        parameters: toParameters(tool.parameters),
+      },
+    });
+  }
+
   for (const tool of tools) {
     const base =
       tool.name.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 60) || "tool";
     let safe = base;
     let suffix = 2;
-    while (bySafeName.has(safe)) {
+    while (bySafeName.has(safe) || reserved.has(safe)) {
       safe = `${base.slice(0, 55)}_${suffix}`;
       suffix += 1;
     }
@@ -294,7 +319,7 @@ function buildToolDefinitions(tools: readonly McpTool[]): {
       },
     });
   }
-  return { definitions, bySafeName };
+  return { definitions, bySafeName, localByName };
 }
 
 function buildSystemPrompt(args: {
@@ -305,9 +330,19 @@ function buildSystemPrompt(args: {
   mcpConnected: boolean;
   mcpWrite: boolean;
   mcpWarning: string | null;
+  localTools: readonly LocalAiTool[];
 }): string {
+  const localToolLine =
+    args.localTools.length > 0
+      ? `Built-in read-only tools are available for the athlete's intervals.icu data: ${args.localTools
+          .map((tool) => tool.name)
+          .join(
+            ", ",
+          )}. Use them for questions about training load, recent or single activities, planned events and races, wellness and sleep, training zones, race-time predictions, and pace splits. Call a tool when the answer needs real data instead of guessing.`
+      : null;
   const pieces = [
     "You are mytempo.me's training assistant. You help one athlete understand training and plan workouts.",
+    ...(localToolLine ? [localToolLine] : []),
     "Use the provided Garmin MCP tools to read the athlete's data and to prepare or schedule workouts when the athlete asks.",
     "Only call a tool that creates or schedules a workout when the athlete clearly asks for one.",
     "Workout changes need the athlete's confirmation. When you call a create or schedule tool, mytempo.me holds the change and shows a Confirm button. Nothing is created, saved, or scheduled until the athlete confirms it. Never say a workout was created, saved, or scheduled before that. After you prepare one, give a short preview and ask the athlete to confirm it below.",
@@ -664,7 +699,11 @@ export async function runAiChat(
     }
   }
 
-  const { definitions, bySafeName } = buildToolDefinitions(mcpTools);
+  const localTools = localToolsForSession(input.session);
+  const { definitions, bySafeName, localByName } = buildToolDefinitions(
+    mcpTools,
+    localTools,
+  );
   const mcpWrite = mcpTools.some((tool) => isWorkoutCreateTool(tool.name));
   const modelMessages: OpenAiMessage[] = [
     {
@@ -677,6 +716,7 @@ export async function runAiChat(
         mcpConnected: Boolean(mcpConfig),
         mcpWrite,
         mcpWarning,
+        localTools,
       }),
     },
     ...input.messages.map(
@@ -720,6 +760,11 @@ export async function runAiChat(
     for (let index = 0; index < result.toolCalls.length; index += 1) {
       const call = result.toolCalls[index]!;
       const tool = bySafeName.get(call.function.name);
+      const localTool = tool
+        ? undefined
+        : (localByName.get(call.function.name) ??
+          findLocalAiTool(call.function.name) ??
+          undefined);
       let args: Record<string, unknown> = {};
       let argError: string | null = null;
       try {
@@ -730,16 +775,40 @@ export async function runAiChat(
         argError = "Tool arguments were not valid JSON.";
       }
 
-      const resolvedName = tool?.name ?? call.function.name;
+      const resolvedName = localTool?.name ?? tool?.name ?? call.function.name;
       const isWorkoutWrite =
-        isWorkoutCreateTool(resolvedName) || isWorkoutScheduleTool(resolvedName);
-      const label = describeToolCall(resolvedName, args);
+        !localTool &&
+        (isWorkoutCreateTool(resolvedName) ||
+          isWorkoutScheduleTool(resolvedName));
+      const label = localTool
+        ? localTool.label(args)
+        : describeToolCall(resolvedName, args);
       let ok = false;
       let text = "";
       let isPending = false;
 
       if (argError) {
         text = `Error: ${argError}`;
+      } else if (localTool) {
+        emit?.({ type: "status", label: `Checking ${label}` });
+        try {
+          text = await localTool.execute(args, {
+            session: input.session,
+            today: input.today,
+            units: input.units,
+            signal: input.signal,
+          });
+          ok = true;
+        } catch (error) {
+          const message =
+            error instanceof Error &&
+            error.message &&
+            !/^intervals\.icu request failed/.test(error.message)
+              ? error.message
+              : "The training data could not be read from intervals.icu.";
+          text = `Error: ${message}`;
+          ok = false;
+        }
       } else if (!tool) {
         text = `Error: Tool ${call.function.name} is not available.`;
       } else if (!mcpConfig) {

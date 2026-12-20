@@ -6,6 +6,7 @@ import { AgeCalculator } from "@/components/tools/age-calculator";
 import { CurveExplorer } from "@/components/tools/curve-explorer";
 import { DistanceConverter } from "@/components/tools/distance-converter";
 import { FormCalculator } from "@/components/tools/form-calculator";
+import { InstagramPost } from "@/components/tools/instagram-post";
 import { RacePredictor } from "@/components/tools/race-predictor";
 import { ShoeTracker } from "@/components/tools/shoe-tracker";
 import { SplitsCalculator } from "@/components/tools/splits-calculator";
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
 
 const TOOL_OPTIONS = [
   { value: "zones", label: "Zones" },
+  { value: "insta", label: "Insta" },
   { value: "curves", label: "Curves" },
   { value: "predictor", label: "Predictor" },
   { value: "splits", label: "Splits" },
@@ -29,6 +31,7 @@ export type ToolId = (typeof TOOL_OPTIONS)[number]["value"];
 
 const TOOL_PANELS: Record<ToolId, () => React.JSX.Element> = {
   zones: ZonesViewer,
+  insta: InstagramPost,
   curves: CurveExplorer,
   predictor: RacePredictor,
   splits: SplitsCalculator,

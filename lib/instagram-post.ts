@@ -1,0 +1,1479 @@
+import { getActivityDateKey } from "@/lib/calendar";
+import type { ActivitySummary } from "@/lib/intervals/types";
+import { getSportGroup, getSportLabel, type SportGroupId } from "@/lib/sports";
+import {
+  formatDistanceShort,
+  formatDurationShort,
+  formatElevation,
+  formatPace,
+  formatSpeed,
+  formatSwimPace,
+  type UnitSystem,
+} from "@/lib/units";
+
+/* -------------------------------------------------------------------------- */
+/* Options                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export type InstaFormatId = "square" | "portrait" | "story";
+export type InstaStyleId =
+  | "scoreboard"
+  | "paper"
+  | "block"
+  | "neon"
+  | "postcard"
+  | "minimal";
+export type InstaPosition = "top" | "center" | "bottom";
+export type InstaAlign = "left" | "center";
+export type InstaMoodId = "papaya" | "teal" | "citron" | "rose" | "sky";
+
+export type InstaFormatDef = {
+  id: InstaFormatId;
+  label: string;
+  size: string;
+  width: number;
+  height: number;
+};
+
+export const INSTA_FORMATS: readonly InstaFormatDef[] = [
+  { id: "square", label: "Square", size: "1080 × 1080", width: 1080, height: 1080 },
+  { id: "portrait", label: "Portrait", size: "1080 × 1350", width: 1080, height: 1350 },
+  { id: "story", label: "Story", size: "1080 × 1920", width: 1080, height: 1920 },
+];
+
+export const INSTA_POSITION_OPTIONS: readonly {
+  value: InstaPosition;
+  label: string;
+}[] = [
+  { value: "top", label: "Top" },
+  { value: "center", label: "Center" },
+  { value: "bottom", label: "Bottom" },
+];
+
+export const INSTA_ALIGN_OPTIONS: readonly {
+  value: InstaAlign;
+  label: string;
+}[] = [
+  { value: "left", label: "Left" },
+  { value: "center", label: "Center" },
+];
+
+export type InstaStyleDef = {
+  id: InstaStyleId;
+  label: string;
+  description: string;
+  layout: "hero" | "editorial" | "postcard";
+  /** Three-color preview chip shown in the style picker. */
+  swatch: readonly [string, string, string];
+  bgTop: string;
+  bgBottom: string;
+  ink: string;
+  muted: string;
+  panel: string;
+  line: string;
+};
+
+/** Ink, chalk, and petrol bases that match the rest of mytempo.me. */
+export const INSTA_STYLES: readonly InstaStyleDef[] = [
+  {
+    id: "scoreboard",
+    label: "Scoreboard",
+    description: "Dark stadium board with a huge result.",
+    layout: "hero",
+    swatch: ["#0b191d", "#ff7a45", "#edf4f1"],
+    bgTop: "#0b191d",
+    bgBottom: "#10262c",
+    ink: "#edf4f1",
+    muted: "#9bb2b0",
+    panel: "rgba(255, 255, 255, 0.07)",
+    line: "rgba(213, 235, 230, 0.16)",
+  },
+  {
+    id: "paper",
+    label: "Paper",
+    description: "Light editorial sheet with ruled lines.",
+    layout: "editorial",
+    swatch: ["#f3efe4", "#b84312", "#16211f"],
+    bgTop: "#f4f0e6",
+    bgBottom: "#ebe5d6",
+    ink: "#16211f",
+    muted: "#5a6663",
+    panel: "#ffffff",
+    line: "rgba(21, 26, 25, 0.16)",
+  },
+  {
+    id: "block",
+    label: "Bold block",
+    description: "Full color field with oversized type.",
+    layout: "hero",
+    swatch: ["#ff7a45", "#10201d", "#ffe9df"],
+    bgTop: "#ff7a45",
+    bgBottom: "#f0693a",
+    ink: "#10201d",
+    muted: "rgba(16, 32, 29, 0.7)",
+    panel: "rgba(255, 255, 255, 0.24)",
+    line: "rgba(16, 32, 29, 0.28)",
+  },
+  {
+    id: "neon",
+    label: "Neon night",
+    description: "Dark night with a glowing result.",
+    layout: "hero",
+    swatch: ["#060b11", "#2fd3bd", "#f2fbff"],
+    bgTop: "#060b11",
+    bgBottom: "#0a1620",
+    ink: "#f2fbff",
+    muted: "#8fb7c4",
+    panel: "rgba(255, 255, 255, 0.05)",
+    line: "rgba(160, 230, 255, 0.18)",
+  },
+  {
+    id: "postcard",
+    label: "Postcard",
+    description: "Framed card with a date stamp.",
+    layout: "postcard",
+    swatch: ["#f6f0e2", "#b84312", "#2a2118"],
+    bgTop: "#f7f1e3",
+    bgBottom: "#ece2cd",
+    ink: "#2a2118",
+    muted: "#6d6052",
+    panel: "#fffaf0",
+    line: "rgba(42, 33, 24, 0.22)",
+  },
+  {
+    id: "minimal",
+    label: "Minimal",
+    description: "Quiet space and one small accent.",
+    layout: "editorial",
+    swatch: ["#fbfbf8", "#ff7a45", "#151a19"],
+    bgTop: "#fbfbf8",
+    bgBottom: "#f3f3ed",
+    ink: "#151a19",
+    muted: "#59635f",
+    panel: "#ffffff",
+    line: "rgba(21, 26, 25, 0.12)",
+  },
+];
+
+export type InstaMoodDef = {
+  id: InstaMoodId;
+  label: string;
+  accent: string;
+  onAccent: string;
+};
+
+/** Accent moods. The style keeps its own ink and backdrop. */
+export const INSTA_MOODS: readonly InstaMoodDef[] = [
+  { id: "papaya", label: "Papaya", accent: "#ff7a45", onAccent: "#1d0700" },
+  { id: "teal", label: "Teal", accent: "#2fd3bd", onAccent: "#03231f" },
+  { id: "citron", label: "Citron", accent: "#dbe85f", onAccent: "#1a2000" },
+  { id: "rose", label: "Rose", accent: "#ff7fa8", onAccent: "#3a0016" },
+  { id: "sky", label: "Sky", accent: "#6fb8ff", onAccent: "#04192e" },
+];
+
+export type InstaPostOptions = {
+  style: InstaStyleId;
+  format: InstaFormatId;
+  mood: InstaMoodId;
+  background: boolean;
+  position: InstaPosition;
+  align: InstaAlign;
+};
+
+export const DEFAULT_INSTA_OPTIONS: InstaPostOptions = {
+  style: "scoreboard",
+  format: "square",
+  mood: "papaya",
+  background: true,
+  position: "center",
+  align: "left",
+};
+
+/* -------------------------------------------------------------------------- */
+/* Post data                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export type InstaStat = { label: string; value: string };
+
+export type InstaPostData = {
+  id: string;
+  title: string;
+  sport: string;
+  group: SportGroupId;
+  dateKey: string | null;
+  dateLabel: string;
+  /** Short day and month for the postcard stamp, for example "14 DEC". */
+  dateShort: string;
+  year: string;
+  heroValue: string;
+  heroUnit: string;
+  stats: InstaStat[];
+};
+
+function splitHero(text: string): { value: string; unit: string } {
+  const trimmed = text.trim();
+  const index = trimmed.lastIndexOf(" ");
+  if (index <= 0) return { value: trimmed, unit: "" };
+  return {
+    value: trimmed.slice(0, index),
+    unit: trimmed.slice(index + 1),
+  };
+}
+
+function formatDateParts(key: string | null): {
+  dateLabel: string;
+  dateShort: string;
+  year: string;
+} {
+  if (!key) return { dateLabel: "Recent activity", dateShort: "", year: "" };
+  const date = new Date(`${key}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) {
+    return { dateLabel: key, dateShort: "", year: "" };
+  }
+  try {
+    return {
+      dateLabel: new Intl.DateTimeFormat("en-US", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(date),
+      dateShort: `${date.getUTCDate()} ${new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        timeZone: "UTC",
+      })
+        .format(date)
+        .toUpperCase()}`,
+      year: String(date.getUTCFullYear()),
+    };
+  } catch {
+    return { dateLabel: key, dateShort: "", year: "" };
+  }
+}
+
+function paceOrSpeedStat(
+  activity: ActivitySummary,
+  group: SportGroupId,
+  units: UnitSystem,
+): InstaStat | null {
+  const speed = activity.averageSpeedMps;
+  if (typeof speed !== "number" || !Number.isFinite(speed) || speed <= 0) {
+    return null;
+  }
+  if (group === "run" || group === "walk") {
+    return { label: "Pace", value: formatPace(1000 / speed, units) };
+  }
+  if (group === "swim") {
+    return { label: "Pace", value: formatSwimPace(100 / speed, units) };
+  }
+  return { label: "Speed", value: formatSpeed(speed, units) };
+}
+
+/**
+ * Shape one activity into the small set of facts drawn on the post. Missing
+ * metrics (common for limited Strava stubs or strength sessions) are left out
+ * instead of shown as empty values.
+ */
+export function buildInstagramPostData(
+  activity: ActivitySummary,
+  units: UnitSystem,
+): InstaPostData {
+  const group = getSportGroup(activity.type);
+  const sport = getSportLabel(activity.type);
+  const title = activity.name.trim() || `${sport} session`;
+  const dateKey = getActivityDateKey(activity);
+  const date = formatDateParts(dateKey);
+
+  const hasDistance =
+    typeof activity.distanceMeters === "number" &&
+    Number.isFinite(activity.distanceMeters) &&
+    activity.distanceMeters > 0;
+  const hasTime =
+    typeof activity.movingTimeSeconds === "number" &&
+    Number.isFinite(activity.movingTimeSeconds) &&
+    activity.movingTimeSeconds > 0;
+
+  let hero: { value: string; unit: string };
+  if (hasDistance) {
+    hero = splitHero(formatDistanceShort(activity.distanceMeters, units));
+  } else if (hasTime) {
+    hero = { value: formatDurationShort(activity.movingTimeSeconds), unit: "" };
+  } else {
+    hero = { value: sport, unit: "" };
+  }
+
+  const ordered: (InstaStat | null)[] = [];
+  const paceStat = paceOrSpeedStat(activity, group, units);
+  if (hasDistance) {
+    if (hasTime) {
+      ordered.push({
+        label: "Time",
+        value: formatDurationShort(activity.movingTimeSeconds),
+      });
+    }
+    ordered.push(paceStat);
+    if (
+      typeof activity.averageWatts === "number" &&
+      activity.averageWatts > 0 &&
+      group !== "run" &&
+      group !== "walk" &&
+      group !== "swim"
+    ) {
+      ordered.push({
+        label: "Power",
+        value: `${Math.round(activity.averageWatts)} W`,
+      });
+    }
+    if (
+      typeof activity.averageHeartRate === "number" &&
+      activity.averageHeartRate > 0
+    ) {
+      ordered.push({
+        label: "Avg HR",
+        value: `${Math.round(activity.averageHeartRate)} bpm`,
+      });
+    }
+    if (
+      typeof activity.elevationGainMeters === "number" &&
+      activity.elevationGainMeters > 0
+    ) {
+      ordered.push({
+        label: "Elevation",
+        value: formatElevation(activity.elevationGainMeters, units),
+      });
+    }
+    if (
+      typeof activity.averageWatts === "number" &&
+      activity.averageWatts > 0 &&
+      (group === "run" || group === "walk" || group === "swim")
+    ) {
+      ordered.push({
+        label: "Power",
+        value: `${Math.round(activity.averageWatts)} W`,
+      });
+    }
+  } else {
+    ordered.push(paceStat);
+    if (
+      typeof activity.averageHeartRate === "number" &&
+      activity.averageHeartRate > 0
+    ) {
+      ordered.push({
+        label: "Avg HR",
+        value: `${Math.round(activity.averageHeartRate)} bpm`,
+      });
+    }
+    if (
+      typeof activity.averageWatts === "number" &&
+      activity.averageWatts > 0
+    ) {
+      ordered.push({
+        label: "Power",
+        value: `${Math.round(activity.averageWatts)} W`,
+      });
+    }
+    if (
+      typeof activity.elevationGainMeters === "number" &&
+      activity.elevationGainMeters > 0
+    ) {
+      ordered.push({
+        label: "Elevation",
+        value: formatElevation(activity.elevationGainMeters, units),
+      });
+    }
+  }
+  if (
+    typeof activity.trainingLoad === "number" &&
+    activity.trainingLoad > 0
+  ) {
+    ordered.push({
+      label: "Load",
+      value: String(Math.round(activity.trainingLoad)),
+    });
+  }
+
+  const stats = ordered
+    .filter((stat): stat is InstaStat => stat !== null)
+    .slice(0, 4);
+
+  return {
+    id: activity.id,
+    title,
+    sport,
+    group,
+    dateKey,
+    ...date,
+    heroValue: hero.value,
+    heroUnit: hero.unit,
+    stats,
+  };
+}
+
+export function getInstagramPostFilename(
+  data: InstaPostData,
+  options: Pick<InstaPostOptions, "format" | "style">,
+): string {
+  const day = data.dateKey ?? "activity";
+  return `mytempo-${options.style}-${options.format}-${day}.png`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Canvas drawing                                                             */
+/* -------------------------------------------------------------------------- */
+
+type TextOp = {
+  kind: "text";
+  text: string;
+  x: number;
+  y: number;
+  font: string;
+  fill: string;
+  align: CanvasTextAlign;
+  baseline: CanvasTextBaseline;
+  shadowColor?: string;
+  shadowBlur?: number;
+};
+type RectOp = {
+  kind: "rect";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  r: number;
+  fill?: string;
+  stroke?: string;
+  lineWidth?: number;
+  dash?: number[];
+};
+type LineOp = {
+  kind: "line";
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  stroke: string;
+  width: number;
+  dash?: number[];
+};
+type CircleOp = {
+  kind: "circle";
+  x: number;
+  y: number;
+  r: number;
+  fill?: string;
+  stroke?: string;
+  lineWidth?: number;
+};
+type Op = TextOp | RectOp | LineOp | CircleOp;
+
+type Colors = {
+  bgTop: string;
+  bgBottom: string;
+  ink: string;
+  muted: string;
+  panel: string;
+  line: string;
+  accent: string;
+  onAccent: string;
+};
+
+type Plan = { ops: Op[]; height: number };
+
+type PlanParams = {
+  ctx: CanvasRenderingContext2D;
+  data: InstaPostData;
+  style: InstaStyleDef;
+  colors: Colors;
+  width: number;
+  format: InstaFormatDef;
+  align: InstaAlign;
+  family: string;
+};
+
+function hexToRgba(hex: string, alpha: number): string {
+  const value = hex.replace("#", "");
+  if (value.length !== 6) return hex;
+  const r = Number.parseInt(value.slice(0, 2), 16);
+  const g = Number.parseInt(value.slice(2, 4), 16);
+  const b = Number.parseInt(value.slice(4, 6), 16);
+  if (![r, g, b].every(Number.isFinite)) return hex;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function shade(hex: string, factor: number): string {
+  const value = hex.replace("#", "");
+  if (value.length !== 6) return hex;
+  const channels = [0, 2, 4].map((start) =>
+    Math.max(
+      0,
+      Math.min(255, Math.round(Number.parseInt(value.slice(start, start + 2), 16) * factor)),
+    ),
+  );
+  return `#${channels.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function resolveColors(style: InstaStyleDef, mood: InstaMoodDef): Colors {
+  if (style.id === "block") {
+    return {
+      bgTop: mood.accent,
+      bgBottom: shade(mood.accent, 0.87),
+      ink: mood.onAccent,
+      muted: hexToRgba(mood.onAccent, 0.72),
+      panel: hexToRgba("#ffffff", 0.22),
+      line: hexToRgba(mood.onAccent, 0.26),
+      accent: mood.accent,
+      onAccent: mood.onAccent,
+    };
+  }
+  return {
+    bgTop: style.bgTop,
+    bgBottom: style.bgBottom,
+    ink: style.ink,
+    muted: style.muted,
+    panel: style.panel,
+    line: style.line,
+    accent: mood.accent,
+    onAccent: mood.onAccent,
+  };
+}
+
+function fontOf(weight: number, size: number, family: string): string {
+  return `${weight} ${Math.round(size)}px ${family}`;
+}
+
+function textWidth(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  font: string,
+): number {
+  ctx.font = font;
+  return ctx.measureText(text).width;
+}
+
+function fitFont(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  size: number,
+  maxWidth: number,
+  weight: number,
+  family: string,
+  minSize = 20,
+): string {
+  let current = size;
+  let font = fontOf(weight, current, family);
+  while (current > minSize && textWidth(ctx, text, font) > maxWidth) {
+    current -= 1;
+    font = fontOf(weight, current, family);
+  }
+  return font;
+}
+
+function ellipsize(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  font: string,
+  maxWidth: number,
+): string {
+  if (textWidth(ctx, text, font) <= maxWidth) return text;
+  const chars = Array.from(text);
+  while (chars.length > 1) {
+    chars.pop();
+    const candidate = `${chars.join("").trimEnd()}…`;
+    if (textWidth(ctx, candidate, font) <= maxWidth) return candidate;
+  }
+  return "…";
+}
+
+/** Wrap text into at most maxLines lines, with a safe ellipsis on overflow. */
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  font: string,
+  maxWidth: number,
+  maxLines: number,
+): string[] {
+  ctx.font = font;
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const lines: string[] = [];
+  let current = "";
+
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index] ?? "";
+    const candidate = current ? `${current} ${word}` : word;
+    if (textWidth(ctx, candidate, font) <= maxWidth) {
+      current = candidate;
+      continue;
+    }
+    if (current) {
+      lines.push(current);
+      current = "";
+      if (lines.length === maxLines) {
+        const last = lines[maxLines - 1] ?? "";
+        const rest = words.slice(index).join(" ");
+        lines[maxLines - 1] = ellipsize(ctx, `${last} ${rest}`, font, maxWidth);
+        return lines;
+      }
+    }
+    if (textWidth(ctx, word, font) > maxWidth) {
+      current = ellipsize(ctx, word, font, maxWidth);
+    } else {
+      current = word;
+    }
+  }
+  if (current) {
+    if (lines.length < maxLines) lines.push(current);
+    else {
+      const last = lines[maxLines - 1] ?? "";
+      lines[maxLines - 1] = ellipsize(ctx, `${last} ${current}`, font, maxWidth);
+    }
+  }
+  return lines;
+}
+
+function roundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+): void {
+  const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  ctx.lineTo(x + r, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+/** Sport and date line shared by the layouts. Returns the next y position. */
+function planEyebrow({
+  ops,
+  ctx,
+  data,
+  colors,
+  width: B,
+  align,
+  family,
+  sportColor,
+}: {
+  ops: Op[];
+  ctx: CanvasRenderingContext2D;
+  data: InstaPostData;
+  colors: Colors;
+  width: number;
+  align: InstaAlign;
+  family: string;
+  sportColor: string;
+}): number {
+  const sportText = data.sport.toUpperCase();
+  const dateText = data.dateLabel.toUpperCase();
+  const sportFont = fontOf(750, 30, family);
+  const dateFont = fontOf(600, 26, family);
+  const sportW = textWidth(ctx, sportText, sportFont);
+  const dateW = textWidth(ctx, dateText, dateFont);
+  const gap = 22;
+  const totalW = sportW + gap + dateW;
+  const startX = align === "center" ? Math.max(0, (B - totalW) / 2) : 0;
+  ops.push({
+    kind: "text",
+    text: sportText,
+    x: startX,
+    y: 0,
+    font: sportFont,
+    fill: sportColor,
+    align: "left",
+    baseline: "top",
+  });
+  ops.push({
+    kind: "text",
+    text: dateText,
+    x: startX + sportW + gap,
+    y: 3,
+    font: dateFont,
+    fill: colors.muted,
+    align: "left",
+    baseline: "top",
+  });
+  return 44;
+}
+
+function planHeroNumber({
+  ops,
+  ctx,
+  data,
+  width: B,
+  align,
+  family,
+  size,
+  y,
+  valueColor,
+  unitColor,
+  glow,
+}: {
+  ops: Op[];
+  ctx: CanvasRenderingContext2D;
+  data: InstaPostData;
+  width: number;
+  align: InstaAlign;
+  family: string;
+  size: number;
+  y: number;
+  valueColor: string;
+  unitColor: string;
+  glow?: string;
+}): number {
+  const unitText = data.heroUnit;
+  let valueSize = size;
+  let valueFont = fontOf(800, valueSize, family);
+  const unitSize = Math.round(size * 0.32);
+  const unitFont = fontOf(750, unitSize, family);
+  const gap = Math.round(size * 0.06);
+  const unitW = unitText ? textWidth(ctx, unitText, unitFont) : 0;
+  let valueW = textWidth(ctx, data.heroValue, valueFont);
+  const allowed = B - (unitText ? gap + unitW : 0);
+  while (valueW > allowed && valueSize > 80) {
+    valueSize -= 6;
+    valueFont = fontOf(800, valueSize, family);
+    valueW = textWidth(ctx, data.heroValue, valueFont);
+  }
+  const totalW = valueW + (unitText ? gap + unitW : 0);
+  const startX = align === "center" ? Math.max(0, (B - totalW) / 2) : 0;
+  const baseline = y + Math.round(valueSize * 0.78);
+  ops.push({
+    kind: "text",
+    text: data.heroValue,
+    x: startX,
+    y: baseline,
+    font: valueFont,
+    fill: valueColor,
+    align: "left",
+    baseline: "alphabetic",
+    shadowColor: glow,
+    shadowBlur: glow ? 44 : undefined,
+  });
+  if (unitText) {
+    ops.push({
+      kind: "text",
+      text: unitText,
+      x: startX + valueW + gap,
+      y: baseline,
+      font: unitFont,
+      fill: unitColor,
+      align: "left",
+      baseline: "alphabetic",
+    });
+  }
+  return baseline + Math.round(valueSize * 0.08);
+}
+
+function planBrand({
+  ops,
+  data,
+  colors,
+  width: B,
+  align,
+  family,
+  y,
+}: {
+  ops: Op[];
+  data: InstaPostData;
+  colors: Colors;
+  width: number;
+  align: InstaAlign;
+  family: string;
+  y: number;
+}): number {
+  void data;
+  ops.push({
+    kind: "text",
+    text: "mytempo.me",
+    x: align === "center" ? B / 2 : 0,
+    y,
+    font: fontOf(650, 26, family),
+    fill: colors.muted,
+    align: align === "center" ? "center" : "left",
+    baseline: "top",
+  });
+  return y + 32;
+}
+
+/* ---------------------------------- Hero ---------------------------------- */
+
+function heroLayout(p: PlanParams): Plan {
+  const { ctx, data, colors, style, width: B, align, family, format } = p;
+  const ratio = format.height / format.width;
+  const tall = ratio >= 1.2;
+  const heroSize = ratio >= 1.7 ? 310 : tall ? 262 : 228;
+  const titleSize = tall ? 62 : 56;
+  const ops: Op[] = [];
+  let y = 0;
+
+  y += planEyebrow({
+    ops,
+    ctx,
+    data,
+    colors,
+    width: B,
+    align,
+    family,
+    sportColor: style.id === "block" || style.id === "neon" ? colors.ink : colors.accent,
+  });
+  y += tall ? 52 : 32;
+
+  const darkHero = style.id !== "paper" && style.id !== "minimal";
+  y = planHeroNumber({
+    ops,
+    ctx,
+    data,
+    width: B,
+    align,
+    family,
+    size: heroSize,
+    y,
+    valueColor:
+      style.id === "block"
+        ? colors.ink
+        : style.id === "neon"
+          ? colors.ink
+          : darkHero
+            ? colors.accent
+            : colors.ink,
+    unitColor: style.id === "block" || style.id === "neon" ? colors.ink : style.id === "scoreboard" ? colors.ink : colors.accent,
+    glow: style.id === "neon" ? colors.accent : undefined,
+  });
+  y += tall ? 52 : 32;
+
+  const titleFont = fontOf(680, titleSize, family);
+  const titleLines = wrapText(ctx, data.title, titleFont, B, 2);
+  const lineH = Math.round(titleSize * 1.13);
+  for (const line of titleLines) {
+    ops.push({
+      kind: "text",
+      text: line,
+      x: align === "center" ? B / 2 : 0,
+      y,
+      font: titleFont,
+      fill: colors.ink,
+      align: align === "center" ? "center" : "left",
+      baseline: "top",
+    });
+    y += lineH;
+  }
+  y += tall ? 64 : 46;
+
+  if (data.stats.length > 0) {
+    const gap = 16;
+    const count = data.stats.length;
+    const cardW = (B - gap * (count - 1)) / count;
+    const cardH = 138;
+    const labelSize = 21;
+    const valueSize = count >= 4 ? 36 : 42;
+    data.stats.forEach((stat, index) => {
+      const cx = index * (cardW + gap);
+      ops.push({
+        kind: "rect",
+        x: cx,
+        y,
+        w: cardW,
+        h: cardH,
+        r: 26,
+        fill: colors.panel,
+        stroke: colors.line,
+        lineWidth: 2,
+      });
+      ops.push({
+        kind: "text",
+        text: stat.label.toUpperCase(),
+        x: cx + 22,
+        y: y + 26,
+        font: fontOf(700, labelSize, family),
+        fill: colors.muted,
+        align: "left",
+        baseline: "top",
+      });
+      ops.push({
+        kind: "text",
+        text: stat.value,
+        x: cx + 22,
+        y: y + cardH - 26,
+        font: fitFont(ctx, stat.value, valueSize, cardW - 44, 780, family),
+        fill: colors.ink,
+        align: "left",
+        baseline: "alphabetic",
+      });
+    });
+    y += cardH + (tall ? 70 : 52);
+  }
+
+  y = planBrand({ ops, data, colors, width: B, align, family, y });
+  return { ops, height: y };
+}
+
+/* -------------------------------- Editorial ------------------------------- */
+
+function editorialLayout(p: PlanParams): Plan {
+  const { ctx, data, colors, style, width: B, align, family, format } = p;
+  const ratio = format.height / format.width;
+  const tall = ratio >= 1.2;
+  const titleSize = ratio >= 1.7 ? 104 : tall ? 92 : 82;
+  const heroSize = ratio >= 1.7 ? 214 : tall ? 178 : 150;
+  const ops: Op[] = [];
+  let y = 0;
+
+  y += planEyebrow({
+    ops,
+    ctx,
+    data,
+    colors,
+    width: B,
+    align,
+    family,
+    sportColor: colors.accent,
+  });
+  y += tall ? 34 : 24;
+
+  if (style.id === "minimal") {
+    ops.push({
+      kind: "circle",
+      x: align === "center" ? B / 2 : 10,
+      y: y + 10,
+      r: 10,
+      fill: colors.accent,
+    });
+    y += 20 + (tall ? 34 : 28);
+  } else {
+    const lineW = 96;
+    const x1 = align === "center" ? (B - lineW) / 2 : 0;
+    ops.push({
+      kind: "line",
+      x1,
+      y1: y + 4,
+      x2: x1 + lineW,
+      y2: y + 4,
+      stroke: colors.accent,
+      width: 8,
+    });
+    y += 8 + (tall ? 36 : 28);
+  }
+
+  const titleFont = fontOf(720, titleSize, family);
+  const titleLines = wrapText(ctx, data.title, titleFont, B, 3);
+  const lineH = Math.round(titleSize * 1.08);
+  for (const line of titleLines) {
+    ops.push({
+      kind: "text",
+      text: line,
+      x: align === "center" ? B / 2 : 0,
+      y,
+      font: titleFont,
+      fill: colors.ink,
+      align: align === "center" ? "center" : "left",
+      baseline: "top",
+    });
+    y += lineH;
+  }
+  y += tall ? 40 : 28;
+
+  y = planHeroNumber({
+    ops,
+    ctx,
+    data,
+    width: B,
+    align,
+    family,
+    size: heroSize,
+    y,
+    valueColor: colors.ink,
+    unitColor: colors.accent,
+  });
+  y += tall ? 56 : 42;
+
+  if (data.stats.length > 0) {
+    const cols = data.stats.length === 1 ? 1 : 2;
+    const colW = B / cols;
+    const rows = Math.ceil(data.stats.length / cols);
+    const rowH = tall ? 122 : 108;
+    data.stats.forEach((stat, index) => {
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      const cx = col * colW;
+      const cy = y + row * rowH;
+      ops.push({
+        kind: "line",
+        x1: cx,
+        y1: cy,
+        x2: cx + colW - 28,
+        y2: cy,
+        stroke: colors.line,
+        width: 2,
+      });
+      ops.push({
+        kind: "text",
+        text: stat.label.toUpperCase(),
+        x: cx,
+        y: cy + 20,
+        font: fontOf(700, 21, family),
+        fill: colors.muted,
+        align: "left",
+        baseline: "top",
+      });
+      ops.push({
+        kind: "text",
+        text: stat.value,
+        x: cx,
+        y: cy + rowH - 24,
+        font: fitFont(ctx, stat.value, 40, colW - 28, 760, family),
+        fill: colors.ink,
+        align: "left",
+        baseline: "alphabetic",
+      });
+    });
+    y += rows * rowH + 18;
+  }
+
+  y = planBrand({ ops, data, colors, width: B, align, family, y });
+  return { ops, height: y };
+}
+
+/* --------------------------------- Postcard -------------------------------- */
+
+function postcardLayout(p: PlanParams): Plan {
+  const { ctx, data, colors, width: B, align, family, format } = p;
+  const ratio = format.height / format.width;
+  const tall = ratio >= 1.2;
+  const ops: Op[] = [];
+  let y = 0;
+
+  const stampW = 196;
+  const stampH = 118;
+  const stampX = B - stampW;
+  ops.push({
+    kind: "rect",
+    x: stampX,
+    y: 0,
+    w: stampW,
+    h: stampH,
+    r: 20,
+    fill: colors.panel,
+    stroke: colors.accent,
+    lineWidth: 5,
+    dash: [14, 9],
+  });
+  ops.push({
+    kind: "text",
+    text: data.dateShort || data.sport.toUpperCase(),
+    x: stampX + stampW / 2,
+    y: 32,
+    font: fitFont(ctx, data.dateShort || data.sport.toUpperCase(), 36, stampW - 40, 800, family),
+    fill: colors.accent,
+    align: "center",
+    baseline: "top",
+  });
+  if (data.year) {
+    ops.push({
+      kind: "text",
+      text: data.year,
+      x: stampX + stampW / 2,
+      y: 78,
+      font: fontOf(650, 22, family),
+      fill: colors.muted,
+      align: "center",
+      baseline: "top",
+    });
+  }
+
+  ops.push({
+    kind: "text",
+    text: data.sport.toUpperCase(),
+    x: align === "center" ? B / 2 : 4,
+    y: 16,
+    font: fontOf(750, 30, family),
+    fill: colors.ink,
+    align: align === "center" ? "center" : "left",
+    baseline: "top",
+  });
+  ops.push({
+    kind: "text",
+    text: data.dateLabel.toUpperCase(),
+    x: align === "center" ? B / 2 : 4,
+    y: 62,
+    font: fontOf(600, 23, family),
+    fill: colors.muted,
+    align: align === "center" ? "center" : "left",
+    baseline: "top",
+  });
+  y += stampH + (tall ? 56 : 38);
+
+  const titleSize = tall ? 82 : 74;
+  const titleFont = fontOf(720, titleSize, family);
+  const titleLines = wrapText(ctx, data.title, titleFont, B, 2);
+  const lineH = Math.round(titleSize * 1.1);
+  for (const line of titleLines) {
+    ops.push({
+      kind: "text",
+      text: line,
+      x: align === "center" ? B / 2 : 0,
+      y,
+      font: titleFont,
+      fill: colors.ink,
+      align: align === "center" ? "center" : "left",
+      baseline: "top",
+    });
+    y += lineH;
+  }
+  y += tall ? 44 : 30;
+
+  y = planHeroNumber({
+    ops,
+    ctx,
+    data,
+    width: B,
+    align,
+    family,
+    size: ratio >= 1.7 ? 260 : tall ? 220 : 196,
+    y,
+    valueColor: colors.ink,
+    unitColor: colors.accent,
+  });
+  y += tall ? 56 : 40;
+
+  if (data.stats.length > 0) {
+    const count = data.stats.length;
+    const colW = B / count;
+    data.stats.forEach((stat, index) => {
+      const cx = index * colW;
+      if (index > 0) {
+        ops.push({
+          kind: "line",
+          x1: cx - 14,
+          y1: y + 4,
+          x2: cx - 14,
+          y2: y + 76,
+          stroke: colors.line,
+          width: 2,
+        });
+      }
+      ops.push({
+        kind: "text",
+        text: stat.label.toUpperCase(),
+        x: cx,
+        y,
+        font: fontOf(700, 20, family),
+        fill: colors.muted,
+        align: "left",
+        baseline: "top",
+      });
+      ops.push({
+        kind: "text",
+        text: stat.value,
+        x: cx,
+        y: y + 66,
+        font: fitFont(ctx, stat.value, 38, colW - 30, 780, family),
+        fill: colors.ink,
+        align: "left",
+        baseline: "alphabetic",
+      });
+    });
+    y += 92;
+  }
+
+  y = planBrand({ ops, data, colors, width: B, align, family, y });
+  return { ops, height: y };
+}
+
+function planContent(p: PlanParams): Plan {
+  if (p.style.layout === "editorial") return editorialLayout(p);
+  if (p.style.layout === "postcard") return postcardLayout(p);
+  return heroLayout(p);
+}
+
+/* -------------------------------- Painting -------------------------------- */
+
+function paintOps(
+  ctx: CanvasRenderingContext2D,
+  ops: readonly Op[],
+  dx: number,
+  dy: number,
+): void {
+  for (const op of ops) {
+    if (op.kind === "text") {
+      ctx.save();
+      ctx.font = op.font;
+      ctx.fillStyle = op.fill;
+      ctx.textAlign = op.align;
+      ctx.textBaseline = op.baseline;
+      if (op.shadowColor && op.shadowBlur) {
+        ctx.shadowColor = op.shadowColor;
+        ctx.shadowBlur = op.shadowBlur;
+      }
+      ctx.fillText(op.text, op.x + dx, op.y + dy);
+      ctx.restore();
+    } else if (op.kind === "rect") {
+      ctx.save();
+      roundedRectPath(ctx, op.x + dx, op.y + dy, op.w, op.h, op.r);
+      if (op.fill) {
+        ctx.fillStyle = op.fill;
+        ctx.fill();
+      }
+      if (op.stroke) {
+        ctx.strokeStyle = op.stroke;
+        ctx.lineWidth = op.lineWidth ?? 2;
+        if (op.dash) ctx.setLineDash(op.dash);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (op.kind === "line") {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(op.x1 + dx, op.y1 + dy);
+      ctx.lineTo(op.x2 + dx, op.y2 + dy);
+      ctx.strokeStyle = op.stroke;
+      ctx.lineWidth = op.width;
+      if (op.dash) ctx.setLineDash(op.dash);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(op.x + dx, op.y + dy, op.r, 0, Math.PI * 2);
+      if (op.fill) {
+        ctx.fillStyle = op.fill;
+        ctx.fill();
+      }
+      if (op.stroke) {
+        ctx.strokeStyle = op.stroke;
+        ctx.lineWidth = op.lineWidth ?? 2;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+}
+
+function paintBackdrop(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  style: InstaStyleDef,
+  colors: Colors,
+  mood: InstaMoodDef,
+): void {
+  const background = ctx.createLinearGradient(0, 0, 0, H);
+  background.addColorStop(0, colors.bgTop);
+  background.addColorStop(1, colors.bgBottom);
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, W, H);
+
+  if (style.id === "scoreboard") {
+    // Top signal bar and faint board rules.
+    ctx.fillStyle = colors.accent;
+    ctx.fillRect(0, 0, W, 20);
+    ctx.strokeStyle = colors.line;
+    ctx.lineWidth = 2;
+    for (let y = 130; y < H; y += 92) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = hexToRgba(mood.accent, 0.3);
+    ctx.lineWidth = 18;
+    ctx.beginPath();
+    ctx.arc(W * 0.9, H * 0.14, 250, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = hexToRgba(mood.accent, 0.1);
+    ctx.beginPath();
+    ctx.arc(W * 0.08, H * 0.93, 320, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (style.id === "paper") {
+    // Ruled sheet with an accent margin strip.
+    ctx.fillStyle = colors.accent;
+    ctx.fillRect(0, 0, 20, H);
+    ctx.strokeStyle = colors.line;
+    ctx.lineWidth = 2;
+    for (let y = 132; y < H; y += 108) {
+      ctx.beginPath();
+      ctx.moveTo(70, y);
+      ctx.lineTo(W - 70, y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = hexToRgba(colors.ink, 0.08);
+    for (let x = 80; x < W - 60; x += 64) {
+      for (let y = H - 72; y > H - 130; y -= 1) {
+        ctx.fillRect(x, y, 3, 3);
+      }
+    }
+  } else if (style.id === "block") {
+    // Oversized type gets a graphic field of circles.
+    ctx.strokeStyle = hexToRgba(colors.ink, 0.22);
+    ctx.lineWidth = 28;
+    ctx.beginPath();
+    ctx.arc(W * 0.92, H * 0.12, 310, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = hexToRgba(colors.ink, 0.12);
+    ctx.beginPath();
+    ctx.arc(W * 0.04, H * 0.96, 400, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(colors.ink, 0.35);
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.62, 0);
+    ctx.lineTo(W, H * 0.32);
+    ctx.stroke();
+  } else if (style.id === "neon") {
+    const glow = ctx.createRadialGradient(W * 0.86, 120, 0, W * 0.86, 120, 620);
+    glow.addColorStop(0, hexToRgba(mood.accent, 0.5));
+    glow.addColorStop(1, hexToRgba(mood.accent, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, 760);
+    const glowBottom = ctx.createRadialGradient(90, H - 60, 0, 90, H - 60, 560);
+    glowBottom.addColorStop(0, "rgba(47, 211, 189, 0.36)");
+    glowBottom.addColorStop(1, "rgba(47, 211, 189, 0)");
+    ctx.fillStyle = glowBottom;
+    ctx.fillRect(0, H - 680, W, 680);
+    ctx.strokeStyle = hexToRgba(mood.accent, 0.55);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 86);
+    ctx.lineTo(W, 86);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(160, 230, 255, 0.22)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, H - 86);
+    ctx.lineTo(W, H - 86);
+    ctx.stroke();
+  } else if (style.id === "postcard") {
+    // Inner dashed frame and a corner ribbon.
+    ctx.save();
+    roundedRectPath(ctx, 38, 38, W - 76, H - 76, 34);
+    ctx.strokeStyle = colors.line;
+    ctx.lineWidth = 5;
+    ctx.setLineDash([20, 14]);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = hexToRgba(mood.accent, 0.9);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(210, 0);
+    ctx.lineTo(0, 210);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(colors.ink, 0.2);
+    ctx.lineWidth = 3;
+    for (let offset = 30; offset < 150; offset += 30) {
+      ctx.beginPath();
+      ctx.moveTo(offset, 0);
+      ctx.lineTo(0, offset);
+      ctx.stroke();
+    }
+  } else {
+    // Minimal: a single soft wash in the lower corner.
+    const wash = ctx.createRadialGradient(W * 0.9, H * 0.9, 0, W * 0.9, H * 0.9, 520);
+    wash.addColorStop(0, hexToRgba(mood.accent, 0.16));
+    wash.addColorStop(1, hexToRgba(mood.accent, 0));
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, H - 600, W, 600);
+  }
+}
+
+function paintPanel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  colors: Colors,
+): void {
+  ctx.save();
+  roundedRectPath(ctx, x, y, w, h, 48);
+  const fill = ctx.createLinearGradient(0, y, 0, y + h);
+  fill.addColorStop(0, colors.bgTop);
+  fill.addColorStop(1, colors.bgBottom);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = colors.accent;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Draw one Instagram post on a fresh canvas at full export resolution. */
+export function renderInstagramPost(
+  data: InstaPostData,
+  options: InstaPostOptions,
+): HTMLCanvasElement {
+  const format =
+    INSTA_FORMATS.find((item) => item.id === options.format) ??
+    INSTA_FORMATS[0]!;
+  const style =
+    INSTA_STYLES.find((item) => item.id === options.style) ?? INSTA_STYLES[0]!;
+  const mood =
+    INSTA_MOODS.find((item) => item.id === options.mood) ?? INSTA_MOODS[0]!;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = format.width;
+  canvas.height = format.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+
+  const family =
+    (typeof document !== "undefined" &&
+      window.getComputedStyle(document.body).fontFamily) ||
+    "system-ui, sans-serif";
+  const colors = resolveColors(style, mood);
+  const marginX = format.id === "story" ? 76 : 88;
+  const contentWidth = format.width - marginX * 2;
+  const plan = planContent({
+    ctx,
+    data,
+    style,
+    colors,
+    width: contentWidth,
+    format,
+    align: options.align,
+    family,
+  });
+
+  if (options.background) {
+    paintBackdrop(ctx, format.width, format.height, style, colors, mood);
+    const topMargin = format.id === "story" ? 170 : 96;
+    const bottomMargin = format.id === "story" ? 220 : 96;
+    const maxY = format.height - bottomMargin - plan.height;
+    let blockY: number;
+    if (options.position === "top") blockY = topMargin;
+    else if (options.position === "bottom") blockY = format.height - bottomMargin - plan.height;
+    else blockY = (format.height - plan.height) / 2;
+    blockY = Math.max(48, Math.min(blockY, Math.max(48, maxY)));
+    paintOps(ctx, plan.ops, marginX, blockY);
+  } else {
+    ctx.clearRect(0, 0, format.width, format.height);
+    const padX = 54;
+    const padY = 56;
+    const gapEdge = format.id === "story" ? 64 : 40;
+    let blockY: number;
+    if (options.position === "top") blockY = gapEdge + padY;
+    else if (options.position === "bottom") blockY = format.height - gapEdge - padY - plan.height;
+    else blockY = (format.height - plan.height) / 2;
+    paintPanel(
+      ctx,
+      marginX - padX,
+      blockY - padY,
+      contentWidth + padX * 2,
+      plan.height + padY * 2,
+      colors,
+    );
+    paintOps(ctx, plan.ops, marginX, blockY);
+  }
+
+  return canvas;
+}

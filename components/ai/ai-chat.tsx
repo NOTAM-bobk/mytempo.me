@@ -1,17 +1,33 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import Link from "next/link";
 import {
+  Activity,
+  CalendarClock,
   Check,
   CircleAlert,
+  FileSearch,
+  Gauge,
+  HeartPulse,
+  ListChecks,
   LoaderCircle,
   Send,
   ShieldAlert,
+  Sparkles,
   Square,
   SquarePen,
+  Timer,
+  TrendingUp,
 } from "lucide-react";
-import { PageHeading } from "@/components/app/page-heading";
+import type { LucideIcon } from "lucide-react";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -46,20 +62,84 @@ type FailedRequest = { history: ChatHistoryMessage[]; entryId: string };
 
 type ConfirmationError = { entryId: string; message: string };
 
+type AiToolCard = {
+  icon: LucideIcon;
+  label: string;
+  detail: string;
+  example: string;
+  tone: string;
+};
+
+const AI_TOOLS: readonly AiToolCard[] = [
+  {
+    icon: TrendingUp,
+    label: "Training check-in",
+    detail: "Fitness, fatigue, form, and weekly totals.",
+    example: "How has my training load looked this week?",
+    tone: "var(--secondary)",
+  },
+  {
+    icon: Activity,
+    label: "Recent sessions",
+    detail: "Find your latest sessions by sport or date.",
+    example: "Show my last 5 runs",
+    tone: "var(--sport-run)",
+  },
+  {
+    icon: FileSearch,
+    label: "Session deep dive",
+    detail: "Distance, pace, heart rate, and load for one activity.",
+    example: "Give me the details of my longest ride",
+    tone: "var(--sport-swim)",
+  },
+  {
+    icon: CalendarClock,
+    label: "Plan ahead",
+    detail: "Upcoming workouts and races from your calendar.",
+    example: "What races or workouts are coming up?",
+    tone: "var(--sport-ride)",
+  },
+  {
+    icon: HeartPulse,
+    label: "Wellness check",
+    detail: "Sleep, HRV, resting heart rate, and readiness.",
+    example: "How is my sleep and HRV this week?",
+    tone: "var(--chart-hr)",
+  },
+  {
+    icon: Gauge,
+    label: "Zones and thresholds",
+    detail: "FTP, LTHR, threshold pace, and training zones.",
+    example: "Show my heart-rate and power zones",
+    tone: "var(--zone-4)",
+  },
+  {
+    icon: Timer,
+    label: "Race predictor",
+    detail: "5K to marathon times from a recent effort.",
+    example: "Predict my marathon time from a 10K in 45:00",
+    tone: "var(--sport-walk)",
+  },
+  {
+    icon: ListChecks,
+    label: "Even splits",
+    detail: "Splits for any distance and finish time.",
+    example: "Give me even 5K splits for 25:00",
+    tone: "var(--zone-5)",
+  },
+];
+
+const WORKOUT_TOOL: AiToolCard = {
+  icon: Sparkles,
+  label: "Build a workout",
+  detail:
+    "Prepare a structured session for Garmin Connect. You confirm before anything is saved.",
+  example: "Create a 5 × 1 km interval run for Tuesday",
+  tone: "var(--primary)",
+};
+
 const MAX_HISTORY = 16;
 const MAX_MESSAGE_CHARS = 4000;
-
-const WORKOUT_SUGGESTIONS = [
-  "Create a 5 × 1 km interval run for Tuesday",
-  "Plan an easy 40 minute ride this week",
-  "How has my training load looked this week?",
-] as const;
-
-const QUESTION_SUGGESTIONS = [
-  "How has my training load looked this week?",
-  "How is my fitness and form trending?",
-  "What should I focus on in my next session?",
-] as const;
 
 function apiErrorFromPayload(status: number, payload: unknown): ApiClientError {
   const error = (
@@ -73,6 +153,41 @@ function apiErrorFromPayload(status: number, payload: unknown): ApiClientError {
     typeof error?.message === "string"
       ? error.message
       : "The assistant could not answer. Try again.",
+  );
+}
+
+function ToolIcon({
+  icon: Icon,
+  tone,
+  className,
+}: {
+  icon: LucideIcon;
+  tone: string;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{ "--chip": tone } as CSSProperties}
+      className={cn(
+        "grid size-9 shrink-0 place-items-center rounded-xl bg-[color-mix(in_oklab,var(--chip)_16%,transparent)] text-[var(--chip)]",
+        className,
+      )}
+    >
+      <Icon className="size-[55%]" strokeWidth={2} />
+    </span>
+  );
+}
+
+function StatusDot({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "size-2 shrink-0 rounded-full",
+        on ? "bg-secondary" : "bg-outline-strong",
+      )}
+    />
   );
 }
 
@@ -325,10 +440,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     textareaRef.current?.focus({ preventScroll: true });
   }
 
-  async function confirmPending(
-    entryId: string,
-    pending: PendingAction[],
-  ) {
+  async function confirmPending(entryId: string, pending: PendingAction[]) {
     if (confirmingEntryId) return;
     setConfirmingEntryId(entryId);
     setConfirmationError(null);
@@ -378,16 +490,29 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
 
   if (!providers.ai) {
     return (
-      <div className="space-y-5 sm:space-y-6">
-        <PageHeading title="AI" />
-        <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
-          <InlineAlert tone="info">
+      <div className="relative flex h-full min-h-0 items-center justify-center overflow-y-auto px-4 py-8 sm:px-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,color-mix(in_oklab,var(--primary)_16%,transparent),transparent_70%)]"
+        />
+        <section className="relative w-full max-w-lg rounded-2xl border border-outline bg-surface p-6 text-center shadow-panel sm:p-8">
+          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary-container text-primary">
+            <Sparkles aria-hidden="true" className="size-7" strokeWidth={1.9} />
+          </span>
+          <h1 className="display-title mt-4 text-[1.6rem] text-on-surface">
+            AI coach
+          </h1>
+          <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-muted">
+            Ask about your training, look up your zones, predict race times, or
+            plan a workout.
+          </p>
+          <InlineAlert tone="info" className="mt-5 text-left">
             Add an AI key in Settings to use the assistant. Messages go to the
             AI provider you choose.
           </InlineAlert>
           <Link
             href="/settings"
-            className={buttonClassName({ className: "mt-4" })}
+            className={buttonClassName({ className: "mt-5" })}
           >
             Open Settings
           </Link>
@@ -396,335 +521,505 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     );
   }
 
-  const suggestions = providers.garminMcp
-    ? WORKOUT_SUGGESTIONS
-    : QUESTION_SUGGESTIONS;
+  const toolCards: readonly AiToolCard[] = providers.garminMcp
+    ? [WORKOUT_TOOL, ...AI_TOOLS]
+    : AI_TOOLS;
+  const suggestions = toolCards.slice(0, 4);
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <PageHeading title="AI">
-        {entries.length > 0 ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={startNewChat}
-            disabled={isPending}
-          >
-            <SquarePen
-              aria-hidden="true"
-              className="size-3.5"
-              strokeWidth={1.75}
-            />
-            New chat
-          </Button>
-        ) : null}
-      </PageHeading>
-
-      {!providers.garminMcp ? (
-        <InlineAlert tone="info">
-          <span>
-            Garmin MCP is not connected. The assistant can answer questions but
-            cannot prepare workouts.{" "}
-            <Link
-              href="/settings"
-              className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
-            >
-              Connect in Settings
-            </Link>
-          </span>
-        </InlineAlert>
-      ) : null}
-
-      <section
-        aria-label="Chat"
-        className="flex h-[clamp(22rem,62dvh,44rem)] flex-col overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
-      >
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-col xl:flex-row">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         <div
-          ref={messagesRef}
-          aria-busy={isPending || undefined}
-          className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(70%_100%_at_20%_0%,color-mix(in_oklab,var(--primary)_13%,transparent),transparent_75%)]"
+        />
+
+        <header className="relative flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-3 pt-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[linear-gradient(135deg,var(--primary),var(--sport-walk))] text-[var(--surface)] shadow-panel">
+              <Sparkles
+                aria-hidden="true"
+                className="size-5"
+                strokeWidth={2}
+              />
+            </span>
+            <div className="min-w-0">
+              <h1 className="display-title text-[1.45rem] leading-tight text-on-surface">
+                AI coach
+              </h1>
+              <p className="truncate text-xs text-muted">
+                Your training data, ready to answer.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-outline bg-surface/80 px-2.5 text-[0.7rem] font-medium text-muted">
+              <StatusDot on={providers.intervals} />
+              Intervals.icu
+            </span>
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-outline bg-surface/80 px-2.5 text-[0.7rem] font-medium text-muted">
+              <StatusDot on={providers.garminMcp} />
+              Garmin MCP
+            </span>
+            {entries.length > 0 ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={startNewChat}
+                disabled={isPending}
+              >
+                <SquarePen
+                  aria-hidden="true"
+                  className="size-3.5"
+                  strokeWidth={1.75}
+                />
+                New chat
+              </Button>
+            ) : null}
+          </div>
+        </header>
+
+        <section
+          aria-label="Chat"
+          className="relative mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5"
         >
-          {entries.length === 0 && !isPending ? (
-            <div className="flex h-full flex-col items-center justify-center gap-4 py-4 text-center">
-              <div className="max-w-md">
-                <p className="text-sm font-medium text-on-surface">
-                  Ask about your training, or ask for a workout.
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  {providers.garminMcp
-                    ? "Workouts you ask for are prepared here. Nothing is sent to Garmin Connect until you confirm it."
-                    : "Connect Garmin MCP in Settings to prepare workouts."}
+          <div
+            ref={messagesRef}
+            aria-busy={isPending || undefined}
+            className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6"
+          >
+            {entries.length === 0 && !isPending ? (
+              <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center gap-5 py-2">
+                <div>
+                  <p className="display-title text-[1.35rem] text-on-surface sm:text-[1.55rem]">
+                    What should we look at?
+                  </p>
+                  <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+                    Pick a tool below or type your own question. The assistant
+                    reads your intervals.icu data and your calendar
+                    {providers.garminMcp
+                      ? ", and can prepare Garmin workouts for you to confirm."
+                      : ". Connect Garmin MCP in Settings to prepare workouts."}
+                  </p>
+                </div>
+
+                <ul className="grid gap-2.5 sm:grid-cols-2">
+                  {toolCards.map((tool) => (
+                    <li key={tool.label}>
+                      <button
+                        type="button"
+                        onClick={() => handleSend(tool.example, false)}
+                        disabled={isPending || !todayKey}
+                        className="group flex h-full w-full items-start gap-3 rounded-xl border border-outline bg-surface px-3.5 py-3 text-left transition-[background-color,border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-outline-strong hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                      >
+                        <ToolIcon
+                          icon={tool.icon}
+                          tone={tool.tone}
+                          className="transition-transform duration-200 group-hover:-rotate-6"
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-on-surface">
+                            {tool.label}
+                          </span>
+                          <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                            {tool.detail}
+                          </span>
+                          <span className="mt-1.5 block text-xs font-medium text-primary">
+                            “{tool.example}”
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+
+                <p className="text-xs leading-relaxed text-muted">
+                  Workouts from Garmin MCP wait for your confirmation. AI
+                  answers can be wrong and are not medical advice.
                 </p>
               </div>
-              <ul className="flex w-full max-w-md flex-col gap-2">
-                {suggestions.map((suggestion) => (
-                  <li key={suggestion}>
+            ) : (
+              <ul className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+                {entries.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className={cn(
+                      "flex flex-col",
+                      entry.role === "user" ? "items-end" : "items-start",
+                    )}
+                  >
+                    {entry.role === "user" ? (
+                      <p className="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-on-primary shadow-panel">
+                        {entry.content}
+                      </p>
+                    ) : (
+                      <div className="flex w-full min-w-0 items-start gap-3">
+                        <span
+                          aria-hidden="true"
+                          className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-[linear-gradient(135deg,var(--primary),var(--sport-walk))] text-[var(--surface)]"
+                        >
+                          <Sparkles className="size-4" strokeWidth={2} />
+                        </span>
+                        <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-outline bg-surface-muted/40 px-4 py-3">
+                          {entry.content ? (
+                            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-on-surface">
+                              {entry.content}
+                              {entry.streaming ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-primary align-middle motion-reduce:animate-none"
+                                />
+                              ) : null}
+                            </p>
+                          ) : null}
+                          {entry.streaming && isPending ? (
+                            <p
+                              role="status"
+                              className="mt-1 flex items-center gap-1.5 text-xs text-muted"
+                            >
+                              <LoaderCircle
+                                aria-hidden="true"
+                                className="size-3.5 animate-spin motion-reduce:animate-none"
+                                strokeWidth={1.75}
+                              />
+                              {statusLabel || "Thinking..."}
+                            </p>
+                          ) : null}
+                          {entry.stopped ? (
+                            <p className="mt-1 text-xs text-muted">Stopped.</p>
+                          ) : null}
+
+                          {entry.actions && entry.actions.length > 0 ? (
+                            <ul
+                              aria-label="Actions taken"
+                              className="mt-2.5 flex flex-col gap-1.5"
+                            >
+                              {entry.actions.map((action, index) => (
+                                <li
+                                  key={`${entry.id}-action-${index}`}
+                                  className="rounded-lg border border-outline bg-surface px-2.5 py-2 text-xs"
+                                >
+                                  <div className="flex items-start gap-2">
+                                    {action.ok ? (
+                                      <Check
+                                        aria-hidden="true"
+                                        className="mt-0.5 size-3.5 shrink-0 text-secondary"
+                                        strokeWidth={2}
+                                      />
+                                    ) : (
+                                      <CircleAlert
+                                        aria-hidden="true"
+                                        className="mt-0.5 size-3.5 shrink-0 text-error"
+                                        strokeWidth={1.9}
+                                      />
+                                    )}
+                                    <div className="min-w-0">
+                                      <p
+                                        className={cn(
+                                          "font-medium",
+                                          action.ok
+                                            ? "text-on-surface"
+                                            : "text-error",
+                                        )}
+                                      >
+                                        {action.label}
+                                      </p>
+                                      {action.detail ? (
+                                        <p className="mt-0.5 break-words leading-relaxed text-muted">
+                                          {action.detail}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+
+                          {entry.pending && entry.pending.length > 0 ? (
+                            <div className="mt-3 rounded-xl border border-primary/35 bg-primary-container/25 p-3.5">
+                              <p className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+                                <ShieldAlert
+                                  aria-hidden="true"
+                                  className="size-4 shrink-0 text-primary"
+                                  strokeWidth={1.9}
+                                />
+                                Needs your confirmation
+                              </p>
+                              <ul className="mt-2 flex flex-col gap-1">
+                                {entry.pending.map((action) => (
+                                  <li
+                                    key={action.id}
+                                    className="text-sm font-medium text-on-surface"
+                                  >
+                                    {action.label}
+                                  </li>
+                                ))}
+                              </ul>
+                              <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                                Nothing changes in Garmin Connect until you
+                                confirm.
+                              </p>
+                              {confirmationError?.entryId === entry.id ? (
+                                <p
+                                  role="alert"
+                                  className="mt-2 text-xs font-medium text-error"
+                                >
+                                  {confirmationError.message}
+                                </p>
+                              ) : null}
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() =>
+                                    void confirmPending(
+                                      entry.id,
+                                      entry.pending!,
+                                    )
+                                  }
+                                  disabled={confirmingEntryId !== null}
+                                >
+                                  {confirmingEntryId === entry.id ? (
+                                    <LoaderCircle
+                                      aria-hidden="true"
+                                      className="size-3.5 animate-spin motion-reduce:animate-none"
+                                      strokeWidth={1.75}
+                                    />
+                                  ) : (
+                                    <Check
+                                      aria-hidden="true"
+                                      className="size-3.5"
+                                      strokeWidth={2}
+                                    />
+                                  )}
+                                  {confirmingEntryId === entry.id
+                                    ? "Saving..."
+                                    : "Confirm"}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => discardPending(entry.id)}
+                                  disabled={confirmingEntryId !== null}
+                                >
+                                  Discard
+                                </Button>
+                              </div>
+                            </div>
+                          ) : null}
+                          {entry.pendingCancelled ? (
+                            <p className="mt-2 text-xs text-muted">
+                              Change discarded. Nothing was saved.
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="border-t border-outline bg-surface px-3 pb-3 pt-2.5 sm:px-5 sm:pb-4">
+            {error ? (
+              <InlineAlert tone="error" className="mb-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <span>{error}</span>
+                  {failedRequest ? (
                     <button
                       type="button"
-                      onClick={() => handleSend(suggestion, false)}
+                      onClick={() =>
+                        void requestReply(
+                          failedRequest.history,
+                          failedRequest.entryId,
+                        )
+                      }
                       disabled={isPending || !todayKey}
-                      className="w-full rounded-lg border border-outline bg-surface px-3 py-2.5 text-left text-sm leading-snug text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                      className="rounded-md text-xs font-medium text-on-surface underline decoration-outline-strong underline-offset-2 transition-colors hover:decoration-primary disabled:opacity-50"
                     >
-                      {suggestion}
+                      Try again
+                    </button>
+                  ) : null}
+                </div>
+              </InlineAlert>
+            ) : null}
+
+            {entries.length > 0 && !isPending ? (
+              <ul
+                aria-label="Suggested prompts"
+                className="mb-2.5 flex gap-1.5 overflow-x-auto pb-0.5"
+              >
+                {suggestions.map((tool) => (
+                  <li key={tool.label} className="shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleSend(tool.example, false)}
+                      disabled={!todayKey}
+                      style={{ "--chip": tool.tone } as CSSProperties}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-outline bg-surface-muted/50 px-2.5 py-1 text-[0.72rem] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                    >
+                      <tool.icon
+                        aria-hidden="true"
+                        className="size-3.5 text-[var(--chip)]"
+                        strokeWidth={2}
+                      />
+                      {tool.label}
                     </button>
                   </li>
                 ))}
               </ul>
-            </div>
-          ) : (
-            <ul className="flex flex-col gap-4">
-              {entries.map((entry) => (
-                <li
-                  key={entry.id}
+            ) : null}
+
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              className="rounded-2xl border border-outline bg-surface-muted/40 p-2 focus-within:border-primary/50"
+            >
+              <label htmlFor="ai-message" className="sr-only">
+                Message
+              </label>
+              <div className="flex items-end gap-2">
+                <textarea
+                  ref={textareaRef}
+                  id="ai-message"
+                  name="message"
+                  rows={2}
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={handleKeyDown}
+                  maxLength={MAX_MESSAGE_CHARS}
+                  disabled={isPending}
+                  placeholder="Ask about your training, or ask for a workout..."
                   className={cn(
-                    "flex flex-col",
-                    entry.role === "user" ? "items-end" : "items-start",
+                    inputClassName(false),
+                    "h-auto min-h-11 min-w-0 flex-1 resize-none border-transparent bg-transparent py-2.5 leading-relaxed focus:border-transparent",
                   )}
-                >
-                  {entry.role === "user" ? (
-                    <p className="max-w-[88%] whitespace-pre-wrap break-words rounded-xl bg-surface-muted px-3.5 py-2.5 text-sm leading-relaxed text-on-surface">
-                      {entry.content}
-                    </p>
-                  ) : (
-                    <div className="w-full min-w-0">
-                      {entry.content ? (
-                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-on-surface">
-                          {entry.content}
-                          {entry.streaming ? (
-                            <span
-                              aria-hidden="true"
-                              className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-primary align-middle motion-reduce:animate-none"
-                            />
-                          ) : null}
-                        </p>
-                      ) : null}
-                      {entry.streaming && isPending ? (
-                        <p
-                          role="status"
-                          className="mt-1 flex items-center gap-1.5 text-xs text-muted"
-                        >
-                          <LoaderCircle
-                            aria-hidden="true"
-                            className="size-3.5 animate-spin motion-reduce:animate-none"
-                            strokeWidth={1.75}
-                          />
-                          {statusLabel || "Thinking..."}
-                        </p>
-                      ) : null}
-                      {entry.stopped ? (
-                        <p className="mt-1 text-xs text-muted">Stopped.</p>
-                      ) : null}
-
-                      {entry.actions && entry.actions.length > 0 ? (
-                        <ul
-                          aria-label="Actions taken"
-                          className="mt-2.5 flex flex-col gap-1.5"
-                        >
-                          {entry.actions.map((action, index) => (
-                            <li
-                              key={`${entry.id}-action-${index}`}
-                              className="rounded-lg border border-outline bg-surface-muted/40 px-2.5 py-2 text-xs"
-                            >
-                              <div className="flex items-start gap-2">
-                                {action.ok ? (
-                                  <Check
-                                    aria-hidden="true"
-                                    className="mt-0.5 size-3.5 shrink-0 text-secondary"
-                                    strokeWidth={2}
-                                  />
-                                ) : (
-                                  <CircleAlert
-                                    aria-hidden="true"
-                                    className="mt-0.5 size-3.5 shrink-0 text-error"
-                                    strokeWidth={1.9}
-                                  />
-                                )}
-                                <div className="min-w-0">
-                                  <p
-                                    className={cn(
-                                      "font-medium",
-                                      action.ok
-                                        ? "text-on-surface"
-                                        : "text-error",
-                                    )}
-                                  >
-                                    {action.label}
-                                  </p>
-                                  {action.detail ? (
-                                    <p className="mt-0.5 break-words leading-relaxed text-muted">
-                                      {action.detail}
-                                    </p>
-                                  ) : null}
-                                </div>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-
-                      {entry.pending && entry.pending.length > 0 ? (
-                        <div className="mt-3 rounded-xl border border-primary/35 bg-primary-container/25 p-3.5">
-                          <p className="flex items-center gap-2 text-xs font-semibold text-on-surface">
-                            <ShieldAlert
-                              aria-hidden="true"
-                              className="size-4 shrink-0 text-primary"
-                              strokeWidth={1.9}
-                            />
-                            Needs your confirmation
-                          </p>
-                          <ul className="mt-2 flex flex-col gap-1">
-                            {entry.pending.map((action) => (
-                              <li
-                                key={action.id}
-                                className="text-sm font-medium text-on-surface"
-                              >
-                                {action.label}
-                              </li>
-                            ))}
-                          </ul>
-                          <p className="mt-1.5 text-xs leading-relaxed text-muted">
-                            Nothing changes in Garmin Connect until you confirm.
-                          </p>
-                          {confirmationError?.entryId === entry.id ? (
-                            <p
-                              role="alert"
-                              className="mt-2 text-xs font-medium text-error"
-                            >
-                              {confirmationError.message}
-                            </p>
-                          ) : null}
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() =>
-                                void confirmPending(entry.id, entry.pending!)
-                              }
-                              disabled={confirmingEntryId !== null}
-                            >
-                              {confirmingEntryId === entry.id ? (
-                                <LoaderCircle
-                                  aria-hidden="true"
-                                  className="size-3.5 animate-spin motion-reduce:animate-none"
-                                  strokeWidth={1.75}
-                                />
-                              ) : (
-                                <Check
-                                  aria-hidden="true"
-                                  className="size-3.5"
-                                  strokeWidth={2}
-                                />
-                              )}
-                              {confirmingEntryId === entry.id
-                                ? "Saving..."
-                                : "Confirm"}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => discardPending(entry.id)}
-                              disabled={confirmingEntryId !== null}
-                            >
-                              Discard
-                            </Button>
-                          </div>
-                        </div>
-                      ) : null}
-                      {entry.pendingCancelled ? (
-                        <p className="mt-2 text-xs text-muted">
-                          Change discarded. Nothing was saved.
-                        </p>
-                      ) : null}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="border-t border-outline bg-surface px-4 py-3 sm:px-5">
-          {error ? (
-            <InlineAlert tone="error" className="mb-3">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <span>{error}</span>
-                {failedRequest ? (
-                  <button
+                />
+                {isPending ? (
+                  <Button
                     type="button"
-                    onClick={() =>
-                      void requestReply(
-                        failedRequest.history,
-                        failedRequest.entryId,
-                      )
-                    }
-                    disabled={isPending || !todayKey}
-                    className="rounded-md text-xs font-medium text-on-surface underline decoration-outline-strong underline-offset-2 transition-colors hover:decoration-primary disabled:opacity-50"
+                    variant="outline"
+                    className="h-11 shrink-0 rounded-xl px-3.5"
+                    onClick={stopGenerating}
+                    aria-label="Stop generating"
                   >
-                    Try again
-                  </button>
-                ) : null}
-              </div>
-            </InlineAlert>
-          ) : null}
-          <form onSubmit={handleSubmit} noValidate>
-            <label htmlFor="ai-message" className="sr-only">
-              Message
-            </label>
-            <div className="flex items-end gap-2">
-              <textarea
-                ref={textareaRef}
-                id="ai-message"
-                name="message"
-                rows={2}
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={handleKeyDown}
-                maxLength={MAX_MESSAGE_CHARS}
-                disabled={isPending}
-                placeholder="Ask for a workout or about your training..."
-                className={cn(
-                  inputClassName(false),
-                  "h-auto min-h-11 min-w-0 flex-1 resize-none py-2.5 leading-relaxed",
+                    <Square
+                      aria-hidden="true"
+                      className="size-3.5 fill-current"
+                      strokeWidth={1.9}
+                    />
+                    <span className="hidden sm:inline">Stop</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="submit"
+                    className="h-11 shrink-0 rounded-xl px-3.5"
+                    disabled={!todayKey || input.trim().length === 0}
+                    aria-label="Send message"
+                  >
+                    <Send
+                      aria-hidden="true"
+                      className="size-4"
+                      strokeWidth={1.9}
+                    />
+                    <span className="hidden sm:inline">Send</span>
+                  </Button>
                 )}
-              />
-              {isPending ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-11 shrink-0 px-3.5"
-                  onClick={stopGenerating}
-                  aria-label="Stop generating"
-                >
-                  <Square
-                    aria-hidden="true"
-                    className="size-3.5 fill-current"
-                    strokeWidth={1.9}
-                  />
-                  <span className="hidden sm:inline">Stop</span>
-                </Button>
-              ) : (
-                <Button
-                  type="submit"
-                  className="h-11 shrink-0 px-3.5"
-                  disabled={!todayKey || input.trim().length === 0}
-                  aria-label="Send message"
-                >
-                  <Send
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={1.9}
-                  />
-                  <span className="hidden sm:inline">Send</span>
-                </Button>
-              )}
-            </div>
-            <p className="mt-1.5 text-[0.68rem] text-muted">
+              </div>
+            </form>
+            <p className="mt-1.5 px-1 text-[0.68rem] text-muted">
               Enter to send. Shift + Enter for a new line.
             </p>
-          </form>
+          </div>
+        </section>
+      </div>
+
+      <aside
+        aria-label="AI tools and connections"
+        className="hidden w-[19.5rem] shrink-0 flex-col gap-5 overflow-y-auto border-l border-outline bg-surface/60 p-5 xl:flex"
+      >
+        <div>
+          <h2 className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+            Tools in this chat
+          </h2>
+          <ul className="mt-3 flex flex-col gap-1">
+            {toolCards.map((tool) => (
+              <li key={tool.label}>
+                <button
+                  type="button"
+                  onClick={() => handleSend(tool.example, false)}
+                  disabled={isPending || !todayKey}
+                  className="group flex w-full items-start gap-2.5 rounded-xl px-2 py-2 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                >
+                  <ToolIcon
+                    icon={tool.icon}
+                    tone={tool.tone}
+                    className="size-8 rounded-lg"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-[0.8125rem] font-medium text-on-surface">
+                      {tool.label}
+                    </span>
+                    <span className="mt-0.5 block text-[0.7rem] leading-relaxed text-muted">
+                      {tool.detail}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
-      </section>
+
+        <div className="rounded-xl border border-outline bg-surface p-3.5">
+          <h2 className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+            Connections
+          </h2>
+          <ul className="mt-2.5 flex flex-col gap-2 text-xs">
+            <li className="flex items-center gap-2 text-on-surface">
+              <StatusDot on={providers.intervals} />
+              <span className="flex-1">intervals.icu</span>
+              <span className="text-muted">
+                {providers.intervals ? "Connected" : "Off"}
+              </span>
+            </li>
+            <li className="flex items-center gap-2 text-on-surface">
+              <StatusDot on={providers.garminMcp} />
+              <span className="flex-1">Garmin MCP</span>
+              <span className="text-muted">
+                {providers.garminMcp ? "Connected" : "Off"}
+              </span>
+            </li>
+            <li className="flex items-center gap-2 text-on-surface">
+              <StatusDot on={providers.garmin} />
+              <span className="flex-1">Garmin data</span>
+              <span className="text-muted">
+                {providers.garmin ? "Connected" : "Off"}
+              </span>
+            </li>
+          </ul>
+          {!providers.garminMcp ? (
+            <p className="mt-3 text-[0.7rem] leading-relaxed text-muted">
+              Workout planning needs Garmin MCP.{" "}
+              <Link
+                href="/settings"
+                className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
+              >
+                Connect in Settings
+              </Link>
+            </p>
+          ) : null}
+        </div>
+
+        <p className="text-[0.7rem] leading-relaxed text-muted">
+          The assistant only reads data through mytempo.me and waits for your
+          confirmation before any workout change. It can be wrong and is not
+          medical advice.
+        </p>
+      </aside>
     </div>
   );
 }
