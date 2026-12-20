@@ -141,9 +141,15 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   const isLocked = isPending || rateLimit !== null;
 
   // Keep the newest message in view without scrolling the page itself.
+  // On the empty welcome screen, stay at the top so the first row of prompt
+  // suggestions is never clipped.
   useEffect(() => {
     const region = messagesRef.current;
     if (!region) return;
+    if (entries.length === 0 && !isPending && !error) {
+      region.scrollTop = 0;
+      return;
+    }
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;

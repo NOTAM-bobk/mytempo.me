@@ -40,15 +40,25 @@ function allSessions(weeks: readonly PlanWeek[]): PlanSession[] {
 }
 
 describe("plan templates", () => {
-  it("offers 5K, 10K, half marathon, and marathon templates", () => {
+  it("offers running, cycling, swimming, and triathlon templates", () => {
     expect(PLAN_TEMPLATES.map((template) => template.id)).toEqual([
       "5k",
       "10k",
       "half",
       "marathon",
+      "cycling",
+      "swimming",
+      "triathlon",
     ]);
     expect(getPlanTemplate("10k").distanceMeters).toBe(10_000);
     expect(getPlanTemplate("marathon").distanceMeters).toBe(42_195);
+    expect(getPlanTemplate("cycling").distanceMeters).toBe(100_000);
+    expect(getPlanTemplate("swimming").distanceMeters).toBe(1_500);
+    expect(getPlanTemplate("triathlon").distanceMeters).toBe(25_750);
+    expect(getPlanTemplate("triathlon").family).toBe("tri");
+    expect(defaultPlanForm("triathlon", TODAY, "metric").daysPerWeek).toBe(
+      "5",
+    );
     for (const template of PLAN_TEMPLATES) {
       expect(template.minWeeks).toBeGreaterThanOrEqual(4);
       expect(template.maxWeeks).toBeGreaterThan(template.minWeeks);
@@ -87,6 +97,25 @@ describe("goal time parsing", () => {
       seconds: 3_600,
     });
     expect(parseTargetTimeInput("", "10k")).toEqual({ ok: true, seconds: null });
+  });
+
+  it("parses cycling, swimming, and triathlon goal times", () => {
+    expect(parseTargetTimeInput("3:30", "cycling")).toEqual({
+      ok: true,
+      seconds: 12_600,
+    });
+    expect(parseTargetTimeInput("30:00", "swimming")).toEqual({
+      ok: true,
+      seconds: 1_800,
+    });
+    expect(parseTargetTimeInput("1:30", "triathlon")).toEqual({
+      ok: true,
+      seconds: 5_400,
+    });
+    expect(parseTargetTimeInput("1:30:00", "triathlon")).toEqual({
+      ok: true,
+      seconds: 5_400,
+    });
   });
 
   it("parses half marathon and marathon times as hours and minutes", () => {
@@ -496,6 +525,185 @@ describe("calendar helpers", () => {
       "Tempo run",
       "Easy run",
     ]);
+  });
+
+  it("builds a 100 km cycling plan with long rides and a taper", () => {
+    const raceDate = raceDateForWeeks(12);
+    const result = buildTrainingPlan(
+      baseValues({
+        templateId: "cycling",
+        raceDate,
+        daysPerWeek: "4",
+        weeklyDistance: "110",
+        longRunDay: "6",
+        targetTime: "3:30",
+      }),
+      { today: TODAY, units: "metric" },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { plan } = result;
+    expect(plan.weeks).toHaveLength(12);
+    const sessions = allSessions(plan.weeks);
+    expect(sessions.every((session) => session.sport === "Ride")).toBe(true);
+    const race = sessions.find((session) => session.type === "race");
+    expect(race?.date).toBe(raceDate);
+    expect(race?.sport).toBe("Ride");
+    expect(race?.distanceMeters).toBe(100_000);
+    expect(race?.durationMinutes).toBe(210);
+    expect(plan.weeks.at(-1)?.phase).toBe("race");
+    expect(plan.weeks.some((week) => week.phase === "taper")).toBe(true);
+    const longRides = sessions.filter(
+      (session) => session.type === "long" && session.sport === "Ride",
+    );
+    expect(longRides.length).toBeGreaterThan(5);
+    for (const ride of longRides) {
+      expect(weekdayOfKey(ride.date)).toBe(6);
+    }
+    expect(plan.notes.join(" ")).toContain("3:30");
+  });
+
+  it("builds a 1.5 km swimming plan in meters", () => {
+    const raceDate = raceDateForWeeks(8);
+    const result = buildTrainingPlan(
+      baseValues({
+        templateId: "swimming",
+        raceDate,
+        daysPerWeek: "4",
+        weeklyDistance: "4",
+        longRunDay: "3",
+        targetTime: "30:00",
+      }),
+      { today: TODAY, units: "metric" },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { plan } = result;
+    expect(plan.weeks).toHaveLength(8);
+    const sessions = allSessions(plan.weeks);
+    expect(sessions.every((session) => session.sport === "Swim")).toBe(true);
+    const race = sessions.find((session) => session.type === "race");
+    expect(race?.date).toBe(raceDate);
+    expect(race?.distanceMeters).toBe(1_500);
+    expect(race?.durationMinutes).toBe(30);
+    const longSwims = sessions.filter((session) => session.type === "long");
+    expect(longSwims.length).toBeGreaterThan(4);
+    for (const swim of longSwims) {
+      expect(weekdayOfKey(swim.date)).toBe(3);
+      expect(swim.distanceMeters ?? 0).toBeGreaterThanOrEqual(800);
+    }
+    expect(plan.weeks.at(-1)?.phase).toBe("race");
+    expect(plan.weeks.some((week) => week.phase === "taper")).toBe(true);
+  });
+
+  it("builds a sprint triathlon plan with swim, bike, run, and weekly bricks", () => {
+    const raceDate = raceDateForWeeks(12);
+    const result = buildTrainingPlan(
+      baseValues({
+        templateId: "triathlon",
+        raceDate,
+        daysPerWeek: "5",
+        weeklyDistance: "50",
+        longRunDay: "6",
+        targetTime: "1:30",
+      }),
+      { today: TODAY, units: "metric" },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { plan } = result;
+    expect(plan.weeks).toHaveLength(12);
+    const sessions = allSessions(plan.weeks);
+    const sports = new Set(sessions.map((session) => session.sport));
+    expect(sports.has("Swim")).toBe(true);
+    expect(sports.has("Ride")).toBe(true);
+    expect(sports.has("Run")).toBe(true);
+
+    const bricks = sessions.filter((session) => session.type === "brick");
+    expect(bricks.length).toBeGreaterThanOrEqual(6);
+    for (const brick of bricks) {
+      expect(brick.name).toContain("Brick");
+      expect(brick.distanceMeters ?? 0).toBeGreaterThan(0);
+      expect(brick.durationMinutes ?? 0).toBeGreaterThan(0);
+    }
+
+    for (const week of plan.weeks) {
+      expect(week.sessions.length).toBeLessThanOrEqual(5);
+    }
+    const fullWeek = plan.weeks[2]!;
+    expect(fullWeek.sessions).toHaveLength(5);
+    expect(fullWeek.sessions.some((session) => session.type === "brick")).toBe(
+      true,
+    );
+
+    const race = sessions.find((session) => session.type === "race");
+    expect(race?.date).toBe(raceDate);
+    expect(race?.name).toContain("Sprint Triathlon");
+    expect(race?.sport).toBe("Other");
+    expect(race?.distanceMeters).toBe(25_750);
+    expect(race?.durationMinutes).toBe(90);
+    expect(race?.description).toContain("1:30");
+    expect(plan.weeks.at(-1)?.phase).toBe("race");
+    expect(plan.weeks.some((week) => week.phase === "taper")).toBe(true);
+
+    for (const session of sessions) {
+      expect(session.date >= TODAY).toBe(true);
+      expect(session.date <= raceDate).toBe(true);
+    }
+  });
+
+  it("keeps triathlon sessions realistic and calendar-ready for every level and day count", () => {
+    const levels = ["beginner", "intermediate", "advanced"] as const;
+    const dayCounts = ["3", "4", "5", "6"] as const;
+    for (const level of levels) {
+      for (const daysPerWeek of dayCounts) {
+        const result = buildTrainingPlan(
+          baseValues({
+            templateId: "triathlon",
+            raceDate: raceDateForWeeks(12),
+            daysPerWeek,
+            weeklyDistance: "50",
+            level,
+            longRunDay: "6",
+          }),
+          { today: TODAY, units: "metric" },
+        );
+        expect(result.ok).toBe(true);
+        if (!result.ok) return;
+        const { plan } = result;
+        let peakWeek = 0;
+        for (const week of plan.weeks) {
+          peakWeek = Math.max(peakWeek, week.targetDistanceMeters);
+          expect(week.targetDistanceMeters).toBeLessThanOrEqual(130_000);
+          if (week.phase !== "race") {
+            expect(week.sessions.length).toBeLessThanOrEqual(
+              Number(daysPerWeek),
+            );
+          }
+        }
+        expect(peakWeek).toBeGreaterThan(18_000);
+
+        for (const session of allSessions(plan.weeks)) {
+          const distance = session.distanceMeters ?? 0;
+          const duration = session.durationMinutes ?? 0;
+          expect(distance).toBeGreaterThan(0);
+          expect(duration).toBeGreaterThan(0);
+          expect(duration).toBeLessThanOrEqual(240);
+          if (session.sport === "Swim") {
+            expect(distance).toBeLessThanOrEqual(2_600);
+          } else if (session.sport === "Ride") {
+            expect(distance).toBeLessThanOrEqual(35_000);
+          } else if (session.sport === "Run") {
+            expect(distance).toBeLessThanOrEqual(15_000);
+          }
+          if (session.type === "brick") {
+            expect(distance).toBeLessThanOrEqual(25_000);
+            expect(duration).toBeLessThanOrEqual(180);
+          }
+          expect(planSessionToEventInput(session).ok).toBe(true);
+        }
+      }
+    }
   });
 
   it("turns a session into a calendar event payload", () => {

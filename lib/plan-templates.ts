@@ -9,11 +9,26 @@ import {
 import { eventWriteSchema, type EventWriteInput } from "@/lib/planning";
 import { displayDistanceToMeters, type UnitSystem } from "@/lib/units";
 
-export const PLAN_TEMPLATE_IDS = ["5k", "10k", "half", "marathon"] as const;
+export const PLAN_TEMPLATE_IDS = [
+  "5k",
+  "10k",
+  "half",
+  "marathon",
+  "cycling",
+  "swimming",
+  "triathlon",
+] as const;
 export type PlanTemplateId = (typeof PLAN_TEMPLATE_IDS)[number];
+
+/** Sport family that drives session names, pacing, and race-day structure. */
+export type PlanTemplateFamily = "run" | "ride" | "swim" | "tri";
+
+/** How a two-part goal time is read: "25:00" is 25 min for runs/swims, 25 h is not valid. */
+export type GoalTimeFormat = "min:sec" | "hours:minutes";
 
 export type PlanTemplate = {
   id: PlanTemplateId;
+  family: PlanTemplateFamily;
   name: string;
   distanceMeters: number;
   tagline: string;
@@ -31,11 +46,20 @@ export type PlanTemplate = {
   longRunShare: number;
   /** Sample target time used in form hints. */
   targetTimeExample: string;
+  /** How to read a two-part goal time such as "30:00" or "3:30". */
+  goalTimeFormat: GoalTimeFormat;
+  /** Label for the long-session weekday picker. */
+  longDayLabel: string;
+  /** Label for the weekly distance field. */
+  weeklyDistanceLabel: string;
+  /** Suggested training days per week. */
+  defaultDaysPerWeek: number;
 };
 
 export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
   {
     id: "5k",
+    family: "run",
     name: "5K",
     distanceMeters: 5_000,
     tagline: "Get quicker over 5 km.",
@@ -48,9 +72,14 @@ export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
     peakLongMeters: { beginner: 9_000, intermediate: 11_000, advanced: 13_000 },
     longRunShare: 0.32,
     targetTimeExample: "25:00",
+    goalTimeFormat: "min:sec",
+    longDayLabel: "Long-run day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 4,
   },
   {
     id: "10k",
+    family: "run",
     name: "10K",
     distanceMeters: 10_000,
     tagline: "Go from 5K to a strong 10K.",
@@ -63,9 +92,14 @@ export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
     peakLongMeters: { beginner: 12_000, intermediate: 16_000, advanced: 19_000 },
     longRunShare: 0.34,
     targetTimeExample: "50:00",
+    goalTimeFormat: "min:sec",
+    longDayLabel: "Long-run day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 4,
   },
   {
     id: "half",
+    family: "run",
     name: "Half Marathon",
     distanceMeters: 21_097.5,
     tagline: "Build endurance for 21.1 km.",
@@ -78,9 +112,14 @@ export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
     peakLongMeters: { beginner: 18_000, intermediate: 22_000, advanced: 25_000 },
     longRunShare: 0.38,
     targetTimeExample: "1:45",
+    goalTimeFormat: "hours:minutes",
+    longDayLabel: "Long-run day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 4,
   },
   {
     id: "marathon",
+    family: "run",
     name: "Marathon",
     distanceMeters: 42_195,
     tagline: "Train for 42.2 km with a full taper.",
@@ -93,6 +132,70 @@ export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
     peakLongMeters: { beginner: 27_000, intermediate: 32_000, advanced: 36_000 },
     longRunShare: 0.4,
     targetTimeExample: "3:45",
+    goalTimeFormat: "hours:minutes",
+    longDayLabel: "Long-run day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 4,
+  },
+  {
+    id: "cycling",
+    family: "ride",
+    name: "Cycling · 100 km",
+    distanceMeters: 100_000,
+    tagline: "Build your engine for a century ride.",
+    description:
+      "Endurance rides, tempo blocks, and a long weekend ride with a taper before your 100 km goal.",
+    minWeeks: 6,
+    maxWeeks: 24,
+    defaultWeeks: 12,
+    baseWeeklyKm: { beginner: 70, intermediate: 110, advanced: 160 },
+    peakLongMeters: { beginner: 60_000, intermediate: 75_000, advanced: 90_000 },
+    longRunShare: 0.45,
+    targetTimeExample: "3:30",
+    goalTimeFormat: "hours:minutes",
+    longDayLabel: "Long ride day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 4,
+  },
+  {
+    id: "swimming",
+    family: "swim",
+    name: "Swimming · 1.5 km",
+    distanceMeters: 1_500,
+    tagline: "Swim 1.5 km with a smooth, steady stroke.",
+    description:
+      "Technique work, timed sets, and steady endurance swims that build to 1.5 km open water.",
+    minWeeks: 4,
+    maxWeeks: 16,
+    defaultWeeks: 8,
+    baseWeeklyKm: { beginner: 2.5, intermediate: 4, advanced: 6 },
+    peakLongMeters: { beginner: 1_200, intermediate: 1_500, advanced: 2_000 },
+    longRunShare: 0.32,
+    targetTimeExample: "30:00",
+    goalTimeFormat: "min:sec",
+    longDayLabel: "Long swim day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 4,
+  },
+  {
+    id: "triathlon",
+    family: "tri",
+    name: "Sprint Triathlon",
+    distanceMeters: 25_750,
+    tagline: "Swim, bike, and run with weekly bricks.",
+    description:
+      "A balanced swim, bike, and run plan with a weekly brick workout to practise fast transitions before a 750 m / 20 km / 5 km sprint triathlon.",
+    minWeeks: 6,
+    maxWeeks: 24,
+    defaultWeeks: 12,
+    baseWeeklyKm: { beginner: 30, intermediate: 50, advanced: 80 },
+    peakLongMeters: { beginner: 22_000, intermediate: 28_000, advanced: 35_000 },
+    longRunShare: 0.34,
+    targetTimeExample: "1:30",
+    goalTimeFormat: "hours:minutes",
+    longDayLabel: "Long ride day",
+    weeklyDistanceLabel: "Weekly distance (all sports)",
+    defaultDaysPerWeek: 5,
   },
 ];
 
@@ -128,7 +231,8 @@ export type PlanSessionType =
   | "cross"
   | "rest"
   | "race"
-  | "strength";
+  | "strength"
+  | "brick";
 
 export type PlanSport = "Run" | "Ride" | "Swim" | "Other";
 
@@ -213,6 +317,39 @@ const PHASE_FOCUS: Record<PlanPhase, string> = {
   race: "Sharpen, rest, and race.",
 };
 
+/** Week focus line that matches the sport instead of assuming running. */
+function phaseFocus(family: PlanTemplateFamily, phase: PlanPhase): string {
+  if (family === "run") return PHASE_FOCUS[phase];
+  if (phase === "base") {
+    if (family === "ride") {
+      return "Build an aerobic base with relaxed easy rides.";
+    }
+    if (family === "swim") {
+      return "Build technique and relaxed endurance in the pool.";
+    }
+    return "Build a balanced aerobic base across swim, bike, and run.";
+  }
+  if (phase === "build") {
+    if (family === "ride") {
+      return "Add steady tempo work while the long ride grows.";
+    }
+    if (family === "swim") {
+      return "Add timed sets while the long swim grows.";
+    }
+    return "Add steady volume and weekly brick work.";
+  }
+  if (phase === "peak") {
+    if (family === "ride") {
+      return "Peak ride volume with race-specific efforts.";
+    }
+    if (family === "swim") {
+      return "Peak swim volume with goal-pace sets.";
+    }
+    return "Peak volume with sharp brick transitions.";
+  }
+  return PHASE_FOCUS[phase];
+}
+
 /* -------------------------------------------------------------------------- */
 /* Goal time helpers                                                          */
 /* -------------------------------------------------------------------------- */
@@ -222,6 +359,9 @@ const GOAL_TIME_RANGES: Record<PlanTemplateId, { min: number; max: number }> = {
   "10k": { min: 24 * 60, max: 150 * 60 },
   half: { min: 55 * 60, max: 4 * 3_600 },
   marathon: { min: 2 * 3_600, max: 8 * 3_600 },
+  cycling: { min: 2 * 3_600, max: 8 * 3_600 },
+  swimming: { min: 15 * 60, max: 90 * 60 },
+  triathlon: { min: 45 * 60, max: 4 * 3_600 },
 };
 
 export type TargetTimeResult =
@@ -257,7 +397,7 @@ export function parseTargetTimeInput(
     seconds = hours * 3_600 + minutes * 60 + secs;
   } else if (parts.length === 2) {
     const [first, second] = parts.map(Number) as [number, number];
-    if (templateId === "5k" || templateId === "10k") {
+    if (template.goalTimeFormat === "min:sec") {
       if (second > 59) {
         return {
           ok: false,
@@ -323,7 +463,7 @@ export function defaultPlanForm(
   return {
     templateId,
     raceDate,
-    daysPerWeek: "4",
+    daysPerWeek: String(template.defaultDaysPerWeek),
     weeklyDistance: String(weeklyDisplay),
     level: "intermediate",
     targetTime: "",
@@ -341,7 +481,9 @@ const EASY_PACE_ADJUST: Record<PlanLevel, number> = {
   advanced: -0.45,
 };
 
-const TEMPLATE_RACE_PACE: Record<PlanTemplateId, Record<PlanLevel, number>> = {
+type RunTemplateId = "5k" | "10k" | "half" | "marathon";
+
+const TEMPLATE_RACE_PACE: Record<RunTemplateId, Record<PlanLevel, number>> = {
   "5k": { beginner: 5.7, intermediate: 5.0, advanced: 4.4 },
   "10k": { beginner: 6.2, intermediate: 5.5, advanced: 4.9 },
   half: { beginner: 6.8, intermediate: 6.0, advanced: 5.3 },
@@ -368,7 +510,8 @@ function easyPace(templateId: PlanTemplateId, level: PlanLevel): number {
 }
 
 function racePace(templateId: PlanTemplateId, level: PlanLevel): number {
-  return TEMPLATE_RACE_PACE[templateId][level];
+  const table = TEMPLATE_RACE_PACE[templateId as RunTemplateId];
+  return table ? table[level] : 6.5 + EASY_PACE_ADJUST[level];
 }
 
 function sessionDuration(
@@ -493,6 +636,831 @@ function addSession(
   sessions.push({ date, ...session });
 }
 
+type PlanBuildContext = {
+  template: PlanTemplate;
+  raceDate: DateKey;
+  today: DateKey;
+  daysPerWeek: number;
+  level: PlanLevel;
+  targetSeconds: number | null;
+  targetLabel: string | null;
+  planStartWeek: DateKey;
+  planStartDate: DateKey;
+  totalWeeks: number;
+  delayedStart: boolean;
+  baseWeekly: number;
+  growth: number;
+  taperWeeks: number;
+  nonTaperWeeks: number;
+  baseEnd: number;
+  buildEnd: number;
+  longDay: number;
+};
+
+type SportPlanSport = "Ride" | "Swim";
+type SportQualityKind = "tempo" | "intervals";
+
+function formatKmShort(meters: number): string {
+  const km = meters / 1_000;
+  return `${Number.isInteger(km) ? km : km.toFixed(1)} km`;
+}
+
+function roundToStep(value: number, step: number): number {
+  return Math.max(step, Math.round(value / step) * step);
+}
+
+function addDaysOffset(weekday: number, offset: number): number {
+  return (weekday + offset + 7) % 7;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Cycling and swimming plans                                                 */
+/* -------------------------------------------------------------------------- */
+
+function sportEasyPace(sport: SportPlanSport, level: PlanLevel): number {
+  if (sport === "Ride") {
+    return level === "beginner" ? 2.35 : level === "advanced" ? 1.95 : 2.15;
+  }
+  return level === "beginner" ? 28 : level === "advanced" ? 22 : 25;
+}
+
+function sportRacePace(sport: SportPlanSport, level: PlanLevel): number {
+  if (sport === "Ride") {
+    return level === "beginner" ? 2.2 : level === "advanced" ? 1.85 : 2.0;
+  }
+  return level === "beginner" ? 26 : level === "advanced" ? 20.5 : 23;
+}
+
+function sportSessionDuration(
+  sport: SportPlanSport,
+  type: PlanSessionType,
+  meters: number,
+  level: PlanLevel,
+): number {
+  if (meters <= 0) return 0;
+  const easy = sportEasyPace(sport, level);
+  const isRide = sport === "Ride";
+  let pace = easy;
+  if (type === "tempo") pace = easy - (isRide ? 0.22 : 2.2);
+  else if (type === "intervals") pace = easy - (isRide ? 0.32 : 2.8);
+  else if (type === "race") pace = sportRacePace(sport, level);
+  else if (type === "long") pace = easy + 0.08;
+  return Math.max(10, Math.round((meters / 1_000) * pace));
+}
+
+function buildSportQualitySession(
+  kind: SportQualityKind,
+  budgetMeters: number,
+  sport: SportPlanSport,
+  level: PlanLevel,
+): { name: string; description: string; distanceMeters: number; type: PlanSessionType } {
+  const easy = sportEasyPace(sport, level);
+
+  if (sport === "Ride") {
+    if (kind === "intervals") {
+      const workMinutes = clamp(
+        Math.round((Math.max(budgetMeters, 15_000) / 1_000) * easy * 0.42),
+        16,
+        36,
+      );
+      const reps = workMinutes >= 28 ? 5 : 4;
+      const repMinutes = Math.max(3, Math.round(workMinutes / reps));
+      const totalMinutes = reps * repMinutes + 25 + reps * 3;
+      const distanceMeters = roundMeters(
+        (totalMinutes / (easy - 0.28)) * 1_000,
+      );
+      return {
+        type: "intervals",
+        name: `Intervals · ${reps} × ${repMinutes} min`,
+        description: `Warm up 15 min easy. Main set: ${reps} × ${repMinutes} min at a hard but controlled effort (RPE 8/10, 90-95% FTP) with 3 min easy spinning between reps. Cool down 10 min easy.`,
+        distanceMeters,
+      };
+    }
+    const tempoMinutes = clamp(
+      Math.round((Math.max(budgetMeters, 20_000) / 1_000) * easy * 0.5),
+      20,
+      60,
+    );
+    return {
+      type: "tempo",
+      name: `Tempo ride · ${tempoMinutes} min`,
+      description: `Warm up 10 min easy, then ${tempoMinutes} min at a steady tempo effort (RPE 7/10, 85-90% FTP) on a quiet road or trainer, then cool down 10 min easy.`,
+      distanceMeters: roundMeters(
+        ((tempoMinutes + 20) / (easy - 0.2)) * 1_000,
+      ),
+    };
+  }
+
+  if (kind === "intervals") {
+    const mainMeters = Math.max(400, roundToStep((budgetMeters * 0.65) - 500, 50));
+    const repMeters = mainMeters >= 1_000 ? 200 : 100;
+    const reps = clamp(Math.round(mainMeters / repMeters), 4, 10);
+    const totalMeters = 500 + reps * repMeters;
+    return {
+      type: "intervals",
+      name: `Swim intervals · ${reps} × ${repMeters} m`,
+      description: `Warm up 300 m easy with technique drills. Main set: ${reps} × ${repMeters} m at a hard but controlled effort (RPE 8/10) with 20 s rest between reps. Cool down 200 m easy.`,
+      distanceMeters: totalMeters,
+    };
+  }
+  const mainMeters = Math.max(300, roundToStep(budgetMeters * 0.65, 50));
+  const blocks = Math.max(2, Math.min(6, Math.round(mainMeters / 200)));
+  const repMeters = Math.max(50, roundToStep(mainMeters / blocks, 50));
+  return {
+    type: "tempo",
+    name: `Swim tempo · ${blocks} × ${repMeters} m`,
+    description: `Warm up 300 m easy with drills. Main set: ${blocks} × ${repMeters} m at a comfortably hard tempo effort (RPE 7/10) with 20 s rest between reps. Cool down 200 m easy.`,
+    distanceMeters: 500 + blocks * repMeters,
+  };
+}
+
+function sportLongDescription(
+  sport: SportPlanSport,
+  phase: PlanPhase,
+  isCutback: boolean,
+): string {
+  if (phase === "taper") {
+    return sport === "Ride"
+      ? "Shorter easy ride to stay sharp while fatigue clears. Keep the effort light and the legs fresh."
+      : "Shorter easy swim to stay sharp while fatigue clears. Keep the stroke long and relaxed.";
+  }
+  if (isCutback) {
+    return sport === "Ride"
+      ? "Cutback week: keep this ride easy and short so the body absorbs the last block of training."
+      : "Cutback week: keep this swim easy and short so the body absorbs the last block of training.";
+  }
+  if (phase === "peak") {
+    return sport === "Ride"
+      ? "Your key long ride. Keep the effort steady, practise race fueling, and finish with 10 min at goal race pace if you feel strong."
+      : "Your longest swim. Keep the stroke long and relaxed, and practise sighting every 6 to 8 strokes.";
+  }
+  return sport === "Ride"
+    ? "Easy, steady long ride at conversational effort (RPE 4/10). Practise hydration and fueling."
+    : "Easy, steady long swim at conversational effort (RPE 4/10). Focus on rhythm, breathing, and technique.";
+}
+
+function buildPlanResult(
+  ctx: PlanBuildContext,
+  weeks: PlanWeek[],
+  totalSessions: number,
+  trainingNote: string,
+): PlanBuildResult {
+  const { template, targetLabel, daysPerWeek, delayedStart, planStartDate, raceDate, totalWeeks } = ctx;
+  const totalDistanceMeters = weeks.reduce(
+    (sum, week) => sum + week.targetDistanceMeters,
+    0,
+  );
+  const peakWeekMeters = weeks.reduce(
+    (max, week) => Math.max(max, week.targetDistanceMeters),
+    0,
+  );
+  const notes: string[] = [
+    `Plan runs ${planStartDate} to ${raceDate}.`,
+    `Peak week: ${(peakWeekMeters / 1_000).toFixed(1)} km across ${daysPerWeek} days.`,
+    trainingNote,
+  ];
+  if (targetLabel) notes.push(`Goal time: ${targetLabel} on race day.`);
+  if (delayedStart) {
+    notes.push(
+      `Your race is more than ${template.maxWeeks} weeks away, so this ${template.maxWeeks}-week plan starts later on ${planStartDate}.`,
+    );
+  }
+  return {
+    ok: true,
+    plan: {
+      templateId: template.id,
+      title: `${template.name} plan · ${totalWeeks} week${totalWeeks === 1 ? "" : "s"}`,
+      goalDistanceMeters: Math.round(template.distanceMeters),
+      raceDate,
+      startDate: planStartDate,
+      weeks,
+      summary: {
+        totalWeeks,
+        totalDistanceMeters,
+        peakWeekMeters,
+        sessionsPerWeek: Math.round((totalSessions / Math.max(1, totalWeeks)) * 10) / 10,
+      },
+      notes,
+    },
+  };
+}
+
+function buildSingleSportPlan(ctx: PlanBuildContext): PlanBuildResult {
+  const {
+    template,
+    raceDate,
+    today,
+    daysPerWeek,
+    level,
+    targetSeconds,
+    targetLabel,
+    planStartWeek,
+    totalWeeks,
+    baseWeekly,
+    growth,
+    taperWeeks,
+    nonTaperWeeks,
+    baseEnd,
+    buildEnd,
+    longDay,
+  } = ctx;
+  const sport: SportPlanSport = template.family === "ride" ? "Ride" : "Swim";
+  const qualityCount = daysPerWeek >= 5 ? 2 : 1;
+  const peakLong = template.peakLongMeters[level];
+  const longShare = template.longRunShare;
+  const minLong = sport === "Ride" ? 15_000 : 800;
+  const minEasy = sport === "Ride" ? 8_000 : 600;
+  const minQualityBudget = sport === "Ride" ? 15_000 : 1_200;
+  const easyName = sport === "Ride" ? "Easy spin" : "Easy swim";
+  const longName = sport === "Ride" ? "Long ride" : "Long swim";
+  const weeks: PlanWeek[] = [];
+  let totalSessions = 0;
+
+  for (let weekIndex = 0; weekIndex < totalWeeks; weekIndex += 1) {
+    const weekStart = addDays(planStartWeek, weekIndex * 7);
+    const weekEnd = addDays(weekStart, 6);
+    const weekNumber = weekIndex + 1;
+
+    if (weekIndex === totalWeeks - 1) {
+      /* Race week: short shakeouts, then race day */
+      const sessions: PlanSession[] = [];
+      const raceMeters = Math.round(template.distanceMeters);
+      const raceDuration =
+        targetSeconds !== null
+          ? Math.round(targetSeconds / 60)
+          : Math.round((raceMeters / 1_000) * sportRacePace(sport, level));
+      const shakeoutCount = daysPerWeek >= 5 ? 2 : 1;
+      const shakeoutDays = [3, 5, 2, 4, 6];
+      const shakeoutMeters = sport === "Ride" ? 20_000 : 600;
+      let added = 0;
+      for (const weekday of shakeoutDays) {
+        if (added >= shakeoutCount) break;
+        const date = weekDateForDay(weekStart, weekday);
+        if (date < today) continue;
+        if (diffDays(raceDate, date) < 2) continue;
+        addSession(sessions, date, {
+          type: "easy",
+          sport,
+          name: sport === "Ride" ? "Pre-race spin" : "Pre-race swim",
+          description:
+            sport === "Ride"
+              ? "30-40 min very easy spin with 3 × 1 min relaxed efforts at race pace. Keep the legs fresh and stop early if anything feels off."
+              : "15-20 min very easy swim with a few relaxed accelerations. Keep the stroke long and stop early if anything feels tired.",
+          durationMinutes: sportSessionDuration(sport, "easy", shakeoutMeters, level),
+          distanceMeters: shakeoutMeters,
+        });
+        added += 1;
+      }
+      addSession(sessions, raceDate, {
+        type: "race",
+        sport,
+        name: `${template.name} race day`,
+        description: `Race day! ${template.name}${
+          targetLabel ? ` — target time ${targetLabel}` : ""
+        }. ${
+          sport === "Ride"
+            ? "Ride within yourself early, hold a steady effort, and save something for the final 20 km."
+            : "Start smooth, settle into your rhythm, and stay long through the final 400 m."
+        }`,
+        durationMinutes: raceDuration,
+        distanceMeters: raceMeters,
+      });
+      const filtered = sessions
+        .filter((session) => session.date >= today)
+        .sort((a, b) => a.date.localeCompare(b.date));
+      totalSessions += filtered.length;
+      weeks.push({
+        weekNumber,
+        startDate: weekStart < today ? today : weekStart,
+        endDate: raceDate,
+        phase: "race",
+        focus: PHASE_FOCUS.race,
+        targetDistanceMeters: filtered.reduce((sum, session) => sum + (session.distanceMeters ?? 0), 0),
+        sessions: filtered,
+      });
+      continue;
+    }
+
+    let phase: PlanPhase;
+    let weeklyTarget: number;
+    let longMeters: number;
+    let focus: string;
+    let isCutback = false;
+
+    if (weekIndex >= nonTaperWeeks) {
+      const taperIndex = weekIndex - nonTaperWeeks;
+      const taperSeq = [0.8, 0.65, 0.5];
+      const factor = taperSeq[taperSeq.length - taperWeeks + taperIndex] ?? 0.65;
+      phase = "taper";
+      weeklyTarget = roundMeters(baseWeekly * factor * (1 + growth));
+      longMeters = roundMeters(
+        clamp(
+          weeklyTarget * longShare * (taperIndex === 0 ? 0.8 : 0.62),
+          minLong,
+          peakLong * (taperIndex === 0 ? 0.72 : 0.5),
+        ),
+      );
+      focus = PHASE_FOCUS.taper;
+    } else {
+      const t = nonTaperWeeks <= 1 ? 0 : weekIndex / Math.max(1, nonTaperWeeks - 1);
+      isCutback = weekIndex > 0 && weekIndex % 4 === 3 && weekIndex < nonTaperWeeks - 1;
+      weeklyTarget = roundMeters(baseWeekly * (1 + growth * t) * (isCutback ? 0.8 : 1));
+      phase = weekIndex < baseEnd ? "base" : weekIndex < buildEnd ? "build" : "peak";
+      let longValue = clamp(weeklyTarget * longShare, minLong, peakLong * (0.55 + 0.45 * t));
+      if (isCutback) longValue *= 0.8;
+      longMeters = roundMeters(longValue);
+      focus = isCutback
+        ? "Cutback week: less volume so you absorb the training."
+        : phaseFocus(template.family, phase);
+    }
+
+    const planned = buildSingleSportWeek({
+      template,
+      level,
+      daysPerWeek,
+      longDay,
+      weekStart,
+      weekIndex,
+      phase,
+      isCutback,
+      weeklyTarget,
+      longMeters,
+      sport,
+      qualityCount,
+      minEasy,
+      minQualityBudget,
+      easyName,
+      longName,
+    });
+    const sessions: PlanSession[] = [];
+    for (const item of planned) {
+      if (item.date < today) continue;
+      addSession(sessions, item.date, item.session);
+    }
+    totalSessions += sessions.length;
+    weeks.push({
+      weekNumber,
+      startDate: weekStart < today ? today : weekStart,
+      endDate: weekEnd,
+      phase,
+      focus,
+      targetDistanceMeters: sessions.reduce((sum, session) => sum + (session.distanceMeters ?? 0), 0),
+      sessions,
+    });
+  }
+
+  return buildPlanResult(
+    ctx,
+    weeks,
+    totalSessions,
+    "Cutback every fourth week and a final taper are built in. Swap a session for rest whenever you feel run down.",
+  );
+}
+
+function buildSingleSportWeek({
+  template,
+  level,
+  daysPerWeek,
+  longDay,
+  weekStart,
+  weekIndex,
+  phase,
+  isCutback,
+  weeklyTarget,
+  longMeters,
+  sport,
+  qualityCount,
+  minEasy,
+  minQualityBudget,
+  easyName,
+  longName,
+}: {
+  template: PlanTemplate;
+  level: PlanLevel;
+  daysPerWeek: number;
+  longDay: number;
+  weekStart: DateKey;
+  weekIndex: number;
+  phase: PlanPhase;
+  isCutback: boolean;
+  weeklyTarget: number;
+  longMeters: number;
+  sport: SportPlanSport;
+  qualityCount: number;
+  minEasy: number;
+  minQualityBudget: number;
+  easyName: string;
+  longName: string;
+}): Array<{ date: DateKey; session: Omit<PlanSession, "date"> }> {
+  const usedWeekdays = new Set<number>([longDay]);
+  const qualityPool = [2, 4, 3, 1, 5, 6, 0].filter((day) => day !== longDay);
+  const qualityDays = qualityPool.slice(0, qualityCount);
+  for (const day of qualityDays) usedWeekdays.add(day);
+  qualityDays.sort((a, b) =>
+    weekDateForDay(weekStart, a).localeCompare(weekDateForDay(weekStart, b)),
+  );
+  const rawKinds = qualityKinds(template.id, weekIndex);
+  const kinds: SportQualityKind[] =
+    qualityCount === 2
+      ? [rawKinds[0] === "intervals" ? "intervals" : "tempo", rawKinds[1] === "intervals" ? "intervals" : "tempo"]
+      : [rawKinds[0] === "intervals" ? "intervals" : "tempo"];
+  const qualityBudget = weeklyTarget * (qualityCount === 2 ? 0.42 : phase === "taper" ? 0.24 : 0.25);
+  const qualitySessions = kinds.map((kind, index) => {
+    const budget =
+      kinds.length === 2
+        ? qualityBudget * (index === 0 ? 0.57 : 0.43)
+        : qualityBudget;
+    return buildSportQualitySession(
+      kind,
+      Math.max(minQualityBudget, roundMeters(budget)),
+      sport,
+      level,
+    );
+  });
+  const qualityTotal = qualitySessions.reduce((sum, item) => sum + item.distanceMeters, 0);
+  const easyCount = Math.max(0, daysPerWeek - 1 - qualitySessions.length);
+  const easyPool = [2, 3, 4, 5, 1, 6, 0].filter((day) => !usedWeekdays.has(day));
+  const easyDays = easyPool.slice(0, easyCount);
+  const remaining = Math.max(0, weeklyTarget - longMeters - qualityTotal);
+  const perEasy = easyCount > 0 ? Math.max(minEasy, roundMeters(remaining / easyCount)) : 0;
+  const planned: Array<{ date: DateKey; session: Omit<PlanSession, "date"> }> = [];
+  planned.push({
+    date: weekDateForDay(weekStart, longDay),
+    session: {
+      type: "long",
+      sport,
+      name: longName,
+      description: sportLongDescription(sport, phase, isCutback),
+      durationMinutes: sportSessionDuration(sport, "long", longMeters, level),
+      distanceMeters: longMeters,
+    },
+  });
+  qualityDays.forEach((weekday, index) => {
+    const quality = qualitySessions[index]!;
+    planned.push({
+      date: weekDateForDay(weekStart, weekday),
+      session: {
+        type: quality.type,
+        sport,
+        name: quality.name,
+        description: quality.description,
+        durationMinutes: sportSessionDuration(sport, quality.type, quality.distanceMeters, level),
+        distanceMeters: quality.distanceMeters,
+      },
+    });
+  });
+  easyDays.forEach((weekday) => {
+    const meters = roundMeters(perEasy);
+    planned.push({
+      date: weekDateForDay(weekStart, weekday),
+      session: {
+        type: "easy",
+        sport,
+        name: easyName,
+        description:
+          sport === "Ride"
+            ? "Relaxed spinning at conversational effort (RPE 3-4/10). Keep the cadence smooth and save your energy for the key sessions."
+            : "Relaxed swimming at conversational effort (RPE 3-4/10). Focus on a long stroke, steady breathing, and good body position.",
+        durationMinutes: sportSessionDuration(sport, "easy", meters, level),
+        distanceMeters: meters,
+      },
+    });
+  });
+  planned.sort((a, b) => a.date.localeCompare(b.date));
+  return planned;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Triathlon plans with weekly brick sessions                                 */
+/* -------------------------------------------------------------------------- */
+
+function triPace(sport: "swim" | "ride" | "run", level: PlanLevel): number {
+  if (sport === "swim") return level === "beginner" ? 28 : level === "advanced" ? 22 : 25;
+  if (sport === "ride") return level === "beginner" ? 2.35 : level === "advanced" ? 1.95 : 2.15;
+  return level === "beginner" ? 6.7 : level === "advanced" ? 5.6 : 6.1;
+}
+
+function triSwimSession(
+  meters: number,
+  style: "technique" | "intervals" | "endurance",
+  level: PlanLevel,
+  phase: PlanPhase,
+): { type: PlanSessionType; name: string; description: string; distanceMeters: number; durationMinutes: number } {
+  const pace = triPace("swim", level);
+  const desired = Math.max(600, roundToStep(meters, 50));
+  if (style === "technique") {
+    const main = Math.max(200, desired - 400);
+    const total = 400 + main;
+    return {
+      type: "easy",
+      name: `Swim technique · ${total} m`,
+      description: `Warm up 200 m easy. Main set: ${main} m of drills and relaxed laps (catch-up, fingertip drag, pull buoy) with 20 s rest every 50 m. Cool down 200 m easy.`,
+      distanceMeters: total,
+      durationMinutes: Math.max(15, Math.round((total / 1_000) * pace)),
+    };
+  }
+  if (style === "intervals") {
+    const main = Math.max(400, roundToStep(desired - 500, 50));
+    const repMeters = main >= 1_000 ? 200 : 100;
+    const reps = clamp(Math.round(main / repMeters), 4, 10);
+    const total = 500 + reps * repMeters;
+    return {
+      type: "intervals",
+      name: `Swim intervals · ${reps} × ${repMeters} m`,
+      description: `Warm up 300 m easy with drills. Main set: ${reps} × ${repMeters} m at a hard but controlled effort (RPE 8/10) with 20 s rest between reps. Cool down 200 m easy.`,
+      distanceMeters: total,
+      durationMinutes: Math.max(15, Math.round((total / 1_000) * pace - 1)),
+    };
+  }
+  const main = Math.max(300, roundToStep(desired - 500, 100));
+  const total = 500 + main;
+  return {
+    type: "easy",
+    name: `Swim endurance · ${total} m`,
+    description:
+      phase === "taper"
+        ? `Short steady swim to stay sharp. Warm up 300 m easy, then ${main} m at a relaxed tempo effort with 20 s rest every 200 m. Cool down 200 m easy.`
+        : `Warm up 300 m easy. Main set: ${main} m steady at conversational effort (RPE 4-5/10) with 20 s rest every 200 m. Cool down 200 m easy.`,
+    distanceMeters: total,
+    durationMinutes: Math.max(15, Math.round((total / 1_000) * pace)),
+  };
+}
+
+function buildTriathlonPlan(ctx: PlanBuildContext): PlanBuildResult {
+  const {
+    template,
+    raceDate,
+    today,
+    daysPerWeek,
+    level,
+    targetSeconds,
+    targetLabel,
+    planStartWeek,
+    totalWeeks,
+    baseWeekly,
+    growth,
+    taperWeeks,
+    nonTaperWeeks,
+    baseEnd,
+    buildEnd,
+    longDay,
+  } = ctx;
+  const peakLong = template.peakLongMeters[level];
+  const peakLongRun =
+    level === "beginner" ? 7_000 : level === "advanced" ? 12_000 : 9_000;
+  const ridePace = triPace("ride", level);
+  const runPace = triPace("run", level);
+  const weeks: PlanWeek[] = [];
+  let totalSessions = 0;
+
+  for (let weekIndex = 0; weekIndex < totalWeeks; weekIndex += 1) {
+    const weekStart = addDays(planStartWeek, weekIndex * 7);
+    const weekEnd = addDays(weekStart, 6);
+    const weekNumber = weekIndex + 1;
+
+    if (weekIndex === totalWeeks - 1) {
+      /* Race week: short shakeouts, then race day */
+      const sessions: PlanSession[] = [];
+      const raceMeters = Math.round(template.distanceMeters);
+      const raceDuration = targetSeconds !== null ? Math.round(targetSeconds / 60) : 95;
+      const shakeoutCount = daysPerWeek >= 5 ? 2 : 1;
+      const shakeoutDays = [3, 5, 2, 4, 6];
+      let added = 0;
+      for (const weekday of shakeoutDays) {
+        if (added >= shakeoutCount) break;
+        const date = weekDateForDay(weekStart, weekday);
+        if (date < today) continue;
+        if (diffDays(raceDate, date) < 2) continue;
+        if (added === 0) {
+          addSession(sessions, date, {
+            type: "easy",
+            sport: "Swim",
+            name: "Pre-race swim",
+            description: "15 min very easy swim with a few relaxed accelerations. Keep the stroke long and stop early if anything feels tired.",
+            durationMinutes: 15,
+            distanceMeters: 600,
+          });
+        } else {
+          addSession(sessions, date, {
+            type: "easy",
+            sport: "Ride",
+            name: "Pre-race spin",
+            description: "25 min very easy spin with 3 × 1 min relaxed efforts at race pace. Check your bike and keep the legs fresh.",
+            durationMinutes: 25,
+            distanceMeters: 10_000,
+          });
+        }
+        added += 1;
+      }
+      addSession(sessions, raceDate, {
+        type: "race",
+        sport: "Other",
+        name: `${template.name} race day`,
+        description: `Race day! ${template.name} — 750 m swim, 20 km bike, 5 km run${
+          targetLabel ? `, target time ${targetLabel}` : ""
+        }. Set up a calm T1, ride within yourself, and build the run over the final 2 km.`,
+        durationMinutes: raceDuration,
+        distanceMeters: raceMeters,
+      });
+      const filtered = sessions
+        .filter((session) => session.date >= today)
+        .sort((a, b) => a.date.localeCompare(b.date));
+      totalSessions += filtered.length;
+      weeks.push({
+        weekNumber,
+        startDate: weekStart < today ? today : weekStart,
+        endDate: raceDate,
+        phase: "race",
+        focus: PHASE_FOCUS.race,
+        targetDistanceMeters: filtered.reduce((sum, session) => sum + (session.distanceMeters ?? 0), 0),
+        sessions: filtered,
+      });
+      continue;
+    }
+
+    let phase: PlanPhase;
+    let weeklyTarget: number;
+    let focus: string;
+    let isCutback = false;
+    let tValue = 0;
+    let taperIndex = -1;
+
+    if (weekIndex >= nonTaperWeeks) {
+      taperIndex = weekIndex - nonTaperWeeks;
+      const taperSeq = [0.8, 0.65, 0.5];
+      const factor = taperSeq[taperSeq.length - taperWeeks + taperIndex] ?? 0.65;
+      phase = "taper";
+      weeklyTarget = roundMeters(baseWeekly * factor * (1 + growth));
+      focus = PHASE_FOCUS.taper;
+    } else {
+      tValue = nonTaperWeeks <= 1 ? 0 : weekIndex / Math.max(1, nonTaperWeeks - 1);
+      isCutback = weekIndex > 0 && weekIndex % 4 === 3 && weekIndex < nonTaperWeeks - 1;
+      weeklyTarget = roundMeters(baseWeekly * (1 + growth * tValue) * (isCutback ? 0.8 : 1));
+      phase = weekIndex < baseEnd ? "base" : weekIndex < buildEnd ? "build" : "peak";
+      focus = isCutback
+        ? "Cutback week: less volume so you absorb the training."
+        : phaseFocus(template.family, phase);
+    }
+
+    const longProgress =
+      phase === "taper" ? (taperIndex === 0 ? 0.72 : 0.5) : 0.55 + 0.45 * tValue;
+    // weeklyTarget is in metres. Sprint triathlon swim volume stays capped so
+    // a single swim session does not turn into a multi-hour workout.
+    const weeklySwimMeters = Math.min(
+      4_500,
+      Math.max(1_500, weeklyTarget * 0.1),
+    );
+    const bikeMeters = weeklyTarget * 0.55;
+    const runMeters = weeklyTarget * 0.35;
+    const longRideMeters = roundMeters(
+      clamp(bikeMeters * 0.58, 6_000, peakLong * longProgress),
+    );
+    let brickRideMeters = roundMeters(
+      clamp(bikeMeters * 0.3, 5_000, Math.max(8_000, peakLong * longProgress * 0.6)),
+    );
+    let brickRunMeters = roundMeters(
+      clamp(
+        runMeters * (daysPerWeek <= 3 ? 0.5 : daysPerWeek === 4 ? 0.28 : 0.2),
+        2_000,
+        4_500,
+      ),
+    );
+    let longRunMeters =
+      daysPerWeek >= 4
+        ? roundMeters(clamp(runMeters * 0.55, 3_000, peakLongRun * longProgress))
+        : 0;
+    if (isCutback) {
+      brickRideMeters = roundMeters(brickRideMeters * 0.8);
+      brickRunMeters = roundMeters(brickRunMeters * 0.8);
+      longRunMeters = roundMeters(longRunMeters * 0.8);
+    }
+    const easyRunMeters =
+      daysPerWeek >= 6
+        ? roundMeters(Math.max(2_000, runMeters - brickRunMeters - longRunMeters))
+        : 0;
+
+    const planned: Array<{ weekday: number; session: Omit<PlanSession, "date"> }> = [];
+    const longRideName =
+      phase === "taper"
+        ? "Shorter long ride to stay sharp while fatigue clears. Keep the effort light and the legs fresh."
+        : isCutback
+          ? "Cutback week: keep this ride easy and short so the body absorbs the last block of training."
+          : phase === "peak"
+            ? "Your key long ride. Keep the effort steady, practise race fueling, and finish with 10 min at goal race pace if you feel strong."
+            : "Easy, steady long ride at conversational effort (RPE 4/10). Practise hydration and fueling.";
+    planned.push({
+      weekday: addDaysOffset(longDay, 0),
+      session: {
+        type: "long",
+        sport: "Ride",
+        name: "Long ride",
+        description: longRideName,
+        durationMinutes: Math.max(20, Math.round((longRideMeters / 1_000) * ridePace)),
+        distanceMeters: longRideMeters,
+      },
+    });
+
+    const brickRideKm = formatKmShort(brickRideMeters);
+    const brickRunKm = formatKmShort(brickRunMeters);
+    planned.push({
+      weekday: addDaysOffset(longDay, 6),
+      session: {
+        type: "brick",
+        sport: "Other",
+        name: `Brick · ${brickRideKm} ride + ${brickRunKm} run`,
+        description:
+          phase === "taper"
+            ? `Short brick to keep your legs sharp: ride ${brickRideKm} at an easy-to-steady effort, then transition quickly into a ${brickRunKm} run at race pace. Practise your T2 routine.`
+            : `Brick session: ride ${brickRideKm} at a steady effort (RPE 6/10), then transition quickly and run ${brickRunKm} at race pace (RPE 8/10). Practise your T2 routine: rack the bike, change shoes, and go.`,
+        durationMinutes:
+          Math.round((brickRideMeters / 1_000) * ridePace) +
+          2 +
+          Math.max(10, Math.round((brickRunMeters / 1_000) * runPace)),
+        distanceMeters: brickRideMeters + brickRunMeters,
+      },
+    });
+
+    if (daysPerWeek >= 4) {
+      planned.push({
+        weekday: addDaysOffset(longDay, 3),
+        session: {
+          type: "long",
+          sport: "Run",
+          name: "Long run",
+          description:
+            phase === "taper"
+              ? "Shorter easy run to stay sharp while fatigue clears. Keep it relaxed and stop while you still feel good."
+              : isCutback
+                ? "Cutback week: keep this long run easy and short so the body absorbs the last block of training."
+                : phase === "peak"
+                  ? "Your longest run of the week. Keep the first half easy, then hold a steady effort to the finish. Practise race fuel and fluids."
+                  : "Easy, relaxed long run at conversational pace (RPE 4/10). Practise steady hydration and fueling.",
+          durationMinutes: Math.max(15, Math.round((longRunMeters / 1_000) * runPace)),
+          distanceMeters: longRunMeters,
+        },
+      });
+    }
+
+    const swimTotal =
+      daysPerWeek >= 5
+        ? Math.max(700, roundToStep(weeklySwimMeters, 50))
+        : Math.max(600, roundToStep(Math.min(2_400, weeklySwimMeters), 50));
+    const twoSwims = daysPerWeek >= 5;
+    if (twoSwims) {
+      const technique = triSwimSession(swimTotal * 0.45, "technique", level, phase);
+      const secondStyle = weekIndex % 2 === 0 ? "endurance" : "intervals";
+      const second = triSwimSession(swimTotal * 0.55, secondStyle, level, phase);
+      planned.push({ weekday: addDaysOffset(longDay, 4), session: { ...technique, sport: "Swim" } });
+      planned.push({ weekday: addDaysOffset(longDay, 2), session: { ...second, sport: "Swim" } });
+    } else {
+      const style = weekIndex % 2 === 0 ? "endurance" : "intervals";
+      const swim = triSwimSession(swimTotal, style, level, phase);
+      planned.push({ weekday: addDaysOffset(longDay, 4), session: { ...swim, sport: "Swim" } });
+    }
+
+    if (daysPerWeek >= 6) {
+      planned.push({
+        weekday: addDaysOffset(longDay, 1),
+        session: {
+          type: "easy",
+          sport: "Run",
+          name: "Easy run",
+          description:
+            "Easy run at conversational pace (RPE 3-4/10). Keep it relaxed and save your legs for the brick and long run.",
+          durationMinutes: Math.max(15, Math.round((easyRunMeters / 1_000) * runPace)),
+          distanceMeters: easyRunMeters,
+        },
+      });
+    }
+
+    const sessions: PlanSession[] = [];
+    const ordered = planned
+      .map((entry) => ({ date: weekDateForDay(weekStart, entry.weekday), session: entry.session }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    for (const entry of ordered) {
+      if (entry.date < today) continue;
+      addSession(sessions, entry.date, entry.session);
+    }
+    totalSessions += sessions.length;
+    weeks.push({
+      weekNumber,
+      startDate: weekStart < today ? today : weekStart,
+      endDate: weekEnd,
+      phase,
+      focus,
+      targetDistanceMeters: sessions.reduce((sum, session) => sum + (session.distanceMeters ?? 0), 0),
+      sessions,
+    });
+  }
+
+  return buildPlanResult(
+    ctx,
+    weeks,
+    totalSessions,
+    "Weekly brick sessions pair a ride with a run to practise transitions. Cutback every fourth week and a final taper are built in. Swap a session for rest whenever you feel run down.",
+  );
+}
+
 /**
  * Build a deterministic, personalized week-by-week race plan. The generator
  * scales volume and long-run distance by level, days per week, current
@@ -561,7 +1529,7 @@ export function buildTrainingPlan(
     Number.isInteger(longDayParsed) && longDayParsed >= 0 && longDayParsed <= 6
       ? longDayParsed
       : null;
-  if (longDay === null) errors.longRunDay = "Choose a long-run day.";
+  if (longDay === null) errors.longRunDay = "Choose a long session day.";
 
   if (
     Object.keys(errors).length > 0 ||
@@ -600,6 +1568,32 @@ export function buildTrainingPlan(
   const peakLong = template.peakLongMeters[level];
   const longShare = template.longRunShare;
   const qualityCount = daysPerWeek >= 5 ? 2 : 1;
+
+  if (template.family !== "run") {
+    const planContext: PlanBuildContext = {
+      template,
+      raceDate,
+      today,
+      daysPerWeek,
+      level,
+      targetSeconds,
+      targetLabel,
+      planStartWeek,
+      planStartDate,
+      totalWeeks,
+      delayedStart,
+      baseWeekly,
+      growth,
+      taperWeeks,
+      nonTaperWeeks,
+      baseEnd,
+      buildEnd,
+      longDay,
+    };
+    return template.family === "tri"
+      ? buildTriathlonPlan(planContext)
+      : buildSingleSportPlan(planContext);
+  }
 
   const weeks: PlanWeek[] = [];
   let totalSessions = 0;

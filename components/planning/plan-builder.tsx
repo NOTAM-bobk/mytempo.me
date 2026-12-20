@@ -1,7 +1,15 @@
 "use client";
 
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { CalendarClock, Sparkles } from "lucide-react";
+import {
+  Bike,
+  CalendarClock,
+  Footprints,
+  Sparkles,
+  Trophy,
+  Waves,
+  type LucideIcon,
+} from "lucide-react";
 import { PlanCalendarAction } from "@/components/planning/plan-calendar-action";
 import { PlanPreview } from "@/components/planning/plan-preview";
 import { PlanningField } from "@/components/planning/planning-field";
@@ -50,9 +58,26 @@ function errorIdFor(field: PlanFormField): string {
   return `${FIELD_IDS[field]}-error`;
 }
 
+const TEMPLATE_ICONS: Record<PlanTemplateId, LucideIcon> = {
+  "5k": Footprints,
+  "10k": Footprints,
+  half: Footprints,
+  marathon: Footprints,
+  cycling: Bike,
+  swimming: Waves,
+  triathlon: Trophy,
+};
+
+const WEEKLY_DISTANCE_HINTS: Partial<Record<PlanTemplateId, string>> = {
+  cycling: "Average ride distance each week.",
+  swimming: "Average pool or open-water distance each week.",
+  triathlon: "Total swim, bike, and run distance each week.",
+};
+
 /**
- * Race plan templates (5K, 10K, half marathon, marathon) with a short form
- * that scales the schedule to the athlete's race date, mileage, and level.
+ * Race and event plan templates (running, cycling, swimming, and sprint
+ * triathlon with bricks) with a short form that scales the schedule to the
+ * athlete's date, weekly distance, and level.
  */
 export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean }) {
   const todayKey = useTodayKey();
@@ -157,23 +182,24 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                 Plan for a race
               </h2>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                Pick a distance and race day. We build the weeks, long runs,
-                cutback weeks, and taper.
+                Pick a sport and distance, then your race day. We build the
+                weeks, key sessions, cutback weeks, and taper.
               </p>
             </div>
           </div>
 
-          <PlanningStep step={1} title="Race distance">
+          <PlanningStep step={1} title="Sport & distance">
             <div
               role="radiogroup"
               aria-labelledby="plan-template-label"
-              className="grid grid-cols-2 gap-2.5 lg:grid-cols-4"
+              className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-4"
             >
               <span id="plan-template-label" className="sr-only">
-                Race distance
+                Sport and distance
               </span>
               {PLAN_TEMPLATES.map((option) => {
                 const selected = option.id === templateId;
+                const Icon = TEMPLATE_ICONS[option.id];
                 return (
                   <button
                     key={option.id}
@@ -189,8 +215,18 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                     )}
                   >
                     <span className="flex w-full items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-on-surface">
-                        {option.name}
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <Icon
+                          aria-hidden="true"
+                          className={cn(
+                            "size-3.5 shrink-0",
+                            selected ? "text-primary" : "text-muted",
+                          )}
+                          strokeWidth={1.9}
+                        />
+                        <span className="truncate text-sm font-semibold text-on-surface">
+                          {option.name}
+                        </span>
                       </span>
                       <span
                         className={cn(
@@ -273,10 +309,11 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                 </PlanningField>
 
                 <PlanningField
-                  label={`Weekly distance (${distanceUnit})`}
+                  label={`${template.weeklyDistanceLabel} (${distanceUnit})`}
                   htmlFor={FIELD_IDS.weeklyDistance}
                   error={errors.weeklyDistance}
                   errorId={errorIdFor("weeklyDistance")}
+                  hint={WEEKLY_DISTANCE_HINTS[template.id]}
                 >
                   <input
                     id={FIELD_IDS.weeklyDistance}
@@ -353,7 +390,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                 </PlanningField>
 
                 <PlanningField
-                  label="Long-run day"
+                  label={template.longDayLabel}
                   htmlFor={FIELD_IDS.longRunDay}
                   error={errors.longRunDay}
                   errorId={errorIdFor("longRunDay")}

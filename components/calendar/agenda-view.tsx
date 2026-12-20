@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   ActivityChip,
@@ -21,7 +22,7 @@ import {
   formatDayLong,
   formatDayShort,
 } from "@/lib/calendar-format";
-import { addDays, type DateKey } from "@/lib/date-keys";
+import { addDays, diffDays, type DateKey } from "@/lib/date-keys";
 import type { DayMetrics } from "@/lib/day-metrics";
 import type {
   ActivitySummary,
@@ -246,9 +247,42 @@ export function AgendaView({
     );
   const orderedGroups = inverted ? [...groups].reverse() : groups;
 
+  // Open the agenda on the week that holds the anchor date (the date picker
+  // and the week you came from), not at the top of the month. Without this,
+  // switching from Week Dec 14-20 to Agenda landed on Dec 1-6 while the date
+  // picker still said Dec 20.
+  let focusWeekStart: DateKey | null = null;
+  let focusDistance = Number.POSITIVE_INFINITY;
+  for (const group of orderedGroups) {
+    const weekEnd = addDays(group.weekStart, 6);
+    const distance =
+      anchorKey < group.weekStart
+        ? diffDays(group.weekStart, anchorKey)
+        : anchorKey > weekEnd
+          ? diffDays(anchorKey, weekEnd)
+          : 0;
+    if (distance < focusDistance) {
+      focusDistance = distance;
+      focusWeekStart = group.weekStart;
+    }
+  }
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const sectionRefs = useRef(new Map<DateKey, HTMLElement>());
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container || !focusWeekStart) return;
+    const frame = window.requestAnimationFrame(() => {
+      const section = sectionRefs.current.get(focusWeekStart);
+      if (section && container.isConnected) {
+        container.scrollTop = Math.max(0, section.offsetTop);
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusWeekStart, anchorKey]);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto">
         {orderedGroups.length === 0 ? (
           <div className="flex min-h-full flex-col items-center justify-center px-5 py-10 text-center">
             <MascotBadge pose="stretch" size={72} className="mb-4" />
@@ -273,6 +307,10 @@ export function AgendaView({
             {orderedGroups.map(({ weekStart, groupStart, groupEnd, days, summary }) => (
               <section
                 key={weekStart}
+                ref={(node) => {
+                  if (node) sectionRefs.current.set(weekStart, node);
+                  else sectionRefs.current.delete(weekStart);
+                }}
                 aria-label={formatDateRange(groupStart, groupEnd)}
               >
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 bg-surface-muted/60 px-4 py-3.5 sm:px-5">

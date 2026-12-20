@@ -25,7 +25,7 @@ const PLANNING_MODES: readonly {
   {
     id: "race",
     label: "Race plan",
-    description: "Build a week-by-week plan for a race.",
+    description: "Build a week-by-week plan for a race or event.",
     icon: CalendarClock,
   },
   {

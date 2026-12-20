@@ -7,6 +7,7 @@ import {
   Flag,
   Footprints,
   Gauge,
+  Layers,
   Route,
   TrendingUp,
   Zap,
@@ -36,6 +37,7 @@ const SESSION_ICONS: Record<PlanSessionType, LucideIcon> = {
   rest: BedDouble,
   race: Flag,
   strength: Dumbbell,
+  brick: Layers,
 };
 
 const PHASE_STYLES: Record<PlanPhase, string> = {

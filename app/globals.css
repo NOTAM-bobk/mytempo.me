@@ -630,6 +630,16 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Hide scrollbars on horizontal tab strips without turning off scrolling. */
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
   .page-enter {
     animation: page-enter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
   }

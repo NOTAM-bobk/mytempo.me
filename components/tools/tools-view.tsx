@@ -73,7 +73,7 @@ export function ToolsView({
       <div
         role="tablist"
         aria-label="Training tool"
-        className="flex gap-1 overflow-x-auto border-b border-outline"
+        className="scrollbar-none flex gap-1 overflow-x-auto overflow-y-hidden border-b border-outline"
       >
         {TOOL_OPTIONS.map((option) => {
           const active = option.value === tool;
@@ -105,10 +105,10 @@ export function ToolsView({
                 document.getElementById(`tool-tab-${next.value}`)?.focus();
               }}
               className={cn(
-                "-mb-px whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "relative whitespace-nowrap px-3.5 py-2.5 text-sm font-medium transition-colors duration-150 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary",
                 active
-                  ? "border-primary text-on-surface"
-                  : "border-transparent text-muted hover:text-on-surface",
+                  ? "text-on-surface after:bg-primary"
+                  : "text-muted after:bg-transparent hover:text-on-surface",
               )}
             >
               {option.label}

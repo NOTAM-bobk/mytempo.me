@@ -171,7 +171,7 @@ function MonthEventBar({
       ? formatDurationShort(event.plannedTimeSeconds)
       : null;
   const metaText = isNote
-    ? "Note"
+    ? (time ?? "")
     : isImported
       ? "Imported"
       : [time ?? "All day", duration].filter(Boolean).join(", ");
@@ -181,12 +181,16 @@ function MonthEventBar({
       : `, ${stateLabel.toLowerCase()}${
           percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
         }`;
-  const ariaLabel = `${event.name}${stateText}, ${metaText}. Open day insights`;
+  const ariaLabel = `${event.name}${stateText}${
+    metaText ? `, ${metaText}` : ""
+  }. Open day insights`;
   const color =
     isNote || isImported ? "var(--sport-other)" : SPORT_COLORS[group];
   const dot = isNote || isImported ? null : STATE_DOT[state];
+  // A note already shows its own name in the title. Do not repeat "Note"
+  // underneath it, or the cell reads "Note / Note".
   const shortMeta = isNote
-    ? "Note"
+    ? time
     : isImported
       ? (time ?? "Imported")
       : (time ?? "All day");
@@ -206,11 +210,9 @@ function MonthEventBar({
       >
         <span className="h-3 w-1 shrink-0 rounded-full bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
         <span className="truncate text-[0.55rem] font-semibold leading-tight text-on-surface">
-          {isNote
-            ? "Note"
-            : group === "other"
-              ? event.name
-              : SPORT_GROUPS[group].shortLabel}
+          {isNote || group === "other"
+            ? event.name
+            : SPORT_GROUPS[group].shortLabel}
         </span>
       </span>
       <span
@@ -227,9 +229,11 @@ function MonthEventBar({
               <span className={cn("size-1.5 shrink-0 rounded-full", dot)} />
             ) : null}
           </span>
-          <span className="tnum mt-0.5 block truncate text-[0.66rem] font-medium leading-tight text-muted">
-            {shortMeta}
-          </span>
+          {shortMeta ? (
+            <span className="tnum mt-0.5 block truncate text-[0.66rem] font-medium leading-tight text-muted">
+              {shortMeta}
+            </span>
+          ) : null}
         </span>
       </span>
     </button>

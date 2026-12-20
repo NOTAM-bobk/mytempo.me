@@ -106,6 +106,7 @@ const SESSION_TYPES = new Set<PlanSessionType>([
   "rest",
   "race",
   "strength",
+  "brick",
 ]);
 
 const DEFAULT_SESSION_NAME: Record<PlanSessionType, string> = {
@@ -117,6 +118,7 @@ const DEFAULT_SESSION_NAME: Record<PlanSessionType, string> = {
   rest: "Rest day",
   race: "Race day",
   strength: "Strength session",
+  brick: "Brick workout",
 };
 
 function cleanText(value: unknown, maxLength: number): string {
@@ -139,6 +141,7 @@ function normalizeSessionType(
   if (/interval|\breps?\b|track|fartlek|hill/.test(text)) return "intervals";
   if (/tempo|threshold|marathon.?pace|cruise/.test(text)) return "tempo";
   if (/strength|gym|lift|core/.test(text)) return "strength";
+  if (/\bbrick\b/.test(text)) return "brick";
   if (/cross|bike|cycl|swim|elliptical|row/.test(text)) return "cross";
   return "easy";
 }
@@ -153,11 +156,23 @@ function normalizeSport(
     return "Ride";
   }
   if (lower === "swim" || lower === "swimming") return "Swim";
-  if (lower === "other" || lower === "strength" || lower === "cross") {
+  if (
+    lower === "other" ||
+    lower === "strength" ||
+    lower === "cross" ||
+    lower === "brick"
+  ) {
     return "Other";
   }
   if (lower) return "Other";
-  if (type === "cross" || type === "rest" || type === "strength") return "Other";
+  if (
+    type === "cross" ||
+    type === "rest" ||
+    type === "strength" ||
+    type === "brick"
+  ) {
+    return "Other";
+  }
   if (type === "race") return "Run";
   return "Run";
 }

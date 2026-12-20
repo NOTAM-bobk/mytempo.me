@@ -2,7 +2,12 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Dumbbell, LoaderCircle } from "lucide-react";
+import {
+  Copy,
+  Download,
+  Dumbbell,
+  LoaderCircle,
+} from "lucide-react";
 import {
   PlanningControlGroup,
   PlanningField,
@@ -36,7 +41,12 @@ import {
 } from "@/lib/garmin-mcp/workout-spec";
 import type { ProviderStatus } from "@/lib/providers";
 import { distanceUnitLabel } from "@/lib/units";
-import { buildWorkoutEventInput } from "@/lib/workout-planning";
+import {
+  buildIntervalsWorkoutText,
+  buildWorkoutEventInput,
+  buildZwoWorkout,
+  workoutExportFilename,
+} from "@/lib/workout-planning";
 import { cn } from "@/lib/utils";
 
 /**
@@ -129,11 +139,7 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
   const formRef = useRef<HTMLFormElement>(null);
 
   const preview = buildGarminWorkoutPlan(form, unitSystem);
-  const shownPlan = preview.ok
-    ? preview.plan
-    : result?.tone === "success"
-      ? lastPlan
-      : null;
+  const shownPlan = preview.ok ? preview.plan : lastPlan;
 
   function errorId(field: WorkoutFormField): string {
     return `workout-${field}-error`;
@@ -259,7 +265,50 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
   const scheduleHint =
     target === "calendar"
       ? "Workouts on your calendar need a date."
-      : "Leave empty to save it in Garmin Connect without a date.";
+      : target === "garmin"
+        ? "Leave empty to save it in Garmin Connect without a date."
+        : "Optional. Add a date so the workout lands on that day when imported.";
+
+  function handleExportZwo(plan: GarminWorkoutPlan) {
+    try {
+      const filename = workoutExportFilename(plan);
+      const blob = new Blob([buildZwoWorkout(plan)], {
+        type: "application/xml;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      setResult({ tone: "success", message: `Exported ${filename}.` });
+    } catch {
+      setResult({
+        tone: "error",
+        message: "Could not export the workout. Try again.",
+      });
+    }
+  }
+
+  async function handleCopySteps(plan: GarminWorkoutPlan) {
+    try {
+      if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+        throw new Error("Clipboard is not available.");
+      }
+      await navigator.clipboard.writeText(buildIntervalsWorkoutText(plan));
+      setResult({
+        tone: "success",
+        message: "Copied the structured steps for intervals.icu.",
+      });
+    } catch {
+      setResult({
+        tone: "error",
+        message: "Could not copy the steps. Check clipboard access and try again.",
+      });
+    }
+  }
 
   return (
     <div className="overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel">
@@ -278,31 +327,39 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
                 Workout builder
               </h2>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                Build one structured workout and send it to intervals.icu or
-                Garmin Connect.
+                Build one structured workout, then export it or send it to
+                intervals.icu or Garmin Connect.
               </p>
             </div>
           </div>
 
-          {!target ? (
-            <div className="border-t border-outline px-5 py-5 sm:px-6 sm:py-6">
-              <h3 className="text-sm font-semibold text-on-surface">
-                Connect an account to save workouts
-              </h3>
-              <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-                Connect intervals.icu to add workouts to your calendar, or
-                Garmin MCP to send them to Garmin Connect.
-              </p>
-              <Link
-                href="/settings"
-                className={buttonClassName({ className: "mt-4" })}
-              >
-                Open Settings
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-5 border-t border-outline px-5 py-5 sm:px-6 sm:py-6">
-              {availableTargets.length > 1 ? (
+          <div className="space-y-5 border-t border-outline px-5 py-5 sm:px-6 sm:py-6">
+            {!target ? (
+              <div className="flex flex-col gap-3 rounded-xl border border-dashed border-outline bg-surface-muted/40 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-on-surface">
+                    Build and export without an account
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                    Download the .zwo file or copy the steps now. Connect
+                    intervals.icu or Garmin MCP in Settings to send workouts
+                    directly.
+                  </p>
+                </div>
+                <Link
+                  href="/settings"
+                  className={buttonClassName({
+                    variant: "outline",
+                    size: "sm",
+                    className: "shrink-0",
+                  })}
+                >
+                  Open Settings
+                </Link>
+              </div>
+            ) : null}
+
+            {target && availableTargets.length > 1 ? (
                 <div className="flex flex-col gap-3 rounded-xl bg-surface-muted/50 px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0">
                     <p
@@ -874,23 +931,34 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
                     </div>
                   </PlanningStep>
 
-                  <div className="flex justify-end border-t border-outline pt-5">
-                    <Button type="submit" disabled={isBusy} className="h-10 px-5">
-                      {isBusy ? (
-                        <LoaderCircle
-                          aria-hidden="true"
-                          className="size-4 animate-spin motion-reduce:animate-none"
-                          strokeWidth={1.75}
-                        />
-                      ) : null}
-                      {isBusy
-                        ? target === "calendar"
-                          ? "Saving workout..."
-                          : "Creating workout..."
-                        : target === "calendar"
-                          ? "Add to calendar"
-                          : "Create workout"}
-                    </Button>
+                  <div className="flex flex-wrap items-center justify-end gap-3 border-t border-outline pt-5">
+                    {target ? (
+                      <Button
+                        type="submit"
+                        disabled={isBusy}
+                        className="h-10 px-5"
+                      >
+                        {isBusy ? (
+                          <LoaderCircle
+                            aria-hidden="true"
+                            className="size-4 animate-spin motion-reduce:animate-none"
+                            strokeWidth={1.75}
+                          />
+                        ) : null}
+                        {isBusy
+                          ? target === "calendar"
+                            ? "Saving workout..."
+                            : "Creating workout..."
+                          : target === "calendar"
+                            ? "Add to calendar"
+                            : "Create workout"}
+                      </Button>
+                    ) : (
+                      <p className="text-xs leading-relaxed text-muted">
+                        Use Export .zwo or Copy steps in the preview, or
+                        connect a destination in Settings to send directly.
+                      </p>
+                    )}
                   </div>
                 </form>
 
@@ -935,17 +1003,55 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
                             ),
                           )}
                         </ul>
+                        <div className="mt-4 flex flex-wrap gap-2 border-t border-outline pt-3">
+                          <button
+                            type="button"
+                            onClick={() => handleExportZwo(shownPlan)}
+                            className={buttonClassName({
+                              variant: "outline",
+                              size: "sm",
+                            })}
+                          >
+                            <Download
+                              aria-hidden="true"
+                              className="size-3.5"
+                              strokeWidth={1.9}
+                            />
+                            Export .zwo
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCopySteps(shownPlan)}
+                            className={buttonClassName({
+                              variant: "outline",
+                              size: "sm",
+                            })}
+                          >
+                            <Copy
+                              aria-hidden="true"
+                              className="size-3.5"
+                              strokeWidth={1.9}
+                            />
+                            Copy steps
+                          </button>
+                        </div>
+                        <p className="mt-2 text-[0.68rem] leading-relaxed text-muted">
+                          .zwo imports into intervals.icu and Zwift (bike and
+                          run; power targets are estimated from heart-rate
+                          zones or sport defaults). Copy steps uses intervals.icu
+                          workout syntax for an event description. Keep one
+                          target type across steps for the cleanest sync.
+                        </p>
                       </div>
                     ) : (
                       <p className="mt-2 text-sm leading-relaxed text-muted">
-                        Fill in the workout to see a preview.
+                        Fill in the workout to see a preview and export it.
                       </p>
                     )}
                   </section>
                 </aside>
               </div>
             </div>
-          )}
         </div>
   );
 }
