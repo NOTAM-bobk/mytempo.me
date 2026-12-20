@@ -160,6 +160,7 @@ function MonthEventBar({
   onOpen: () => void;
 }) {
   const isNote = event.category === "NOTE";
+  const isImported = event.category === "IMPORTED";
   const group = getSportGroup(event.type);
   const time = getEventTimeLabel(event.startDateLocal);
   const state = compliance?.state ?? "upcoming";
@@ -171,16 +172,24 @@ function MonthEventBar({
       : null;
   const metaText = isNote
     ? "Note"
-    : [time ?? "All day", duration].filter(Boolean).join(", ");
-  const stateText = isNote
-    ? ""
-    : `, ${stateLabel.toLowerCase()}${
-        percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
-      }`;
+    : isImported
+      ? "Imported"
+      : [time ?? "All day", duration].filter(Boolean).join(", ");
+  const stateText =
+    isNote || isImported
+      ? ""
+      : `, ${stateLabel.toLowerCase()}${
+          percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
+        }`;
   const ariaLabel = `${event.name}${stateText}, ${metaText}. Open day insights`;
-  const color = isNote ? "var(--sport-other)" : SPORT_COLORS[group];
-  const dot = isNote ? null : STATE_DOT[state];
-  const shortMeta = isNote ? "Note" : (time ?? "All day");
+  const color =
+    isNote || isImported ? "var(--sport-other)" : SPORT_COLORS[group];
+  const dot = isNote || isImported ? null : STATE_DOT[state];
+  const shortMeta = isNote
+    ? "Note"
+    : isImported
+      ? (time ?? "Imported")
+      : (time ?? "All day");
 
   return (
     <button

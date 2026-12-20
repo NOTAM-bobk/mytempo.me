@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hrZoneSettingsSchema } from "@/lib/hr-zones";
 
 export const UNIT_SYSTEMS = ["metric", "imperial"] as const;
 export const THEMES = ["system", "light", "dark"] as const;
@@ -31,6 +32,12 @@ export const preferencesSchema = z.object({
   offlineSnapshot: z.boolean().default(false),
   progressEnabled: z.boolean().default(true),
   progressInlineBadges: z.boolean().default(false),
+  notificationsEnabled: z.boolean().default(false),
+  notifyActivities: z.boolean().default(true),
+  notifyPlanned: z.boolean().default(true),
+  notifyReminders: z.boolean().default(true),
+  notifyNotes: z.boolean().default(true),
+  hrZones: hrZoneSettingsSchema.nullable().default(null),
   hiddenNavItems: z
     .array(z.enum(NAV_ITEM_IDS))
     .max(NAV_ITEM_IDS.length)
@@ -97,6 +104,12 @@ export const DEFAULT_PREFERENCES: Preferences = {
   offlineSnapshot: false,
   progressEnabled: true,
   progressInlineBadges: false,
+  notificationsEnabled: false,
+  notifyActivities: true,
+  notifyPlanned: true,
+  notifyReminders: true,
+  notifyNotes: true,
+  hrZones: null,
   hiddenNavItems: [],
 };
 

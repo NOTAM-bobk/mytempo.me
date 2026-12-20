@@ -20,7 +20,9 @@ import {
   Zap,
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
+import { NotificationWatcher } from "@/components/app/notification-watcher";
 import { TopBarBreadcrumb } from "@/components/app/top-bar-breadcrumb";
+import { TopProgressBar } from "@/components/app/top-progress-bar";
 import { TopBarSlotProvider } from "@/components/app/top-bar-slot";
 import {
   isActivePath,
@@ -225,6 +227,10 @@ export function AppShell({
   return (
     <TopBarSlotProvider leading={topBarLeadingEl} actions={topBarSlotEl}>
     <div className="min-h-dvh bg-background">
+      <TopProgressBar />
+      <NotificationWatcher
+        enabled={providers.intervals || providers.garmin}
+      />
       <a
         href="#main"
         className="skip-link"

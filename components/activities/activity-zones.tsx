@@ -1,9 +1,11 @@
 "use client";
 
+import { usePreferences } from "@/components/providers/preferences-provider";
 import {
   formatZoneRange,
   getZoneSetTitle,
 } from "@/lib/activity-detail";
+import { formatHrZoneRange, HR_ZONE_COUNT } from "@/lib/hr-zones";
 import type { ActivityZoneSet } from "@/lib/intervals/types";
 import type { SportGroupId } from "@/lib/sports";
 import {
@@ -46,6 +48,8 @@ export function ActivityZones({
   unitSystem: UnitSystem;
   group: SportGroupId;
 }) {
+  const { preferences } = usePreferences();
+  const customHrUpper = preferences.hrZones?.upper ?? null;
   const sets = zoneSets.filter(
     (set) =>
       set.totalSeconds > 0 &&
@@ -116,12 +120,13 @@ export function ActivityZones({
                 const index = zoneIndex(bucket.zone);
                 const percent =
                   total > 0 ? (bucket.seconds / total) * 100 : 0;
-                const range = formatZoneRange(
-                  set,
-                  bucket,
-                  unitSystem,
-                  group,
-                );
+                const range =
+                  set.kind === "heartRate" &&
+                  customHrUpper !== null &&
+                  bucket.zone >= 1 &&
+                  bucket.zone <= HR_ZONE_COUNT
+                    ? formatHrZoneRange(bucket.zone, customHrUpper)
+                    : formatZoneRange(set, bucket, unitSystem, group);
                 return (
                   <li
                     key={bucket.zone}

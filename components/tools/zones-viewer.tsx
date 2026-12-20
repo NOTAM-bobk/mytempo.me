@@ -1,12 +1,15 @@
 "use client";
 
+import { useMemo } from "react";
 import { ArrowUpRight, Gauge } from "lucide-react";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { SectionError } from "@/components/fitness/section-error";
 import { buttonClassName } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSportSettings } from "@/hooks/use-tools-data";
 import { useUnitSystem } from "@/hooks/use-unit-system";
+import { applyCustomHrZonesToGroups } from "@/lib/hr-zones";
 import type { SportZoneGroup } from "@/lib/intervals/types";
 import {
   formatHeartRateZoneRows,
@@ -174,7 +177,13 @@ function SportZoneCard({
 
 export function ZonesViewer() {
   const unitSystem = useUnitSystem();
+  const { preferences } = usePreferences();
   const query = useSportSettings();
+  const groups = useMemo(
+    () =>
+      applyCustomHrZonesToGroups(query.data ?? [], preferences.hrZones),
+    [query.data, preferences.hrZones],
+  );
 
   if (query.isPending) return <ZonesSkeleton />;
 
@@ -194,7 +203,6 @@ export function ZonesViewer() {
     );
   }
 
-  const groups = query.data ?? [];
   if (groups.length === 0) {
     return (
       <section
