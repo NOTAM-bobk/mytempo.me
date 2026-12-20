@@ -460,7 +460,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               href="/activities"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
             >
               <ArrowLeft aria-hidden="true" className="size-4" />
               Activities

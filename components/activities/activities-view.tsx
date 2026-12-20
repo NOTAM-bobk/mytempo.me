@@ -620,13 +620,12 @@ export function ActivitiesView({
             aria-label="Activities"
             className="divide-y divide-outline overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
           >
-            {filtered.slice(0, visibleCount).map((activity, index) => (
+            {filtered.slice(0, visibleCount).map((activity) => (
               <ActivityRow
                 key={activity.id}
                 activity={activity}
                 unitSystem={unitSystem}
                 todayKey={todayKey}
-                index={index}
               />
             ))}
           </ul>

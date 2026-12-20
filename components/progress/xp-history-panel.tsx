@@ -161,11 +161,11 @@ export function XpHistoryPanel({
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium text-on-surface">
                     <span className="min-w-0 break-words">{event.title}</span>
-                    <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.65rem] font-semibold text-muted">
+                    <span className="rounded-md border border-outline px-1.5 py-0.5 text-[0.65rem] font-medium text-muted">
                       {TYPE_LABEL[event.type]}
                     </span>
                     {event.limitedBy ? (
-                      <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.65rem] font-semibold text-muted">
+                      <span className="rounded-md border border-outline px-1.5 py-0.5 text-[0.65rem] font-medium text-muted">
                         {LIMIT_LABEL[event.limitedBy]}
                       </span>
                     ) : null}

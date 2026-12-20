@@ -21,12 +21,10 @@ export function ActivityRow({
   activity,
   unitSystem,
   todayKey,
-  index = 0,
 }: {
   activity: ActivitySummary;
   unitSystem: UnitSystem;
   todayKey: string;
-  index?: number;
 }) {
   const group = getSportGroup(activity.type);
   const limited = activity.limited;
@@ -73,10 +71,7 @@ export function ActivityRow({
   }
 
   return (
-    <li
-      style={{ animationDelay: `${Math.min(index, 8) * 28}ms` }}
-      className="row-enter group relative flex items-start gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-muted/60 sm:gap-4 sm:px-5"
-    >
+    <li className="group relative flex items-start gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-muted/60 sm:gap-4 sm:px-5">
       <Link
         href={`/activities/${encodeURIComponent(activity.id)}`}
         aria-label={`View details for ${activity.name}`}

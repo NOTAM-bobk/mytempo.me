@@ -62,9 +62,9 @@ const STATUS_LABEL: Record<ShoeStat["status"], string> = {
 };
 
 const STATUS_PILL: Record<ShoeStat["status"], string> = {
-  ok: "bg-secondary-container/60 text-on-secondary-container",
-  near: "bg-primary-container text-on-primary-container",
-  alert: "bg-error-container text-on-error-container",
+  ok: "text-secondary",
+  near: "text-primary",
+  alert: "text-error",
 };
 
 const STATUS_BAR: Record<ShoeStat["status"], string> = {
@@ -562,7 +562,7 @@ export function ShoeTracker() {
                     </div>
                     <span
                       className={cn(
-                        "shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide",
+                        "shrink-0 text-[0.7rem] font-medium",
                         STATUS_PILL[stat.status],
                       )}
                     >
@@ -697,7 +697,7 @@ export function ShoeTracker() {
             change the shoe on any run later.
           </p>
           <div className="mt-4">
-            <Button size="sm" onClick={openAdd}>
+            <Button variant="outline" size="sm" onClick={openAdd}>
               <Plus aria-hidden="true" className="size-3.5" strokeWidth={2} />
               Add your first shoe
             </Button>
@@ -810,7 +810,7 @@ export function ShoeTracker() {
                           {activity.name}
                         </Link>
                         {manual ? (
-                          <span className="rounded-full bg-surface-container px-1.5 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wide text-muted">
+                          <span className="rounded-md bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium text-muted">
                             Manual
                           </span>
                         ) : null}

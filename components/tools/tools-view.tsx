@@ -103,7 +103,6 @@ export function ToolsView({
         id={`tool-panel-${tool}`}
         role="tabpanel"
         aria-labelledby={`tool-tab-${tool}`}
-        className="row-enter"
       >
         <Panel />
       </div>

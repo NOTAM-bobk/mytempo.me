@@ -67,7 +67,7 @@ export function WellnessSection({
         </p>
       </div>
 
-      <dl className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {activeSeries.map((item) => {
           const latest = item.latest;
           if (!latest || latest.value === null) return null;

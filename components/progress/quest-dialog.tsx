@@ -117,14 +117,11 @@ export function QuestDialog({
         <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-xl border border-outline bg-surface text-on-surface shadow-panel">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                Training quest
-              </p>
               <h2
                 id={titleId}
-                className="display-title mt-0.5 text-[clamp(1.35rem,5vw,1.65rem)] text-on-surface"
+                className="display-title text-[clamp(1.35rem,5vw,1.65rem)] text-on-surface"
               >
-                {activeQuest ? "Change quest" : "Start a Quest"}
+                {activeQuest ? "Change quest" : "Start a quest"}
               </h2>
             </div>
             <button

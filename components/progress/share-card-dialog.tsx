@@ -330,14 +330,11 @@ export function ShareCardDialog({
         <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-xl border border-outline bg-surface text-on-surface shadow-panel">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5">
             <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                Share Card
-              </p>
               <h2
                 id={titleId}
-                className="display-title mt-0.5 text-[1.35rem] text-on-surface"
+                className="display-title text-[1.35rem] text-on-surface"
               >
-                Your Progress card
+                Your progress card
               </h2>
             </div>
             <button

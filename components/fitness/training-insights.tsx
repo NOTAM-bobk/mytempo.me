@@ -63,11 +63,11 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
         </p>
       </div>
 
-      <ul className="stagger mt-4 grid gap-3 sm:grid-cols-2">
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {tips.map((tip) => (
           <li
             key={tip.id}
-            className="flex min-w-0 flex-col rounded-xl border border-outline bg-surface-muted/45 p-4 transition-[transform,border-color,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong hover:bg-surface-muted/70"
+            className="flex min-w-0 flex-col rounded-xl border border-outline bg-surface p-4"
           >
             <ToneMark tone={tip.tone} />
             <h3 className="mt-2 text-[0.95rem] font-semibold text-on-surface">
@@ -114,11 +114,11 @@ export function FitnessInsights({
         </p>
       </div>
 
-      <ul className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {insights.map((insight) => (
           <li
             key={insight.id}
-            className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong"
+            className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel"
           >
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-medium text-muted">

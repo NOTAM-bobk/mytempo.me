@@ -175,7 +175,7 @@ export function ActivityShoeCard({
                 Shoe
               </p>
               {manual ? (
-                <span className="rounded-full bg-primary-container/50 px-1.5 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wide text-on-primary-container">
+                <span className="rounded-md bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium text-muted">
                   Manual
                 </span>
               ) : null}

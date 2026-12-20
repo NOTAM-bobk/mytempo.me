@@ -357,12 +357,9 @@ export function ActivityUploadDialog({
         <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[620px] flex-col overflow-hidden rounded-xl border border-outline bg-surface text-on-surface shadow-panel sm:max-h-[88dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                Calendar
-              </p>
               <h2
                 id={`${formId}-title`}
-                className="display-title mt-0.5 text-[clamp(1.4rem,5vw,1.75rem)] text-on-surface"
+                className="display-title text-[clamp(1.4rem,5vw,1.75rem)] text-on-surface"
               >
                 Add activity
               </h2>
@@ -693,14 +690,14 @@ export function ActivityUploadDialog({
                 type="button"
                 onClick={requestClose}
                 disabled={isBusy}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-50"
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isBusy}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover disabled:opacity-60"
               >
                 {isBusy ? (
                   <LoaderCircle

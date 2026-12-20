@@ -9,7 +9,6 @@ import {
   LoaderCircle,
   Pencil,
   Plus,
-  Sparkles,
   Tag,
   Trash2,
   Workflow,
@@ -319,9 +318,7 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
         >
           <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
           Connect with Strava
-          <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-muted">
-            Soon
-          </span>
+          <span className="text-[0.7rem] font-normal text-muted">Soon</span>
         </button>
         <Button size="md" onClick={startCreate} disabled={editing !== null}>
           <Plus aria-hidden="true" className="size-4" strokeWidth={1.9} />
@@ -408,7 +405,7 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
               AI to preview the result.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <Button size="sm" onClick={startCreate}>
+              <Button variant="outline" size="sm" onClick={startCreate}>
                 <Plus aria-hidden="true" className="size-3.5" />
                 New rule
               </Button>
@@ -450,10 +447,8 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
                         </h3>
                         <span
                           className={cn(
-                            "rounded-full px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide",
-                            rule.enabled
-                              ? "bg-secondary-container/60 text-on-secondary-container"
-                              : "bg-surface-container text-muted",
+                            "text-[0.7rem] font-medium",
+                            rule.enabled ? "text-secondary" : "text-muted",
                           )}
                         >
                           {rule.enabled ? "On" : "Off"}
@@ -544,14 +539,14 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
                       {actionLines.map((line) => (
                         <li
                           key={line}
-                          className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_oklab,var(--primary)_30%,transparent)] bg-primary-container/25 px-2.5 py-1 text-[0.7rem] font-medium text-on-surface"
+                          className="inline-flex items-center gap-1 rounded-md border border-outline bg-surface-muted/60 px-2 py-0.5 text-[0.7rem] font-medium text-on-surface"
                         >
                           {line.startsWith("Add tag") ? (
-                            <Tag aria-hidden="true" className="size-3 text-primary" />
+                            <Tag aria-hidden="true" className="size-3 text-muted" />
                           ) : (
-                            <Sparkles
+                            <Pencil
                               aria-hidden="true"
-                              className="size-3 text-primary"
+                              className="size-3 text-muted"
                             />
                           )}
                           {line}
@@ -670,13 +665,7 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
                               aria-hidden="true"
                               className="size-3.5 animate-spin"
                             />
-                          ) : (
-                            <Sparkles
-                              aria-hidden="true"
-                              className="size-3.5"
-                              strokeWidth={1.8}
-                            />
-                          )}
+                          ) : null}
                           {testState.pending ? "Testing..." : "Run test"}
                         </Button>
                       </div>
@@ -693,11 +682,11 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
                           className="mt-4 space-y-2.5 border-t border-outline pt-3.5"
                         >
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                            <p className="text-xs font-semibold text-muted">
                               AI preview
                             </p>
                             {testState.result.demo ? (
-                              <span className="rounded-full bg-surface-container px-2 py-0.5 text-[0.65rem] font-medium text-muted">
+                              <span className="text-[0.68rem] text-muted">
                                 Demo sample output
                               </span>
                             ) : null}
@@ -804,18 +793,9 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
               key={template.id}
               className="flex flex-col rounded-xl border border-outline bg-surface p-4 shadow-panel"
             >
-              <div className="flex items-center gap-2">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-container/40 text-primary">
-                  <Sparkles
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={1.8}
-                  />
-                </span>
-                <h3 className="text-sm font-semibold text-on-surface">
-                  {template.title}
-                </h3>
-              </div>
+              <h3 className="text-sm font-semibold text-on-surface">
+                {template.title}
+              </h3>
               <p className="mt-2 text-sm leading-relaxed text-muted">
                 {template.description}
               </p>

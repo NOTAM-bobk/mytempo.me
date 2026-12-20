@@ -116,9 +116,7 @@ function AgendaDay({
             {formatDayShort(day, day.slice(0, 4) !== todayKey.slice(0, 4))}
           </span>
           {isToday ? (
-            <span className="rounded-full bg-primary px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wide text-on-primary">
-              Today
-            </span>
+            <span className="text-[0.7rem] font-medium text-primary">Today</span>
           ) : null}
         </span>
         {inverted ? (

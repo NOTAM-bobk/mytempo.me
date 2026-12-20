@@ -38,12 +38,18 @@ export function AchievementsPanel({
             <li
               key={achievement.id}
               className={cn(
-                "rounded-xl border p-4",
+                "relative overflow-hidden rounded-xl border p-4",
                 earned
-                  ? "border-secondary/35 bg-secondary-container/25"
+                  ? "border-outline bg-surface"
                   : "border-outline bg-surface-muted/30",
               )}
             >
+              {earned ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 w-[3px] bg-secondary"
+                />
+              ) : null}
               <div className="flex items-start gap-3">
                 <span
                   className={cn(
@@ -111,7 +117,7 @@ export function AchievementsPanel({
                 </div>
               )}
 
-              <p className="mt-2.5 text-[0.68rem] font-medium uppercase tracking-[0.12em] text-muted">
+              <p className="mt-2.5 text-xs text-muted">
                 {CATEGORY_LABEL[achievement.category]}
               </p>
             </li>

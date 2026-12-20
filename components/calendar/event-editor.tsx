@@ -722,7 +722,7 @@ export function EventEditor({
                       type="button"
                       onClick={() => void handleDelete()}
                       disabled={isBusy}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-full bg-error px-3 text-xs font-semibold text-surface transition-opacity hover:opacity-90 disabled:opacity-50"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-error px-3 text-xs font-medium text-surface transition-colors duration-150 hover:opacity-90 disabled:opacity-50"
                     >
                       {isBusy ? (
                         <LoaderCircle
@@ -738,7 +738,7 @@ export function EventEditor({
                     type="button"
                     onClick={() => setConfirmingDelete(true)}
                     disabled={isBusy}
-                    className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-full border border-error/50 px-4 text-sm font-semibold text-error transition-colors hover:bg-error-container/50 disabled:opacity-50"
+                    className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-lg border border-error/50 px-4 text-sm font-medium text-error transition-colors duration-150 hover:bg-error-container/50 disabled:opacity-50"
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                     Delete
@@ -750,14 +750,14 @@ export function EventEditor({
                 type="button"
                 onClick={requestClose}
                 disabled={isBusy}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-50"
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isBusy}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover disabled:opacity-60"
               >
                 {isBusy ? (
                   <LoaderCircle

@@ -83,17 +83,17 @@ import { buildWellnessSeries } from "@/lib/wellness";
 import { cn } from "@/lib/utils";
 
 const FORM_TONE_CLASS: Record<FormTone, string> = {
-  fresh: "bg-secondary-container text-on-secondary-container",
-  neutral: "bg-surface-container text-muted",
-  working: "bg-tertiary-container text-on-tertiary-container",
-  overloaded: "bg-error-container text-on-error-container",
+  fresh: "text-secondary",
+  neutral: "text-muted",
+  working: "text-[var(--tertiary)]",
+  overloaded: "text-error",
 };
 
 const RAMP_TONE_CLASS: Record<RampTone, string> = {
-  building: "bg-secondary-container text-on-secondary-container",
-  steady: "bg-surface-container text-muted",
-  easing: "bg-surface-container text-muted",
-  fast: "bg-error-container text-on-error-container",
+  building: "text-secondary",
+  steady: "text-muted",
+  easing: "text-muted",
+  fast: "text-error",
 };
 
 const WORKLOAD_TONE_CLASS: Record<"good" | "watch" | "neutral", string> = {
@@ -120,16 +120,11 @@ function MetricCard({
   statusClass?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong">
-      <div className="flex items-start justify-between gap-2">
+    <div className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel">
+      <div className="flex items-baseline justify-between gap-2">
         <p className="text-xs font-medium text-muted">{label}</p>
         {status ? (
-          <span
-            className={cn(
-              "rounded-md px-1.5 py-1 text-[0.65rem] font-medium leading-none",
-              statusClass,
-            )}
-          >
+          <span className={cn("text-xs font-medium", statusClass)}>
             {status}
           </span>
         ) : null}
@@ -550,7 +545,7 @@ export function FitnessView() {
 
               <section
                 aria-labelledby="pmc-heading"
-                className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+                className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
               >
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
@@ -620,7 +615,7 @@ export function FitnessView() {
 
               <section
                 aria-labelledby="workload-heading"
-                className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+                className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
               >
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
@@ -753,7 +748,7 @@ export function FitnessView() {
 
       <section
         aria-labelledby="volume-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
       >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -881,7 +876,7 @@ export function FitnessView() {
 
       <section
         aria-labelledby="zones-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
       >
         <div className="mb-4">
           <h2

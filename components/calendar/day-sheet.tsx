@@ -367,7 +367,7 @@ function SheetEventCard({
           {targets.map((target) => (
             <span
               key={target}
-              className="tnum rounded-full bg-surface-container px-2.5 py-1 text-xs font-semibold text-on-surface"
+              className="tnum rounded-md border border-outline px-2 py-0.5 text-xs font-medium text-on-surface"
             >
               {target}
             </span>
@@ -470,12 +470,9 @@ export function DaySheet({
         <div className="sheet-panel pointer-events-auto flex max-h-[88dvh] w-full max-w-[600px] flex-col overflow-hidden border border-outline bg-surface text-on-surface rounded-xl shadow-panel sm:max-h-[85dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                Day insights
-              </p>
               <h2
                 id="day-sheet-heading"
-                className="display-title mt-0.5 text-[clamp(1.45rem,5vw,1.85rem)] text-on-surface"
+                className="display-title text-[clamp(1.45rem,5vw,1.85rem)] text-on-surface"
               >
                 {formatDayLong(dateKey)}
               </h2>
@@ -525,7 +522,7 @@ export function DaySheet({
                       type="button"
                       onClick={() => void refetchWellness()}
                       disabled={wellnessFetching}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-outline px-3 py-1.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-outline-strong px-3 py-1.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-60"
                     >
                       {wellnessFetching ? (
                         <LoaderCircle
@@ -579,7 +576,7 @@ export function DaySheet({
                       >
                         Completed
                       </h3>
-                      <span className="tnum rounded-full bg-surface-container px-2.5 py-1 text-xs font-semibold text-muted">
+                      <span className="tnum text-xs font-medium text-muted">
                         {activities.length}
                       </span>
                     </div>
@@ -604,7 +601,7 @@ export function DaySheet({
                       >
                         Planned
                       </h3>
-                      <span className="tnum rounded-full bg-surface-container px-2.5 py-1 text-xs font-semibold text-muted">
+                      <span className="tnum text-xs font-medium text-muted">
                         {events.length}
                       </span>
                     </div>

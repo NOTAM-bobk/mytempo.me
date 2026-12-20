@@ -215,18 +215,16 @@ export function RacePredictor() {
                     </dt>
                     <span
                       className={cn(
-                        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-medium leading-none",
-                        prediction.isAnchor
-                          ? "bg-secondary-container text-on-secondary-container"
-                          : "bg-surface-container text-muted",
+                        "inline-flex shrink-0 items-center gap-1 text-[0.68rem] font-medium leading-none",
+                        prediction.isAnchor ? "text-secondary" : "text-muted",
                       )}
                     >
                       {prediction.isAnchor ? "Recent best" : "Predicted"}
                       {canOpenWorkout ? (
                         <ArrowUpRight
                           aria-hidden="true"
-                          className="size-3 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                          strokeWidth={2}
+                          className="size-3"
+                          strokeWidth={1.75}
                         />
                       ) : null}
                     </span>

@@ -2,12 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  ChevronDown,
-  LoaderCircle,
-  Sparkles,
-} from "lucide-react";
+import { ChevronDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import {
@@ -386,10 +381,7 @@ export function ConnectForm() {
             Checking keys...
           </>
         ) : (
-          <>
-            {submitLabel}
-            <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.9} />
-          </>
+          submitLabel
         )}
       </Button>
 
@@ -403,9 +395,7 @@ export function ConnectForm() {
       >
         {isDemoLoading ? (
           <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-        ) : (
-          <Sparkles aria-hidden="true" className="size-4" strokeWidth={1.8} />
-        )}
+        ) : null}
         {isDemoLoading ? "Loading demo..." : "Explore with demo data"}
       </Button>
       <p className="mt-2 text-center text-xs text-muted">

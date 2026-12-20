@@ -205,22 +205,9 @@ export function buildStatGroups(
   const group = getSportGroup(detail.type);
   const groups: DetailStatGroup[] = [];
 
-  // Overview
+  // Overview. Distance and moving time already sit in the hero strip, so the
+  // overview adds the readings that are not shown there.
   const overview: DetailStat[] = [];
-  addIfPresent(
-    overview,
-    "Distance",
-    detail.distanceMeters !== null
-      ? formatDistance(detail.distanceMeters, unitSystem)
-      : null,
-  );
-  addIfPresent(
-    overview,
-    "Moving time",
-    detail.movingTimeSeconds !== null
-      ? formatDuration(detail.movingTimeSeconds)
-      : null,
-  );
   if (
     detail.elapsedTimeSeconds !== null &&
     detail.elapsedTimeSeconds !== detail.movingTimeSeconds

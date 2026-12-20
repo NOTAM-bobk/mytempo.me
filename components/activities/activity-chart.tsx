@@ -903,13 +903,13 @@ export function ActivityChart({
             </div>
           ) : null}
           {highlightLabel && onClearHighlight ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-container py-1 pl-3 pr-1.5 text-xs font-semibold text-on-primary-container">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-outline bg-surface-muted py-1 pl-2.5 pr-1 text-xs font-medium text-on-surface">
               Highlighting {highlightLabel}
               <button
                 type="button"
                 onClick={onClearHighlight}
                 aria-label="Clear interval highlight"
-                className="grid size-6 place-items-center rounded-full transition-colors hover:bg-primary/15"
+                className="grid size-6 place-items-center rounded-md transition-colors hover:bg-surface-high"
               >
                 <X aria-hidden="true" className="size-3.5" />
               </button>

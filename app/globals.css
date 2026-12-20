@@ -522,35 +522,6 @@
     animation: page-enter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  .row-enter {
-    animation: rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  /* Gentle stagger for short card lists. No inline styles, so CSP stays strict. */
-  .stagger > * {
-    animation: rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .stagger > :nth-child(2) {
-    animation-delay: 45ms;
-  }
-
-  .stagger > :nth-child(3) {
-    animation-delay: 90ms;
-  }
-
-  .stagger > :nth-child(4) {
-    animation-delay: 135ms;
-  }
-
-  .stagger > :nth-child(5) {
-    animation-delay: 180ms;
-  }
-
-  .stagger > :nth-child(n + 6) {
-    animation-delay: 225ms;
-  }
-
   .menu-enter {
     animation: menu-in 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
     transform-origin: top right;
@@ -627,28 +598,20 @@
   }
 }
 
-/* Slim loading bar fixed to the top of the page. */
+/* Slim loading bar fixed to the top of the page. One flat signal colour. */
 .top-progress {
   position: fixed;
   inset: 0 0 auto 0;
   z-index: 70;
-  height: 3px;
+  height: 2px;
   overflow: hidden;
   pointer-events: none;
 }
 
 .top-progress-bar {
   height: 100%;
-  border-radius: 0 999px 999px 0;
-  background: linear-gradient(
-    90deg,
-    color-mix(in oklab, var(--primary) 80%, white),
-    var(--primary),
-    var(--secondary, var(--primary))
-  );
-  box-shadow:
-    0 0 10px color-mix(in oklab, var(--primary) 65%, transparent),
-    0 0 4px color-mix(in oklab, var(--primary) 45%, transparent);
+  border-radius: 0 2px 2px 0;
+  background: var(--primary);
   transition: width 180ms ease-out;
 }
 
@@ -676,17 +639,6 @@
   from {
     opacity: 0;
     transform: translateY(18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -733,8 +685,6 @@
   }
 
   .page-enter,
-  .row-enter,
-  .stagger > *,
   .menu-enter,
   .backdrop-enter,
   .toast-enter {

@@ -62,10 +62,10 @@ export function DayMetricsCell({
               <dt className="sr-only">{item.name}</dt>
               <Icon
                 aria-hidden="true"
-                className="size-[10px] shrink-0 text-muted"
+                className="size-3 shrink-0 text-muted"
                 strokeWidth={1.75}
               />
-              <dd className="tnum truncate text-[0.6rem] font-medium leading-none text-on-surface">
+              <dd className="tnum truncate text-[0.65rem] font-medium leading-none text-on-surface">
                 <span aria-hidden="true">{item.short}</span>
                 <span className="sr-only">{item.spoken}</span>
               </dd>
@@ -78,11 +78,11 @@ export function DayMetricsCell({
           const label = `${item.name} ${item.spoken}`;
           return (
             <div key={item.id} className="min-w-0" title={label}>
-              <dt className="truncate text-[0.6rem] leading-none text-muted">
+              <dt className="truncate text-[0.65rem] leading-none text-muted">
                 <span aria-hidden="true">{item.label}</span>
                 <span className="sr-only">{item.name}</span>
               </dt>
-              <dd className="tnum mt-1 truncate text-[0.7rem] font-medium leading-none text-on-surface">
+              <dd className="tnum mt-1 truncate text-[0.72rem] font-medium leading-none text-on-surface">
                 <span aria-hidden="true">{item.value}</span>
                 <span className="sr-only">{item.spoken}</span>
               </dd>

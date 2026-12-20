@@ -143,7 +143,8 @@ describe("buildHeroStats and buildStatGroups", () => {
       "form",
       "load",
     ]);
-    expect(stat(groups, "overview", "Distance")?.value).toBe("100.40 km");
+    expect(stat(groups, "overview", "Distance")).toBeUndefined();
+    expect(stat(groups, "overview", "Moving time")).toBeUndefined();
     expect(stat(groups, "overview", "Elapsed time")?.value).toBe("3:10:00");
     expect(stat(groups, "overview", "Avg speed")?.value).toBe("33.5 km/h");
     expect(stat(groups, "overview", "Elevation loss")?.value).toBe("1,410 m");
@@ -248,7 +249,7 @@ describe("buildHeroStats and buildStatGroups", () => {
       maxSnow: 0,
     });
     const groups = buildStatGroups(ride, "imperial");
-    expect(stat(groups, "overview", "Distance")?.value).toBe("10.00 mi");
+    expect(stat(groups, "overview", "Distance")).toBeUndefined();
     expect(stat(groups, "overview", "Avg speed")?.value).toBe("22.4 mph");
     expect(stat(groups, "overview", "Elevation gain")?.value).toBe("328 ft");
     expect(stat(groups, "overview", "Elevation loss")?.value).toBe("164 ft");

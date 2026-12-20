@@ -1,4 +1,4 @@
-import { ChevronRight, Sparkles } from "lucide-react";
+import { ChevronRight, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DAILY_XP_LIMIT,
@@ -69,9 +69,7 @@ function LimitBox({
 }) {
   return (
     <div className="rounded-lg border border-outline bg-surface px-3 py-2.5">
-      <p className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted">
-        {label}
-      </p>
+      <p className="text-xs font-medium text-muted">{label}</p>
       <p className="tnum mt-0.5 text-sm font-semibold text-on-surface">{value}</p>
       <p className="mt-0.5 text-[0.7rem] leading-snug text-muted">{caption}</p>
     </div>
@@ -98,7 +96,7 @@ export function XpRulesCard({
             aria-hidden="true"
             className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-container text-on-primary-container"
           >
-            <Sparkles className="size-4" strokeWidth={1.9} />
+            <ListChecks className="size-4" strokeWidth={1.8} />
           </span>
           <div className="min-w-0">
             <h2
@@ -151,12 +149,9 @@ export function XpRulesCard({
           XP is multiplied by your rank at the moment you earn it. Higher ranks
           make every source worth more.
         </p>
-        <ul className="mt-2 flex flex-wrap gap-1.5">
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           {RANK_TIERS.map((tier) => (
-            <li
-              key={tier.id}
-              className="tnum inline-flex items-center gap-1 rounded-full border border-outline bg-surface px-2 py-0.5 text-[0.7rem] text-muted"
-            >
+            <li key={tier.id} className="tnum inline-flex items-baseline gap-1">
               <span className="font-medium text-on-surface">{tier.name}</span>
               <span>×{tier.xpMultiplier.toFixed(1)}</span>
             </li>

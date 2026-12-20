@@ -120,12 +120,9 @@ export function AvailableSources({
   const headingId = `${id}-heading`;
   return (
     <section aria-labelledby={headingId}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <h3 id={headingId} className="text-sm font-semibold text-on-surface">
-          Available now
-        </h3>
-        <p className="text-xs text-muted">These work today.</p>
-      </div>
+      <h3 id={headingId} className="text-sm font-semibold text-on-surface">
+        Available now
+      </h3>
       <SourceList
         sources={AVAILABLE_SOURCES}
         listClassName={listClassName}
@@ -154,9 +151,7 @@ export function ComingSoonSources({
         <h3 id={headingId} className="text-sm font-semibold text-on-surface">
           Coming soon
         </h3>
-        <p className="text-xs text-muted">
-          Automation for these sources is on the way.
-        </p>
+        <p className="text-xs text-muted">Automation is on the way.</p>
       </div>
 
       <SourceList

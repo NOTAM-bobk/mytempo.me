@@ -185,7 +185,7 @@ export function AccountMenu({
                     </p>
                   ) : null}
                   {badge ? (
-                    <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2 py-0.5 text-[0.65rem] font-semibold text-muted">
+                    <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-surface-muted px-2 py-0.5 text-[0.68rem] font-medium text-muted">
                       <span
                         aria-hidden="true"
                         className="size-1.5 rounded-full"

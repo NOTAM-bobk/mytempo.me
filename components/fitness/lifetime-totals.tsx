@@ -206,13 +206,13 @@ export function LifetimeTotals({
         </div>
       ) : (
         <>
-          <dl className="stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {tiles.map((tile) => {
               const Icon = tile.icon;
               return (
                 <div
                   key={tile.id}
-                  className="min-w-0 rounded-xl border border-outline bg-surface-muted/35 p-3.5 transition-colors duration-200 hover:bg-surface-muted/60"
+                  className="min-w-0 rounded-xl border border-outline bg-surface-muted/35 p-3.5"
                 >
                   <dt className="flex items-center gap-1.5 text-[0.7rem] font-medium text-muted">
                     <Icon

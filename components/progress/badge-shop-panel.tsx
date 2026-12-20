@@ -152,9 +152,7 @@ export function BadgeShopPanel({
         <div className="flex items-center gap-3 rounded-xl border border-outline bg-surface-muted/40 px-3.5 py-2.5">
           <AthleteAvatar size="lg" badgeId={equipped?.id ?? null} />
           <div className="min-w-0">
-            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted">
-              Available XP
-            </p>
+            <p className="text-xs font-medium text-muted">Available XP</p>
             <p className="tnum display-title text-[1.3rem] leading-tight text-on-surface">
               {availableXp.toLocaleString("en-US")}
               <span className="ml-1 text-xs font-medium text-muted">

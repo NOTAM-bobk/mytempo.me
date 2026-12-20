@@ -1,4 +1,4 @@
-import { CalendarRange, ShieldCheck, Sparkles } from "lucide-react";
+import { CalendarRange } from "lucide-react";
 import { formatDateRange, formatDayShort } from "@/lib/calendar-format";
 import {
   COMPLIANCE_COMPONENT_LABELS,
@@ -100,13 +100,10 @@ function ScoreHeader({
   const hasScore = breakdown.mode !== "empty";
   const badge =
     breakdown.mode === "planned"
-      ? { text: "Planned week", className: "bg-primary-container text-on-primary-container" }
+      ? { text: "Planned week", className: "text-primary" }
       : breakdown.mode === "fallback"
-        ? {
-            text: "No planned sessions",
-            className: "bg-secondary-container text-on-secondary-container",
-          }
-        : { text: "No data yet", className: "bg-surface-muted text-muted" };
+        ? { text: "No planned sessions", className: "text-secondary" }
+        : { text: "No data yet", className: "text-muted" };
 
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -120,12 +117,7 @@ function ScoreHeader({
           ) : null}
         </div>
       </div>
-      <span
-        className={cn(
-          "inline-flex items-center rounded-full px-2.5 py-1 text-[0.7rem] font-semibold",
-          badge.className,
-        )}
-      >
+      <span className={cn("text-xs font-medium", badge.className)}>
         {badge.text}
       </span>
     </div>
@@ -145,14 +137,11 @@ export function ComplianceCard({
         aria-labelledby="compliance-heading"
         className="flex flex-col rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
       >
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-          Weekly compliance
-        </p>
         <h2
           id="compliance-heading"
-          className="display-title mt-0.5 text-[1.3rem] text-on-surface"
+          className="display-title text-[1.3rem] text-on-surface"
         >
-          No week data
+          Weekly compliance
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           This week is outside the loaded history. Pick a week inside the last
@@ -181,10 +170,7 @@ export function ComplianceCard({
       aria-labelledby="compliance-heading"
       className="flex flex-col rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
     >
-      <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-        Weekly compliance
-      </p>
-      <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <h2
           id="compliance-heading"
           className="display-title text-[1.3rem] text-on-surface"
@@ -279,21 +265,10 @@ export function ComplianceCard({
         ) : null}
       </div>
 
-      <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-primary-container/60 px-3.5 py-3 text-on-primary-container">
-        {isFallback ? (
-          <ShieldCheck
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0"
-            strokeWidth={1.8}
-          />
-        ) : (
-          <Sparkles
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0"
-            strokeWidth={1.8}
-          />
-        )}
-        <p className="text-sm leading-relaxed">{breakdown.summaryNote}</p>
+      <div className="mt-4 border-l-2 border-outline-strong pl-3.5">
+        <p className="text-sm leading-relaxed text-on-surface">
+          {breakdown.summaryNote}
+        </p>
       </div>
 
       <dl className="mt-4 grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">

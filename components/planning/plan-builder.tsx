@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CalendarClock, Sparkles } from "lucide-react";
 import { PlanCalendarAction } from "@/components/planning/plan-calendar-action";
 import { PlanPreview } from "@/components/planning/plan-preview";
 import { usePlanCalendar } from "@/components/planning/use-plan-calendar";
@@ -197,26 +196,18 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
     <section aria-labelledby="race-plan-heading" className="space-y-4">
       <div className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel">
         <div className="space-y-5 px-5 py-5 sm:px-6 sm:py-6">
-          <div className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="hidden size-10 shrink-0 place-items-center rounded-xl bg-primary-container text-on-primary-container sm:grid"
+          <div className="min-w-0">
+            <h2
+              id="race-plan-heading"
+              className="display-title text-[1.3rem] text-on-surface"
             >
-              <CalendarClock className="size-5" strokeWidth={1.8} />
-            </span>
-            <div className="min-w-0">
-              <h2
-                id="race-plan-heading"
-                className="display-title text-[1.3rem] text-on-surface"
-              >
-                Plan for a race
-              </h2>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                Pick a distance, add your race date and training details, and
-                get a week-by-week plan with quality days, long runs, cutback
-                weeks, and a taper.
-              </p>
-            </div>
+              Plan for a race
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+              Pick a distance, add your race date and training details, and
+              get a week-by-week plan with quality days, long runs, cutback
+              weeks, and a taper.
+            </p>
           </div>
 
           <div>
@@ -243,7 +234,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                     className={cn(
                       "flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                       selected
-                        ? "border-primary bg-primary-container/25 shadow-panel"
+                        ? "border-primary bg-primary-container/20"
                         : "border-outline bg-surface hover:border-outline-strong hover:bg-surface-muted/60",
                     )}
                   >
@@ -253,10 +244,8 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                       </span>
                       <span
                         className={cn(
-                          "tnum rounded-full px-2 py-0.5 text-[0.65rem] font-semibold",
-                          selected
-                            ? "bg-primary text-on-primary"
-                            : "bg-surface-muted text-muted",
+                          "tnum text-xs font-medium",
+                          selected ? "text-primary" : "text-muted",
                         )}
                       >
                         {option.defaultWeeks} wk
@@ -437,7 +426,6 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
 
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" disabled={!todayKey} className="h-10 px-5">
-                <Sparkles aria-hidden="true" className="size-4" strokeWidth={1.8} />
                 Build my plan
               </Button>
               <p className="text-xs text-muted">

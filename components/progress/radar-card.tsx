@@ -19,22 +19,19 @@ export function RadarCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-            Athlete profile
-          </p>
           <h2
             id="radar-heading"
-            className="display-title mt-0.5 text-[1.3rem] text-on-surface"
+            className="display-title text-[1.3rem] text-on-surface"
           >
-            Five-axis radar
+            Athlete profile
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-muted">
-            Each axis scores 0–100 with the change over the last 30 days.
+            Five axes scored 0–100, with the change over the last 30 days.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={onShare}>
           <Share2 aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
-          Share Card
+          Share card
         </Button>
       </div>
       <div className="mt-4 flex-1">

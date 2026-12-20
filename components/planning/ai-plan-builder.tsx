@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { LoaderCircle, Sparkles, WandSparkles } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { PlanCalendarAction } from "@/components/planning/plan-calendar-action";
 import { PlanPreview } from "@/components/planning/plan-preview";
 import { usePlanCalendar } from "@/components/planning/use-plan-calendar";
@@ -116,26 +116,18 @@ export function AiPlanBuilder({
           aria-label="Plan with AI"
           className="space-y-4 px-5 py-5 sm:px-6 sm:py-6"
         >
-          <div className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="hidden size-10 shrink-0 place-items-center rounded-xl bg-secondary-container/70 text-on-secondary-container sm:grid"
+          <div className="min-w-0">
+            <h2
+              id="ai-plan-heading"
+              className="display-title text-[1.3rem] text-on-surface"
             >
-              <WandSparkles className="size-5" strokeWidth={1.8} />
-            </span>
-            <div className="min-w-0">
-              <h2
-                id="ai-plan-heading"
-                className="display-title text-[1.3rem] text-on-surface"
-              >
-                Plan with AI
-              </h2>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                Describe your race, goal, or time limit in your own words. AI
-                turns it into a week-by-week plan you can preview and add to
-                your calendar.
-              </p>
-            </div>
+              Plan with AI
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+              Describe your race, goal, or time limit in your own words. AI
+              turns it into a week-by-week plan you can preview and add to
+              your calendar.
+            </p>
           </div>
 
           <div>
@@ -268,9 +260,7 @@ export function AiPlanBuilder({
                   className="size-4 animate-spin motion-reduce:animate-none"
                   strokeWidth={1.75}
                 />
-              ) : (
-                <Sparkles aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              )}
+              ) : null}
               {busy ? "Building plan..." : "Generate plan"}
             </Button>
             <p id="ai-plan-hint" className="text-xs text-muted">

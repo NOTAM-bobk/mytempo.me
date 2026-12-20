@@ -449,7 +449,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
               <Award className="size-5" strokeWidth={1.9} />
             </span>
             <span className="min-w-0">
-              <span className="block text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+              <span className="block text-xs font-medium text-muted">
                 Current rank
               </span>
               <span className="display-title flex items-center gap-1 truncate text-[1.3rem] text-on-surface">
@@ -619,7 +619,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
                 )}
               >
                 {tab.label}
-                <span className="tnum ml-1.5 hidden rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-semibold text-muted sm:inline">
+                <span className="tnum ml-1.5 hidden text-[0.72rem] font-normal text-muted sm:inline">
                   {count}
                 </span>
                 {selected ? (

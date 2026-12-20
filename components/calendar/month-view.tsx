@@ -319,7 +319,7 @@ function MonthDayCell({
         {isToday ? (
           <span
             aria-hidden="true"
-            className="hidden text-[0.6rem] font-semibold uppercase tracking-[0.08em] text-primary sm:inline"
+            className="hidden text-[0.68rem] font-medium text-primary sm:inline"
           >
             Today
           </span>
@@ -446,7 +446,7 @@ export function MonthView({
         {weekdayLabels.map((label) => (
           <span
             key={label}
-            className="py-2 text-center text-[0.66rem] font-semibold uppercase tracking-[0.09em] text-muted"
+            className="py-2 text-center text-xs font-medium text-muted"
           >
             {label}
           </span>

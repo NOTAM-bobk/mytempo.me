@@ -63,7 +63,7 @@ export function PrRow({ pr }: { pr: SilentPr }) {
         <span className="tnum text-sm font-semibold text-on-surface">
           {pr.metricLabel}
         </span>
-        <span className="tnum rounded-full bg-surface-muted px-2 py-0.5 text-[0.7rem] font-semibold text-muted">
+        <span className="tnum text-[0.7rem] font-medium text-muted">
           Base {SILENT_PR_XP[pr.type]} XP
         </span>
         {pr.activityId ? (

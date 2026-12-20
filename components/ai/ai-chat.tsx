@@ -4,7 +4,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
@@ -15,6 +14,7 @@ import {
   CalendarPlus,
   Check,
   CircleAlert,
+  Dumbbell,
   FileSearch,
   Gauge,
   HeartPulse,
@@ -23,13 +23,13 @@ import {
   Send,
   ShieldAlert,
   SlidersHorizontal,
-  Sparkles,
   Square,
   SquarePen,
   Timer,
   TrendingUp,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { BrandMark } from "@/components/ui/brand";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -69,7 +69,6 @@ type AiToolCard = {
   label: string;
   detail: string;
   example: string;
-  tone: string;
 };
 
 const AI_TOOLS: readonly AiToolCard[] = [
@@ -78,66 +77,57 @@ const AI_TOOLS: readonly AiToolCard[] = [
     label: "Training check-in",
     detail: "Fitness, fatigue, form, and weekly totals.",
     example: "How has my training load looked this week?",
-    tone: "var(--secondary)",
   },
   {
     icon: Activity,
     label: "Recent sessions",
     detail: "Find your latest sessions by sport or date.",
     example: "Show my last 5 runs",
-    tone: "var(--sport-run)",
   },
   {
     icon: FileSearch,
     label: "Session deep dive",
     detail: "Distance, pace, heart rate, and load for one activity.",
     example: "Give me the details of my longest ride",
-    tone: "var(--sport-swim)",
   },
   {
     icon: CalendarClock,
     label: "Plan ahead",
     detail: "Upcoming workouts and races from your calendar.",
     example: "What races or workouts are coming up?",
-    tone: "var(--sport-ride)",
   },
   {
     icon: HeartPulse,
     label: "Wellness check",
     detail: "Sleep, HRV, resting heart rate, and readiness.",
     example: "How is my sleep and HRV this week?",
-    tone: "var(--chart-hr)",
   },
   {
     icon: Gauge,
     label: "Zones and thresholds",
     detail: "FTP, LTHR, threshold pace, and training zones.",
     example: "Show my heart-rate and power zones",
-    tone: "var(--zone-4)",
   },
   {
     icon: Timer,
     label: "Race predictor",
     detail: "5K to marathon times from a recent effort.",
     example: "Predict my marathon time from a 10K in 45:00",
-    tone: "var(--sport-walk)",
   },
   {
     icon: ListChecks,
     label: "Even splits",
     detail: "Splits for any distance and finish time.",
     example: "Give me even 5K splits for 25:00",
-    tone: "var(--zone-5)",
   },
 ];
 
 const WORKOUT_TOOL: AiToolCard = {
-  icon: Sparkles,
+  icon: Dumbbell,
   label: "Build a workout",
   detail:
     "Prepare a structured session for Garmin Connect. You confirm before anything is saved.",
   example: "Create a 5 × 1 km interval run for Tuesday",
-  tone: "var(--primary)",
 };
 
 const CALENDAR_TOOL: AiToolCard = {
@@ -146,7 +136,6 @@ const CALENDAR_TOOL: AiToolCard = {
   detail:
     "Create, update, or delete intervals.icu calendar events. You confirm before anything changes.",
   example: "Add a tempo run to my calendar for tomorrow",
-  tone: "var(--sport-ride)",
 };
 
 const SETTINGS_TOOL: AiToolCard = {
@@ -155,7 +144,6 @@ const SETTINGS_TOOL: AiToolCard = {
   detail:
     "Switch theme, units, calendar display, and sidebar items. You confirm before anything changes.",
   example: "Switch to dark theme and hide Tools in the sidebar",
-  tone: "var(--secondary)",
 };
 
 const MAX_HISTORY = 16;
@@ -178,23 +166,20 @@ function apiErrorFromPayload(status: number, payload: unknown): ApiClientError {
 
 function ToolIcon({
   icon: Icon,
-  tone,
   className,
 }: {
   icon: LucideIcon;
-  tone: string;
   className?: string;
 }) {
   return (
     <span
       aria-hidden="true"
-      style={{ "--chip": tone } as CSSProperties}
       className={cn(
-        "grid size-9 shrink-0 place-items-center rounded-xl bg-[color-mix(in_oklab,var(--chip)_16%,transparent)] text-[var(--chip)]",
+        "grid size-8 shrink-0 place-items-center rounded-lg bg-surface-muted text-muted",
         className,
       )}
     >
-      <Icon className="size-[55%]" strokeWidth={2} />
+      <Icon className="size-4" strokeWidth={1.75} />
     </span>
   );
 }
@@ -236,10 +221,15 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const wasPendingRef = useRef(false);
 
-  // Keep the newest message in view without scrolling the page itself.
+  // Keep the newest message in view without scrolling the page itself. The
+  // empty state starts at the top so the first tools stay visible on phones.
   useEffect(() => {
     const region = messagesRef.current;
     if (!region) return;
+    if (entries.length === 0 && !isPending) {
+      region.scrollTop = 0;
+      return;
+    }
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -518,15 +508,9 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
 
   if (!providers.ai) {
     return (
-      <div className="relative flex h-full min-h-0 items-center justify-center overflow-y-auto px-4 py-8 sm:px-6">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,color-mix(in_oklab,var(--primary)_16%,transparent),transparent_70%)]"
-        />
-        <section className="relative w-full max-w-lg rounded-2xl border border-outline bg-surface p-6 text-center shadow-panel sm:p-8">
-          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary-container text-primary">
-            <Sparkles aria-hidden="true" className="size-7" strokeWidth={1.9} />
-          </span>
+      <div className="flex h-full min-h-0 items-center justify-center overflow-y-auto px-4 py-8 sm:px-6">
+        <section className="w-full max-w-lg rounded-2xl border border-outline bg-surface p-6 text-center shadow-panel sm:p-8">
+          <BrandMark size={44} className="mx-auto" />
           <h1 className="display-title mt-4 text-[1.6rem] text-on-surface">
             AI coach
           </h1>
@@ -542,7 +526,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
             href="/settings"
             className={buttonClassName({ className: "mt-5" })}
           >
-            Open Settings
+            Open settings
           </Link>
         </section>
       </div>
@@ -559,37 +543,23 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
 
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-col xl:flex-row">
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(70%_100%_at_20%_0%,color-mix(in_oklab,var(--primary)_13%,transparent),transparent_75%)]"
-        />
-
-        <header className="relative flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-3 pt-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[linear-gradient(135deg,var(--primary),var(--sport-walk))] text-[var(--surface)] shadow-panel">
-              <Sparkles
-                aria-hidden="true"
-                className="size-5"
-                strokeWidth={2}
-              />
-            </span>
-            <div className="min-w-0">
-              <h1 className="display-title text-[1.45rem] leading-tight text-on-surface">
-                AI coach
-              </h1>
-              <p className="truncate text-xs text-muted">
-                Your training data, ready to answer.
-              </p>
-            </div>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
+          <div className="min-w-0">
+            <h1 className="display-title text-[1.4rem] leading-tight text-on-surface">
+              AI coach
+            </h1>
+            <p className="mt-0.5 text-xs text-muted">
+              Reads your training, calendar, and settings inside mytempo.me.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-outline bg-surface/80 px-2.5 text-[0.7rem] font-medium text-muted">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+            <span className="inline-flex items-center gap-1.5">
               <StatusDot on={providers.intervals} />
-              Intervals.icu
+              intervals.icu
             </span>
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-outline bg-surface/80 px-2.5 text-[0.7rem] font-medium text-muted">
+            <span className="inline-flex items-center gap-1.5">
               <StatusDot on={providers.garminMcp} />
               Garmin MCP
             </span>
@@ -636,28 +606,24 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                   </p>
                 </div>
 
-                <ul className="grid gap-2.5 sm:grid-cols-2">
+                <ul className="grid gap-2 sm:grid-cols-2">
                   {toolCards.map((tool) => (
                     <li key={tool.label}>
                       <button
                         type="button"
                         onClick={() => handleSend(tool.example, false)}
                         disabled={isPending || !todayKey}
-                        className="group flex h-full w-full items-start gap-3 rounded-xl border border-outline bg-surface px-3.5 py-3 text-left transition-[background-color,border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-outline-strong hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                        className="flex h-full w-full items-start gap-3 rounded-xl border border-outline bg-surface px-3.5 py-3 text-left transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
                       >
-                        <ToolIcon
-                          icon={tool.icon}
-                          tone={tool.tone}
-                          className="transition-transform duration-200 group-hover:-rotate-6"
-                        />
+                        <ToolIcon icon={tool.icon} />
                         <span className="min-w-0">
-                          <span className="block text-sm font-semibold text-on-surface">
+                          <span className="block text-sm font-medium text-on-surface">
                             {tool.label}
                           </span>
                           <span className="mt-0.5 block text-xs leading-relaxed text-muted">
                             {tool.detail}
                           </span>
-                          <span className="mt-1.5 block text-xs font-medium text-primary">
+                          <span className="mt-1.5 block text-xs leading-relaxed text-muted">
                             “{tool.example}”
                           </span>
                         </span>
@@ -688,12 +654,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                       </p>
                     ) : (
                       <div className="flex w-full min-w-0 items-start gap-3">
-                        <span
-                          aria-hidden="true"
-                          className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-[linear-gradient(135deg,var(--primary),var(--sport-walk))] text-[var(--surface)]"
-                        >
-                          <Sparkles className="size-4" strokeWidth={2} />
-                        </span>
+                        <BrandMark size={28} className="mt-0.5" />
                         <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-outline bg-surface-muted/40 px-4 py-3">
                           {entry.content ? (
                             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-on-surface">
@@ -891,13 +852,12 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                       type="button"
                       onClick={() => handleSend(tool.example, false)}
                       disabled={!todayKey}
-                      style={{ "--chip": tool.tone } as CSSProperties}
                       className="inline-flex items-center gap-1.5 rounded-full border border-outline bg-surface-muted/50 px-2.5 py-1 text-[0.72rem] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
                     >
                       <tool.icon
                         aria-hidden="true"
-                        className="size-3.5 text-[var(--chip)]"
-                        strokeWidth={2}
+                        className="size-3.5 text-muted"
+                        strokeWidth={1.75}
                       />
                       {tool.label}
                     </button>
@@ -974,42 +934,8 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
         aria-label="AI tools and connections"
         className="hidden w-[19.5rem] shrink-0 flex-col gap-5 overflow-y-auto border-l border-outline bg-surface/60 p-5 xl:flex"
       >
-        <div>
-          <h2 className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-            Tools in this chat
-          </h2>
-          <ul className="mt-3 flex flex-col gap-1">
-            {toolCards.map((tool) => (
-              <li key={tool.label}>
-                <button
-                  type="button"
-                  onClick={() => handleSend(tool.example, false)}
-                  disabled={isPending || !todayKey}
-                  className="group flex w-full items-start gap-2.5 rounded-xl px-2 py-2 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
-                >
-                  <ToolIcon
-                    icon={tool.icon}
-                    tone={tool.tone}
-                    className="size-8 rounded-lg"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-[0.8125rem] font-medium text-on-surface">
-                      {tool.label}
-                    </span>
-                    <span className="mt-0.5 block text-[0.7rem] leading-relaxed text-muted">
-                      {tool.detail}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-
         <div className="rounded-xl border border-outline bg-surface p-3.5">
-          <h2 className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-            Connections
-          </h2>
+          <h2 className="text-sm font-semibold text-on-surface">Connections</h2>
           <ul className="mt-2.5 flex flex-col gap-2 text-xs">
             <li className="flex items-center gap-2 text-on-surface">
               <StatusDot on={providers.intervals} />

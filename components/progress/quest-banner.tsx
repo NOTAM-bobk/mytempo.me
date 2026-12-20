@@ -62,14 +62,11 @@ export function QuestBanner({
               <Compass aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />
             </span>
             <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                Training quest
-              </p>
               <h2
                 id="quest-cta-heading"
-                className="display-title mt-0.5 text-[1.3rem] text-on-surface"
+                className="display-title text-[1.3rem] text-on-surface"
               >
-                Start a Quest
+                Training quests
               </h2>
               <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
                 Choose an 8-week base block, a 12-week build, or a race taper.
@@ -80,7 +77,7 @@ export function QuestBanner({
           </div>
           <Button onClick={onStart}>
             <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
-            Start a Quest
+            Start a quest
           </Button>
         </div>
       </section>

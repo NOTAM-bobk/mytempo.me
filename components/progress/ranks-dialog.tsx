@@ -42,7 +42,7 @@ function RankStateRow({ state }: { state: RankTierState }) {
         <span
           aria-hidden="true"
           className={cn(
-            "grid size-8 shrink-0 place-items-center rounded-full",
+            "grid size-8 shrink-0 place-items-center rounded-lg",
             state.isCurrent
               ? "bg-primary text-on-primary"
               : state.reached
@@ -66,19 +66,17 @@ function RankStateRow({ state }: { state: RankTierState }) {
             </h3>
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 text-[0.65rem] font-semibold",
+                "text-[0.68rem] font-medium",
                 state.isCurrent
-                  ? "bg-primary text-on-primary"
-                  : state.reached
-                    ? "bg-surface-muted text-on-surface"
-                    : state.isNext
-                      ? "bg-secondary-container text-on-secondary-container"
-                      : "bg-surface-muted text-muted",
+                  ? "text-primary"
+                  : state.isNext
+                    ? "text-secondary"
+                    : "text-muted",
               )}
             >
               {statusLabel}
             </span>
-            <span className="tnum ml-auto shrink-0 rounded-full border border-outline bg-surface px-2 py-0.5 text-[0.7rem] font-semibold text-on-surface">
+            <span className="tnum ml-auto shrink-0 text-[0.7rem] font-medium text-muted">
               ×{tier.xpMultiplier.toFixed(1)} XP
             </span>
           </div>
@@ -176,12 +174,9 @@ export function RanksDialog({
         <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-xl border border-outline bg-surface text-on-surface shadow-panel">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                Ranks
-              </p>
               <h2
                 id={titleId}
-                className="display-title mt-0.5 text-[clamp(1.35rem,5vw,1.65rem)] text-on-surface"
+                className="display-title text-[clamp(1.35rem,5vw,1.65rem)] text-on-surface"
               >
                 Your rank path
               </h2>

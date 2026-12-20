@@ -460,7 +460,7 @@ export function InstagramPost() {
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "grid size-8 place-items-center rounded-full border-2 border-surface shadow-panel transition-transform duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary peer-hover:scale-105",
+                          "grid size-8 place-items-center rounded-full border-2 border-surface shadow-panel peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary",
                           checked && "ring-2 ring-primary ring-offset-2 ring-offset-surface",
                         )}
                         style={{ backgroundColor: mood.accent }}

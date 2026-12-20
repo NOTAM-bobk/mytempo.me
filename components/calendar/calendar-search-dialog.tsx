@@ -69,14 +69,11 @@ export function CalendarSearchDialog({
         <div className="sheet-panel pointer-events-auto flex max-h-[88dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-xl border border-outline bg-surface text-on-surface shadow-panel sm:max-h-[80dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                Calendar
-              </p>
               <h2
                 id={`${listId}-title`}
-                className="display-title mt-0.5 text-[clamp(1.35rem,5vw,1.65rem)] text-on-surface"
+                className="display-title text-[clamp(1.35rem,5vw,1.65rem)] text-on-surface"
               >
-                Search
+                Search calendar
               </h2>
             </div>
             <button
@@ -157,7 +154,7 @@ export function CalendarSearchDialog({
                               .join(" · ")}
                           </span>
                         </span>
-                        <span className="hidden shrink-0 rounded-full bg-surface-container px-2 py-0.5 text-[0.65rem] font-medium text-muted sm:inline">
+                        <span className="hidden shrink-0 text-[0.68rem] text-muted sm:inline">
                           {result.kind === "activity" ? "Activity" : "Event"}
                         </span>
                         <ChevronRight

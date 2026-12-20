@@ -364,7 +364,7 @@ export function WeekView({
                   "bg-[color-mix(in_oklab,var(--primary)_7%,transparent)]",
               )}
             >
-              <span className="text-[0.65rem] font-semibold uppercase leading-none tracking-[0.08em] text-muted sm:text-[0.68rem]">
+              <span className="text-xs font-medium leading-none text-muted">
                 {formatWeekdayShort(day)}
               </span>
               <span
