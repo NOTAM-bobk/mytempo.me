@@ -606,17 +606,17 @@ export function buildDemoChatReply(
       pending: [],
     };
   }
-  if (/\b(shoe|mileage|alert)\b/.test(text)) {
+  if (/\b(shoe|shoes|gear|bike|mileage|alert)\b/.test(text)) {
     return {
       reply:
-        "Shoes live in Tools → Shoes. Add a shoe, set an alert mileage, and choose which runs count. In demo mode you can test the tracker with sample runs, but changes stay in this browser.",
+        "Gear lives in Tools → Gear. Add shoes, a bike, or other gear, set an alert mileage, and choose which runs or rides count; interval sessions can have their own shoe. You can add more than one item to an activity, and the distance splits evenly. In demo mode you can test the tracker with sample activities, but changes stay in this browser.",
       actions: [],
       pending: [],
     };
   }
   return {
     reply:
-      'This is the mytempo.me demo. You are looking at sample athlete Alex Morgan. Training data is read-only, and app settings, shoes, and automation rules stay in this browser. Ask "what can you do" to see what the assistant can prepare. Connect your own account to use real training data.',
+      'This is the mytempo.me demo. You are looking at sample athlete Alex Morgan. Training data is read-only, and app settings, gear, and automation rules stay in this browser. Ask "what can you do" to see what the assistant can prepare. Connect your own account to use real training data.',
     actions: [],
     pending: [],
   };

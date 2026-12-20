@@ -7,7 +7,7 @@ import { DistanceConverter } from "@/components/tools/distance-converter";
 import { FormCalculator } from "@/components/tools/form-calculator";
 import { InstagramPost } from "@/components/tools/instagram-post";
 import { RacePredictor } from "@/components/tools/race-predictor";
-import { ShoeTracker } from "@/components/tools/shoe-tracker";
+import { GearTracker } from "@/components/tools/gear-tracker";
 import { SplitsCalculator } from "@/components/tools/splits-calculator";
 import { StaminaCalculator } from "@/components/tools/stamina-calculator";
 import { ZonesViewer } from "@/components/tools/zones-viewer";
@@ -20,7 +20,7 @@ const TOOL_OPTIONS = [
   { value: "curves", label: "Curves" },
   { value: "predictor", label: "Predictor" },
   { value: "splits", label: "Splits" },
-  { value: "shoes", label: "Shoes" },
+  { value: "gear", label: "Gear" },
   { value: "convert", label: "Convert" },
   { value: "form", label: "Form" },
   { value: "stamina", label: "Stamina" },
@@ -35,7 +35,7 @@ const TOOL_PANELS: Record<ToolId, () => React.JSX.Element> = {
   curves: CurveExplorer,
   predictor: RacePredictor,
   splits: SplitsCalculator,
-  shoes: ShoeTracker,
+  gear: GearTracker,
   convert: DistanceConverter,
   form: FormCalculator,
   stamina: StaminaCalculator,

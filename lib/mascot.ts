@@ -27,8 +27,10 @@ type MascotPoseMeta = {
   label: string;
   /** What the hare is doing in this pose. */
   action: string;
-  /** Local image path under public/. */
+  /** Framed image with a cream tile behind the hare. */
   src: string;
+  /** Transparent cutout, for places where the hare sits on the page itself. */
+  cutoutSrc: string;
 };
 
 const MASCOT_POSE_META: Record<MascotPose, MascotPoseMeta> = {
@@ -36,51 +38,61 @@ const MASCOT_POSE_META: Record<MascotPose, MascotPoseMeta> = {
     label: "Rest",
     action: "Taking a breather",
     src: "/icons/mascot/rest.jpg",
+    cutoutSrc: "/icons/mascot/rest.png",
   },
   run: {
     label: "Run",
     action: "Out for a run",
     src: "/icons/mascot/run.jpg",
+    cutoutSrc: "/icons/mascot/run.png",
   },
   stretch: {
     label: "Stretch",
     action: "Warming up",
     src: "/icons/mascot/stretch.jpg",
+    cutoutSrc: "/icons/mascot/stretch.png",
   },
   sleep: {
     label: "Sleep",
     action: "Recharging",
     src: "/icons/mascot/sleep.jpg",
+    cutoutSrc: "/icons/mascot/sleep.png",
   },
   cheer: {
     label: "Cheer",
     action: "Celebrating",
     src: "/icons/mascot/cheer.jpg",
+    cutoutSrc: "/icons/mascot/cheer.png",
   },
   wave: {
     label: "Wave",
     action: "Saying hello",
     src: "/icons/mascot/wave.jpg",
+    cutoutSrc: "/icons/mascot/wave.png",
   },
   think: {
     label: "Think",
     action: "Working it out",
     src: "/icons/mascot/think.jpg",
+    cutoutSrc: "/icons/mascot/think.png",
   },
   plan: {
     label: "Map",
     action: "Plotting the route",
     src: "/icons/mascot/plan.jpg",
+    cutoutSrc: "/icons/mascot/plan.png",
   },
   search: {
     label: "Search",
     action: "Looking for clues",
     src: "/icons/mascot/search.jpg",
+    cutoutSrc: "/icons/mascot/search.png",
   },
   oops: {
     label: "Oops",
     action: "Scratching its head",
     src: "/icons/mascot/oops.jpg",
+    cutoutSrc: "/icons/mascot/oops.png",
   },
 };
 
