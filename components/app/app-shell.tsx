@@ -299,13 +299,13 @@ export function AppShell({
               {collapsed ? (
                 <PanelLeftOpen
                   aria-hidden="true"
-                  className="size-[1.125rem] shrink-0"
+                  className="size-5 shrink-0"
                   strokeWidth={1.75}
                 />
               ) : (
                 <PanelLeftClose
                   aria-hidden="true"
-                  className="size-[1.375rem] shrink-0"
+                  className="size-5 shrink-0"
                   strokeWidth={1.75}
                 />
               )}
@@ -375,6 +375,7 @@ export function AppShell({
 
         <main
           id="main"
+          tabIndex={-1}
           className={cn(
             "flex-1",
             (isCalendar || isAi) && "flex min-h-0 flex-col",
