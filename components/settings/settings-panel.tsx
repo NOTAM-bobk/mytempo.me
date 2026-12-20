@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { LoaderCircle, RefreshCw } from "lucide-react";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
-import { PageHeading } from "@/components/app/page-heading";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -135,8 +134,6 @@ export function SettingsPanel({
 
   return (
     <div className="space-y-6">
-      <PageHeading title="Settings" />
-
       {garminMcpNotice ? (
         <InlineAlert tone={garminMcpNotice.tone}>
           {garminMcpNotice.message}

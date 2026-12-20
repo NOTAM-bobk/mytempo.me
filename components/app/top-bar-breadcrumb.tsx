@@ -2,21 +2,18 @@
 
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { getBreadcrumbs } from "@/lib/breadcrumbs";
+import { isValidActivityId } from "@/lib/activity-id";
+import { getActivityIdFromPath, getBreadcrumbs, type Breadcrumb } from "@/lib/breadcrumbs";
+import { useActivityDetail } from "@/hooks/use-activity-detail";
 import { cn } from "@/lib/utils";
 
-/**
- * Page name and breadcrumb trail for the top bar. It sits in line with the
- * brand and replaces the old quick-tool chips.
- */
-export function TopBarBreadcrumb({
-  pathname,
+function BreadcrumbTrail({
+  crumbs,
   className,
 }: {
-  pathname: string;
+  crumbs: readonly Breadcrumb[];
   className?: string;
 }) {
-  const crumbs = getBreadcrumbs(pathname);
   if (crumbs.length === 0) return null;
   const current = crumbs[crumbs.length - 1];
 
@@ -41,7 +38,10 @@ export function TopBarBreadcrumb({
           return (
             <li
               key={`${crumb.label}-${index}`}
-              className="flex min-w-0 items-center gap-1.5"
+              className={cn(
+                "flex items-center gap-1.5",
+                last ? "min-w-0" : "min-w-0 shrink-0",
+              )}
             >
               {index > 0 ? (
                 <ChevronRight
@@ -73,5 +73,48 @@ export function TopBarBreadcrumb({
         })}
       </ol>
     </nav>
+  );
+}
+
+/** Detail breadcrumb that loads the activity name for the trailing crumb. */
+function ActivityBreadcrumb({
+  pathname,
+  activityId,
+  className,
+}: {
+  pathname: string;
+  activityId: string;
+  className?: string;
+}) {
+  const query = useActivityDetail(activityId);
+  const crumbs = getBreadcrumbs(pathname, {
+    activityName: query.data?.name ?? null,
+  });
+  return <BreadcrumbTrail crumbs={crumbs} className={className} />;
+}
+
+/**
+ * Page name and breadcrumb trail for the top bar. It sits in line with the
+ * brand and replaces the old quick-tool chips.
+ */
+export function TopBarBreadcrumb({
+  pathname,
+  className,
+}: {
+  pathname: string;
+  className?: string;
+}) {
+  const activityId = getActivityIdFromPath(pathname);
+  if (activityId && isValidActivityId(activityId)) {
+    return (
+      <ActivityBreadcrumb
+        pathname={pathname}
+        activityId={activityId}
+        className={className}
+      />
+    );
+  }
+  return (
+    <BreadcrumbTrail crumbs={getBreadcrumbs(pathname)} className={className} />
   );
 }

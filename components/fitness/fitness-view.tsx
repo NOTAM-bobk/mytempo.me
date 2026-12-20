@@ -9,7 +9,6 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { ActivityZones } from "@/components/activities/activity-zones";
-import { PageHeading } from "@/components/app/page-heading";
 import CountUp from "@/components/reactbits/count-up";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { PmcChart } from "@/components/fitness/pmc-chart";
@@ -356,7 +355,7 @@ export function FitnessView() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeading title="Fitness & wellness">
+      <div className="flex justify-end">
         <div className="flex items-center gap-2">
           <span id="fitness-range-label" className="sr-only">
             Date range
@@ -369,7 +368,7 @@ export function FitnessView() {
             labelledBy="fitness-range-label"
           />
         </div>
-      </PageHeading>
+      </div>
 
       {wellnessQuery.isPending ? (
         <SummarySkeleton />

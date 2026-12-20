@@ -42,6 +42,9 @@ const INTERVALS_NAV = [
     shortLabel: "Fitness",
     icon: TrendingUp,
   },
+] as const;
+
+const TOOLS_NAV = [
   { href: "/tools", label: "Tools", icon: Compass },
 ] as const;
 
@@ -86,6 +89,8 @@ export function AppShell({
   const mobileNavOpen = mobileNavPath === pathname;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [topBarSlotEl, setTopBarSlotEl] = useState<HTMLDivElement | null>(null);
+  const [topBarLeadingEl, setTopBarLeadingEl] =
+    useState<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const restoreMenuFocusRef = useRef(false);
@@ -97,6 +102,7 @@ export function AppShell({
   const navItems = [
     ...(providers.intervals ? INTERVALS_NAV : []),
     ...(providers.garmin ? GARMIN_NAV : []),
+    ...(providers.intervals ? TOOLS_NAV : []),
     ...progressNav,
   ];
   const drawerItems = [...navItems, ...CREATE_NAV];
@@ -163,7 +169,7 @@ export function AppShell({
   const isCalendar = pathname === "/calendar";
 
   return (
-    <TopBarSlotProvider value={topBarSlotEl}>
+    <TopBarSlotProvider leading={topBarLeadingEl} actions={topBarSlotEl}>
     <div className="min-h-dvh bg-background">
       <a
         href="#main"
@@ -309,7 +315,12 @@ export function AppShell({
               aria-hidden="true"
               className="h-4 w-px shrink-0 bg-outline md:hidden"
             />
-            <TopBarBreadcrumb pathname={pathname} />
+            {isCalendar ? null : <TopBarBreadcrumb pathname={pathname} />}
+            <div
+              id="top-bar-leading"
+              ref={setTopBarLeadingEl}
+              className="flex min-w-0 items-center gap-1 empty:hidden"
+            />
           </div>
 
           {/* On phones the slot becomes a second header row for calendar

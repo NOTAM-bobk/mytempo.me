@@ -11,7 +11,6 @@ import {
   Square,
   SquarePen,
 } from "lucide-react";
-import { PageHeading } from "@/components/app/page-heading";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -379,7 +378,6 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   if (!providers.ai) {
     return (
       <div className="space-y-5 sm:space-y-6">
-        <PageHeading title="AI" />
         <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <InlineAlert tone="info">
             Add an AI key in Settings to use the assistant. Messages go to the
@@ -402,8 +400,8 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <PageHeading title="AI">
-        {entries.length > 0 ? (
+      {entries.length > 0 ? (
+        <div className="flex justify-end">
           <Button
             variant="ghost"
             size="sm"
@@ -417,8 +415,8 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
             />
             New chat
           </Button>
-        ) : null}
-      </PageHeading>
+        </div>
+      ) : null}
 
       {!providers.garminMcp ? (
         <InlineAlert tone="info">

@@ -1,7 +1,7 @@
 "use client";
 
-import type { RefObject } from "react";
-import { LoaderCircle, Plus, RefreshCw, Search, Upload } from "lucide-react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { Plus, RefreshCw, Search, Upload } from "lucide-react";
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -16,20 +16,38 @@ const SCREEN_MODE_OPTIONS: readonly SegmentedOption<CalendarScreenMode>[] = [
 ];
 
 const ICON_CHIP_CLASS =
-  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-medium text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-medium text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60";
 
 const ADD_CHIP_CLASS =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-on-primary transition-[background-color,color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-60";
 
-/**
- * Calendar actions that sit in the app top bar, in line with the wordmark.
- * Rendered through a portal into the AppShell top bar slot so phones and
- * desktops share the same header area. Upload, search, and refresh are
- * icon-only buttons.
- */
-export function CalendarTopBar({
+/** Calendar | Map view switcher. It sits at the start of the top bar. */
+export function CalendarModeSwitcher({
   screenMode,
   onScreenModeChange,
+  className,
+}: {
+  screenMode: CalendarScreenMode;
+  onScreenModeChange: (mode: CalendarScreenMode) => void;
+  className?: string;
+}) {
+  return (
+    <SegmentedControl
+      name="calendarMode"
+      value={screenMode}
+      options={SCREEN_MODE_OPTIONS}
+      onChange={onScreenModeChange}
+      className={cn("shrink-0", className)}
+    />
+  );
+}
+
+/**
+ * Calendar actions that sit in the right side of the app top bar. Rendered
+ * through a portal into the AppShell top bar slot so phones and desktops share
+ * the same header area. Upload, search, and refresh are icon-only buttons.
+ */
+export function CalendarTopBar({
   onUpload,
   onSearch,
   onRefresh,
@@ -38,8 +56,6 @@ export function CalendarTopBar({
   addDisabled,
   addEventButtonRef,
 }: {
-  screenMode: CalendarScreenMode;
-  onScreenModeChange: (mode: CalendarScreenMode) => void;
   onUpload: () => void;
   onSearch: () => void;
   onRefresh: () => void;
@@ -48,23 +64,41 @@ export function CalendarTopBar({
   addDisabled: boolean;
   addEventButtonRef: RefObject<HTMLButtonElement | null>;
 }) {
+  // Keep the refresh icon turning for a moment after the click, even when the
+  // cached data comes back almost at once.
+  const [spinning, setSpinning] = useState(false);
+  const spinTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (spinTimerRef.current !== null) {
+        window.clearTimeout(spinTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  function handleRefreshClick() {
+    if (spinning) return;
+    setSpinning(true);
+    if (spinTimerRef.current !== null) {
+      window.clearTimeout(spinTimerRef.current);
+    }
+    spinTimerRef.current = window.setTimeout(() => {
+      setSpinning(false);
+      spinTimerRef.current = null;
+    }, 900);
+    onRefresh();
+  }
+
+  const refreshActive = refreshing || spinning;
+
   return (
     <>
       <nav
         aria-label="Calendar actions"
-        className="flex min-w-0 items-center gap-1"
+        className="flex min-w-0 items-center gap-0.5"
       >
-        <SegmentedControl
-          name="calendarMode"
-          value={screenMode}
-          options={SCREEN_MODE_OPTIONS}
-          onChange={onScreenModeChange}
-          className="shrink-0"
-        />
-        <span
-          aria-hidden="true"
-          className="mx-0.5 hidden h-5 w-px shrink-0 bg-outline sm:block"
-        />
         <button
           type="button"
           onClick={onUpload}
@@ -85,26 +119,26 @@ export function CalendarTopBar({
         </button>
         <button
           type="button"
-          onClick={onRefresh}
-          aria-label="Refresh calendar"
+          onClick={handleRefreshClick}
+          aria-label={refreshActive ? "Refreshing calendar" : "Refresh calendar"}
           title="Refresh calendar"
-          disabled={refreshing}
-          className={cn(ICON_CHIP_CLASS, "disabled:opacity-60")}
+          aria-busy={refreshActive}
+          disabled={refreshActive}
+          className={cn(ICON_CHIP_CLASS, refreshActive && "text-on-surface")}
         >
-          {refreshing ? (
-            <LoaderCircle
-              aria-hidden="true"
-              className="size-4 shrink-0 animate-spin"
-              strokeWidth={1.75}
-            />
-          ) : (
-            <RefreshCw
-              aria-hidden="true"
-              className="size-4 shrink-0"
-              strokeWidth={1.75}
-            />
-          )}
+          <RefreshCw
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0",
+              refreshActive && "animate-spin motion-reduce:animate-none",
+            )}
+            strokeWidth={1.75}
+          />
         </button>
+        <span
+          aria-hidden="true"
+          className="mx-1 hidden h-5 w-px shrink-0 bg-outline sm:block"
+        />
         <button
           ref={addEventButtonRef}
           type="button"
@@ -120,7 +154,7 @@ export function CalendarTopBar({
       </nav>
       <span
         aria-hidden="true"
-        className="hidden h-5 w-px shrink-0 bg-outline sm:block"
+        className="mx-0.5 hidden h-5 w-px shrink-0 bg-outline md:block"
       />
     </>
   );

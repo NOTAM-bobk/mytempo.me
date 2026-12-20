@@ -16,6 +16,15 @@ import {
   type ProgressLedgerState,
 } from "@/lib/progress/ledger";
 import type { Achievement, QuestRecord, SilentPr } from "@/lib/progress/types";
+import {
+  equipBadge as applyEquipBadge,
+  getAvatarBadge,
+  purchaseBadge,
+  type AvatarBadge,
+  type AvatarBadgeId,
+  type BadgeEquipFailure,
+  type BadgePurchaseFailure,
+} from "@/lib/progress/shop";
 
 /* -------------------------------------------------------------------------- */
 /* Device-local store                                                         */
@@ -148,6 +157,55 @@ export function useProgressLedger({
     writeStoredState({ ...merged, quest: null });
   }, [merged]);
 
+  const buyBadge = useCallback(
+    (
+      badgeId: string,
+      totalXp: number,
+    ):
+      | { ok: true }
+      | {
+          ok: false;
+          reason: BadgePurchaseFailure;
+          shortfall?: number;
+        } => {
+      const result = purchaseBadge(merged, badgeId, totalXp);
+      if (!result.ok) {
+        return {
+          ok: false,
+          reason: result.reason,
+          ...(result.shortfall !== undefined
+            ? { shortfall: result.shortfall }
+            : {}),
+        };
+      }
+      writeStoredState({
+        ...merged,
+        spentXp: result.state.spentXp,
+        ownedBadgeIds: result.state.ownedBadgeIds,
+        equippedBadgeId: result.state.equippedBadgeId,
+      });
+      return { ok: true };
+    },
+    [merged],
+  );
+
+  const equipBadge = useCallback(
+    (
+      badgeId: string | null,
+    ): { ok: true } | { ok: false; reason: BadgeEquipFailure } => {
+      const result = applyEquipBadge(merged, badgeId);
+      if (!result.ok) return { ok: false, reason: result.reason };
+      if (result.state !== merged) {
+        writeStoredState({
+          ...merged,
+          equippedBadgeId: result.state.equippedBadgeId,
+        });
+      }
+      return { ok: true };
+    },
+    [merged],
+  );
+
   const applied = useMemo(
     () => applyLedger(achievements, detectedPrs, merged),
     [achievements, detectedPrs, merged],
@@ -160,5 +218,27 @@ export function useProgressLedger({
     appliedPrs: applied.prs,
     setQuest,
     clearQuest,
+    buyBadge,
+    equipBadge,
   };
+}
+
+export type EquippedBadge = {
+  badgeId: AvatarBadgeId | null;
+  badge: AvatarBadge | null;
+};
+
+/**
+ * Badge currently shown on the avatar. Reads the same device-local store as
+ * the Progress ledger, so the top bar and account menu update as soon as a
+ * badge is bought or equipped without loading Progress data.
+ */
+export function useEquippedBadge(): EquippedBadge {
+  const stored = useSyncExternalStore(
+    subscribe,
+    getStoredSnapshot,
+    getServerSnapshot,
+  );
+  const badge = getAvatarBadge(stored.equippedBadgeId);
+  return { badgeId: badge?.id ?? null, badge };
 }

@@ -7,8 +7,9 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { LoaderCircle } from "lucide-react";
-import { PageHeading } from "@/components/app/page-heading";
+import { ChevronDown, Dumbbell, LoaderCircle } from "lucide-react";
+import { AiPlanBuilder } from "@/components/planning/ai-plan-builder";
+import { PlanBuilder } from "@/components/planning/plan-builder";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import {
@@ -318,11 +319,38 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
   }
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <PageHeading title="Planning" />
+    <div className="space-y-6 sm:space-y-8">
+      <PlanBuilder canAddToCalendar={canUseCalendar} />
 
+      <AiPlanBuilder canAddToCalendar={canUseCalendar} />
+
+      <details className="group overflow-hidden rounded-xl border border-outline bg-surface shadow-panel">
+        <summary className="flex cursor-pointer list-none items-start gap-3 px-5 py-4 transition-colors duration-150 hover:bg-surface-muted/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:px-6 sm:py-5 [&::-webkit-details-marker]:hidden">
+          <span
+            aria-hidden="true"
+            className="hidden size-10 shrink-0 place-items-center rounded-xl bg-surface-container text-muted sm:grid"
+          >
+            <Dumbbell className="size-5" strokeWidth={1.8} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="display-title block text-[1.3rem] text-on-surface">
+              Workout builder
+            </span>
+            <span className="mt-1 block max-w-2xl text-sm leading-relaxed text-muted">
+              Build one structured workout and add it to intervals.icu or send
+              it to Garmin Connect.
+            </span>
+          </span>
+          <span
+            aria-hidden="true"
+            className="mt-1 shrink-0 text-muted transition-transform duration-150 group-open:rotate-180"
+          >
+            <ChevronDown className="size-5" strokeWidth={1.75} />
+          </span>
+        </summary>
+        <div className="border-t border-outline p-4 sm:p-5">
       {!target ? (
-        <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+        <section className="p-1 sm:p-2">
           <h2 className="text-base font-semibold text-on-surface">
             Connect an account to plan workouts
           </h2>
@@ -948,6 +976,8 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
           </div>
         </div>
       )}
+        </div>
+      </details>
     </div>
   );
 }

@@ -201,6 +201,45 @@ export type ShoeFormResult =
       field: "name" | "starting" | "alert" | "pace";
     };
 
+export type QuickShoeDraftValues = {
+  name: string;
+  starting: string;
+  alert: string;
+};
+
+/** Starting values for the short add-shoe form shown on an activity. */
+export function defaultQuickShoeDraft(
+  units: UnitSystem,
+): QuickShoeDraftValues {
+  return {
+    name: "",
+    starting: "0",
+    alert: units === "imperial" ? "400" : "650",
+  };
+}
+
+/**
+ * Build a shoe from the short inline form. New shoes from an activity count
+ * every matching run automatically; the activity that added it is assigned
+ * to the shoe explicitly by the caller.
+ */
+export function buildQuickShoeInput(
+  values: QuickShoeDraftValues,
+  units: UnitSystem,
+): ShoeFormResult {
+  return buildShoeInput(
+    {
+      name: values.name,
+      starting: values.starting.trim() === "" ? "0" : values.starting,
+      alert: values.alert,
+      autoAssign: true,
+      paceRule: "any",
+      pace: "",
+    },
+    units,
+  );
+}
+
 function parseDistanceValue(text: string): number | null {
   const normalized = text.trim().replace(",", ".");
   if (!normalized) return null;

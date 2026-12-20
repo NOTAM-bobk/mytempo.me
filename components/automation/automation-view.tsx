@@ -13,7 +13,6 @@ import {
   Trash2,
   Workflow,
 } from "lucide-react";
-import { PageHeading } from "@/components/app/page-heading";
 import { RuleEditor } from "@/components/automation/rule-editor";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -305,12 +304,12 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
 
   return (
     <div className="space-y-6">
-      <PageHeading title="Automation">
+      <div className="flex justify-end">
         <Button size="md" onClick={startCreate} disabled={editing !== null}>
           <Plus aria-hidden="true" className="size-4" strokeWidth={1.9} />
           New rule
         </Button>
-      </PageHeading>
+      </div>
 
       <InlineAlert tone="info">
         <span>
