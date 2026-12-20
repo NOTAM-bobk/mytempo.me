@@ -1,7 +1,7 @@
 import {
-  Activity,
   Check,
   FileUp,
+  Footprints,
   Gauge,
   Heart,
   Timer,
@@ -25,6 +25,12 @@ export const AVAILABLE_SOURCES: readonly DataSource[] = [
     icon: Watch,
   },
   {
+    id: "strava",
+    name: "Strava",
+    detail: "Connect in Automation for renaming, descriptions, and gear",
+    icon: Footprints,
+  },
+  {
     id: "activity-upload",
     name: "Upload activity",
     detail: "FIT, TCX, GPX, or ZIP, or a manual session",
@@ -33,12 +39,6 @@ export const AVAILABLE_SOURCES: readonly DataSource[] = [
 ];
 
 export const COMING_SOON_SOURCES: readonly DataSource[] = [
-  {
-    id: "strava",
-    name: "Strava",
-    detail: "Auto-import rides and runs",
-    icon: Activity,
-  },
   {
     id: "coros",
     name: "COROS",
@@ -107,8 +107,9 @@ function SourceList({
 }
 
 /**
- * Data sources that work today. Used on the landing page so Garmin Connect
- * and activity upload are not hidden in the "coming soon" list.
+ * Data sources that work today. Used on the landing page and in Settings so
+ * Garmin Connect, Strava automations, and activity upload are not hidden in
+ * the "coming soon" list.
  */
 export function AvailableSources({
   id,
@@ -136,8 +137,8 @@ export function AvailableSources({
 }
 
 /**
- * Informational list of planned data sources. Shared by the landing page and
- * Settings so both places show the same remaining roadmap.
+ * Informational list of planned data sources. Shared by the landing page so
+ * every place shows the same remaining roadmap.
  */
 export function ComingSoonSources({
   id,

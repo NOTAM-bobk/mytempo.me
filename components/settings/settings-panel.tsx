@@ -4,10 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   Activity,
+  ArrowRight,
   ChevronDown,
   Code2,
   ExternalLink,
+  Footprints,
   HeartPulse,
+  Link2,
   LoaderCircle,
   RefreshCw,
   Server,
@@ -67,6 +70,13 @@ const CONNECTIONS: readonly ConnectionMeta[] = [
     summary: "Sleep, HRV, steps, and activities",
     icon: HeartPulse,
     iconClass: "bg-secondary-container text-on-secondary-container",
+  },
+  {
+    id: "strava",
+    name: "Strava",
+    summary: "Rename activities, write descriptions, and assign shoes",
+    icon: Footprints,
+    iconClass: "bg-tertiary-container text-on-tertiary-container",
   },
   {
     id: "garminMcp",
@@ -130,10 +140,16 @@ export function SettingsPanel({
   providers,
   aiSource,
   garminMcpNotice = null,
+  stravaNotice = null,
+  stravaConfigured = false,
+  stravaAthleteName = null,
 }: {
   providers: ProviderStatus;
   aiSource: "session" | "server" | null;
   garminMcpNotice?: { tone: "success" | "error"; message: string } | null;
+  stravaNotice?: { tone: "success" | "error"; message: string } | null;
+  stravaConfigured?: boolean;
+  stravaAthleteName?: string | null;
 }) {
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
@@ -170,7 +186,9 @@ export function SettingsPanel({
     setOpenConnection((current) => (current === id ? null : id));
   }
 
-  const bothConnected = providers.intervals && providers.garmin;
+  const canRemoveIntervals = providers.garmin || providers.strava;
+  const canRemoveGarmin = providers.intervals || providers.strava;
+  const canRemoveStrava = providers.intervals || providers.garmin;
   const athletePending = providers.intervals && isPending;
 
   function renderConnectionBody(id: ProviderId) {
@@ -247,14 +265,14 @@ export function SettingsPanel({
             >
               Open calendar
             </Link>
-            {bothConnected ? (
+            {canRemoveIntervals ? (
               <RemoveConnectionButton provider="intervals" />
             ) : null}
           </div>
-          {!bothConnected ? (
+          {!canRemoveIntervals ? (
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              This is your only connected account. Connect Garmin Connect to
-              be able to remove it.
+              This is your only connected account. Connect Garmin Connect or
+              Strava to be able to remove it.
             </p>
           ) : null}
         </>
@@ -287,14 +305,90 @@ export function SettingsPanel({
             >
               Open Recovery
             </Link>
-            {bothConnected ? (
+            {canRemoveGarmin ? (
               <RemoveConnectionButton provider="garmin" />
             ) : null}
           </div>
-          {!bothConnected ? (
+          {!canRemoveGarmin ? (
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              This is your only connected account. Connect intervals.icu to
-              be able to remove it.
+              This is your only connected account. Connect intervals.icu or
+              Strava to be able to remove it.
+            </p>
+          ) : null}
+        </>
+      );
+    }
+
+    if (id === "strava") {
+      if (!providers.strava) {
+        return (
+          <>
+            <p className="max-w-xl text-sm leading-relaxed text-muted">
+              Connect your Strava account so automations can rename new
+              activities, write descriptions, add tags, and assign shoes.
+              mytempo.me asks Strava for permission to read and update your
+              activities.
+            </p>
+            {stravaConfigured ? (
+              <a
+                href="/api/strava/oauth/start?returnTo=/settings"
+                className={buttonClassName({ className: "mt-4" })}
+              >
+                <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+                Connect with Strava
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={1.9}
+                />
+              </a>
+            ) : (
+              <InlineAlert tone="info" className="mt-4">
+                <span>
+                  Strava is not set up on this server yet. Add{" "}
+                  <code className="font-mono text-[0.9em]">
+                    STRAVA_CLIENT_ID
+                  </code>{" "}
+                  and{" "}
+                  <code className="font-mono text-[0.9em]">
+                    STRAVA_CLIENT_SECRET
+                  </code>{" "}
+                  in your hosting settings, then reload this page.
+                </span>
+              </InlineAlert>
+            )}
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              Strava sign-in opens on strava.com. mytempo.me never sees your
+              Strava password, and the tokens stay in the encrypted session
+              cookie.
+            </p>
+          </>
+        );
+      }
+      return (
+        <>
+          <p className="max-w-xl text-sm leading-relaxed text-muted">
+            {stravaAthleteName
+              ? `Connected as ${stravaAthleteName}. `
+              : "Strava is connected. "}
+            Automations can rename, describe, tag, and assign gear on new
+            activities.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link
+              href="/automation"
+              className={buttonClassName({ variant: "outline", size: "sm" })}
+            >
+              Open Automation
+            </Link>
+            {canRemoveStrava ? (
+              <RemoveConnectionButton provider="strava" />
+            ) : null}
+          </div>
+          {!canRemoveStrava ? (
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              This is your only connected account. Connect intervals.icu or
+              Garmin Connect to be able to remove it.
             </p>
           ) : null}
         </>
@@ -375,6 +469,12 @@ export function SettingsPanel({
         </InlineAlert>
       ) : null}
 
+      {stravaNotice ? (
+        <InlineAlert tone={stravaNotice.tone}>
+          {stravaNotice.message}
+        </InlineAlert>
+      ) : null}
+
       <section
         aria-labelledby="profile-heading"
         className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
@@ -407,8 +507,9 @@ export function SettingsPanel({
             Connections
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            Pick a connection to see what it needs. Keys stay in the encrypted
-            session cookie. Garmin MCP adds workout write access when the server
+            Pick a connection to see what it needs. Keys and tokens stay in the
+            encrypted session cookie. Strava lets automations update new
+            activities, and Garmin MCP adds workout write access when the server
             offers it.
           </p>
         </div>

@@ -22,6 +22,10 @@ const AI_API_KEY_PATTERN = /^[\x21-\x7E]{8,300}$/;
 const AI_BASE_URL_PATTERN = /^https?:\/\/[\x21-\x7E]{1,190}$/;
 const AI_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,79}$/;
 const ATHLETE_ID_PATTERN = /^i\d{1,12}$/;
+const STRAVA_TOKEN_PATTERN = /^[\x21-\x7E]{8,512}$/;
+const STRAVA_ATHLETE_ID_PATTERN = /^\d{1,20}$/;
+const STRAVA_ATHLETE_NAME_PATTERN = /^[\x20-\x7E]{1,120}$/;
+const STRAVA_SCOPE_PATTERN = /^[A-Za-z0-9_:, ]{0,200}$/;
 
 /**
  * Production deployments must set SESSION_SECRET (32+ characters) so cookies
@@ -41,6 +45,13 @@ const sessionPayloadSchema = z
     garminApiKey: z.string().regex(GARMIN_KEY_PATTERN).optional(),
     garminMcpUrl: z.string().regex(GARMIN_MCP_URL_PATTERN).optional(),
     garminMcpToken: z.string().regex(GARMIN_MCP_TOKEN_PATTERN).optional(),
+    stravaAccessToken: z.string().regex(STRAVA_TOKEN_PATTERN).optional(),
+    stravaRefreshToken: z.string().regex(STRAVA_TOKEN_PATTERN).optional(),
+    stravaExpiresAt: z.number().int().positive().optional(),
+    stravaAthleteId: z.string().regex(STRAVA_ATHLETE_ID_PATTERN).optional(),
+    stravaAthleteName: z.string().regex(STRAVA_ATHLETE_NAME_PATTERN).optional(),
+    stravaConnectedAt: z.number().int().positive().optional(),
+    stravaScope: z.string().regex(STRAVA_SCOPE_PATTERN).optional(),
     aiApiKey: z.string().regex(AI_API_KEY_PATTERN).optional(),
     aiBaseUrl: z.string().regex(AI_BASE_URL_PATTERN).optional(),
     aiModel: z.string().regex(AI_MODEL_PATTERN).optional(),
@@ -79,11 +90,40 @@ const sessionPayloadSchema = z
         message: "AI settings need an API key.",
       });
     }
-    if (value.demo !== true && !value.garminApiKey && !(hasKey && hasAthlete)) {
+    if (value.demo !== true && !value.garminApiKey && !(hasKey && hasAthlete) && value.stravaRefreshToken === undefined) {
       ctx.addIssue({
         code: "custom",
         path: ["apiKey"],
         message: "A session needs at least one connected account.",
+      });
+    }
+    const stravaCore = [
+      value.stravaAccessToken,
+      value.stravaRefreshToken,
+      value.stravaExpiresAt,
+      value.stravaAthleteId,
+      value.stravaConnectedAt,
+    ];
+    const stravaExtras = [
+      value.stravaAthleteName,
+      value.stravaScope,
+    ];
+    const hasStravaCore = stravaCore.every((item) => item !== undefined);
+    const hasStravaAny =
+      stravaCore.some((item) => item !== undefined) ||
+      stravaExtras.some((item) => item !== undefined);
+    if (hasStravaAny && !hasStravaCore) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["stravaAccessToken"],
+        message: "Strava connection details are incomplete.",
+      });
+    }
+    if (value.demo === true && hasStravaAny) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["stravaAccessToken"],
+        message: "A demo session cannot include a Strava connection.",
       });
     }
     if (value.demoDate !== undefined && value.demo !== true) {
@@ -102,6 +142,13 @@ export type SessionInput = {
   garminApiKey?: string;
   garminMcpUrl?: string;
   garminMcpToken?: string;
+  stravaAccessToken?: string;
+  stravaRefreshToken?: string;
+  stravaExpiresAt?: number;
+  stravaAthleteId?: string;
+  stravaAthleteName?: string;
+  stravaConnectedAt?: number;
+  stravaScope?: string;
   aiApiKey?: string;
   aiBaseUrl?: string;
   aiModel?: string;
@@ -119,6 +166,17 @@ export function sessionCredentials(session: SessionPayload): SessionInput {
     ...(session.garminApiKey ? { garminApiKey: session.garminApiKey } : {}),
     ...(session.garminMcpUrl ? { garminMcpUrl: session.garminMcpUrl } : {}),
     ...(session.garminMcpToken ? { garminMcpToken: session.garminMcpToken } : {}),
+    ...(session.stravaAccessToken && session.stravaRefreshToken && session.stravaExpiresAt && session.stravaAthleteId && session.stravaConnectedAt
+      ? {
+          stravaAccessToken: session.stravaAccessToken,
+          stravaRefreshToken: session.stravaRefreshToken,
+          stravaExpiresAt: session.stravaExpiresAt,
+          stravaAthleteId: session.stravaAthleteId,
+          stravaConnectedAt: session.stravaConnectedAt,
+        }
+      : {}),
+    ...(session.stravaAthleteName ? { stravaAthleteName: session.stravaAthleteName } : {}),
+    ...(session.stravaScope !== undefined ? { stravaScope: session.stravaScope } : {}),
     ...(session.aiApiKey ? { aiApiKey: session.aiApiKey } : {}),
     ...(session.aiBaseUrl ? { aiBaseUrl: session.aiBaseUrl } : {}),
     ...(session.aiModel ? { aiModel: session.aiModel } : {}),
@@ -261,7 +319,45 @@ export async function createSessionToken(
       throw new Error("Cannot create a session from invalid credentials.");
     }
   }
-  if (!isDemo && !hasIntervals && input.garminApiKey === undefined) {
+  const hasStrava =
+    input.stravaAccessToken !== undefined ||
+    input.stravaRefreshToken !== undefined ||
+    input.stravaExpiresAt !== undefined ||
+    input.stravaAthleteId !== undefined ||
+    input.stravaAthleteName !== undefined ||
+    input.stravaConnectedAt !== undefined ||
+    input.stravaScope !== undefined;
+  if (hasStrava) {
+    if (isDemo) {
+      throw new Error("Cannot create a demo session with credentials.");
+    }
+    if (
+      input.stravaAccessToken === undefined ||
+      input.stravaRefreshToken === undefined ||
+      input.stravaExpiresAt === undefined ||
+      input.stravaAthleteId === undefined ||
+      input.stravaConnectedAt === undefined ||
+      !STRAVA_TOKEN_PATTERN.test(input.stravaAccessToken) ||
+      !STRAVA_TOKEN_PATTERN.test(input.stravaRefreshToken) ||
+      !Number.isSafeInteger(input.stravaExpiresAt) ||
+      input.stravaExpiresAt <= 0 ||
+      !STRAVA_ATHLETE_ID_PATTERN.test(input.stravaAthleteId) ||
+      !Number.isSafeInteger(input.stravaConnectedAt) ||
+      input.stravaConnectedAt <= 0 ||
+      (input.stravaAthleteName !== undefined &&
+        !STRAVA_ATHLETE_NAME_PATTERN.test(input.stravaAthleteName)) ||
+      (input.stravaScope !== undefined &&
+        !STRAVA_SCOPE_PATTERN.test(input.stravaScope))
+    ) {
+      throw new Error("Cannot create a session from invalid credentials.");
+    }
+  }
+  if (
+    !isDemo &&
+    !hasIntervals &&
+    input.garminApiKey === undefined &&
+    !hasStrava
+  ) {
     throw new Error("Cannot create a session without a connected account.");
   }
 
@@ -282,6 +378,21 @@ export async function createSessionToken(
       : {}),
     ...(input.garminMcpToken !== undefined
       ? { garminMcpToken: input.garminMcpToken }
+      : {}),
+    ...(hasStrava
+      ? {
+          stravaAccessToken: input.stravaAccessToken,
+          stravaRefreshToken: input.stravaRefreshToken,
+          stravaExpiresAt: input.stravaExpiresAt,
+          stravaAthleteId: input.stravaAthleteId,
+          stravaConnectedAt: input.stravaConnectedAt,
+          ...(input.stravaAthleteName !== undefined
+            ? { stravaAthleteName: input.stravaAthleteName }
+            : {}),
+          ...(input.stravaScope !== undefined
+            ? { stravaScope: input.stravaScope }
+            : {}),
+        }
       : {}),
     ...(input.aiApiKey !== undefined ? { aiApiKey: input.aiApiKey } : {}),
     ...(input.aiBaseUrl !== undefined ? { aiBaseUrl: input.aiBaseUrl } : {}),

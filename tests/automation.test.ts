@@ -52,7 +52,7 @@ describe("automation rule schema", () => {
     );
     expect(noActions.success).toBe(false);
     expect(noActions.error?.issues[0]?.message).toBe(
-      "Turn on at least one AI action.",
+      "Turn on at least one action.",
     );
 
     const missingTag = automationRuleSchema.safeParse(
@@ -93,6 +93,116 @@ describe("automation rule schema", () => {
     expect(repeatNoRecap.error?.issues[0]?.message).toBe(
       "Turn on the AI recap for repeat rules.",
     );
+  });
+
+  it("accepts a shoe-only rule and validates the gear ID", () => {
+    const actions = {
+      autoName: false,
+      autoDescription: false,
+      addTag: false,
+      tag: "",
+      recap: false,
+      autoShoe: true,
+      shoeId: "g1234567",
+      shoeName: "Pegasus 41",
+    };
+    expect(automationRuleSchema.safeParse(validRule({ actions })).success).toBe(
+      true,
+    );
+
+    const missingGear = automationRuleSchema.safeParse(
+      validRule({ actions: { ...actions, shoeId: "" } }),
+    );
+    expect(missingGear.success).toBe(false);
+    expect(missingGear.error?.issues[0]?.message).toBe(
+      "Choose a shoe or enter a Strava gear ID.",
+    );
+
+    const badGear = automationRuleSchema.safeParse(
+      validRule({ actions: { ...actions, shoeId: "g 123" } }),
+    );
+    expect(badGear.success).toBe(false);
+    expect(badGear.error?.issues[0]?.message).toBe(
+      "Use letters, numbers, dashes, or underscores for the gear ID.",
+    );
+  });
+
+  it("does not need an instruction for a shoe-only rule", () => {
+    const shoeActions = {
+      autoName: false,
+      autoDescription: false,
+      addTag: false,
+      tag: "",
+      recap: false,
+      autoShoe: true,
+      shoeId: "g1234567",
+      shoeName: "Pegasus 41",
+    };
+    const shoeOnly = automationRuleSchema.safeParse(
+      validRule({ instruction: "", actions: shoeActions }),
+    );
+    expect(shoeOnly.success).toBe(true);
+
+    const aiWithEmptyInstruction = automationRuleSchema.safeParse(
+      validRule({
+        instruction: "   ",
+        actions: { ...shoeActions, autoShoe: false, autoName: true },
+      }),
+    );
+    expect(aiWithEmptyInstruction.success).toBe(false);
+    expect(
+      aiWithEmptyInstruction.error?.issues.map((issue) => issue.message),
+    ).toContain("Describe what the AI should do.");
+
+    const recapWithEmptyInstruction = automationRuleSchema.safeParse(
+      validRule({
+        instruction: "",
+        trigger: {
+          type: "repeat",
+          frequency: "weekly",
+          weekday: 1,
+          dayOfMonth: 1,
+          time: "07:00",
+        },
+        actions: { ...shoeActions, autoShoe: false, recap: true },
+      }),
+    );
+    expect(recapWithEmptyInstruction.success).toBe(false);
+  });
+
+  it("defaults the shoe fields for rules saved before Strava existed", () => {
+    const legacy = validRule();
+    const parsed = automationRuleSchema.safeParse({
+      ...legacy,
+      actions: {
+        autoName: true,
+        autoDescription: false,
+        addTag: false,
+        tag: "",
+        recap: false,
+      },
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.actions.autoShoe).toBe(false);
+    expect(parsed.data.actions.shoeId).toBe("");
+    expect(parsed.data.actions.shoeName).toBe("");
+  });
+
+  it("describes a gear action in rule summaries", () => {
+    const rule = validRule({
+      actions: {
+        autoName: false,
+        autoDescription: false,
+        addTag: false,
+        tag: "",
+        recap: false,
+        autoShoe: true,
+        shoeId: "g1234567",
+        shoeName: "Pegasus 41",
+      },
+    });
+    expect(formatRuleActions(rule)).toContain('Assign gear "Pegasus 41"');
   });
 
   it("validates the AI preview request body", () => {

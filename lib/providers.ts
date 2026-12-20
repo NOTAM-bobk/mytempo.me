@@ -1,6 +1,11 @@
 import { hasServerAiKey } from "@/lib/ai/providers";
 
-export type ProviderId = "intervals" | "garmin" | "garminMcp" | "ai";
+export type ProviderId =
+  | "intervals"
+  | "garmin"
+  | "strava"
+  | "garminMcp"
+  | "ai";
 
 export type ProviderStatus = Record<ProviderId, boolean>;
 
@@ -8,6 +13,9 @@ type SessionProviders = {
   apiKey?: string;
   athleteId?: string;
   garminApiKey?: string;
+  stravaAccessToken?: string;
+  stravaRefreshToken?: string;
+  stravaAthleteId?: string;
   garminMcpUrl?: string;
   aiApiKey?: string;
   demo?: boolean;
@@ -20,6 +28,13 @@ export function providersFromSession(
   return {
     intervals: demo || Boolean(session?.apiKey && session?.athleteId),
     garmin: demo || Boolean(session?.garminApiKey),
+    strava:
+      !demo &&
+      Boolean(
+        session?.stravaAccessToken &&
+          session?.stravaRefreshToken &&
+          session?.stravaAthleteId,
+      ),
     garminMcp: !demo && Boolean(session?.garminMcpUrl),
     ai: demo || Boolean(session?.aiApiKey || hasServerAiKey()),
   };
@@ -28,5 +43,6 @@ export function providersFromSession(
 export function sessionHomePath(providers: ProviderStatus): string {
   if (providers.intervals) return "/calendar";
   if (providers.garmin) return "/insights";
+  if (providers.strava) return "/automation";
   return "/";
 }

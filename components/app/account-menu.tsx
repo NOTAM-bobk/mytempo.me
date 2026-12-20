@@ -90,7 +90,9 @@ export function AccountMenu({
     ? pending && !hasName
       ? ""
       : (athleteName ?? "Account")
-    : "Garmin Connect";
+    : providers.garmin
+      ? "Garmin Connect"
+      : "Strava account";
   const accountMeta = isIntervals
     ? hasName
       ? "Connected"
@@ -98,7 +100,11 @@ export function AccountMenu({
         ? ""
         : "Profile unavailable"
     : "Connected";
-  const avatarName = isIntervals ? accountName : "Garmin";
+  const avatarName = isIntervals
+    ? accountName
+    : providers.garmin
+      ? "Garmin"
+      : "Strava";
   const streakLabel =
     streakOn && streakView.ready && streakDays > 0
       ? `. Activity streak: ${streakDays} ${streakDays === 1 ? "day" : "days"}`

@@ -2,26 +2,42 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   Check,
+  CheckCircle2,
+  CircleSlash,
   FlaskConical,
+  Footprints,
   Link2,
   LoaderCircle,
   Pencil,
   Plus,
+  RefreshCw,
   Sparkles,
   Tag,
   Trash2,
   Workflow,
 } from "lucide-react";
-import { RuleEditor } from "@/components/automation/rule-editor";
+import {
+  RuleEditor,
+  type RuleEditorGearState,
+} from "@/components/automation/rule-editor";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { inputClassName } from "@/components/ui/secret-input";
 import { useActivitiesRange } from "@/hooks/use-activities";
 import { useAutomationRules } from "@/hooks/use-automation";
+import {
+  useStravaActivities,
+  useStravaGear,
+} from "@/hooks/use-strava";
+import {
+  useStravaAutomationRunner,
+  useStravaAutomationState,
+} from "@/hooks/use-strava-automation";
 import { useTodayKey } from "@/hooks/use-today-key";
-import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
   AUTOMATION_TEMPLATES,
   WEEKDAY_SHORT,
@@ -32,18 +48,28 @@ import {
   formatRuleActions,
   formatRuleSports,
   formatTrigger,
+  hasAiActions,
   type AutomationActivity,
   type AutomationResult,
   type AutomationRule,
   type AutomationTemplate,
 } from "@/lib/automation";
 import { ApiClientError, apiJson } from "@/lib/api-client";
-import { getActivityDateKey } from "@/lib/calendar";
-import type { DateRange } from "@/lib/calendar";
+import { getActivityDateKey, type DateRange } from "@/lib/calendar";
 import { addDays } from "@/lib/date-keys";
 import type { ActivitySummary } from "@/lib/intervals/types";
 import type { ProviderStatus } from "@/lib/providers";
 import { SPORT_GROUPS, getSportGroup } from "@/lib/sports";
+import {
+  stravaActivityToAutomationActivity,
+  type StravaAutomationActivityResult,
+} from "@/lib/strava/automation";
+import {
+  ensureRecapBaselines,
+  ensureStravaCheckBaseline,
+  ensureStravaRuleActivations,
+  stravaActivityLocalDate,
+} from "@/lib/strava/automation-client";
 import { cn } from "@/lib/utils";
 
 type TestState = {
@@ -52,6 +78,15 @@ type TestState = {
   pending: boolean;
   result: AutomationResult | null;
   error: string | null;
+};
+
+type AutomationCandidate = {
+  id: string;
+  name: string;
+  type: string | null;
+  date: string | null;
+  sortKey: string;
+  activity: AutomationActivity;
 };
 
 function cloneRule(rule: AutomationRule): AutomationRule {
@@ -63,50 +98,176 @@ function cloneRule(rule: AutomationRule): AutomationRule {
   };
 }
 
-function toAutomationActivity(activity: ActivitySummary): AutomationActivity {
+function candidateFromIntervals(activity: ActivitySummary): AutomationCandidate {
+  const date = getActivityDateKey(activity);
   return {
     id: activity.id,
     name: activity.name,
     type: activity.type,
-    date: getActivityDateKey(activity) ?? "",
-    startedAt: activity.startDateLocal,
-    distanceMeters: activity.distanceMeters,
-    movingTimeSeconds: activity.movingTimeSeconds,
-    averageSpeedMps: activity.averageSpeedMps,
-    averageHeartRate: activity.averageHeartRate,
-    trainingLoad: activity.trainingLoad,
+    date,
+    sortKey: activity.startDateLocal ?? activity.startDate ?? "",
+    activity: {
+      id: activity.id,
+      name: activity.name,
+      type: activity.type,
+      date: date ?? "",
+      startedAt: activity.startDateLocal,
+      distanceMeters: activity.distanceMeters,
+      movingTimeSeconds: activity.movingTimeSeconds,
+      averageSpeedMps: activity.averageSpeedMps,
+      averageHeartRate: activity.averageHeartRate,
+      trainingLoad: activity.trainingLoad,
+    },
   };
 }
 
-function matchesRuleSport(rule: AutomationRule, activity: ActivitySummary) {
+function matchesRuleSport(rule: AutomationRule, type: string | null) {
   if (rule.sports.length === 0) return true;
-  const group = getSportGroup(activity.type);
-  return (rule.sports as readonly string[]).includes(group);
+  return (rule.sports as readonly string[]).includes(getSportGroup(type));
 }
 
-export function AutomationView({ providers }: { providers: ProviderStatus }) {
+function formatRunTime(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function truncateText(value: string, maxLength: number): string {
+  return value.length > maxLength
+    ? `${value.slice(0, maxLength - 1).trimEnd()}…`
+    : value;
+}
+
+const STATUS_LABELS: Record<StravaAutomationActivityResult["status"], string> = {
+  updated: "Updated",
+  skipped: "No changes",
+  failed: "Failed",
+};
+
+function resultAppliedLines(result: StravaAutomationActivityResult): string[] {
+  const lines: string[] = [];
+  if (result.applied.name) lines.push(`Renamed to “${result.applied.name}”`);
+  if (result.applied.description !== undefined) {
+    lines.push(`Description: “${truncateText(result.applied.description, 160)}”`);
+  }
+  if (result.applied.gearId) {
+    lines.push(
+      `Gear: ${result.applied.gearName ?? result.applied.gearId}`,
+    );
+  }
+  return lines;
+}
+
+export function AutomationView({
+  providers,
+  stravaConfigured = false,
+  stravaAthleteId = null,
+  stravaAthleteName = null,
+  stravaConnectedAt = null,
+  stravaNotice = null,
+}: {
+  providers: ProviderStatus;
+  stravaConfigured?: boolean;
+  stravaAthleteId?: string | null;
+  stravaAthleteName?: string | null;
+  stravaConnectedAt?: number | null;
+  stravaNotice?: { tone: "success" | "error"; message: string } | null;
+}) {
+  const router = useRouter();
   const todayKey = useTodayKey();
-  const unitSystem = useUnitSystem();
   const { rules, saveRule, deleteRule, setRuleEnabled } = useAutomationRules();
+  const stravaConnected = providers.strava && Boolean(stravaAthleteId);
+  const {
+    units: unitSystem,
+    check: checkStrava,
+    checking: stravaChecking,
+    error: stravaRunError,
+    clearError: clearStravaRunError,
+  } = useStravaAutomationRunner({
+    athleteId: stravaConnected ? stravaAthleteId : null,
+    connectedAt: stravaConnectedAt,
+    intervalsConnected: providers.intervals,
+  });
+  const stravaState = useStravaAutomationState(
+    stravaConnected ? stravaAthleteId : null,
+  );
 
   const [editing, setEditing] = useState<AutomationRule | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [testState, setTestState] = useState<TestState | null>(null);
 
+  // Strava is the write target, so prefer its activities whenever it is
+  // connected. Intervals.icu activities remain the fallback for previews.
+  const useStravaSource = stravaConnected;
   const range = useMemo<DateRange | null>(
-    () => (todayKey ? { from: addDays(todayKey, -30), to: todayKey } : null),
-    [todayKey],
+    () =>
+      !useStravaSource && providers.intervals && todayKey
+        ? { from: addDays(todayKey, -30), to: todayKey }
+        : null,
+    [useStravaSource, providers.intervals, todayKey],
   );
-  const {
-    data: recentActivities = [],
-    isPending: activitiesPending,
-    isError: activitiesError,
-  } = useActivitiesRange(range);
+  // 45 days covers a monthly recap period plus a late check (up to 14 days).
+  const stravaActivitiesQuery = useStravaActivities(stravaConnected, 45);
+  const stravaGearQuery = useStravaGear(stravaConnected);
+  const intervalsQuery = useActivitiesRange(range);
 
-  function candidatesFor(rule: AutomationRule): ActivitySummary[] {
-    return recentActivities
-      .filter((activity) => matchesRuleSport(rule, activity))
+  const stravaActivities = stravaActivitiesQuery.data;
+  const activityData = useMemo<AutomationCandidate[]>(() => {
+    if (useStravaSource) {
+      return (stravaActivities ?? []).map((activity) => {
+        const date = stravaActivityLocalDate(activity);
+        return {
+          id: activity.id,
+          name: activity.name,
+          type: activity.sportType ?? activity.type,
+          date,
+          sortKey: activity.startDateLocal ?? activity.startDate ?? "",
+          activity: stravaActivityToAutomationActivity(activity),
+        };
+      });
+    }
+    return (intervalsQuery.data ?? []).map(candidateFromIntervals);
+  }, [useStravaSource, stravaActivities, intervalsQuery.data]);
+
+  const hasActivitySource = providers.strava || providers.intervals;
+  const activitiesPending =
+    hasActivitySource &&
+    (useStravaSource ? stravaActivitiesQuery.isPending : intervalsQuery.isPending);
+  const activitiesError =
+    hasActivitySource &&
+    (useStravaSource ? stravaActivitiesQuery.isError : intervalsQuery.isError);
+
+  const ruleEditorGear = useMemo<RuleEditorGearState>(
+    () => ({
+      connected: stravaConnected,
+      loading: stravaConnected && stravaGearQuery.isPending,
+      shoes: stravaConnected ? (stravaGearQuery.data?.shoes ?? []) : [],
+      bikes: stravaConnected ? (stravaGearQuery.data?.bikes ?? []) : [],
+    }),
+    [
+      stravaConnected,
+      stravaGearQuery.isPending,
+      stravaGearQuery.data?.shoes,
+      stravaGearQuery.data?.bikes,
+    ],
+  );
+
+  function candidatesFor(rule: AutomationRule): AutomationCandidate[] {
+    const from = todayKey ? addDays(todayKey, -30) : null;
+    return activityData
+      .filter(
+        (candidate) =>
+          matchesRuleSport(rule, candidate.type) &&
+          (from === null || candidate.date === null || candidate.date >= from),
+      )
+      .sort((a, b) => b.sortKey.localeCompare(a.sortKey))
       .slice(0, 15);
   }
 
@@ -120,24 +281,26 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
     return { days, from: addDays(todayKey, -(days - 1)), to: todayKey };
   }
 
-  function periodActivitiesFor(rule: AutomationRule): ActivitySummary[] {
+  function periodActivitiesFor(rule: AutomationRule): AutomationCandidate[] {
     const period = periodFor(rule);
     if (!period) return [];
-    return recentActivities
-      .filter((activity) => {
-        if (!matchesRuleSport(rule, activity)) return false;
-        const day = getActivityDateKey(activity);
-        return day !== null && day >= period.from && day <= period.to;
+    return activityData
+      .filter((candidate) => {
+        if (!matchesRuleSport(rule, candidate.type)) return false;
+        return (
+          candidate.date !== null &&
+          candidate.date >= period.from &&
+          candidate.date <= period.to
+        );
       })
-      .sort((a, b) =>
-        (b.startDateLocal ?? b.startDate ?? "").localeCompare(
-          a.startDateLocal ?? a.startDate ?? "",
-        ),
-      )
+      .sort((a, b) => b.sortKey.localeCompare(a.sortKey))
       .slice(0, 60);
   }
 
   function emptyCandidateMessage(rule: AutomationRule): string {
+    if (!providers.intervals && !providers.strava) {
+      return "Connect intervals.icu or Strava to test this rule with a real activity.";
+    }
     if (rule.sports.length === 0) {
       return "No recent activities in the last 30 days. Sync or upload an activity to test this rule.";
     }
@@ -186,10 +349,23 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
       return;
     }
     const saved = parsed.data as AutomationRule;
+    if (stravaConnected && stravaAthleteId) {
+      // Activities that existed before this rule was saved are never changed.
+      ensureStravaCheckBaseline(stravaAthleteId, stravaConnectedAt);
+      if (saved.trigger.type === "activity") {
+        ensureStravaRuleActivations(stravaAthleteId, [saved.id]);
+      } else {
+        ensureRecapBaselines(stravaAthleteId, [saved.id]);
+      }
+    }
     saveRule(saved);
     setEditing(null);
     setEditorError(null);
-    announce(`Saved rule “${saved.name}”.`);
+    announce(
+      stravaConnected
+        ? `Saved rule “${saved.name}”. It will run on new Strava activities.`
+        : `Saved rule “${saved.name}”.`,
+    );
   }
 
   function handleDelete(rule: AutomationRule) {
@@ -222,6 +398,43 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
     });
   }
 
+  async function handleCheckNow() {
+    clearStravaRunError();
+    let updated = 0;
+    let anyFailed = false;
+    let hasMore = false;
+    // A manual check continues while more activities wait, up to three rounds.
+    for (let round = 0; round < 3; round += 1) {
+      const outcome = await checkStrava(true);
+      if (!outcome) return;
+      if (!outcome.ok) {
+        if (outcome.reauthRequired) router.refresh();
+        return;
+      }
+      updated += outcome.updatedCount;
+      anyFailed =
+        anyFailed ||
+        outcome.results.some((result) => result.status === "failed");
+      hasMore = outcome.hasMore;
+      if (!hasMore) break;
+    }
+    const parts: string[] = [];
+    if (updated > 0) {
+      parts.push(
+        `Updated ${updated} ${updated === 1 ? "activity" : "activities"} in Strava.`,
+      );
+    } else {
+      parts.push("Checked Strava. No new activities needed changes.");
+    }
+    if (anyFailed) {
+      parts.push("Some steps failed and will retry on the next check.");
+    }
+    if (hasMore) {
+      parts.push("More activities are waiting. Select Check now again to continue.");
+    }
+    announce(parts.join(" "));
+  }
+
   async function runTest(rule: AutomationRule) {
     if (!testState || testState.pending) return;
     const savedRule = {
@@ -249,7 +462,7 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
       }
       payload = {
         rule: savedRule,
-        activities: periodActivities.map(toAutomationActivity),
+        activities: periodActivities.map((candidate) => candidate.activity),
         periodStart: period.from,
         periodEnd: period.to,
         units: unitSystem,
@@ -257,8 +470,8 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
     } else {
       const candidates = candidatesFor(rule);
       const selectedId = testState.activityId || candidates[0]?.id;
-      const activity = candidates.find((item) => item.id === selectedId);
-      if (!activity) {
+      const candidate = candidates.find((item) => item.id === selectedId);
+      if (!candidate) {
         setTestState({
           ...testState,
           pending: false,
@@ -269,7 +482,7 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
       }
       payload = {
         rule: savedRule,
-        activity: toAutomationActivity(activity),
+        activity: candidate.activity,
         units: unitSystem,
       };
     }
@@ -303,36 +516,103 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
     }
   }
 
+  const lastRunLabel = formatRunTime(stravaState?.lastRunAt);
+  const lastResults = stravaState?.lastResults ?? [];
+  const savedRecaps = stravaState?.recaps ?? [];
+  const stravaUpdatedCount = lastResults.filter(
+    (result) => result.status === "updated",
+  ).length;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          title="Strava sync is not available yet"
-          className={buttonClassName({
-            variant: "outline",
-            size: "md",
-            className: "cursor-not-allowed opacity-50 grayscale",
-          })}
+        {stravaConnected ? (
+          <>
+            <span className="inline-flex h-9 max-w-full items-center gap-2 rounded-lg border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-3 text-[0.8125rem] font-medium text-on-surface">
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 rounded-full bg-secondary"
+              />
+              <span className="truncate">
+                Strava connected
+                {stravaAthleteName ? ` · ${stravaAthleteName}` : ""}
+              </span>
+            </span>
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => void handleCheckNow()}
+              disabled={stravaChecking}
+            >
+              <RefreshCw
+                aria-hidden="true"
+                className={cn("size-4", stravaChecking && "animate-spin")}
+                strokeWidth={1.9}
+              />
+              {stravaChecking ? "Checking..." : "Check now"}
+            </Button>
+          </>
+        ) : stravaConfigured ? (
+          <a
+            href="/api/strava/oauth/start?returnTo=/automation"
+            className={buttonClassName({ size: "md" })}
+          >
+            <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+            Connect with Strava
+          </a>
+        ) : (
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            title="Add STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET to enable Strava"
+            className={buttonClassName({
+              variant: "outline",
+              size: "md",
+              className: "cursor-not-allowed opacity-60",
+            })}
+          >
+            <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+            Connect with Strava
+            <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-muted">
+              Setup needed
+            </span>
+          </button>
+        )}
+        <Button
+          size="md"
+          variant={stravaConnected ? "primary" : "outline"}
+          onClick={startCreate}
+          disabled={editing !== null}
         >
-          <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
-          Connect with Strava
-          <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-muted">
-            Soon
-          </span>
-        </button>
-        <Button size="md" onClick={startCreate} disabled={editing !== null}>
           <Plus aria-hidden="true" className="size-4" strokeWidth={1.9} />
           New rule
         </Button>
       </div>
 
+      {stravaNotice ? (
+        <InlineAlert tone={stravaNotice.tone}>
+          <span>{stravaNotice.message}</span>
+        </InlineAlert>
+      ) : null}
+
+      {!stravaConnected && !stravaConfigured ? (
+        <InlineAlert tone="info">
+          <span>
+            Strava is not set up on this server yet. Add{" "}
+            <code className="font-mono text-[0.9em]">STRAVA_CLIENT_ID</code> and{" "}
+            <code className="font-mono text-[0.9em]">STRAVA_CLIENT_SECRET</code>{" "}
+            in your hosting settings, then reload this page.
+          </span>
+        </InlineAlert>
+      ) : null}
+
       <InlineAlert tone="info">
         <span>
-          Rules are saved in this browser. AI test shows what a rule would
-          write; rules do not change activities in intervals.icu yet.
+          Rules are saved in this browser.{" "}
+          {stravaConnected
+            ? "New matching Strava activities are renamed, described, tagged, or given gear when the app checks Strava. AI test shows a preview without changing anything."
+            : "AI test shows what a rule would write. Connect Strava to apply rules to new activities."}
         </span>
       </InlineAlert>
 
@@ -353,8 +633,8 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
       {!providers.ai ? (
         <InlineAlert tone="info">
           <span>
-            AI automation needs an AI key. Add one in Settings to test rules
-            with AI.{" "}
+            AI actions need an AI key. Add one in Settings to rename or describe
+            activities with AI. Shoe and gear rules work without AI.{" "}
             <Link
               href="/settings"
               className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
@@ -365,11 +645,192 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
         </InlineAlert>
       ) : null}
 
+      {stravaConnected ? (
+        <section
+          aria-labelledby="strava-run-heading"
+          className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2
+                id="strava-run-heading"
+                className="text-sm font-semibold text-on-surface"
+              >
+                Strava automation run
+              </h2>
+              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+                New activities are checked when you open the app or select Check
+                now. Rules only change activities that arrive after a rule is
+                active.
+              </p>
+            </div>
+            <div className="flex flex-col items-start gap-1 sm:items-end">
+              <span className="text-xs font-medium text-muted">
+                {lastRunLabel ? `Last check: ${lastRunLabel}` : "Not checked yet"}
+              </span>
+              <Link
+                href="/settings"
+                className="text-xs font-medium text-secondary underline-offset-2 hover:underline"
+              >
+                Manage Strava
+              </Link>
+            </div>
+          </div>
+
+          {stravaRunError ? (
+            <InlineAlert tone="error" className="mt-3">
+              {stravaRunError}
+            </InlineAlert>
+          ) : null}
+
+          {lastResults.length > 0 ? (
+            <div className="mt-4 border-t border-outline pt-3.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                  Last check
+                </p>
+                <span className="text-xs text-muted">
+                  {stravaUpdatedCount > 0
+                    ? `${stravaUpdatedCount} ${
+                        stravaUpdatedCount === 1 ? "activity" : "activities"
+                      } updated`
+                    : "No activities changed"}
+                </span>
+              </div>
+              <ul className="mt-3 space-y-2.5">
+                {lastResults.map((result, index) => {
+                  const appliedLines = resultAppliedLines(result);
+                  const StatusIcon =
+                    result.status === "updated"
+                      ? CheckCircle2
+                      : result.status === "failed"
+                        ? AlertCircle
+                        : CircleSlash;
+                  return (
+                    <li
+                      key={`${result.activityId}-${index}`}
+                      className="rounded-lg border border-outline bg-surface-muted/35 px-3.5 py-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <StatusIcon
+                            aria-hidden="true"
+                            className={cn(
+                              "size-4 shrink-0",
+                              result.status === "updated"
+                                ? "text-secondary"
+                                : result.status === "failed"
+                                  ? "text-error"
+                                  : "text-muted",
+                            )}
+                            strokeWidth={1.9}
+                          />
+                          <span className="truncate text-sm font-medium text-on-surface">
+                            {result.activityName}
+                          </span>
+                          {result.activityDate ? (
+                            <span className="shrink-0 text-xs text-muted">
+                              {result.activityDate}
+                            </span>
+                          ) : null}
+                        </div>
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide",
+                            result.status === "updated"
+                              ? "bg-secondary-container/60 text-on-secondary-container"
+                              : result.status === "failed"
+                                ? "bg-error-surface text-on-error-surface"
+                                : "bg-surface-container text-muted",
+                          )}
+                        >
+                          {STATUS_LABELS[result.status]}
+                        </span>
+                      </div>
+                      {appliedLines.length > 0 || result.messages.length > 0 ? (
+                        <ul className="mt-2 space-y-1 pl-6 text-xs leading-relaxed text-muted">
+                          {appliedLines.map((line) => (
+                            <li key={line} className="text-on-surface">
+                              {line}
+                            </li>
+                          ))}
+                          {result.messages.map((message) => (
+                            <li
+                              key={message}
+                              className={
+                                result.status === "failed"
+                                  ? "text-error"
+                                  : undefined
+                              }
+                            >
+                              {message}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : (
+            <p className="mt-4 border-t border-outline pt-3.5 text-sm leading-relaxed text-muted">
+              {stravaState?.lastRunAt
+                ? "The last check found no matching activities. New activities will be checked automatically."
+                : "No checks yet. New matching activities will be updated automatically."}
+            </p>
+          )}
+
+        </section>
+      ) : null}
+
+      {savedRecaps.length > 0 ? (
+        <section
+          aria-labelledby="automation-recaps-heading"
+          className="space-y-3"
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <h2
+              id="automation-recaps-heading"
+              className="display-title text-[1.35rem] text-on-surface"
+            >
+              Saved recaps
+            </h2>
+            <span className="text-xs font-medium text-muted">On this device</span>
+          </div>
+          <ul className="space-y-3">
+            {savedRecaps.map((recap) => (
+              <li
+                key={recap.id}
+                className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-on-surface">
+                    {recap.ruleName}
+                  </h3>
+                  <span className="tnum text-xs text-muted">
+                    {recap.periodStart} to {recap.periodEnd}
+                  </span>
+                </div>
+                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-on-surface">
+                  {recap.text}
+                </p>
+                <p className="mt-2 text-[0.7rem] text-muted">
+                  Saved {formatRunTime(recap.createdAt) ?? recap.createdAt}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {editing ? (
         <RuleEditor
+          key={editing.id}
           editing={editing}
           isExisting={rules.some((rule) => rule.id === editing.id)}
           error={editorError}
+          stravaGear={ruleEditorGear}
           onChange={(next) => {
             setEditing(next);
             if (editorError) setEditorError(null);
@@ -404,8 +865,9 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
               No automation rules yet
             </h3>
             <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-muted">
-              Start from an example below or create your own rule. Test it with
-              AI to preview the result.
+              Start from an example below or create your own rule. Connect
+              Strava to let it rename activities, write descriptions, add tags,
+              and assign shoes automatically.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Button size="sm" onClick={startCreate}>
@@ -419,10 +881,11 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
             {rules.map((rule) => {
               const isTesting = testState?.ruleId === rule.id;
               const isRepeat = rule.trigger.type === "repeat";
+              const ruleUsesAi = hasAiActions(rule.actions);
               const candidates = candidatesFor(rule);
               const selectedId = testState?.activityId || candidates[0]?.id || "";
-              const selectedActivity = candidates.find(
-                (activity) => activity.id === selectedId,
+              const selectedCandidate = candidates.find(
+                (candidate) => candidate.id === selectedId,
               );
               const period = isRepeat ? periodFor(rule) : null;
               const periodActivities = isRepeat
@@ -494,22 +957,24 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
                           )}
                         />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => openTest(rule)}
-                        aria-expanded={isTesting}
-                        className={buttonClassName({
-                          variant: "outline",
-                          size: "sm",
-                        })}
-                      >
-                        <FlaskConical
-                          aria-hidden="true"
-                          className="size-3.5"
-                          strokeWidth={1.8}
-                        />
-                        Test
-                      </button>
+                      {ruleUsesAi ? (
+                        <button
+                          type="button"
+                          onClick={() => openTest(rule)}
+                          aria-expanded={isTesting}
+                          className={buttonClassName({
+                            variant: "outline",
+                            size: "sm",
+                          })}
+                        >
+                          <FlaskConical
+                            aria-hidden="true"
+                            className="size-3.5"
+                            strokeWidth={1.8}
+                          />
+                          Test
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         onClick={() => startEdit(rule)}
@@ -548,6 +1013,11 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
                         >
                           {line.startsWith("Add tag") ? (
                             <Tag aria-hidden="true" className="size-3 text-primary" />
+                          ) : line.startsWith("Assign") ? (
+                            <Footprints
+                              aria-hidden="true"
+                              className="size-3 text-primary"
+                            />
                           ) : (
                             <Sparkles
                               aria-hidden="true"
@@ -564,7 +1034,7 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
                     “{rule.instruction}”
                   </p>
 
-                  {isTesting && testState ? (
+                  {isTesting && testState && ruleUsesAi ? (
                     <div className="mt-4 rounded-lg border border-outline bg-surface-muted/40 p-4">
                       <div className="flex flex-wrap items-end gap-3">
                         <div className="min-w-0 flex-1 sm:max-w-md">
@@ -643,12 +1113,10 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
                                   }
                                   className={inputClassName(false, "mt-1.5")}
                                 >
-                                  {candidates.map((activity) => (
-                                    <option key={activity.id} value={activity.id}>
-                                      {activity.name}
-                                      {getActivityDateKey(activity)
-                                        ? ` · ${getActivityDateKey(activity)}`
-                                        : ""}
+                                  {candidates.map((candidate) => (
+                                    <option key={candidate.id} value={candidate.id}>
+                                      {candidate.name}
+                                      {candidate.date ? ` · ${candidate.date}` : ""}
                                     </option>
                                   ))}
                                 </select>
@@ -660,9 +1128,7 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
                           size="sm"
                           onClick={() => void runTest(rule)}
                           disabled={
-                            testState.pending ||
-                            noTestTarget ||
-                            !providers.ai
+                            testState.pending || noTestTarget || !providers.ai
                           }
                         >
                           {testState.pending ? (
@@ -718,11 +1184,11 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
                                   }`
                                 : ""}
                             </p>
-                          ) : selectedActivity ? (
+                          ) : selectedCandidate ? (
                             <p className="text-xs text-muted">
                               Original name:{" "}
                               <span className="font-medium text-on-surface">
-                                {selectedActivity.name}
+                                {selectedCandidate.name}
                               </span>
                             </p>
                           ) : null}
@@ -770,9 +1236,24 @@ export function AutomationView({ providers }: { providers: ProviderStatus }) {
                               </p>
                             </div>
                           ) : null}
+                          {rule.actions.autoShoe && rule.actions.shoeId ? (
+                            <div className="rounded-lg border border-outline bg-surface px-3.5 py-2.5">
+                              <p className="text-[0.68rem] font-medium text-muted">
+                                Gear (applied on real runs)
+                              </p>
+                              <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-on-surface">
+                                <Footprints
+                                  aria-hidden="true"
+                                  className="size-3.5 text-primary"
+                                />
+                                {rule.actions.shoeName || rule.actions.shoeId}
+                              </p>
+                            </div>
+                          ) : null}
                           <p className="text-xs leading-relaxed text-muted">
-                            Preview only. Rules do not change activities in
-                            intervals.icu yet.
+                            Preview only. {stravaConnected
+                              ? "Use Check now to apply rules to new Strava activities."
+                              : "Connect Strava to apply rules to new activities."}
                           </p>
                         </div>
                       ) : null}

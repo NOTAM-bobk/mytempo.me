@@ -14,9 +14,22 @@ export default async function AppLayout({
   const session = await readSessionFromCookies();
   if (!session) redirect("/");
 
+  const stravaSession =
+    session.stravaAthleteId && session.stravaConnectedAt
+      ? {
+          athleteId: session.stravaAthleteId,
+          connectedAt: session.stravaConnectedAt,
+        }
+      : null;
+
   return (
     <AppProviders>
-      <AppShell providers={providersFromSession(session)}>{children}</AppShell>
+      <AppShell
+        providers={providersFromSession(session)}
+        stravaSession={stravaSession}
+      >
+        {children}
+      </AppShell>
     </AppProviders>
   );
 }

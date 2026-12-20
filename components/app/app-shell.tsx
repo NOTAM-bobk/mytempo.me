@@ -23,6 +23,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
 import { NotificationWatcher } from "@/components/app/notification-watcher";
+import { StravaAutomationWatcher } from "@/components/automation/strava-automation-watcher";
 import { TopBarBreadcrumb } from "@/components/app/top-bar-breadcrumb";
 import { TopProgressBar } from "@/components/app/top-progress-bar";
 import { TopBarSlotProvider } from "@/components/app/top-bar-slot";
@@ -138,15 +139,21 @@ const SHELL_NAV: readonly ShellNavItem[] = [
 export function AppShell({
   children,
   providers,
+  stravaSession = null,
 }: {
   children: React.ReactNode;
   providers: ProviderStatus;
+  stravaSession?: { athleteId: string; connectedAt: number } | null;
 }) {
   const pathname = usePathname();
   const { preferences, setPreference } = usePreferences();
   const collapsed = preferences.sidebarCollapsed;
   const { data: athlete, isPending } = useAthleteProfile(providers.intervals);
-  const homeHref = providers.intervals ? "/calendar" : "/insights";
+  const homeHref = providers.intervals
+    ? "/calendar"
+    : providers.garmin
+      ? "/insights"
+      : "/automation";
   // The More sheet holds the pages that are not in the phone tab bar.
   // It closes on link click, Escape, backdrop click, or a resize to desktop.
   const [moreOpen, setMoreOpen] = useState(false);
@@ -260,6 +267,14 @@ export function AppShell({
       <NotificationWatcher
         enabled={providers.intervals || providers.garmin}
       />
+      {providers.strava && stravaSession ? (
+        <StravaAutomationWatcher
+          athleteId={stravaSession.athleteId}
+          connectedAt={stravaSession.connectedAt}
+          intervalsConnected={providers.intervals}
+          aiAvailable={providers.ai}
+        />
+      ) : null}
       <a
         href="#main"
         className="skip-link"

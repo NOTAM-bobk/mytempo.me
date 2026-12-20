@@ -197,6 +197,7 @@ describe("preferences", () => {
     const providers = {
       intervals: false,
       garmin: false,
+      strava: false,
       garminMcp: false,
       ai: false,
     };
@@ -210,14 +211,14 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "progress",
-        { intervals: true, garmin: false, garminMcp: false, ai: false },
+        { intervals: true, garmin: false, strava: false, garminMcp: false, ai: false },
         { progressEnabled: false },
       ),
     ).toMatch(/Progress & Achievements/);
     expect(
       getNavUnavailableReason(
         "progress",
-        { intervals: true, garmin: false, garminMcp: false, ai: false },
+        { intervals: true, garmin: false, strava: false, garminMcp: false, ai: false },
         { progressEnabled: true },
       ),
     ).toBeNull();

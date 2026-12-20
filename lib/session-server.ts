@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { providersFromSession, sessionHomePath } from "@/lib/providers";
 import {
   SESSION_COOKIE_NAME,
   readSessionToken,
@@ -29,8 +30,9 @@ export type IntervalsSession = SessionPayload & {
 };
 
 /**
- * Pages that read intervals.icu redirect to the home page when signed out,
- * and to the Garmin recovery page when only Garmin is connected.
+ * Pages that read intervals.icu redirect to the home page for the connected
+ * accounts when intervals.icu is missing (Recovery for Garmin, Automation for
+ * Strava-only sessions, or the landing page).
  */
 export async function requireIntervalsSession(): Promise<IntervalsSession> {
   const session = await requireSession();
@@ -38,6 +40,8 @@ export async function requireIntervalsSession(): Promise<IntervalsSession> {
     // Demo pages read sample data through the proxy, never real credentials.
     return { ...session, apiKey: "demo-mode", athleteId: "i0" };
   }
-  if (!session.apiKey || !session.athleteId) redirect("/insights");
+  if (!session.apiKey || !session.athleteId) {
+    redirect(sessionHomePath(providersFromSession(session)));
+  }
   return session as IntervalsSession;
 }

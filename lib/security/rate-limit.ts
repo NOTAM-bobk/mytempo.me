@@ -94,6 +94,12 @@ export const workoutWriteRateLimiter = new SlidingWindowRateLimiter(
   60_000,
 );
 
+/** Strava automation scans are limited per session: 10 per minute. */
+export const stravaAutomationRateLimiter = new SlidingWindowRateLimiter(
+  10,
+  60_000,
+);
+
 /** Connection attempts are limited per client IP. */
 export const connectRateLimiter = new SlidingWindowRateLimiter(
   10,
