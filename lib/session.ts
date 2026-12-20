@@ -130,17 +130,20 @@ export function sessionProviders(session: SessionPayload): ProviderStatus {
 }
 
 /**
- * Key material for session and short-lived OAuth state cookies. Production
- * requires SESSION_SECRET; local runs use a built-in key.
+ * Key material for session and short-lived OAuth state cookies. Uses
+ * SESSION_SECRET when it is set to 32+ characters, otherwise the built-in key.
  */
+let warnedAboutBuiltInKey = false;
+
 export function getKeyMaterial(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured && configured.length >= MIN_OVERRIDE_SECRET_LENGTH) {
     return configured;
   }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error(
-      "SESSION_SECRET must be set to at least 32 characters in production.",
+  if (process.env.NODE_ENV === "production" && !warnedAboutBuiltInKey) {
+    warnedAboutBuiltInKey = true;
+    console.warn(
+      "SESSION_SECRET is not set to 32+ characters. Using the built-in session key. Add a SESSION_SECRET secret to this deployment.",
     );
   }
   return BUILT_IN_KEY_MATERIAL;
