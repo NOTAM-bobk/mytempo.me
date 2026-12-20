@@ -20,6 +20,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
 import { NotificationWatcher } from "@/components/app/notification-watcher";
 import { TopBarBreadcrumb } from "@/components/app/top-bar-breadcrumb";
@@ -37,18 +38,48 @@ import type { NavItemId } from "@/lib/prefs";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
-const INTERVALS_NAV = [
+type ShellNavItem = {
+  id: NavItemId;
+  href: string;
+  label: string;
+  shortLabel?: string;
+  icon: LucideIcon;
+  /** Extra text shown in the collapsed sidebar tooltip. */
+  description?: string;
+  /** Data the page needs before it can show in the sidebar. */
+  requires?: "intervals" | "garmin" | "progress";
+  /** Shown in the phone bottom bar. Other items sit in the phone More sheet. */
+  phoneBar?: boolean;
+};
+
+/**
+ * Sidebar order, top to bottom: plan and log training first, then helpers.
+ * The phone bottom bar takes the `phoneBar` items in this order, and the
+ * phone More sheet takes the rest in this order.
+ */
+const SHELL_NAV: readonly ShellNavItem[] = [
   {
     id: "calendar",
     href: "/calendar",
     label: "Calendar",
     icon: CalendarDays,
+    requires: "intervals",
+    phoneBar: true,
   },
   {
     id: "activities",
     href: "/activities",
     label: "Activities",
     icon: Footprints,
+    requires: "intervals",
+    phoneBar: true,
+  },
+  {
+    id: "planning",
+    href: "/planning",
+    label: "Planning",
+    icon: ClipboardList,
+    phoneBar: true,
   },
   {
     id: "fitness",
@@ -56,43 +87,32 @@ const INTERVALS_NAV = [
     label: "Fitness & wellness",
     shortLabel: "Fitness",
     icon: TrendingUp,
+    requires: "intervals",
+    phoneBar: true,
   },
-] as const;
-
-const TOOLS_NAV = [
   {
-    id: "tools",
-    href: "/tools",
-    label: "Tools",
-    icon: Wrench,
+    id: "recovery",
+    href: "/insights",
+    label: "Recovery",
+    icon: HeartPulse,
+    requires: "garmin",
+    phoneBar: true,
   },
-] as const;
-
-const PROGRESS_NAV = [
   {
     id: "progress",
     href: "/progress",
     label: "Progress",
     icon: Trophy,
     description: "Compliance, Athlete Profile, Quests & Achievements",
+    requires: "progress",
+    phoneBar: true,
   },
-] as const;
-
-const GARMIN_NAV = [
-  {
-    id: "recovery",
-    href: "/insights",
-    label: "Recovery",
-    icon: HeartPulse,
-  },
-] as const;
-
-const CREATE_NAV = [
   {
     id: "messages",
     href: "/messages",
     label: "Messages",
     icon: MessagesSquare,
+    requires: "intervals",
   },
   {
     id: "ai",
@@ -107,12 +127,13 @@ const CREATE_NAV = [
     icon: Workflow,
   },
   {
-    id: "planning",
-    href: "/planning",
-    label: "Planning",
-    icon: ClipboardList,
+    id: "tools",
+    href: "/tools",
+    label: "Tools",
+    icon: Wrench,
+    requires: "intervals",
   },
-] as const;
+];
 
 export function AppShell({
   children,
@@ -138,28 +159,26 @@ export function AppShell({
   const restoreMoreFocusRef = useRef(false);
 
   const showNavItem = (id: NavItemId) => !isNavItemHidden(preferences, id);
-  const progressNav =
-    preferences.progressEnabled && (providers.intervals || providers.garmin)
-      ? PROGRESS_NAV.filter((item) => showNavItem(item.id))
-      : [];
-  const navItems = [
-    ...(providers.intervals
-      ? INTERVALS_NAV.filter((item) => showNavItem(item.id))
-      : []),
-    ...(providers.garmin
-      ? GARMIN_NAV.filter((item) => showNavItem(item.id))
-      : []),
-    ...(providers.intervals
-      ? TOOLS_NAV.filter((item) => showNavItem(item.id))
-      : []),
-    ...progressNav,
-  ];
-  const moreItems = CREATE_NAV.filter(
-    (item) =>
-      showNavItem(item.id) &&
-      (item.id !== "messages" || providers.intervals),
+  const isShellNavAvailable = (item: ShellNavItem) => {
+    switch (item.requires) {
+      case "intervals":
+        return providers.intervals;
+      case "garmin":
+        return providers.garmin;
+      case "progress":
+        return (
+          preferences.progressEnabled &&
+          (providers.intervals || providers.garmin)
+        );
+      default:
+        return true;
+    }
+  };
+  const sidebarItems = SHELL_NAV.filter(
+    (item) => isShellNavAvailable(item) && showNavItem(item.id),
   );
-  const sidebarItems = [...navItems, ...moreItems];
+  const navItems = sidebarItems.filter((item) => item.phoneBar);
+  const moreItems = sidebarItems.filter((item) => !item.phoneBar);
   const moreActive = moreItems.some((item) =>
     isActivePath(pathname, item.href),
   );

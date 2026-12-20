@@ -26,6 +26,12 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     href: "/activities",
   },
   {
+    id: "planning",
+    label: "Planning",
+    description: "Training plans and race planning.",
+    href: "/planning",
+  },
+  {
     id: "fitness",
     label: "Fitness & wellness",
     description: "Fitness trends, wellness, and training load.",
@@ -36,12 +42,6 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     label: "Recovery",
     description: "Garmin recovery, sleep, and readiness.",
     href: "/insights",
-  },
-  {
-    id: "tools",
-    label: "Tools",
-    description: "Pace, time, and training calculators.",
-    href: "/tools",
   },
   {
     id: "progress",
@@ -68,10 +68,10 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     href: "/automation",
   },
   {
-    id: "planning",
-    label: "Planning",
-    description: "Training plans and race planning.",
-    href: "/planning",
+    id: "tools",
+    label: "Tools",
+    description: "Pace, time, and training calculators.",
+    href: "/tools",
   },
 ];
 
