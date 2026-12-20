@@ -85,6 +85,9 @@ export const eventWriteRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
 /** AI chat requests are limited per session: 20 messages per minute. */
 export const aiRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
 
+/** Sending or adding chat messages is limited per session: 20 writes per minute. */
+export const messageWriteLimiter = new SlidingWindowRateLimiter(20, 60_000);
+
 /** Garmin MCP workout writes are limited per session: 20 per minute. */
 export const workoutWriteRateLimiter = new SlidingWindowRateLimiter(
   20,

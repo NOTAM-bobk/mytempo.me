@@ -50,6 +50,12 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     href: "/progress",
   },
   {
+    id: "messages",
+    label: "Messages",
+    description: "Mytempo Group and intervals.icu chats.",
+    href: "/messages",
+  },
+  {
     id: "ai",
     label: "AI",
     description: "AI chat assistant and plan builder.",
@@ -104,6 +110,10 @@ export function getNavUnavailableReason(
       return providers.intervals || providers.garmin
         ? null
         : "Unavailable until intervals.icu or Garmin is connected.";
+    case "messages":
+      return providers.intervals
+        ? null
+        : "Unavailable until intervals.icu is connected.";
     case "ai":
     case "automation":
     case "planning":

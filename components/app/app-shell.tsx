@@ -27,7 +27,6 @@ import { TopBarSlotProvider } from "@/components/app/top-bar-slot";
 import {
   isActivePath,
   SidebarNav,
-  SidebarSoonNav,
 } from "@/components/app/sidebar-nav";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Brand } from "@/components/ui/brand";
@@ -89,6 +88,12 @@ const GARMIN_NAV = [
 
 const CREATE_NAV = [
   {
+    id: "messages",
+    href: "/messages",
+    label: "Messages",
+    icon: MessagesSquare,
+  },
+  {
     id: "ai",
     href: "/ai",
     label: "AI",
@@ -105,14 +110,6 @@ const CREATE_NAV = [
     href: "/planning",
     label: "Planning",
     icon: NotebookPen,
-  },
-] as const;
-
-const SOON_NAV = [
-  {
-    href: "/messages",
-    label: "Messaging",
-    icon: MessagesSquare,
   },
 ] as const;
 
@@ -159,7 +156,11 @@ export function AppShell({
   ];
   const drawerItems = [
     ...navItems,
-    ...CREATE_NAV.filter((item) => showNavItem(item.id)),
+    ...CREATE_NAV.filter(
+      (item) =>
+        showNavItem(item.id) &&
+        (item.id !== "messages" || providers.intervals),
+    ),
   ];
   const accountPending = providers.intervals && isPending;
 
@@ -223,6 +224,7 @@ export function AppShell({
 
   const isCalendar = pathname === "/calendar";
   const isAi = pathname === "/ai";
+  const isMessages = pathname === "/messages";
 
   return (
     <TopBarSlotProvider leading={topBarLeadingEl} actions={topBarSlotEl}>
@@ -264,20 +266,6 @@ export function AppShell({
           )}
         >
           <SidebarNav items={drawerItems} collapsed={collapsed} />
-
-          <div
-            className={cn(
-              "mt-4 border-t border-outline pt-3",
-              collapsed && "mt-3 pt-2.5",
-            )}
-          >
-            {collapsed ? null : (
-              <p className="px-3 pb-2 text-xs font-medium text-muted">
-                Coming soon
-              </p>
-            )}
-            <SidebarSoonNav items={SOON_NAV} collapsed={collapsed} />
-          </div>
         </div>
 
         <div
@@ -383,7 +371,7 @@ export function AppShell({
           id="main"
           className={cn(
             "flex-1",
-            (isCalendar || isAi) && "flex min-h-0 flex-col",
+            (isCalendar || isAi || isMessages) && "flex min-h-0 flex-col",
           )}
         >
           {isCalendar ? (
@@ -393,7 +381,7 @@ export function AppShell({
             >
               {children}
             </div>
-          ) : isAi ? (
+          ) : isAi || isMessages ? (
             <div
               key={pathname}
               className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:h-[calc(100dvh-3.5rem)]"
@@ -503,13 +491,6 @@ export function AppShell({
 
             <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-3 py-3">
               <SidebarNav items={drawerItems} onNavigate={closeMobileNav} />
-
-              <div className="mt-4 border-t border-outline pt-3">
-                <p className="px-3 pb-2 text-xs font-medium text-muted">
-                  Coming soon
-                </p>
-                <SidebarSoonNav items={SOON_NAV} />
-              </div>
             </div>
 
           </div>

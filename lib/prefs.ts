@@ -12,6 +12,7 @@ export const NAV_ITEM_IDS = [
   "recovery",
   "tools",
   "progress",
+  "messages",
   "ai",
   "automation",
   "planning",

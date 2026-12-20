@@ -380,8 +380,17 @@ export function AddConnectionForm({ provider }: { provider: ProviderId }) {
                 {fieldErrors.apiKey}
               </p>
             ) : (
-              <p id="addApiKey-hint" className="mt-1.5 text-xs text-muted">
-                Settings → Developer Settings.
+              <p id="addApiKey-hint" className="mt-1.5 text-xs leading-relaxed text-muted">
+                Open intervals.icu{" "}
+                <a
+                  href="https://intervals.icu/settings"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
+                >
+                  Settings → Developer Settings
+                </a>{" "}
+                and copy your API key.
               </p>
             )}
           </div>
@@ -418,8 +427,9 @@ export function AddConnectionForm({ provider }: { provider: ProviderId }) {
                 {fieldErrors.athleteId}
               </p>
             ) : (
-              <p id="addAthleteId-hint" className="mt-1.5 text-xs text-muted">
-                Starts with i, like i12345.
+              <p id="addAthleteId-hint" className="mt-1.5 text-xs leading-relaxed text-muted">
+                Shown on the same Developer Settings page. Starts with i, like
+                i12345.
               </p>
             )}
           </div>

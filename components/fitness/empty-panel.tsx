@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { Mascot } from "@/components/ui/mascot";
 
 /** Compact empty state used inside a fitness or wellness section. */
 export function EmptyPanel({
@@ -16,8 +17,11 @@ export function EmptyPanel({
   return (
     <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/50 px-5 py-6">
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-container text-muted">
-          <Icon aria-hidden="true" className="size-4" />
+        <span className="relative mt-0.5 inline-grid size-11 shrink-0 place-items-center">
+          <Mascot size={44} className="rounded-xl" />
+          <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-surface text-muted ring-2 ring-surface-muted">
+            <Icon aria-hidden="true" className="size-2.5" strokeWidth={2} />
+          </span>
         </span>
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-on-surface">{title}</h3>

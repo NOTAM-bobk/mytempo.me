@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChartSpline,
   HeartPulse,
+  MessagesSquare,
   ShieldCheck,
   Sparkles,
   Wrench,
@@ -16,6 +17,7 @@ import {
 import { ConnectForm } from "@/components/connect/connect-form";
 import { LegalLinks } from "@/components/legal/legal-links";
 import { Brand } from "@/components/ui/brand";
+import { Mascot, MascotBadge } from "@/components/ui/mascot";
 import { cn } from "@/lib/utils";
 
 type Feature = {
@@ -82,6 +84,19 @@ const FEATURES: readonly Feature[] = [
     iconClass: "bg-secondary-container text-on-secondary-container",
   },
   {
+    id: "messages",
+    nav: "Messages",
+    title: "Chat with your crew",
+    body: "Open Messages and pick Mytempo Group or intervals.icu. Mytempo Group lets you create a group, add athletes you follow or enter an athlete ID, read messages, and reply. The intervals.icu tab shows your private, group, and activity chats, starts new chats, and keeps unread counts in step.",
+    points: [
+      "Two sources: Mytempo Group and intervals.icu",
+      "Add people you follow or use an athlete ID",
+      "Start chats, reply, and see unread counts",
+    ],
+    icon: MessagesSquare,
+    iconClass: "bg-primary-container text-on-primary-container",
+  },
+  {
     id: "ai",
     nav: "AI assistant",
     title: "An assistant that knows your week",
@@ -131,6 +146,12 @@ export function LandingPage() {
           className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-x-12 xl:gap-x-16"
         >
           <div className="min-w-0 lg:pt-2">
+            <div className="mb-5 flex items-center gap-3">
+              <MascotBadge size={48} />
+              <span className="text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-muted">
+                Your training, your tempo
+              </span>
+            </div>
             <h1
               id="hero-heading"
               className="display-hero max-w-[11ch] text-balance text-[clamp(2.6rem,5.8vw,4.5rem)] text-on-surface"
@@ -178,16 +199,21 @@ export function LandingPage() {
               aria-labelledby="connect-heading"
               className="scroll-mt-6 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
             >
-              <h2
-                id="connect-heading"
-                className="text-[0.95rem] font-semibold text-on-surface"
-              >
-                Connect an account
-              </h2>
-              <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted">
-                Use one account, or both for recovery context. Your keys are
-                checked before a session starts.
-              </p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2
+                    id="connect-heading"
+                    className="text-[0.95rem] font-semibold text-on-surface"
+                  >
+                    Connect an account
+                  </h2>
+                  <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted">
+                    Use one account, or both for recovery context. Your keys
+                    are checked before a session starts.
+                  </p>
+                </div>
+                <MascotBadge size={44} className="mt-0.5" />
+              </div>
 
               <ConnectForm />
 
@@ -215,12 +241,15 @@ export function LandingPage() {
           className="mt-14 scroll-mt-6 border-t border-outline pt-9 sm:mt-16 sm:pt-11"
         >
           <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end lg:gap-14">
-            <h2
-              id="features-heading"
-              className="display-title max-w-[14ch] text-[clamp(1.7rem,3.2vw,2.4rem)] text-on-surface"
-            >
-              Built for the whole week.
-            </h2>
+            <div className="flex items-center gap-3.5">
+              <MascotBadge size={52} />
+              <h2
+                id="features-heading"
+                className="display-title max-w-[14ch] text-[clamp(1.7rem,3.2vw,2.4rem)] text-on-surface"
+              >
+                Built for the whole week.
+              </h2>
+            </div>
             <p className="max-w-[52ch] text-[0.95rem] leading-relaxed text-muted lg:justify-self-end">
               mytempo.me is more than a calendar. Planning, session analysis,
               fitness and recovery trends, training tools, and an optional AI
@@ -273,22 +302,26 @@ export function LandingPage() {
           </div>
 
           <div className="mt-4 flex flex-col gap-4 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:flex-row sm:items-start sm:p-6">
-            <span
-              aria-hidden="true"
-              className="grid size-10 shrink-0 place-items-center rounded-lg bg-data-soft text-data"
-            >
-              <ShieldCheck className="size-5" strokeWidth={1.75} />
+            <span className="relative mt-0.5 inline-grid size-11 shrink-0 place-items-center">
+              <Mascot size={44} className="rounded-xl" />
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-data-soft text-data ring-2 ring-surface"
+              >
+                <ShieldCheck className="size-3" strokeWidth={2.1} />
+              </span>
             </span>
             <div className="min-w-0">
               <h3 className="text-[0.95rem] font-semibold text-on-surface">
                 Private by default.
               </h3>
               <p className="mt-1.5 max-w-[78ch] text-[0.85rem] leading-relaxed text-muted">
-                No database. No analytics, trackers, or ads. Activities and
-                wellness data are requested fresh from intervals.icu and
-                Garmin, and display preferences stay in your browser. An
-                optional offline snapshot can save a read-only summary on your
-                device.{" "}
+                No training database. No analytics, trackers, or ads.
+                Activities and wellness data are requested fresh from
+                intervals.icu and Garmin, and display preferences stay in your
+                browser. Mytempo Group is an optional chat database that keeps
+                only group names, athlete IDs, and messages. An optional offline
+                snapshot can save a read-only summary on your device.{" "}
                 <Link
                   href="/privacy"
                   className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 transition-colors hover:decoration-primary"
@@ -304,10 +337,13 @@ export function LandingPage() {
 
       <footer className="border-t border-outline">
         <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-3 px-5 py-5 text-xs leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p className="max-w-[40rem]">
-            mytempo.me is an independent app. Not affiliated with intervals.icu
-            or Garmin.
-          </p>
+          <div className="flex items-start gap-2.5">
+            <Mascot size={24} className="mt-0.5 rounded-md" />
+            <p className="max-w-[40rem]">
+              mytempo.me is an independent app. Not affiliated with
+              intervals.icu or Garmin.
+            </p>
+          </div>
           <LegalLinks className="-mx-2.5 shrink-0" />
         </div>
       </footer>

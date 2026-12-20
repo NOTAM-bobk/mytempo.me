@@ -33,6 +33,7 @@ import type { LucideIcon } from "lucide-react";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { Mascot, MascotBadge } from "@/components/ui/mascot";
 import { inputClassName } from "@/components/ui/secret-input";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
@@ -524,9 +525,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,color-mix(in_oklab,var(--primary)_16%,transparent),transparent_70%)]"
         />
         <section className="relative w-full max-w-lg rounded-2xl border border-outline bg-surface p-6 text-center shadow-panel sm:p-8">
-          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary-container text-primary">
-            <Sparkles aria-hidden="true" className="size-7" strokeWidth={1.9} />
-          </span>
+          <MascotBadge size={64} className="mx-auto" />
           <h1 className="display-title mt-4 text-[1.6rem] text-on-surface">
             AI coach
           </h1>
@@ -622,18 +621,24 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
           >
             {entries.length === 0 && !isPending ? (
               <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center gap-5 py-2">
-                <div>
-                  <p className="display-title text-[1.35rem] text-on-surface sm:text-[1.55rem]">
-                    What should we look at?
-                  </p>
-                  <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-                    Pick a tool below or type your own question. The assistant
-                    reads your training data, can manage calendar events and
-                    app settings, and{" "}
-                    {providers.garminMcp
-                      ? "can prepare Garmin workouts for you to confirm."
-                      : "can prepare Garmin workouts once Garmin MCP is connected in Settings."}
-                  </p>
+                <div className="flex items-start gap-3.5">
+                  <MascotBadge
+                    size={52}
+                    className="mt-0.5 hidden sm:inline-grid"
+                  />
+                  <div className="min-w-0">
+                    <p className="display-title text-[1.35rem] text-on-surface sm:text-[1.55rem]">
+                      What should we look at?
+                    </p>
+                    <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+                      Pick a tool below or type your own question. The
+                      assistant reads your training data, can manage calendar
+                      events and app settings, and{" "}
+                      {providers.garminMcp
+                        ? "can prepare Garmin workouts for you to confirm."
+                        : "can prepare Garmin workouts once Garmin MCP is connected in Settings."}
+                    </p>
+                  </div>
                 </div>
 
                 <ul className="grid gap-2.5 sm:grid-cols-2">
@@ -688,12 +693,10 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                       </p>
                     ) : (
                       <div className="flex w-full min-w-0 items-start gap-3">
-                        <span
-                          aria-hidden="true"
-                          className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-[linear-gradient(135deg,var(--primary),var(--sport-walk))] text-[var(--surface)]"
-                        >
-                          <Sparkles className="size-4" strokeWidth={2} />
-                        </span>
+                        <Mascot
+                          size={32}
+                          className="mt-0.5 rounded-xl shadow-panel ring-1 ring-outline"
+                        />
                         <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-outline bg-surface-muted/40 px-4 py-3">
                           {entry.content ? (
                             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-on-surface">

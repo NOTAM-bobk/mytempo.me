@@ -12,6 +12,7 @@ const SECTION_LABELS: Record<string, string> = {
   tools: "Tools",
   progress: "Progress",
   insights: "Recovery",
+  messages: "Messages",
   ai: "AI",
   automation: "Automation",
   planning: "Planning",

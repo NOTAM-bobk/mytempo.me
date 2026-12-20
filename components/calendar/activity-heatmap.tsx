@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import "leaflet/dist/leaflet.css";
-import type { CircleMarker, Map as LeafletMap, Polyline } from "leaflet";
+import type { Map as LeafletMap, Polyline } from "leaflet";
 import {
   CalendarDays,
   ChevronRight,
@@ -42,6 +42,80 @@ const FALLBACK_SPORT_COLORS: Record<SportGroupId, string> = {
   other: "#4d6468",
 };
 
+/** Visual scale for the heat legend and export card. */
+const HEAT_GRADIENT_CSS =
+  "linear-gradient(90deg, #ffd08a 0%, #ffab52 30%, #f4672b 56%, #ffb85c 80%, #fff2c8 100%)";
+
+/** Heat stamp settings. Spacing and radius are in CSS pixels. */
+const STAMP_RADIUS = 24;
+const STAMP_SPACING = 8;
+const STAMP_ALPHA = 0.045;
+/**
+ * Alpha accumulation is boosted by this gain before it reaches the color
+ * ramp: one pass of a route reads as warm amber, a shared path turns deep
+ * orange, and a heavily repeated segment reaches gold.
+ */
+const HEAT_GAIN = 3.2;
+const MAX_CANVAS_DPR = 2;
+
+/** Base and hover styles for the interactive route overlays. */
+const ROUTE_LINE_BASE = { weight: 1.6, opacity: 0.36 } as const;
+const ROUTE_LINE_ACTIVE = { weight: 3.4, opacity: 0.96 } as const;
+
+type HeatStop = {
+  at: number;
+  rgb: [number, number, number];
+  alpha: number;
+};
+
+const HEAT_STOPS: readonly HeatStop[] = [
+  { at: 0, rgb: [255, 200, 116], alpha: 0 },
+  { at: 0.1, rgb: [255, 198, 108], alpha: 0.24 },
+  { at: 0.28, rgb: [255, 170, 84], alpha: 0.54 },
+  { at: 0.48, rgb: [250, 112, 48], alpha: 0.8 },
+  { at: 0.66, rgb: [234, 74, 30], alpha: 0.9 },
+  { at: 0.84, rgb: [255, 152, 58], alpha: 0.96 },
+  { at: 0.94, rgb: [255, 212, 118], alpha: 0.98 },
+  { at: 1, rgb: [255, 246, 214], alpha: 1 },
+];
+
+let heatLut: Uint8ClampedArray | null = null;
+
+/** 256-entry color lookup table from accumulated heat alpha to RGBA. */
+function getHeatLut(): Uint8ClampedArray {
+  if (heatLut) return heatLut;
+  const lut = new Uint8ClampedArray(256 * 4);
+  for (let index = 0; index < 256; index += 1) {
+    const t = index / 255;
+    let from = HEAT_STOPS[0]!;
+    let to = HEAT_STOPS[HEAT_STOPS.length - 1]!;
+    for (let stop = 0; stop < HEAT_STOPS.length - 1; stop += 1) {
+      const current = HEAT_STOPS[stop]!;
+      const next = HEAT_STOPS[stop + 1]!;
+      if (t >= current.at && t <= next.at) {
+        from = current;
+        to = next;
+        break;
+      }
+    }
+    const span = to.at - from.at || 1;
+    const f = Math.min(1, Math.max(0, (t - from.at) / span));
+    const offset = index * 4;
+    lut[offset] = Math.round(from.rgb[0] + (to.rgb[0] - from.rgb[0]) * f);
+    lut[offset + 1] = Math.round(
+      from.rgb[1] + (to.rgb[1] - from.rgb[1]) * f,
+    );
+    lut[offset + 2] = Math.round(
+      from.rgb[2] + (to.rgb[2] - from.rgb[2]) * f,
+    );
+    lut[offset + 3] = Math.round(
+      (from.alpha + (to.alpha - from.alpha) * f) * 255,
+    );
+  }
+  heatLut = lut;
+  return lut;
+}
+
 /** Resolve a CSS custom property (which may use light-dark) to a real color. */
 function resolveColor(variable: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
@@ -56,47 +130,33 @@ function resolveColor(variable: string, fallback: string): string {
   return color && color !== "rgba(0, 0, 0, 0)" ? color : fallback;
 }
 
-type HeatSprites = { glow: HTMLCanvasElement; core: HTMLCanvasElement };
-let heatSprites: HeatSprites | null = null;
+let heatSprite: HTMLCanvasElement | null = null;
 
-function makeRadialSprite(stops: Array<[number, string]>): HTMLCanvasElement | null {
+/**
+ * Soft white radial stamp. Stamping these along every route into an intensity
+ * canvas with additive blending builds a true density field: shared paths add
+ * up before the color ramp is applied.
+ */
+function getHeatSprite(): HTMLCanvasElement | null {
+  if (heatSprite) return heatSprite;
   const sprite = document.createElement("canvas");
   sprite.width = 64;
   sprite.height = 64;
   const ctx = sprite.getContext("2d");
   if (!ctx) return null;
   const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  for (const [offset, color] of stops) gradient.addColorStop(offset, color);
+  gradient.addColorStop(0, "rgba(255, 255, 255, 1)");
+  gradient.addColorStop(0.32, "rgba(255, 255, 255, 0.64)");
+  gradient.addColorStop(0.68, "rgba(255, 255, 255, 0.2)");
+  gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 64, 64);
-  return sprite;
-}
-
-/**
- * Two soft blobs stamped along each route for the heat layer. With lighter
- * blending, overlapping routes add up: a warm orange halo outside and a hot
- * yellow-white core where the athlete trains most.
- */
-function getHeatSprites(): HeatSprites | null {
-  if (heatSprites) return heatSprites;
-  const glow = makeRadialSprite([
-    [0, "rgba(255, 96, 20, 0.78)"],
-    [0.5, "rgba(255, 72, 12, 0.34)"],
-    [1, "rgba(255, 60, 0, 0)"],
-  ]);
-  const core = makeRadialSprite([
-    [0, "rgba(255, 226, 120, 0.95)"],
-    [0.45, "rgba(255, 165, 48, 0.55)"],
-    [1, "rgba(255, 120, 20, 0)"],
-  ]);
-  if (!glow || !core) return null;
-  heatSprites = { glow, core };
-  return heatSprites;
+  heatSprite = sprite;
+  return heatSprite;
 }
 
 type LayerState = {
   lines: Polyline[];
-  dots: CircleMarker[];
   canvas: HTMLCanvasElement | null;
   redraw: (() => void) | null;
 };
@@ -149,7 +209,6 @@ function HeatmapCanvas({
   const leafletRef = useRef<typeof import("leaflet") | null>(null);
   const layersRef = useRef<LayerState>({
     lines: [],
-    dots: [],
     canvas: null,
     redraw: null,
   });
@@ -174,14 +233,17 @@ function HeatmapCanvas({
         if (cancelled || !containerRef.current) return;
         leafletRef.current = L;
         const map = L.map(containerRef.current, {
-          zoomControl: true,
-          attributionControl: true,
+          zoomControl: false,
+          attributionControl: false,
           scrollWheelZoom: false,
           minZoom: 2,
           maxZoom: 19,
           worldCopyJump: true,
+          zoomSnap: 0.25,
         });
         mapRef.current = map;
+        L.control.zoom({ position: "bottomright" }).addTo(map);
+        L.control.attribution({ position: "bottomleft", prefix: false }).addTo(map);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           attribution:
             '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
@@ -189,15 +251,26 @@ function HeatmapCanvas({
           // Ask the tile server for CORS headers so tiles can be drawn into the
           // downloaded PNG without tainting the canvas.
           crossOrigin: "anonymous",
+          className: "activity-map-tiles",
         }).addTo(map);
+
+        // A dedicated pane keeps the heat under the interactive route lines
+        // but above the muted tile layer.
+        map.createPane("activityHeat");
+        const heatPane = map.getPane("activityHeat");
+        if (heatPane) {
+          heatPane.style.zIndex = "350";
+          heatPane.style.pointerEvents = "none";
+        }
 
         const canvas = document.createElement("canvas");
         canvas.className = "activity-heat-canvas";
-        canvas.style.position = "absolute";
-        canvas.style.left = "0";
-        canvas.style.top = "0";
-        canvas.style.pointerEvents = "none";
-        map.getPanes().overlayPane.appendChild(canvas);
+        (heatPane ?? map.getPanes().overlayPane).appendChild(canvas);
+
+        // Two scratch canvases at CSS resolution: one for accumulated route
+        // density and one for the colorized result.
+        const intensity = document.createElement("canvas");
+        const tinted = document.createElement("canvas");
 
         const drawHeat = () => {
           const currentMap = mapRef.current;
@@ -205,28 +278,45 @@ function HeatmapCanvas({
           if (!currentMap || !currentCanvas) return;
           const size = currentMap.getSize();
           if (size.x <= 0 || size.y <= 0) return;
-          const dpr = Math.min(2, window.devicePixelRatio || 1);
-          currentCanvas.width = Math.max(1, Math.round(size.x * dpr));
-          currentCanvas.height = Math.max(1, Math.round(size.y * dpr));
+
+          const dpr = Math.min(MAX_CANVAS_DPR, window.devicePixelRatio || 1);
+          const backingWidth = Math.max(1, Math.round(size.x * dpr));
+          const backingHeight = Math.max(1, Math.round(size.y * dpr));
+          if (
+            currentCanvas.width !== backingWidth ||
+            currentCanvas.height !== backingHeight
+          ) {
+            currentCanvas.width = backingWidth;
+            currentCanvas.height = backingHeight;
+          }
           currentCanvas.style.width = `${size.x}px`;
           currentCanvas.style.height = `${size.y}px`;
           L.DomUtil.setPosition(
             currentCanvas,
             currentMap.containerPointToLayerPoint([0, 0]),
           );
-          const ctx = currentCanvas.getContext("2d");
-          const sprites = getHeatSprites();
-          if (!ctx || !sprites) return;
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          ctx.clearRect(0, 0, size.x, size.y);
-          ctx.globalCompositeOperation = "lighter";
 
-          const layers = [
-            { sprite: sprites.glow, radius: 30, spacing: 9, alpha: 0.06 },
-            { sprite: sprites.core, radius: 13, spacing: 10, alpha: 0.085 },
-          ] as const;
+          const display = currentCanvas.getContext("2d");
+          if (!display) return;
+          display.setTransform(dpr, 0, 0, dpr, 0, 0);
+          display.clearRect(0, 0, size.x, size.y);
 
-          for (const route of routesRef.current) {
+          const currentRoutes = routesRef.current;
+          const sprite = getHeatSprite();
+          const width = Math.max(1, Math.round(size.x));
+          const height = Math.max(1, Math.round(size.y));
+          if (currentRoutes.length === 0 || !sprite) return;
+
+          intensity.width = width;
+          intensity.height = height;
+          const ictx = intensity.getContext("2d", { willReadFrequently: true });
+          if (!ictx) return;
+          ictx.clearRect(0, 0, width, height);
+          ictx.globalCompositeOperation = "lighter";
+          ictx.globalAlpha = STAMP_ALPHA;
+
+          const stampSize = STAMP_RADIUS * 2;
+          for (const route of currentRoutes) {
             const count = route.points.length;
             if (count < 2) continue;
             // Project once, then stamp at a steady pixel spacing along each
@@ -238,60 +328,94 @@ function HeatmapCanvas({
               const pixel = currentMap.latLngToContainerPoint(point);
               pixels[index] = [pixel.x, pixel.y];
             }
-            for (const layer of layers) {
-              const { sprite, radius, spacing, alpha } = layer;
-              ctx.globalAlpha = alpha;
-              let carry = spacing * 0.5;
-              for (let index = 1; index < count; index += 1) {
-                const a = pixels[index - 1];
-                const b = pixels[index];
-                if (!a || !b) continue;
-                // Skip segments that lie fully outside the visible canvas.
-                if (
-                  (a[0] < -radius && b[0] < -radius) ||
-                  (a[1] < -radius && b[1] < -radius) ||
-                  (a[0] > size.x + radius && b[0] > size.x + radius) ||
-                  (a[1] > size.y + radius && b[1] > size.y + radius)
-                ) {
-                  carry = spacing * 0.5;
-                  continue;
-                }
-                const dx = b[0] - a[0];
-                const dy = b[1] - a[1];
-                const length = Math.hypot(dx, dy);
-                if (length < 0.01) continue;
-                let position = spacing - carry;
-                if (position > length) {
-                  carry += length;
-                  continue;
-                }
-                const stampSize = radius * 2;
-                while (position <= length) {
-                  const t = position / length;
-                  const x = a[0] + dx * t;
-                  const y = a[1] + dy * t;
-                  if (
-                    x >= -radius &&
-                    y >= -radius &&
-                    x <= size.x + radius &&
-                    y <= size.y + radius
-                  ) {
-                    ctx.drawImage(
-                      sprite,
-                      x - radius,
-                      y - radius,
-                      stampSize,
-                      stampSize,
-                    );
-                  }
-                  position += spacing;
-                }
-                carry = length - (position - spacing);
+            let carry = STAMP_SPACING * 0.5;
+            for (let index = 1; index < count; index += 1) {
+              const a = pixels[index - 1];
+              const b = pixels[index];
+              if (!a || !b) continue;
+              // Skip segments that lie fully outside the visible canvas.
+              if (
+                (a[0] < -STAMP_RADIUS && b[0] < -STAMP_RADIUS) ||
+                (a[1] < -STAMP_RADIUS && b[1] < -STAMP_RADIUS) ||
+                (a[0] > size.x + STAMP_RADIUS &&
+                  b[0] > size.x + STAMP_RADIUS) ||
+                (a[1] > size.y + STAMP_RADIUS &&
+                  b[1] > size.y + STAMP_RADIUS)
+              ) {
+                carry = STAMP_SPACING * 0.5;
+                continue;
               }
+              const dx = b[0] - a[0];
+              const dy = b[1] - a[1];
+              const length = Math.hypot(dx, dy);
+              if (length < 0.01) continue;
+              let position = STAMP_SPACING - carry;
+              if (position > length) {
+                carry += length;
+                continue;
+              }
+              while (position <= length) {
+                const t = position / length;
+                const x = a[0] + dx * t;
+                const y = a[1] + dy * t;
+                if (
+                  x >= -STAMP_RADIUS &&
+                  y >= -STAMP_RADIUS &&
+                  x <= width + STAMP_RADIUS &&
+                  y <= height + STAMP_RADIUS
+                ) {
+                  ictx.drawImage(
+                    sprite,
+                    Math.round(x) - STAMP_RADIUS,
+                    Math.round(y) - STAMP_RADIUS,
+                    stampSize,
+                    stampSize,
+                  );
+                }
+                position += STAMP_SPACING;
+              }
+              carry = length - (position - STAMP_SPACING);
             }
           }
-          ctx.globalAlpha = 1;
-          ctx.globalCompositeOperation = "source-over";
+
+          // Turn the accumulated density into colors with one pass over the
+          // pixels and a prebuilt lookup table.
+          const lut = getHeatLut();
+          const density = ictx.getImageData(0, 0, width, height);
+          tinted.width = width;
+          tinted.height = height;
+          const tctx = tinted.getContext("2d");
+          if (!tctx) return;
+          const colors = tctx.createImageData(width, height);
+          const source = density.data;
+          const target = colors.data;
+          for (let index = 0; index < source.length; index += 4) {
+            const alpha = source[index + 3] ?? 0;
+            if (alpha === 0) continue;
+            const level = Math.min(
+              255,
+              Math.round((alpha / 255) * HEAT_GAIN * 255),
+            );
+            const entry = level * 4;
+            target[index] = lut[entry]!;
+            target[index + 1] = lut[entry + 1]!;
+            target[index + 2] = lut[entry + 2]!;
+            target[index + 3] = lut[entry + 3]!;
+          }
+          tctx.putImageData(colors, 0, 0);
+
+          display.save();
+          display.imageSmoothingEnabled = true;
+          display.imageSmoothingQuality = "high";
+          // A blurred underlay gives the heat a soft halo without losing the
+          // crisp hot core.
+          display.filter = "blur(9px)";
+          display.globalAlpha = 0.56;
+          display.drawImage(tinted, 0, 0, size.x, size.y);
+          display.filter = "none";
+          display.globalAlpha = 1;
+          display.drawImage(tinted, 0, 0, size.x, size.y);
+          display.restore();
         };
 
         const exportMap = async () => {
@@ -318,10 +442,14 @@ function HeatmapCanvas({
           if (!ctx) throw new Error("Canvas is not available.");
           ctx.scale(scale, scale);
 
-          ctx.fillStyle = resolveColor("var(--surface-muted)", "#e9eae4");
+          ctx.fillStyle = resolveColor("var(--surface-muted)", "#eef0ea");
           ctx.fillRect(0, 0, size.x, size.y);
 
+          // Apply the same muted basemap treatment that CSS gives the tiles.
           let drawnTiles = 0;
+          ctx.save();
+          ctx.filter =
+            "grayscale(0.82) saturate(0.52) contrast(0.9) brightness(1.05)";
           for (const img of tiles) {
             if (!img.complete || img.naturalWidth === 0) continue;
             const rect = img.getBoundingClientRect();
@@ -338,21 +466,19 @@ function HeatmapCanvas({
               throw new Error("Map tiles could not be drawn.");
             }
           }
+          ctx.restore();
           if (tiles.length > 0 && drawnTiles === 0) {
             throw new Error("Map tiles could not be drawn.");
           }
 
           const heatRect = heatCanvas.getBoundingClientRect();
-          ctx.save();
-          ctx.globalCompositeOperation = "lighter";
           ctx.drawImage(
             heatCanvas,
             heatRect.left - containerRect.left,
             heatRect.top - containerRect.top,
-            heatRect.width,
-            heatRect.height,
+            heatRect.width || size.x,
+            heatRect.height || size.y,
           );
-          ctx.restore();
 
           ctx.lineJoin = "round";
           ctx.lineCap = "round";
@@ -374,23 +500,10 @@ function HeatmapCanvas({
               }
             }
             ctx.strokeStyle = color;
-            ctx.lineWidth = 2.5;
-            ctx.globalAlpha = 0.85;
+            ctx.lineWidth = 1.8;
+            ctx.globalAlpha = 0.5;
             ctx.stroke();
             ctx.globalAlpha = 1;
-
-            const first = route.points[0];
-            if (first) {
-              const projected = currentMap.latLngToContainerPoint(first);
-              ctx.beginPath();
-              ctx.arc(projected.x, projected.y, 5, 0, Math.PI * 2);
-              ctx.fillStyle = "#ffffff";
-              ctx.fill();
-              ctx.beginPath();
-              ctx.arc(projected.x, projected.y, 3.5, 0, Math.PI * 2);
-              ctx.fillStyle = color;
-              ctx.fill();
-            }
           }
 
           // Title chip in the top-left corner.
@@ -399,12 +512,36 @@ function HeatmapCanvas({
             "600 13px system-ui, -apple-system, 'Segoe UI', sans-serif";
           ctx.textBaseline = "middle";
           const labelWidth = ctx.measureText(label).width;
-          ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+          ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
           ctx.beginPath();
-          ctx.roundRect(12, 12, labelWidth + 20, 28, 8);
+          ctx.roundRect(12, 12, labelWidth + 20, 28, 9);
           ctx.fill();
           ctx.fillStyle = "#1b2422";
           ctx.fillText(label, 22, 26.5);
+
+          // Heat legend chip in the bottom-left corner.
+          const legendWidth = 146;
+          const legendY = Math.max(48, size.y - 34);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+          ctx.beginPath();
+          ctx.roundRect(12, legendY, legendWidth, 22, 7);
+          ctx.fill();
+          ctx.font =
+            "500 9px system-ui, -apple-system, 'Segoe UI', sans-serif";
+          ctx.fillStyle = "#59635f";
+          ctx.fillText("Less", 20, legendY + 11.5);
+          const bar = ctx.createLinearGradient(46, 0, 114, 0);
+          bar.addColorStop(0, "#ffd08a");
+          bar.addColorStop(0.3, "#ffab52");
+          bar.addColorStop(0.56, "#f4672b");
+          bar.addColorStop(0.8, "#ffb85c");
+          bar.addColorStop(1, "#fff2c8");
+          ctx.fillStyle = bar;
+          ctx.beginPath();
+          ctx.roundRect(46, legendY + 8, 68, 6, 3);
+          ctx.fill();
+          ctx.fillStyle = "#59635f";
+          ctx.fillText("More", 120, legendY + 11.5);
 
           // Attribution chip in the bottom-right corner.
           const credit = "© OpenStreetMap contributors · mytempo.me";
@@ -413,9 +550,9 @@ function HeatmapCanvas({
           const creditWidth = ctx.measureText(credit).width;
           const creditX = Math.max(12, size.x - 12 - (creditWidth + 16));
           const creditY = Math.max(46, size.y - 12 - 22);
-          ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
+          ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
           ctx.beginPath();
-          ctx.roundRect(creditX, creditY, creditWidth + 16, 22, 6);
+          ctx.roundRect(creditX, creditY, creditWidth + 16, 22, 7);
           ctx.fill();
           ctx.fillStyle = "#1b2422";
           ctx.fillText(credit, creditX + 8, creditY + 11.5);
@@ -463,7 +600,7 @@ function HeatmapCanvas({
       mapRef.current?.remove();
       mapRef.current = null;
       leafletRef.current = null;
-      layersRef.current = { lines: [], dots: [], canvas: null, redraw: null };
+      layersRef.current = { lines: [], canvas: null, redraw: null };
     };
   }, [retryKey, exportRef]);
 
@@ -476,9 +613,7 @@ function HeatmapCanvas({
 
     const layers = layersRef.current;
     for (const line of layers.lines) map.removeLayer(line);
-    for (const dot of layers.dots) map.removeLayer(dot);
     layers.lines = [];
-    layers.dots = [];
 
     const bounds = L.latLngBounds([]);
     for (const route of routes) {
@@ -488,10 +623,10 @@ function HeatmapCanvas({
       );
       const line = L.polyline(route.points, {
         color,
-        weight: 2.5,
-        opacity: 0.85,
+        ...ROUTE_LINE_BASE,
         lineJoin: "round",
         lineCap: "round",
+        className: "activity-heat-route",
       }).addTo(map);
 
       const tooltip = document.createElement("div");
@@ -518,23 +653,14 @@ function HeatmapCanvas({
       });
       line.on("mouseover", () => {
         map.getContainer().style.cursor = "pointer";
+        line.setStyle(ROUTE_LINE_ACTIVE);
+        line.bringToFront();
       });
       line.on("mouseout", () => {
         map.getContainer().style.cursor = "";
+        line.setStyle(ROUTE_LINE_BASE);
       });
 
-      const first = route.points[0];
-      if (first) {
-        const dot = L.circleMarker(first, {
-          radius: 3.5,
-          color: "#ffffff",
-          weight: 1.5,
-          fillColor: color,
-          fillOpacity: 1,
-          interactive: false,
-        }).addTo(map);
-        layers.dots.push(dot);
-      }
       layers.lines.push(line);
       for (const point of route.points) bounds.extend(point);
     }
@@ -542,7 +668,7 @@ function HeatmapCanvas({
     const fittedKey = routes.map((route) => route.activity.id).join(",");
     if (routes.length > 0 && bounds.isValid() && fittedKey !== fittedKeyRef.current) {
       fittedKeyRef.current = fittedKey;
-      map.fitBounds(bounds, { padding: [32, 32], maxZoom: 14 });
+      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
     }
     layers.redraw?.();
   }, [routes, status, router, todayKey]);
@@ -555,11 +681,32 @@ function HeatmapCanvas({
         aria-label="Activity heatmap with routes"
         className="h-[420px] w-full sm:h-[520px]"
       />
+      {status === "ready" ? (
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex items-start justify-between gap-2">
+          <span className="inline-flex min-w-0 max-w-[calc(100%-8.5rem)] items-center gap-1.5 rounded-full border border-outline/70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface shadow-panel backdrop-blur-md">
+            <CalendarDays
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted"
+              strokeWidth={1.8}
+            />
+            <span className="truncate">{exportLabel}</span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-outline/70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.65rem] font-medium leading-none text-muted shadow-panel backdrop-blur-md">
+            Less
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-11 rounded-full"
+              style={{ background: HEAT_GRADIENT_CSS }}
+            />
+            More
+          </span>
+        </div>
+      ) : null}
       {status === "loading" ? (
         <div
           aria-busy="true"
           aria-label="Loading map"
-          className="absolute inset-0 z-[500] grid place-items-center bg-surface-container/80 backdrop-blur-sm"
+          className="absolute inset-0 z-[900] grid place-items-center bg-surface-container/80 backdrop-blur-sm"
         >
           <span className="inline-flex items-center gap-2 text-sm font-medium text-muted">
             <span className="skeleton block size-4 rounded-full" />
@@ -568,7 +715,7 @@ function HeatmapCanvas({
         </div>
       ) : null}
       {status === "error" ? (
-        <div className="absolute inset-0 z-[500] grid place-items-center bg-surface-container/90 px-5 text-center">
+        <div className="absolute inset-0 z-[900] grid place-items-center bg-surface-container/90 px-5 text-center">
           <div>
             <p className="text-sm font-semibold text-on-surface">
               The map could not load.
@@ -595,7 +742,7 @@ function HeatmapCanvas({
   );
 }
 
-const ROUTES_PREVIEW_LIMIT = 25;
+const ROUTES_PREVIEW_LIMIT = 24;
 
 export function ActivityHeatmap({
   activities,
@@ -820,17 +967,13 @@ export function ActivityHeatmap({
             ) : null}
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.68rem] text-muted">
-            <span className="inline-flex items-center gap-1.5">
-              Activity heat
+            <span>Brighter heat means more sessions on that route.</span>
+            {sportGroups.length > 0 ? (
               <span
                 aria-hidden="true"
-                className="h-2 w-14 rounded-full"
-                style={{
-                  background:
-                    "linear-gradient(90deg, rgba(255,96,20,0.35), rgba(255,170,50,0.9), rgba(255,240,160,1))",
-                }}
+                className="hidden h-3 w-px bg-outline sm:inline-block"
               />
-            </span>
+            ) : null}
             {sportGroups.map((group) => (
               <span key={group} className="inline-flex items-center gap-1">
                 <span
@@ -914,7 +1057,20 @@ export function ActivityHeatmap({
         aria-label="Activities on the map"
         className="overflow-hidden rounded-2xl border border-outline bg-surface"
       >
-        <ul className="divide-y divide-outline">
+        <div className="flex items-center justify-between gap-3 border-b border-outline px-4 py-3">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-on-surface">
+              Routes on the map
+            </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Select a session to open its full activity view.
+            </p>
+          </div>
+          <span className="tnum shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-[0.68rem] font-semibold text-muted">
+            {routes.length}
+          </span>
+        </div>
+        <ul className="grid gap-px bg-outline sm:grid-cols-2">
           {visibleRoutes.map((route) => {
             const date = route.date;
             const meta = [
@@ -934,10 +1090,10 @@ export function ActivityHeatmap({
               .filter(Boolean)
               .join(" · ");
             return (
-              <li key={route.activity.id}>
+              <li key={route.activity.id} className="min-w-0 bg-surface">
                 <Link
                   href={`/activities/${encodeURIComponent(route.activity.id)}`}
-                  className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                  className="group flex h-full items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
                 >
                   <SportTile group={route.group} size="sm" />
                   <span className="min-w-0 flex-1">

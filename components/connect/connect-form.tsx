@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { Mascot } from "@/components/ui/mascot";
 import {
   SecretInput,
   inputClassName,
@@ -408,7 +409,8 @@ export function ConnectForm() {
         )}
         {isDemoLoading ? "Loading demo..." : "Explore with demo data"}
       </Button>
-      <p className="mt-2 text-center text-xs text-muted">
+      <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted">
+        <Mascot size={18} className="rounded-md" />
         See the app with a sample athlete. No keys needed.
       </p>
 

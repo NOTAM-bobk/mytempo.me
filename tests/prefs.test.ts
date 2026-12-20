@@ -150,6 +150,7 @@ describe("preferences", () => {
       "recovery",
       "tools",
       "progress",
+      "messages",
       "ai",
       "automation",
       "planning",
