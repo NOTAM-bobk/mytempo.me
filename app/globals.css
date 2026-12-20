@@ -588,7 +588,7 @@
     animation: shimmer 1.8s infinite;
   }
 
-  /* Playful sidebar icon chips: each nav item carries its own colour. */
+  /* Mobile tab icon chips: each nav item carries its own colour. */
   .nav-icon-chip {
     display: grid;
     flex-shrink: 0;
