@@ -11,8 +11,6 @@ export type SidebarNavItem = {
   icon: LucideIcon;
   /** Tooltip text shown when the sidebar is collapsed. */
   description?: string;
-  /** CSS colour for the mobile tab icon. Falls back to the primary colour. */
-  tone?: string;
 }
 
 export function isActivePath(pathname: string, href: string): boolean {

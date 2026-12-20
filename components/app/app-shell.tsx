@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CalendarHeart,
   Footprints,
@@ -41,14 +41,12 @@ const INTERVALS_NAV = [
     href: "/calendar",
     label: "Calendar",
     icon: CalendarHeart,
-    tone: "var(--sport-run)",
   },
   {
     id: "activities",
     href: "/activities",
     label: "Activities",
     icon: Footprints,
-    tone: "var(--sport-swim)",
   },
   {
     id: "fitness",
@@ -56,7 +54,6 @@ const INTERVALS_NAV = [
     label: "Fitness & wellness",
     shortLabel: "Fitness",
     icon: HeartPulse,
-    tone: "var(--chart-hr)",
   },
 ] as const;
 
@@ -66,7 +63,6 @@ const TOOLS_NAV = [
     href: "/tools",
     label: "Tools",
     icon: Wrench,
-    tone: "var(--sport-strength)",
   },
 ] as const;
 
@@ -76,7 +72,6 @@ const PROGRESS_NAV = [
     href: "/progress",
     label: "Progress",
     icon: Trophy,
-    tone: "var(--zone-4)",
     description: "Compliance, Athlete Profile, Quests & Achievements",
   },
 ] as const;
@@ -87,7 +82,6 @@ const GARMIN_NAV = [
     href: "/insights",
     label: "Recovery",
     icon: Leaf,
-    tone: "var(--lane-aqua)",
   },
 ] as const;
 
@@ -97,21 +91,18 @@ const CREATE_NAV = [
     href: "/ai",
     label: "AI",
     icon: Sparkles,
-    tone: "var(--sport-walk)",
   },
   {
     id: "automation",
     href: "/automation",
     label: "Automation",
     icon: Zap,
-    tone: "var(--zone-5)",
   },
   {
     id: "planning",
     href: "/planning",
     label: "Planning",
     icon: NotebookPen,
-    tone: "var(--sport-ride)",
   },
 ] as const;
 
@@ -120,7 +111,6 @@ const SOON_NAV = [
     href: "/messages",
     label: "Messaging",
     icon: MessagesSquare,
-    tone: "var(--sport-other)",
   },
 ] as const;
 
@@ -435,8 +425,7 @@ export function AppShell({
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  style={{ "--chip": item.tone } as CSSProperties}
-                  className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+                  className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   {active ? (
                     <span
@@ -444,13 +433,14 @@ export function AppShell({
                       className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
                     />
                   ) : null}
-                  <span
+                  <Icon
                     aria-hidden="true"
-                    data-active={active ? "true" : "false"}
-                    className="nav-icon-chip size-8"
-                  >
-                    <Icon className="size-[56%]" strokeWidth={active ? 2.1 : 1.9} />
-                  </span>
+                    className={cn(
+                      "size-5 shrink-0",
+                      active ? "text-primary" : "text-muted",
+                    )}
+                    strokeWidth={active ? 2 : 1.75}
+                  />
                   <span
                     className={cn(
                       "max-w-full truncate text-[10.5px] leading-none",
