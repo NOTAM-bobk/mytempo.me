@@ -477,29 +477,30 @@ export function FitnessView() {
         </section>
       ) : (
         <>
-          {tips.length > 0 ? <AdaptiveTips tips={tips} /> : null}
-
           {!hasFitnessData ? (
-            <section
-              aria-label="No fitness data"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
-            >
-              <EmptyPanel
-                icon={TrendingUp}
-                title="No fitness data yet"
-                body="Sync wellness data in intervals.icu to see fitness, form, and recovery."
+            <>
+              <section
+                aria-label="No fitness data"
+                className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
               >
-                <a
-                  href="https://intervals.icu"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonClassName({ variant: "outline", size: "sm" })}
+                <EmptyPanel
+                  icon={TrendingUp}
+                  title="No fitness data yet"
+                  body="Sync wellness data in intervals.icu to see fitness, form, and recovery."
                 >
-                  Open intervals.icu
-                  <ArrowUpRight aria-hidden="true" className="size-4" />
-                </a>
-              </EmptyPanel>
-            </section>
+                  <a
+                    href="https://intervals.icu"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonClassName({ variant: "outline", size: "sm" })}
+                  >
+                    Open intervals.icu
+                    <ArrowUpRight aria-hidden="true" className="size-4" />
+                  </a>
+                </EmptyPanel>
+              </section>
+              {tips.length > 0 ? <AdaptiveTips tips={tips} /> : null}
+            </>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -547,6 +548,8 @@ export function FitnessView() {
                   }
                 />
               </div>
+
+              {tips.length > 0 ? <AdaptiveTips tips={tips} /> : null}
 
               <section
                 aria-labelledby="pmc-heading"
