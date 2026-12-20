@@ -298,6 +298,7 @@ export function CalendarView({
   const showPlanned = preferences.calendarShowPlanned;
   const showNotes = preferences.calendarShowNotes;
   const showMetrics = preferences.calendarShowMetrics;
+  const inverted = preferences.calendarInverted;
 
   const calendarWindow = useMemo(
     () => (anchorKey ? getViewWindow(view, anchorKey, weekStartsOn) : null),
@@ -629,6 +630,13 @@ export function CalendarView({
         }-to-${calendarWindow.visibleEnd}.png`
     : "mytempo-map.png";
   const periodUnit = view === "week" ? "week" : "month";
+  const periodControls = [
+    { direction: -1 as const, label: `Previous ${periodUnit}`, Icon: ChevronLeft },
+    { direction: 1 as const, label: `Next ${periodUnit}`, Icon: ChevronRight },
+  ];
+  const orderedPeriodControls = inverted
+    ? [...periodControls].reverse()
+    : periodControls;
   const todayInView = Boolean(
     todayKey &&
       calendarWindow &&
@@ -835,7 +843,8 @@ export function CalendarView({
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
     if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      shiftPeriod(dx < 0 ? 1 : -1);
+      const forward = dx < 0;
+      shiftPeriod(inverted ? (forward ? -1 : 1) : forward ? 1 : -1);
     }
   }
 
@@ -901,22 +910,17 @@ export function CalendarView({
             <div className="border-b border-outline">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:px-4">
                 <div className="flex min-w-0 flex-wrap items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => shiftPeriod(-1)}
-                    aria-label={`Previous ${periodUnit}`}
-                    className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-95"
-                  >
-                    <ChevronLeft aria-hidden="true" className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => shiftPeriod(1)}
-                    aria-label={`Next ${periodUnit}`}
-                    className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-95"
-                  >
-                    <ChevronRight aria-hidden="true" className="size-4" />
-                  </button>
+                  {orderedPeriodControls.map(({ direction, label, Icon }) => (
+                    <button
+                      key={direction}
+                      type="button"
+                      onClick={() => shiftPeriod(direction)}
+                      aria-label={label}
+                      className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-95"
+                    >
+                      <Icon aria-hidden="true" className="size-4" />
+                    </button>
+                  ))}
                   <h2 aria-live="polite" className="sr-only">
                     {periodTitle}
                   </h2>
@@ -1113,6 +1117,7 @@ export function CalendarView({
                       unitSystem={unitSystem}
                       onSelectDay={handleSelectDay}
                       hasSportFilters={hasSportFilters}
+                      inverted={inverted}
                     />
                   ) : view === "month" ? (
                     <MonthView
@@ -1127,6 +1132,7 @@ export function CalendarView({
                       onSelectDay={handleSelectDay}
                       onClearFilters={clearSports}
                       hasSportFilters={hasSportFilters}
+                      inverted={inverted}
                     />
                   ) : (
                     <AgendaView
@@ -1145,6 +1151,7 @@ export function CalendarView({
                       onClearFilters={clearSports}
                       onToday={goToToday}
                       hasSportFilters={hasSportFilters}
+                      inverted={inverted}
                     />
                   )}
                 </div>

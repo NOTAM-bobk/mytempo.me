@@ -11,7 +11,9 @@ import {
 import { ActivityZones } from "@/components/activities/activity-zones";
 import CountUp from "@/components/reactbits/count-up";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
+import { LifetimeTotals } from "@/components/fitness/lifetime-totals";
 import { PmcChart } from "@/components/fitness/pmc-chart";
+import { WorkloadRatioChart } from "@/components/fitness/workload-ratio-chart";
 import { ProgressionSection } from "@/components/fitness/progression-section";
 import { SectionError } from "@/components/fitness/section-error";
 import {
@@ -35,13 +37,20 @@ import {
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { formatDayShort } from "@/lib/calendar-format";
-import { dateKeyToUtcMs, MIN_DATE_KEY } from "@/lib/date-keys";
+import type { DateRange } from "@/lib/calendar";
+import {
+  addDays,
+  dateKeyToUtcMs,
+  MIN_DATE_KEY,
+} from "@/lib/date-keys";
 import {
   aggregateZoneSets,
   buildPmcSeries,
   buildVolumeSeries,
+  buildWorkloadRatioSeries,
   describeForm,
   describeRampRate,
+  describeWorkloadRatio,
   FITNESS_RANGE_OPTIONS,
   formatOneDecimal,
   formatSigned,
@@ -58,6 +67,7 @@ import {
   type VolumeBucket,
   type VolumeGranularity,
   type VolumeMetric,
+  type WorkloadRatioPoint,
 } from "@/lib/fitness";
 import {
   buildAdaptiveTips,
@@ -65,6 +75,7 @@ import {
   buildTrainingSnapshot,
   getTrainingFetchRange,
 } from "@/lib/insights";
+import { buildLifetimeTotals } from "@/lib/lifetime";
 import { SPORT_GROUPS } from "@/lib/sports";
 import type { UnitSystem } from "@/lib/units";
 import { saveFitnessOfflineSnapshot } from "@/lib/offline-snapshot";
@@ -83,6 +94,12 @@ const RAMP_TONE_CLASS: Record<RampTone, string> = {
   steady: "bg-surface-container text-muted",
   easing: "bg-surface-container text-muted",
   fast: "bg-error-container text-on-error-container",
+};
+
+const WORKLOAD_TONE_CLASS: Record<"good" | "watch" | "neutral", string> = {
+  good: "text-[var(--chart-form-positive)]",
+  watch: "text-[var(--chart-form-negative)]",
+  neutral: "text-muted",
 };
 
 function MetricCard({
@@ -237,6 +254,24 @@ function summarizeVolume(
   return parts.join(" ");
 }
 
+function summarizeWorkload(
+  points: readonly WorkloadRatioPoint[],
+  latest: WorkloadRatioPoint | null,
+): string {
+  if (points.length === 0) return "No training load in this range.";
+  const parts = [
+    `Load balance chart with ${points.length} points comparing 7-day load with the 4-week weekly average.`,
+  ];
+  if (latest && latest.ratio !== null) {
+    parts.push(
+      `Latest ratio is ${latest.ratio.toFixed(2)} times the 4-week average.`,
+    );
+    const state = describeWorkloadRatio(latest.ratio);
+    if (state) parts.push(`${state.label}.`);
+  }
+  return parts.join(" ");
+}
+
 export function FitnessView() {
   const today = useTodayKey();
   const unitSystem = useUnitSystem();
@@ -256,10 +291,26 @@ export function FitnessView() {
     () => (today && range ? getTrainingFetchRange(range, today) : null),
     [range, today],
   );
+  // Activities reach 27 days before the range so the load balance ratio has
+  // a full 4-week window from the first visible day.
+  const activityFetchRange = useMemo<DateRange | null>(() => {
+    if (!today || !range) return null;
+    const from = addDays(range.from, -27);
+    return {
+      from: from < MIN_DATE_KEY ? MIN_DATE_KEY : from,
+      to: range.to,
+    };
+  }, [range, today]);
+  const allTimeRange = useMemo<DateRange | null>(
+    () => (today ? { from: MIN_DATE_KEY, to: today } : null),
+    [today],
+  );
 
   const wellnessQuery = useWellnessRange(trainingFetchRange);
-  const activitiesQuery = useFitnessActivities(range);
+  const activitiesQuery = useFitnessActivities(activityFetchRange);
   const zonesQuery = useActivityZones(range);
+  const lifetimeActivitiesQuery = useFitnessActivities(allTimeRange);
+  const lifetimeWellnessQuery = useWellnessRange(allTimeRange);
 
   const pmcPoints = useMemo(
     () =>
@@ -301,8 +352,30 @@ export function FitnessView() {
     [activitiesQuery.data, today, wellnessQuery.data],
   );
   const insights = useMemo(
-    () => (snapshot ? buildFitnessInsights(snapshot) : []),
-    [snapshot],
+    () => (snapshot ? buildFitnessInsights(snapshot, unitSystem) : []),
+    [snapshot, unitSystem],
+  );
+  const workloadPoints = useMemo(
+    () =>
+      range ? buildWorkloadRatioSeries(activitiesQuery.data ?? [], range) : [],
+    [activitiesQuery.data, range],
+  );
+  const lifetime = useMemo(
+    () =>
+      today
+        ? buildLifetimeTotals({
+            activities: lifetimeActivitiesQuery.data ?? [],
+            wellness: lifetimeWellnessQuery.data ?? [],
+            today,
+            weekStartsOn: preferences.firstDayOfWeek,
+          })
+        : null,
+    [
+      lifetimeActivitiesQuery.data,
+      lifetimeWellnessQuery.data,
+      preferences.firstDayOfWeek,
+      today,
+    ],
   );
   const tips = useMemo(
     () => (snapshot ? buildAdaptiveTips(snapshot) : []),
@@ -352,6 +425,24 @@ export function FitnessView() {
   const formBars = shouldDrawPmcFormBars(pmcPoints.length);
   const hasVolume = Boolean(volumeSeries && volumeSeries.total > 0);
   const hasZones = zoneSets.length > 0;
+  const workloadLatest =
+    workloadPoints.length > 0
+      ? (workloadPoints[workloadPoints.length - 1] ?? null)
+      : null;
+  const workloadState = describeWorkloadRatio(workloadLatest?.ratio ?? null);
+  const lifetimePending =
+    lifetimeActivitiesQuery.isPending || lifetimeWellnessQuery.isPending;
+  const lifetimeError = lifetimeActivitiesQuery.isError
+    ? lifetimeActivitiesQuery.error
+    : lifetimeWellnessQuery.isError
+      ? lifetimeWellnessQuery.error
+      : null;
+  const lifetimeRetrying =
+    lifetimeActivitiesQuery.isFetching || lifetimeWellnessQuery.isFetching;
+  const retryLifetime = () => {
+    if (lifetimeActivitiesQuery.isError) void lifetimeActivitiesQuery.refetch();
+    if (lifetimeWellnessQuery.isError) void lifetimeWellnessQuery.refetch();
+  };
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -526,8 +617,111 @@ export function FitnessView() {
                   </div>
                 )}
               </section>
+
+              <section
+                aria-labelledby="workload-heading"
+                className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+              >
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2
+                      id="workload-heading"
+                      className="display-title text-[1.35rem] text-on-surface"
+                    >
+                      Load balance
+                    </h2>
+                    <p className="mt-0.5 text-xs text-muted">
+                      7-day training load compared with your 4-week weekly
+                      average.
+                    </p>
+                  </div>
+                  {workloadLatest &&
+                  workloadLatest.ratio !== null &&
+                  workloadState ? (
+                    <div className="text-right">
+                      <p className="tnum display-number text-[1.5rem] leading-none text-on-surface">
+                        {workloadLatest.ratio.toFixed(1)}×
+                      </p>
+                      <p className="mt-1 text-[0.68rem] font-medium text-muted">
+                        {formatDayShort(workloadLatest.date)} ·{" "}
+                        <span className={WORKLOAD_TONE_CLASS[workloadState.tone]}>
+                          {workloadState.label}
+                        </span>
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+
+                {activitiesQuery.isPending ? (
+                  <div
+                    aria-busy="true"
+                    aria-label="Loading load balance"
+                    className="mt-4"
+                  >
+                    <span className="sr-only">Loading load balance...</span>
+                    <Skeleton
+                      className="h-[260px] w-full sm:h-[280px]"
+                      rounded="2xl"
+                    />
+                  </div>
+                ) : activitiesQuery.isError ? (
+                  <div className="mt-4">
+                    <SectionError
+                      title="Load balance could not load"
+                      error={activitiesQuery.error}
+                      onRetry={() => void activitiesQuery.refetch()}
+                      isRetrying={activitiesQuery.isFetching}
+                    />
+                  </div>
+                ) : workloadPoints.length === 0 ? (
+                  <div className="mt-4">
+                    <EmptyPanel
+                      icon={Activity}
+                      title="No training load in this range"
+                      body="Sessions with training load will map your load balance here."
+                    />
+                  </div>
+                ) : (
+                  <div className="mt-4">
+                    <ul
+                      aria-label="Chart legend"
+                      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted"
+                    >
+                      <li className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="h-0.5 w-4 rounded-full bg-[var(--chart-ctl)]"
+                        />
+                        Load ratio
+                      </li>
+                      <li className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="size-2.5 rounded-sm bg-[var(--chart-form-positive)] opacity-30"
+                        />
+                        Target 0.8–1.3×
+                      </li>
+                    </ul>
+                    <div className="mt-2">
+                      <WorkloadRatioChart points={workloadPoints} />
+                      <p className="sr-only">
+                        {summarizeWorkload(workloadPoints, workloadLatest)}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </section>
             </>
           )}
+
+          <LifetimeTotals
+            totals={lifetime}
+            pending={lifetimePending}
+            error={lifetimeError}
+            onRetry={retryLifetime}
+            isRetrying={lifetimeRetrying}
+            unitSystem={unitSystem}
+          />
 
           <ProgressionSection
             wellness={wellnessQuery.data ?? []}

@@ -86,6 +86,8 @@
   --chart-rolling: #1d5fbf;
   --chart-form-positive: #0b6b60;
   --chart-form-negative: #b84312;
+  --chart-steps: #b07a12;
+  --chart-sleep-score: #b23a6b;
 
   --zone-1: #6b8f8c;
   --zone-2: #2bb8a6;
@@ -164,6 +166,8 @@
   --chart-rolling: #7cb8ff;
   --chart-form-positive: #5fe0cc;
   --chart-form-negative: #ff9a70;
+  --chart-steps: #f2c96b;
+  --chart-sleep-score: #ff9ec4;
 
   --zone-1: #7fa6a2;
   --zone-2: #5fe0cc;
@@ -582,32 +586,6 @@
       transparent
     );
     animation: shimmer 1.8s infinite;
-  }
-
-  /* Playful sidebar icon chips: each nav item carries its own colour. */
-  .nav-icon-chip {
-    display: grid;
-    flex-shrink: 0;
-    place-items: center;
-    border-radius: 10px;
-    background: color-mix(in oklab, var(--chip, var(--primary)) 14%, transparent);
-    color: var(--chip, var(--primary));
-    transition:
-      transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
-      background-color 0.15s ease,
-      box-shadow 0.15s ease;
-  }
-
-  .group:hover .nav-icon-chip {
-    transform: scale(1.08) rotate(-6deg);
-    background: color-mix(in oklab, var(--chip, var(--primary)) 24%, transparent);
-  }
-
-  .nav-icon-chip[data-active="true"] {
-    background: var(--chip, var(--primary));
-    color: var(--surface);
-    box-shadow: 0 3px 10px -3px color-mix(in oklab, var(--chip, var(--primary)) 65%, transparent);
-    transform: rotate(-4deg);
   }
 
   .skip-link {

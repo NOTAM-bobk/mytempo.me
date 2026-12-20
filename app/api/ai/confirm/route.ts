@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   confirmActionsRequestSchema,
-  executeConfirmedWorkoutActions,
+  executeConfirmedActions,
 } from "@/lib/ai/confirm";
 import { jsonError } from "@/lib/http";
 import { workoutWriteRateLimiter } from "@/lib/security/rate-limit";
@@ -63,13 +63,6 @@ export async function POST(request: NextRequest) {
   if (!session) {
     return jsonError(401, "reauth_required", "Connect an account to continue.");
   }
-  if (!session.garminMcpUrl) {
-    return jsonError(
-      409,
-      "garmin_mcp_not_connected",
-      "Connect Garmin MCP in Settings to change workouts.",
-    );
-  }
 
   const parsedBody = await readJsonBody(request);
   if (!parsedBody.ok) return parsedBody.response;
@@ -80,7 +73,7 @@ export async function POST(request: NextRequest) {
     return jsonError(
       400,
       "validation_error",
-      issue?.message ?? "Check the workout change and try again.",
+      issue?.message ?? "Check the change and try again.",
     );
   }
 
@@ -89,12 +82,12 @@ export async function POST(request: NextRequest) {
     return jsonError(
       429,
       "rate_limited",
-      "Too many workout changes. Wait a minute, then try again.",
+      "Too many changes. Wait a minute, then try again.",
       { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
     );
   }
 
-  const actions = await executeConfirmedWorkoutActions(
+  const actions = await executeConfirmedActions(
     session,
     parsed.data.actions,
     { signal: request.signal },

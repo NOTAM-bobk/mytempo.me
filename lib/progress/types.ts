@@ -69,14 +69,27 @@ export type XpEventType =
   | "achievement_unlocked"
   | "silent_pr_unlocked";
 
+export type XpLimitPeriod = "daily" | "weekly" | "monthly";
+
 export type XpEvent = {
   id: string;
   timestampIso: string;
   type: XpEventType;
+  /** Awarded XP after activity scaling, rank multiplier, and limits. */
   xp: number;
   title: string;
   sourceActivityId?: string;
   metadata?: Record<string, string | number | boolean>;
+  /** Base XP after activity scaling, before the rank multiplier and limits. */
+  baseXp?: number;
+  /** XP after the rank multiplier, before daily/weekly/monthly limits. */
+  rawXp?: number;
+  /** Rank multiplier applied when this award was earned. */
+  rankMultiplier?: number;
+  /** Rank id at the moment this award was earned. */
+  rankId?: string;
+  /** Limit that reduced this award, when it was capped. */
+  limitedBy?: XpLimitPeriod;
 };
 
 export type RankTier = {
@@ -84,6 +97,8 @@ export type RankTier = {
   name: string;
   minXp: number;
   minConsistentWeeks: number;
+  /** Multiplier applied to XP earned while at this rank. */
+  xpMultiplier: number;
 };
 
 export type RankProgress = {
@@ -153,6 +168,12 @@ export type Achievement = {
 export type SilentPrType =
   | "power_hr_20m"
   | "fastest_5k_block"
+  | "fastest_10k_block"
+  | "longest_run"
+  | "longest_ride"
+  | "biggest_climb"
+  | "biggest_week"
+  | "best_swim_pace"
   | "lowest_rhr_7d"
   | "aerobic_efficiency";
 

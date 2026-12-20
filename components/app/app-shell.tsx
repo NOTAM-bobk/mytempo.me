@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CalendarHeart,
   Footprints,
@@ -32,77 +32,79 @@ import {
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Brand } from "@/components/ui/brand";
 import { useAthleteProfile } from "@/hooks/use-athlete";
+import { isNavItemHidden } from "@/lib/nav";
+import type { NavItemId } from "@/lib/prefs";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
 const INTERVALS_NAV = [
   {
+    id: "calendar",
     href: "/calendar",
     label: "Calendar",
     icon: CalendarHeart,
-    tone: "var(--sport-run)",
   },
   {
+    id: "activities",
     href: "/activities",
     label: "Activities",
     icon: Footprints,
-    tone: "var(--sport-swim)",
   },
   {
+    id: "fitness",
     href: "/fitness",
     label: "Fitness & wellness",
     shortLabel: "Fitness",
     icon: HeartPulse,
-    tone: "var(--chart-hr)",
   },
 ] as const;
 
 const TOOLS_NAV = [
   {
+    id: "tools",
     href: "/tools",
     label: "Tools",
     icon: Wrench,
-    tone: "var(--sport-strength)",
   },
 ] as const;
 
 const PROGRESS_NAV = [
   {
+    id: "progress",
     href: "/progress",
     label: "Progress",
     icon: Trophy,
-    tone: "var(--zone-4)",
     description: "Compliance, Athlete Profile, Quests & Achievements",
   },
 ] as const;
 
 const GARMIN_NAV = [
   {
+    id: "recovery",
     href: "/insights",
     label: "Recovery",
     icon: Leaf,
-    tone: "var(--lane-aqua)",
   },
 ] as const;
 
 const CREATE_NAV = [
   {
+    id: "ai",
     href: "/ai",
     label: "AI",
     icon: Sparkles,
-    tone: "var(--sport-walk)",
   },
   {
+    id: "automation",
     href: "/automation",
     label: "Automation",
     icon: Zap,
-    tone: "var(--zone-5)",
   },
   {
+    id: "planning",
     href: "/planning",
     label: "Planning",
     icon: NotebookPen,
-    tone: "var(--sport-ride)",
   },
 ] as const;
 
@@ -111,7 +113,6 @@ const SOON_NAV = [
     href: "/messages",
     label: "Messaging",
     icon: MessagesSquare,
-    tone: "var(--sport-other)",
   },
 ] as const;
 
@@ -139,17 +140,27 @@ export function AppShell({
   const drawerRef = useRef<HTMLDivElement>(null);
   const restoreMenuFocusRef = useRef(false);
 
+  const showNavItem = (id: NavItemId) => !isNavItemHidden(preferences, id);
   const progressNav =
     preferences.progressEnabled && (providers.intervals || providers.garmin)
-      ? PROGRESS_NAV
+      ? PROGRESS_NAV.filter((item) => showNavItem(item.id))
       : [];
   const navItems = [
-    ...(providers.intervals ? INTERVALS_NAV : []),
-    ...(providers.garmin ? GARMIN_NAV : []),
-    ...(providers.intervals ? TOOLS_NAV : []),
+    ...(providers.intervals
+      ? INTERVALS_NAV.filter((item) => showNavItem(item.id))
+      : []),
+    ...(providers.garmin
+      ? GARMIN_NAV.filter((item) => showNavItem(item.id))
+      : []),
+    ...(providers.intervals
+      ? TOOLS_NAV.filter((item) => showNavItem(item.id))
+      : []),
     ...progressNav,
   ];
-  const drawerItems = [...navItems, ...CREATE_NAV];
+  const drawerItems = [
+    ...navItems,
+    ...CREATE_NAV.filter((item) => showNavItem(item.id)),
+  ];
   const accountPending = providers.intervals && isPending;
 
   useEffect(() => {
@@ -261,7 +272,7 @@ export function AppShell({
             )}
           >
             {collapsed ? null : (
-              <p className="px-2.5 pb-1.5 text-[0.68rem] font-medium text-muted">
+              <p className="px-3 pb-2 text-xs font-medium text-muted">
                 Coming soon
               </p>
             )}
@@ -284,48 +295,27 @@ export function AppShell({
               aria-controls="app-sidebar"
               title={collapsed ? "Open sidebar" : "Close sidebar"}
               className={cn(
-                "flex h-12 w-full items-center rounded-lg text-xs font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "flex h-11 w-full items-center rounded-lg font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                 collapsed
                   ? "justify-center px-0"
-                  : "justify-between gap-2 px-2.5",
+                  : "justify-between gap-2 px-3 text-sm",
               )}
             >
               {collapsed ? null : <span>Close sidebar</span>}
               {collapsed ? (
                 <PanelLeftOpen
                   aria-hidden="true"
-                  className="size-5 shrink-0"
+                  className="size-[1.125rem] shrink-0"
                   strokeWidth={1.75}
                 />
               ) : (
                 <PanelLeftClose
                   aria-hidden="true"
-                  className="size-5 shrink-0"
+                  className="size-[1.375rem] shrink-0"
                   strokeWidth={1.75}
                 />
               )}
             </button>
-            <div
-              title="Built By Sawyer Schulz."
-              className={cn(
-                "flex h-12 items-center rounded-lg text-xs font-medium text-muted",
-                collapsed
-                  ? "justify-center px-0"
-                  : "justify-between gap-2 px-2.5",
-              )}
-            >
-              {collapsed ? (
-                <span
-                  aria-hidden="true"
-                  className="text-[0.68rem] font-semibold tracking-wide"
-                >
-                  SS
-                </span>
-              ) : null}
-              <span className={cn("min-w-0 truncate", collapsed && "sr-only")}>
-                Built By Sawyer Schulz.
-              </span>
-            </div>
           </div>
         </div>
       </aside>
@@ -421,11 +411,12 @@ export function AppShell({
         </main>
       </div>
 
-      <nav
-        aria-label="Primary"
-        inert={mobileNavOpen || undefined}
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-outline bg-[color-mix(in_oklab,var(--surface)_84%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
-      >
+      {navItems.length > 0 ? (
+        <nav
+          aria-label="Primary"
+          inert={mobileNavOpen || undefined}
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-outline bg-[color-mix(in_oklab,var(--surface)_84%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        >
         <ul
           className={cn(
             "mx-auto flex items-stretch",
@@ -440,8 +431,7 @@ export function AppShell({
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  style={{ "--chip": item.tone } as CSSProperties}
-                  className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+                  className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   {active ? (
                     <span
@@ -449,13 +439,14 @@ export function AppShell({
                       className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
                     />
                   ) : null}
-                  <span
+                  <Icon
                     aria-hidden="true"
-                    data-active={active ? "true" : "false"}
-                    className="nav-icon-chip size-8"
-                  >
-                    <Icon className="size-[56%]" strokeWidth={active ? 2.1 : 1.9} />
-                  </span>
+                    className={cn(
+                      "size-5 shrink-0",
+                      active ? "text-primary" : "text-muted",
+                    )}
+                    strokeWidth={active ? 2 : 1.75}
+                  />
                   <span
                     className={cn(
                       "max-w-full truncate text-[10.5px] leading-none",
@@ -470,8 +461,9 @@ export function AppShell({
               </li>
             );
           })}
-        </ul>
-      </nav>
+          </ul>
+        </nav>
+      ) : null}
 
       {mobileNavOpen ? (
         <div
@@ -513,18 +505,13 @@ export function AppShell({
               <SidebarNav items={drawerItems} onNavigate={closeMobileNav} />
 
               <div className="mt-4 border-t border-outline pt-3">
-                <p className="px-2.5 pb-1.5 text-[0.68rem] font-medium text-muted">
+                <p className="px-3 pb-2 text-xs font-medium text-muted">
                   Coming soon
                 </p>
                 <SidebarSoonNav items={SOON_NAV} />
               </div>
             </div>
 
-            <div className="shrink-0 border-t border-outline p-3">
-              <p className="flex items-center rounded-lg px-2.5 py-2 text-xs font-medium text-muted">
-                Built By Sawyer Schulz.
-              </p>
-            </div>
           </div>
         </div>
       ) : null}

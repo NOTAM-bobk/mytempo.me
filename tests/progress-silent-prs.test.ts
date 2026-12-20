@@ -247,6 +247,195 @@ describe("detectSilentPrs", () => {
     });
   });
 
+  it("finds a fastest 10K block, longest run, longest ride, biggest climb, swim pace, and biggest week", () => {
+    const morningRun = makeActivity({
+      id: "run10k",
+      name: "Steady run",
+      type: "Run",
+      startDateLocal: "2026-12-05T07:00:00",
+      startDate: "2026-12-05T12:00:00Z",
+      movingTimeSeconds: 3000,
+      distanceMeters: 12000,
+      elevationGainMeters: 80,
+      averageSpeedMps: 4,
+      averageHeartRate: 145,
+      trainingLoad: 90,
+    });
+    const longRun = makeActivity({
+      id: "runLong",
+      name: "Sunday long run",
+      type: "Run",
+      startDateLocal: "2026-12-06T07:00:00",
+      startDate: "2026-12-06T12:00:00Z",
+      movingTimeSeconds: 6600,
+      distanceMeters: 18000,
+      elevationGainMeters: 120,
+      averageSpeedMps: 2.73,
+      averageHeartRate: 140,
+      trainingLoad: 110,
+    });
+    const race10k = makeActivity({
+      id: "race10k",
+      name: "Turkey Trot Race",
+      type: "Run",
+      startDateLocal: "2026-12-04T07:00:00",
+      startDate: "2026-12-04T12:00:00Z",
+      movingTimeSeconds: 2400,
+      distanceMeters: 10000,
+      averageSpeedMps: 4.17,
+      averageHeartRate: 165,
+      trainingLoad: 100,
+    });
+    const ride = makeActivity({
+      id: "rideLong",
+      name: "Saturday ride",
+      type: "Ride",
+      startDateLocal: "2026-12-09T09:00:00",
+      startDate: "2026-12-09T14:00:00Z",
+      movingTimeSeconds: 7200,
+      distanceMeters: 65000,
+      elevationGainMeters: 480,
+      averageSpeedMps: 9,
+      averageWatts: 190,
+      averageHeartRate: 135,
+      trainingLoad: 160,
+    });
+    const swim = makeActivity({
+      id: "swim1",
+      name: "Pool Swim",
+      type: "Swim",
+      startDateLocal: "2026-12-10T19:00:00",
+      startDate: "2026-12-10T20:00:00Z",
+      movingTimeSeconds: 2400,
+      distanceMeters: 1800,
+      elevationGainMeters: null,
+      averageSpeedMps: 0.75,
+      averageHeartRate: 131,
+      trainingLoad: 40,
+    });
+    const shortSwim = makeActivity({
+      id: "swimShort",
+      name: "Quick dip",
+      type: "Swim",
+      startDateLocal: "2026-12-03T19:00:00",
+      startDate: "2026-12-03T20:00:00Z",
+      movingTimeSeconds: 600,
+      distanceMeters: 400,
+      elevationGainMeters: null,
+      averageSpeedMps: 0.67,
+      trainingLoad: 20,
+    });
+
+    const prs = detectSilentPrs(
+      prInput({ activities: [race10k, morningRun, longRun, ride, swim, shortSwim] }),
+    );
+
+    const block10k = prs.find((pr) => pr.type === "fastest_10k_block");
+    expect(block10k).toMatchObject({
+      id: "fastest_10k_block:run10k",
+      title: "Fastest 10K block",
+      metricLabel: "41:40 · 4:10 /km",
+      achievedDateIso: "2026-12-05",
+      activityId: "run10k",
+    });
+
+    const longestRun = prs.find((pr) => pr.type === "longest_run");
+    expect(longestRun).toMatchObject({
+      id: "longest_run:runLong",
+      title: "Longest run",
+      metricLabel: "18 km",
+      achievedDateIso: "2026-12-06",
+    });
+
+    const longestRide = prs.find((pr) => pr.type === "longest_ride");
+    expect(longestRide).toMatchObject({
+      id: "longest_ride:rideLong",
+      title: "Longest ride",
+      metricLabel: "65 km",
+      achievedDateIso: "2026-12-09",
+    });
+
+    const climb = prs.find((pr) => pr.type === "biggest_climb");
+    expect(climb).toMatchObject({
+      id: "biggest_climb:rideLong",
+      title: "Biggest climb",
+      metricLabel: "480 m climb",
+      achievedDateIso: "2026-12-09",
+    });
+
+    const swimPr = prs.find((pr) => pr.type === "best_swim_pace");
+    expect(swimPr).toMatchObject({
+      id: "best_swim_pace:swim1",
+      title: "Best swim pace",
+      metricLabel: "2:13 /100m · 1.8 km",
+      achievedDateIso: "2026-12-10",
+    });
+
+    // Dec 10 7-day window: Dec 4-10 loads = 100 + 90 + 110 + 160 + 40 = 500.
+    const week = prs.find((pr) => pr.type === "biggest_week");
+    expect(week).toMatchObject({
+      id: "biggest_week:2026-12-10",
+      title: "Biggest training week",
+      metricLabel: "500 load · 7 days",
+      achievedDateIso: "2026-12-10",
+    });
+
+    // Shorter efforts and deliberate tests do not trigger their own PRs.
+    expect(
+      prs.some((pr) => pr.activityId === "race10k" && pr.type === "fastest_10k_block"),
+    ).toBe(false);
+    expect(prs.some((pr) => pr.activityId === "swimShort")).toBe(false);
+    expect(
+      prs.some((pr) => pr.activityId === "run10k" && pr.type === "longest_run"),
+    ).toBe(false);
+  });
+
+  it("uses imperial units for distance and elevation PRs", () => {
+    const run = makeActivity({
+      id: "impRun",
+      name: "Long run",
+      type: "Run",
+      startDateLocal: "2026-12-12T07:00:00",
+      startDate: "2026-12-12T12:00:00Z",
+      movingTimeSeconds: 3600,
+      distanceMeters: 16093.44,
+      elevationGainMeters: 304.8,
+    });
+    const prs = detectSilentPrs(
+      prInput({ unitSystem: "imperial", activities: [run] }),
+    );
+    expect(prs.find((pr) => pr.type === "longest_run")?.metricLabel).toBe("10 mi");
+    expect(prs.find((pr) => pr.type === "biggest_climb")?.metricLabel).toBe(
+      "1,000 ft climb",
+    );
+  });
+
+  it("ignores limited and future activities for the new PR types", () => {
+    const future = makeActivity({
+      id: "futureRun",
+      name: "Long run",
+      type: "Run",
+      startDateLocal: "2026-12-25T07:00:00",
+      startDate: "2026-12-25T12:00:00Z",
+      movingTimeSeconds: 7200,
+      distanceMeters: 25000,
+      elevationGainMeters: 600,
+      trainingLoad: 300,
+    });
+    const limited = makeActivity({
+      id: "limitedRide",
+      type: "Ride",
+      limited: true,
+      startDateLocal: "2026-12-10T07:00:00",
+      distanceMeters: 90000,
+      elevationGainMeters: 900,
+      trainingLoad: 300,
+    });
+    expect(
+      detectSilentPrs(prInput({ activities: [future, limited] })),
+    ).toEqual([]);
+  });
+
   it("ignores limited activities and sorts results newest first", () => {
     const limited = makeActivity({
       id: "limited1",

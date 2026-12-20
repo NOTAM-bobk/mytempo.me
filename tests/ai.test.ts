@@ -450,7 +450,9 @@ describe("AI chat loop", () => {
     };
     expect(first.model).toBe("test-model");
     // Destructive, update, and raw tools are never shown to the model.
+    // Settings tools are always available; calendar tools need intervals.icu.
     expect(first.tools.map((entry) => entry.function.name)).toEqual([
+      "mytempo_update_preferences",
       "create_workout",
       "schedule_workout",
       "today",
@@ -491,11 +493,14 @@ describe("AI chat loop", () => {
       pending: [],
     });
     const first = modelRequests[0] as {
-      tools?: unknown;
+      tools?: { function: { name: string } }[];
       messages: { content: string }[];
     };
-    expect(first.tools).toBeUndefined();
+    expect(first.tools?.map((entry) => entry.function.name)).toEqual([
+      "mytempo_update_preferences",
+    ]);
     expect(first.messages[0]?.content).toContain("Garmin MCP is not connected.");
+    expect(first.messages[0]?.content).toContain("intervals.icu is not connected.");
     expect(first.messages[0]?.content).toContain("Sunday");
     expect(first.messages[0]?.content).toContain("imperial");
   });

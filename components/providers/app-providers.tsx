@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { useState } from "react";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
+import { ProfileAvatarProvider } from "@/components/providers/profile-avatar-provider";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -24,7 +25,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
-        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+        <ProfileAvatarProvider>
+          <MotionConfig reducedMotion="user">{children}</MotionConfig>
+        </ProfileAvatarProvider>
       </PreferencesProvider>
     </QueryClientProvider>
   );
