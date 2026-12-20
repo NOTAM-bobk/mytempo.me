@@ -213,6 +213,7 @@ export function ZonesViewer() {
         className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
       >
         <EmptyPanel
+          pose="search"
           icon={Gauge}
           title="No training zones found"
           body="Add heart-rate, power, or pace zones in intervals.icu sport settings."

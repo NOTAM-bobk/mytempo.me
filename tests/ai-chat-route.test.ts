@@ -114,6 +114,28 @@ describe("POST /api/ai/chat", () => {
     ]);
   });
 
+  it("rate limits a session to 20 messages a minute with Retry-After", async () => {
+    mockSession = { ...demoSession(), sid: "rate-limit-test-session-0001" };
+    const body = {
+      messages: [{ role: "user", content: "Hello" }],
+      today: TODAY,
+    };
+    for (let index = 0; index < 20; index += 1) {
+      const response = await POST(makeRequest(body));
+      expect(response.status).toBe(200);
+      await response.text();
+    }
+
+    const limited = await POST(makeRequest(body));
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toMatch(/^\d+$/);
+    const payload = (await limited.json()) as {
+      error?: { code?: string; message?: string };
+    };
+    expect(payload.error?.code).toBe("rate_limited");
+    expect(payload.error?.message).toBe("Too many messages at once.");
+  });
+
   it("rejects cross-site requests before streaming", async () => {
     const request = new NextRequest(`${ORIGIN}/api/ai/chat`, {
       method: "POST",

@@ -84,6 +84,7 @@ export function RacePredictor() {
   } else if (!curve) {
     content = (
       <EmptyPanel
+        pose="search"
         icon={Timer}
         title="No recent runs in this period"
         body="Try a longer period, or check that your runs sync to intervals.icu."
@@ -102,6 +103,7 @@ export function RacePredictor() {
   } else if (!selectedEffort || efforts.length === 0) {
     content = (
       <EmptyPanel
+        pose="search"
         icon={Timer}
         title="No standard-distance efforts yet"
         body="Log a run of at least 1 km to get predictions."

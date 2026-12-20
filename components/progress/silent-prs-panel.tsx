@@ -89,6 +89,7 @@ export function SilentPrsPanel({ prs }: { prs: readonly SilentPr[] }) {
   if (prs.length === 0) {
     return (
       <EmptyPanel
+        pose="search"
         icon={TrendingUp}
         title="No silent PRs yet"
         body="Silent PRs mark quiet fitness wins, not race times or leaderboards: strong power or pace at a lower heart rate, fast 5K and 10K blocks inside normal runs, your longest run or ride, biggest climb, biggest training week, best swim pace, a lower 7-day resting heart rate, and better aerobic efficiency."

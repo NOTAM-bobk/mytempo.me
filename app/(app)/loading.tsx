@@ -15,7 +15,7 @@ export default function AppLoading() {
             <Skeleton className="h-8 w-40" rounded="md" />
             <Skeleton className="mt-2.5 h-4 w-72 max-w-full" rounded="md" />
           </div>
-          <Mascot size={44} className="rounded-xl opacity-80" />
+          <Mascot pose="run" size={44} className="rounded-xl opacity-80" />
         </div>
 
         <div className="mt-6 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">

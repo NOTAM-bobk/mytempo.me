@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Activity,
   ArrowUpRight,
-  BatteryCharging,
   Bike,
   Dumbbell,
   Footprints,
@@ -19,6 +18,7 @@ import { useWellnessRange } from "@/hooks/use-fitness-data";
 import { useGarminInsights } from "@/hooks/use-garmin-insights";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
+import { MascotBadge } from "@/components/ui/mascot";
 import { ApiClientError } from "@/lib/api-client";
 import { formatDateRange, formatDayShort } from "@/lib/calendar-format";
 import { addDays } from "@/lib/date-keys";
@@ -242,9 +242,24 @@ export function InsightsView({
     </div>
   );
 
+  const pageHeader = (
+    <header className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
+          Recovery
+        </h1>
+        <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+          Sleep, HRV, and readiness from Garmin.
+        </p>
+      </div>
+      <MascotBadge pose="sleep" size={52} className="hidden sm:inline-grid" />
+    </header>
+  );
+
   if (!today || !range || insightsQuery.isPending) {
     return (
       <div className="space-y-6 sm:space-y-8">
+        {pageHeader}
         <div className="flex justify-end">{rangeControl}</div>
         <InsightsSkeleton />
       </div>
@@ -260,19 +275,25 @@ export function InsightsView({
         error.code === "garmin_key_rejected");
     return (
       <div className="space-y-6 sm:space-y-8">
+        {pageHeader}
         <div className="flex justify-end">{rangeControl}</div>
         <section
           role="alert"
           className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
         >
-          <h2 className="text-base font-semibold text-on-surface">
-            Garmin data is unavailable
-          </h2>
-          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-            {needsSettings
-              ? error.message
-              : "Could not load Garmin data. Try again in a moment."}
-          </p>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-on-surface">
+                Garmin data is unavailable
+              </h2>
+              <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+                {needsSettings
+                  ? error.message
+                  : "Could not load Garmin data. Try again in a moment."}
+              </p>
+            </div>
+            <MascotBadge pose="oops" size={48} />
+          </div>
           <div className="mt-4 flex flex-wrap gap-2">
             {!needsSettings ? (
               <Button size="sm" onClick={() => void insightsQuery.refetch()}>
@@ -297,17 +318,14 @@ export function InsightsView({
   if (!insights || (days.length === 0 && insights.activities.length === 0)) {
     return (
       <div className="space-y-6 sm:space-y-8">
+        {pageHeader}
         <div className="flex justify-end">{rangeControl}</div>
         <section
           aria-label="No Garmin data"
           className="rounded-xl border border-dashed border-outline-strong bg-surface px-5 py-8 text-center"
         >
-          <BatteryCharging
-            aria-hidden="true"
-            className="mx-auto size-5 text-muted"
-            strokeWidth={1.75}
-          />
-          <h2 className="mt-3 text-base font-semibold text-on-surface">
+          <MascotBadge pose="sleep" size={56} className="mx-auto" />
+          <h2 className="mt-4 text-base font-semibold text-on-surface">
             No Garmin data in this range
           </h2>
           <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-muted">
@@ -327,6 +345,7 @@ export function InsightsView({
 
   return (
     <div className="space-y-6 sm:space-y-8">
+      {pageHeader}
       <div className="flex justify-end">{rangeControl}</div>
 
       {insights.partial ? (

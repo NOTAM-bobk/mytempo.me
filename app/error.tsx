@@ -33,7 +33,7 @@ export default function RootError({
                 This page hit a snag
               </h1>
             </div>
-            <MascotBadge size={56} className="mt-0.5" />
+            <MascotBadge pose="oops" size={56} className="mt-0.5" />
           </div>
           <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-muted">
             Try loading the page again. If the problem stays, go back to the

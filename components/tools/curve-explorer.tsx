@@ -138,6 +138,7 @@ export function CurveExplorer() {
   } else if (!primaryCurve && !comparisonCurve) {
     content = (
       <EmptyPanel
+        pose="search"
         icon={LineChartIcon}
         title={`No ${kind === "power" ? "power" : "pace"} curve data in this period`}
         body={

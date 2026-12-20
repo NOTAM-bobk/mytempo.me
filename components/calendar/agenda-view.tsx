@@ -10,6 +10,7 @@ import {
 } from "@/components/calendar/calendar-dnd";
 import { DayMetricsInline } from "@/components/calendar/day-metrics";
 import { Button } from "@/components/ui/button";
+import { MascotBadge } from "@/components/ui/mascot";
 import {
   getMonthDays,
   summarizeRange,
@@ -250,6 +251,7 @@ export function AgendaView({
       <div className="min-h-0 flex-1 overflow-y-auto">
         {orderedGroups.length === 0 ? (
           <div className="flex min-h-full flex-col items-center justify-center px-5 py-10 text-center">
+            <MascotBadge pose="stretch" size={72} className="mb-4" />
             <h3 className="display-title text-[1.15rem] text-on-surface">
               {hasSportFilters
                 ? "No sessions match these sports this month."

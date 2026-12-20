@@ -423,7 +423,7 @@ export function IntervalsInbox({
       ) : overviewError && !overview ? (
         <div className="relative mx-3 mb-3 flex min-h-0 flex-1 items-center justify-center overflow-y-auto rounded-2xl border border-outline bg-surface p-6 shadow-panel sm:mx-6 sm:mb-5">
           <div className="w-full max-w-sm text-center">
-            <MascotBadge size={64} className="mx-auto" />
+            <MascotBadge pose="oops" size={64} className="mx-auto" />
             <h2 className="display-title mt-4 text-xl text-on-surface">
               Could not load intervals.icu chats
             </h2>
@@ -491,7 +491,7 @@ export function IntervalsInbox({
               ) : null}
               {!hasChats ? (
                 <div className="flex flex-col items-center px-4 py-8 text-center">
-                  <MascotBadge size={48} />
+                  <MascotBadge pose="search" size={48} />
                   <p className="mt-3 text-sm font-semibold text-on-surface">
                     No chats yet
                   </p>
@@ -629,7 +629,7 @@ export function IntervalsInbox({
                   scrollToBottomSignal={sentTick}
                   empty={
                     <div className="max-w-xs text-center">
-                      <MascotBadge size={52} className="mx-auto" />
+                      <MascotBadge pose="wave" size={52} className="mx-auto" />
                       <p className="mt-3 text-sm font-semibold text-on-surface">
                         No messages yet
                       </p>
@@ -659,7 +659,7 @@ export function IntervalsInbox({
               </>
             ) : (
               <NoConversationPanel
-                mascot={<MascotBadge size={64} />}
+                mascot={<MascotBadge pose="rest" size={64} />}
                 title={hasChats ? "Pick a conversation" : "Start a chat"}
                 body={
                   hasChats

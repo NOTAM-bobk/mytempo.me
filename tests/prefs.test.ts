@@ -37,6 +37,7 @@ describe("preferences", () => {
       notifyNotes: true,
       hrZones: null,
       sportHrZones: {},
+      chatMascotPose: "think",
       hiddenNavItems: [],
     });
   });
@@ -94,6 +95,7 @@ describe("preferences", () => {
       sportHrZones: {
         run: { maxHr: 192, restingHr: 48, upper: [116, 134, 154, 173] },
       },
+      chatMascotPose: "think",
       hiddenNavItems: ["tools", "ai"],
     });
   });
@@ -127,6 +129,7 @@ describe("preferences", () => {
       notifyNotes: true,
       hrZones: null,
       sportHrZones: {},
+      chatMascotPose: "think",
       hiddenNavItems: [],
     });
   });

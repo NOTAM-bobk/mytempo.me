@@ -320,6 +320,7 @@ export function InstagramPost() {
         className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
       >
         <EmptyPanel
+          pose="search"
           icon={Camera}
           title="No activities to post yet"
           body="Sync or upload an activity to intervals.icu, then come back to turn it into an Instagram post."
