@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +15,7 @@ export function inputClassName(invalid?: boolean, extra?: string): string {
 }
 
 export function SecretInput({
+  ref,
   id,
   name,
   value,
@@ -25,6 +26,7 @@ export function SecretInput({
   describedBy,
   className,
 }: {
+  ref?: Ref<HTMLInputElement>;
   id: string;
   name: string;
   value: string;
@@ -40,6 +42,7 @@ export function SecretInput({
   return (
     <div className={cn("relative", className)}>
       <input
+        ref={ref}
         id={id}
         name={name}
         type={visible ? "text" : "password"}
