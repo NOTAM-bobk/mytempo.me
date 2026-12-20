@@ -303,7 +303,7 @@ export function LandingPage() {
 
           <div className="mt-4 flex flex-col gap-4 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:flex-row sm:items-start sm:p-6">
             <span className="relative mt-0.5 inline-grid size-11 shrink-0 place-items-center">
-              <Mascot pose="rest" size={44} className="rounded-xl" />
+              <Mascot pose="rest" size={44} bare />
               <span
                 aria-hidden="true"
                 className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-data-soft text-data ring-2 ring-surface"
@@ -338,7 +338,7 @@ export function LandingPage() {
       <footer className="border-t border-outline">
         <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-3 px-5 py-5 text-xs leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <div className="flex items-start gap-2.5">
-            <Mascot pose="sleep" size={24} className="mt-0.5 rounded-md" />
+            <Mascot pose="sleep" size={24} bare className="mt-0.5" />
             <p className="max-w-[40rem]">
               mytempo.me is an independent app. Not affiliated with
               intervals.icu or Garmin.
