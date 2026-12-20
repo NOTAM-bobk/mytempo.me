@@ -4,21 +4,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  CalendarHeart,
+  Bot,
+  CalendarDays,
   ChevronRight,
+  ClipboardList,
   Ellipsis,
   Footprints,
   HeartPulse,
-  Leaf,
   MessagesSquare,
-  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
-  Sparkles,
+  TrendingUp,
   Trophy,
+  Workflow,
   Wrench,
   X,
-  Zap,
 } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
 import { NotificationWatcher } from "@/components/app/notification-watcher";
@@ -43,7 +43,7 @@ const INTERVALS_NAV = [
     id: "calendar",
     href: "/calendar",
     label: "Calendar",
-    icon: CalendarHeart,
+    icon: CalendarDays,
   },
   {
     id: "activities",
@@ -56,7 +56,7 @@ const INTERVALS_NAV = [
     href: "/fitness",
     label: "Fitness & wellness",
     shortLabel: "Fitness",
-    icon: HeartPulse,
+    icon: TrendingUp,
   },
 ] as const;
 
@@ -84,7 +84,7 @@ const GARMIN_NAV = [
     id: "recovery",
     href: "/insights",
     label: "Recovery",
-    icon: Leaf,
+    icon: HeartPulse,
   },
 ] as const;
 
@@ -93,19 +93,19 @@ const CREATE_NAV = [
     id: "ai",
     href: "/ai",
     label: "AI",
-    icon: Sparkles,
+    icon: Bot,
   },
   {
     id: "automation",
     href: "/automation",
     label: "Automation",
-    icon: Zap,
+    icon: Workflow,
   },
   {
     id: "planning",
     href: "/planning",
     label: "Planning",
-    icon: NotebookPen,
+    icon: ClipboardList,
   },
 ] as const;
 

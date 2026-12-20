@@ -94,8 +94,8 @@ function WeekActivityBlock({
         className={cn(
           "hidden min-w-0 overflow-hidden rounded-md border sm:flex",
           limited
-            ? "border-dashed border-[color:color-mix(in_oklab,var(--sport)_45%,transparent)] bg-transparent"
-            : "border-transparent bg-[color:color-mix(in_oklab,var(--sport)_14%,transparent)]",
+            ? "border-dashed border-[color:color-mix(in_oklab,var(--sport)_50%,transparent)] bg-transparent"
+            : "border-[color:color-mix(in_oklab,var(--sport)_24%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_15%,var(--surface))]",
         )}
       >
         <span
@@ -107,7 +107,7 @@ function WeekActivityBlock({
           )}
         />
         <span className="min-w-0 flex-1 px-1.5 py-1.5 lg:px-2">
-          <span className="block truncate text-[0.78rem] font-semibold leading-tight text-on-surface">
+          <span className="block truncate text-[0.8rem] font-semibold leading-tight text-on-surface">
             {activity.name}
           </span>
           <span className="tnum mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.66rem] leading-none text-muted">
@@ -182,7 +182,7 @@ function WeekEventBlock({
       />
       <span
         aria-hidden="true"
-        className="hidden min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_45%,transparent)] sm:flex"
+        className=          "hidden min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_7%,var(--surface))] sm:flex"
       >
         <span className="w-[3px] shrink-0 bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
         <span className="min-w-0 flex-1 px-1.5 py-1.5 lg:px-2">
@@ -310,7 +310,7 @@ function WeekDayCell({
           </span>
         ) : null}
         {metrics ? (
-          <div className="mx-0.5 mt-auto border-t border-outline/70 pt-1.5">
+          <div className="mx-1 mt-auto border-t border-outline/70 pt-2 sm:mx-0.5">
             <DayMetricsCell metrics={metrics} />
           </div>
         ) : null}

@@ -286,15 +286,11 @@ export function ProgressionSection({
                       active
                         ? SPORT_TONES[item.group].chipActive
                         : SPORT_TONES[item.group].chipIdle,
-                      active && "shadow-panel",
                     )}
                   >
                     <Icon
                       aria-hidden="true"
-                      className={cn(
-                        "size-3.5",
-                        active ? SPORT_TONES[item.group].text : "text-current",
-                      )}
+                      className="size-3.5 text-current"
                       strokeWidth={1.75}
                     />
                     {SPORT_GROUPS[item.group].label}

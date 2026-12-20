@@ -6,15 +6,15 @@
   color-scheme: light dark;
 
   /* Chalk paper, ink, and one papaya signal. Data uses petrol and sport hues. */
-  --background: light-dark(#eff0ec, #081316);
-  --surface: light-dark(#fbfbf8, #0b191d);
-  --surface-muted: light-dark(#f4f4ef, #0f2126);
-  --surface-container: light-dark(#e9eae4, #14292f);
-  --surface-high: light-dark(#dfe1da, #1b353c);
-  --surface-strong: light-dark(#d2d5cd, #224047);
-  --on-surface: light-dark(#151a19, #edf4f1);
-  --muted: light-dark(#59635f, #98aeab);
-  --faint: light-dark(#6b7572, #879f9d);
+  --background: light-dark(#e2e5de, #050f12);
+  --surface: light-dark(#fdfdfb, #0d1e22);
+  --surface-muted: light-dark(#f0f2ec, #12272c);
+  --surface-container: light-dark(#e4e7e0, #193238);
+  --surface-high: light-dark(#d8dcd4, #213f46);
+  --surface-strong: light-dark(#c8cdc4, #2a4c54);
+  --on-surface: light-dark(#111716, #eef5f2);
+  --muted: light-dark(#48534f, #a5bab6);
+  --faint: light-dark(#5c6763, #8aa3a0);
 
   --primary: light-dark(#b84212, #ff9a70);
   --primary-hover: light-dark(#9c350c, #ffab87);
@@ -37,8 +37,8 @@
   --error-container: light-dark(#ffdad6, #93000a);
   --on-error-container: light-dark(#410002, #ffdad6);
 
-  --outline: light-dark(#dcded6, rgba(213, 235, 230, 0.11));
-  --outline-strong: light-dark(#8f9a95, #6e8a88);
+  --outline: light-dark(#c6cbc2, rgba(213, 235, 230, 0.17));
+  --outline-strong: light-dark(#7a8782, #7d9a97);
 
   /* Brand mark and data accents used by the shell, landing, and empty states. */
   --brand: light-dark(#e8562a, #ff8a5c);

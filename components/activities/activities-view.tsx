@@ -68,24 +68,24 @@ function FiltersSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading activity filters"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+      className="rounded-xl border border-outline bg-surface p-3 shadow-panel sm:p-4"
     >
       <span className="sr-only">Loading filters...</span>
       <div aria-hidden="true">
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
-          <Skeleton className="h-11 w-full" rounded="2xl" />
-          <Skeleton className="h-11 w-full" rounded="2xl" />
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_13rem]">
+          <Skeleton className="h-9 w-full" rounded="lg" />
+          <Skeleton className="h-9 w-full" rounded="lg" />
         </div>
-        <Skeleton className="mt-5 h-3 w-20" rounded="full" />
-        <div className="mt-2.5 flex flex-wrap gap-2">
+        <Skeleton className="mt-4 h-3 w-24" rounded="full" />
+        <div className="mt-2 flex flex-wrap gap-2">
           {Array.from({ length: 6 }, (_, index) => (
-            <Skeleton key={index} className="h-9 w-20" rounded="full" />
+            <Skeleton key={index} className="h-8 w-16" rounded="lg" />
           ))}
         </div>
-        <Skeleton className="mt-5 h-3 w-14" rounded="full" />
-        <div className="mt-2.5 flex flex-wrap gap-2">
+        <Skeleton className="mt-4 h-3 w-14" rounded="full" />
+        <div className="mt-2 flex flex-wrap gap-2">
           {Array.from({ length: 5 }, (_, index) => (
-            <Skeleton key={index} className="h-9 w-20" rounded="full" />
+            <Skeleton key={index} className="h-8 w-20" rounded="lg" />
           ))}
         </div>
       </div>
@@ -324,14 +324,14 @@ export function ActivitiesView({
     <div className="space-y-5 sm:space-y-6">
       <section
         aria-label="Activity filters"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+        className="rounded-xl border border-outline bg-surface p-3 shadow-panel sm:p-4"
       >
-        <div className="flex flex-col gap-4">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
+        <div className="flex flex-col gap-3">
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_13rem]">
             <div className="relative min-w-0">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
               />
               <input
                 type="search"
@@ -340,14 +340,14 @@ export function ActivitiesView({
                 placeholder="Search by activity name"
                 aria-label="Search activities by name"
                 autoComplete="off"
-                className="h-11 w-full rounded-xl border border-outline-strong bg-surface pl-10 pr-10 text-sm text-on-surface placeholder:text-muted transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="h-9 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-9 text-sm text-on-surface placeholder:text-muted transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               />
               {search ? (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
                   aria-label="Clear search"
-                  className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+                  className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>
@@ -358,12 +358,12 @@ export function ActivitiesView({
               <span className="sr-only">Sort activities</span>
               <ArrowDownUp
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 size-4 text-muted"
+                className="pointer-events-none absolute left-3 size-4 text-muted"
               />
               <select
                 value={sort}
                 onChange={(event) => setSort(parseSort(event.target.value))}
-                className="h-11 w-full appearance-none rounded-xl border border-outline-strong bg-surface pl-10 pr-9 text-sm font-medium text-on-surface transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="h-9 w-full appearance-none rounded-lg border border-outline-strong bg-surface pl-9 pr-8 text-[0.8125rem] font-medium text-on-surface transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 {ACTIVITY_SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -373,22 +373,25 @@ export function ActivitiesView({
               </select>
               <ChevronDown
                 aria-hidden="true"
-                className="pointer-events-none absolute right-3 size-4 text-muted"
+                className="pointer-events-none absolute right-2.5 size-4 text-muted"
               />
             </label>
           </div>
 
           <div>
-            <p
-              id="activity-range-label"
-              className="text-xs font-medium text-muted"
-            >
-              Date range
-            </p>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <p
+                id="activity-range-label"
+                className="text-xs font-medium text-muted"
+              >
+                Date range
+              </p>
+              <p className="tnum text-xs text-muted">{rangeSummary}</p>
+            </div>
             <div
               role="group"
               aria-labelledby="activity-range-label"
-              className="mt-2 flex flex-wrap gap-2"
+              className="mt-2 flex flex-wrap gap-1.5"
             >
               {ACTIVITY_RANGE_PRESETS.map((option) => {
                 const active = dateMode === option.value;
@@ -399,10 +402,10 @@ export function ActivitiesView({
                     aria-pressed={active}
                     onClick={() => selectRangeMode(option.value)}
                     className={cn(
-                      "inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150",
+                      "inline-flex h-8 items-center rounded-lg border px-2.5 text-xs transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                       active
-                        ? "border-outline-strong bg-surface text-on-surface shadow-panel"
-                        : "border-outline bg-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
+                        ? "border-transparent bg-on-surface font-semibold text-surface shadow-panel"
+                        : "border-outline bg-transparent font-medium text-muted hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface",
                     )}
                   >
                     {option.label}
@@ -412,7 +415,7 @@ export function ActivitiesView({
             </div>
 
             {dateMode === "custom" ? (
-              <div className="mt-3 grid max-w-md grid-cols-2 gap-3">
+              <div className="mt-2.5 grid max-w-md grid-cols-2 gap-3">
                 <label className="block min-w-0">
                   <span className="mb-1 block text-xs font-medium text-muted">
                     From
@@ -423,7 +426,7 @@ export function ActivitiesView({
                     min={MIN_DATE_KEY}
                     max={todayKey}
                     onChange={(event) => handleCustomFrom(event.target.value)}
-                    className="tnum h-11 w-full rounded-xl border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="tnum h-9 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   />
                 </label>
                 <label className="block min-w-0">
@@ -436,13 +439,11 @@ export function ActivitiesView({
                     min={MIN_DATE_KEY}
                     max={todayKey}
                     onChange={(event) => handleCustomTo(event.target.value)}
-                    className="tnum h-11 w-full rounded-xl border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="tnum h-9 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   />
                 </label>
               </div>
             ) : null}
-
-            <p className="tnum mt-2 text-xs text-muted">{rangeSummary}</p>
           </div>
 
           {availableGroups.length > 0 || selectedSports.size > 0 ? (
