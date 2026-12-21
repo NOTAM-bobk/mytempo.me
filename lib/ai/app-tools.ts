@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   BRAIN_CATEGORIES,
   BRAIN_DETAIL_MAX,
+  BRAIN_FACT_PREFIX,
   BRAIN_TITLE_MAX,
   type BrainCategory,
 } from "@/lib/brain";
@@ -62,6 +63,7 @@ export const APP_TOOL_NAMES = [
   "mytempo_get_activities",
   "mytempo_update_preferences",
   "mytempo_save_brain_entry",
+  "mytempo_update_brain_entry",
 ] as const;
 
 export type AppToolName = (typeof APP_TOOL_NAMES)[number];
@@ -92,7 +94,8 @@ export function isConfirmableAppTool(value: string): boolean {
   return (
     CALENDAR_WRITE_TOOLS.includes(value as AppToolName) ||
     value === "mytempo_update_preferences" ||
-    value === "mytempo_save_brain_entry"
+    value === "mytempo_save_brain_entry" ||
+    value === "mytempo_update_brain_entry"
   );
 }
 
@@ -100,7 +103,8 @@ export function isConfirmableAppTool(value: string): boolean {
 export function requiresIntervalsConnection(value: string): boolean {
   return (
     value !== "mytempo_update_preferences" &&
-    value !== "mytempo_save_brain_entry"
+    value !== "mytempo_save_brain_entry" &&
+    value !== "mytempo_update_brain_entry"
   );
 }
 
@@ -204,6 +208,37 @@ export type BrainEntryInput = {
   title: string;
   detail: string;
   category: BrainCategory;
+};
+
+export const brainUpdateArgsSchema = z
+  .object({
+    id: z
+      .string()
+      .trim()
+      .min(1, "Choose the brain note to edit.")
+      .max(80)
+      .refine((value) => !value.startsWith(BRAIN_FACT_PREFIX), {
+        message: "Activity facts update automatically and cannot be edited.",
+      }),
+    title: z
+      .string()
+      .trim()
+      .min(1, "Add a short title for the brain note.")
+      .max(BRAIN_TITLE_MAX),
+    detail: z
+      .string()
+      .trim()
+      .min(1, "Add the detail to save in the brain.")
+      .max(BRAIN_DETAIL_MAX),
+    category: z.enum(BRAIN_CATEGORIES).optional(),
+  })
+  .strict();
+
+export type BrainUpdateInput = {
+  id: string;
+  title: string;
+  detail: string;
+  category?: BrainCategory;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -395,6 +430,17 @@ export function prepareAppWriteAction(
   }
   if (tool === "mytempo_save_brain_entry") {
     const parsed = brainEntryArgsSchema.safeParse(rawArgs);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: firstIssueMessage(parsed.error, "Check the brain note."),
+      };
+    }
+    const args: Record<string, unknown> = { ...parsed.data };
+    return { ok: true, tool, arguments: args, label: describeToolCall(tool, args) };
+  }
+  if (tool === "mytempo_update_brain_entry") {
+    const parsed = brainUpdateArgsSchema.safeParse(rawArgs);
     if (!parsed.success) {
       return {
         ok: false,
@@ -711,6 +757,40 @@ const BRAIN_TOOL_DEFINITION: AppToolDefinition = {
   },
 };
 
+const BRAIN_UPDATE_TOOL_DEFINITION: AppToolDefinition = {
+  type: "function",
+  function: {
+    name: "mytempo_update_brain_entry",
+    description:
+      "Prepare an edit to an existing Athlete Brain note saved by the athlete or by you. Pass the note id from the Athlete Brain list, plus the full new title and detail; add category only when it should change. Do not use this for activity facts, which update automatically. Held for confirmation; the edit is saved in their browser.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        id: {
+          type: "string",
+          description: "Note id from the Athlete Brain list.",
+        },
+        title: {
+          type: "string",
+          description: `Short label for the note, up to ${BRAIN_TITLE_MAX} characters.`,
+        },
+        detail: {
+          type: "string",
+          description: `The full note text, up to ${BRAIN_DETAIL_MAX} characters.`,
+        },
+        category: {
+          type: "string",
+          enum: [...BRAIN_CATEGORIES],
+          description:
+            "Best fit: profile, training, health, goals, preferences, or other. Omit to keep the current category.",
+        },
+      },
+      required: ["id", "title", "detail"],
+    },
+  },
+};
+
 /**
  * Tool definitions shown to the model. Calendar tools need an intervals.icu
  * connection; preference and brain tools work in every session.
@@ -722,6 +802,7 @@ export function buildAppToolDefinitions(options: {
     ...(options.hasIntervals ? CALENDAR_TOOL_DEFINITIONS : []),
     PREFERENCES_TOOL_DEFINITION,
     BRAIN_TOOL_DEFINITION,
+    BRAIN_UPDATE_TOOL_DEFINITION,
   ];
 }
 
@@ -983,6 +1064,27 @@ export async function executeConfirmedAppAction(
       ok: true,
       detail: "Saved to your Athlete Brain.",
       brain,
+    };
+  }
+
+  if (tool === "mytempo_update_brain_entry") {
+    const parsed = brainUpdateArgsSchema.safeParse(action.arguments);
+    if (!parsed.success) {
+      return {
+        tool,
+        label: rawLabel,
+        ok: false,
+        detail: firstIssueMessage(parsed.error, "Check the brain note."),
+      };
+    }
+    const args: Record<string, unknown> = { ...parsed.data };
+    const brainEdit: BrainUpdateInput = parsed.data;
+    return {
+      tool,
+      label: describeToolCall(tool, args),
+      ok: true,
+      detail: "Updated in your Athlete Brain.",
+      brainEdit,
     };
   }
 

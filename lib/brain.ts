@@ -1,16 +1,26 @@
 import { z } from "zod";
 import { getActivityDateKey } from "@/lib/calendar";
 import { formatDayShort, formatMonthYear } from "@/lib/calendar-format";
-import type { DateKey } from "@/lib/date-keys";
+import {
+  diffDays,
+  startOfWeekKey,
+  weekdayOfKey,
+  type DateKey,
+} from "@/lib/date-keys";
 import type { ActivitySummary } from "@/lib/intervals/types";
 import {
   buildLifetimeTotals,
   formatLifetimeCount,
   formatLifetimeDistance,
   formatLifetimeDuration,
+  formatLifetimeElevation,
 } from "@/lib/lifetime";
 import { SPORT_GROUPS, getSportGroup, type SportGroupId } from "@/lib/sports";
-import { formatDistanceShort, type UnitSystem } from "@/lib/units";
+import {
+  formatDistanceShort,
+  formatDurationShort,
+  type UnitSystem,
+} from "@/lib/units";
 
 /**
  * Athlete Brain: lasting facts about the athlete, collected from activities,
@@ -176,22 +186,53 @@ export function hashBrainId(value: string): number {
   return hash >>> 0;
 }
 
+const BRAIN_SLOTS_PER_LOBE = 16;
+const BRAIN_GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
 /**
- * Stable starting position for a node, on the outer shell of the left or
- * right lobe of the brain. Same id always lands on the same spot.
+ * Evenly spaced resting spots on the shell of both lobes, from a Fibonacci
+ * sphere. Note ids pick a slot by hash so default notes spread across the
+ * brain instead of bunching up in one place.
+ */
+function buildBrainSlots(): BrainPosition[] {
+  const slots: BrainPosition[] = [];
+  for (const side of [-1, 1]) {
+    for (let index = 0; index < BRAIN_SLOTS_PER_LOBE; index += 1) {
+      const fraction = (index + 0.5) / BRAIN_SLOTS_PER_LOBE;
+      const y = 1 - 2 * fraction;
+      const ring = Math.sqrt(Math.max(0, 1 - y * y));
+      const angle = index * BRAIN_GOLDEN_ANGLE + (side === 1 ? 1.4 : 0);
+      slots.push(
+        clampPosition({
+          x: side * 0.34 + Math.cos(angle) * ring * 0.4,
+          y: 0.02 + y * 0.6,
+          z: Math.sin(angle) * ring * 0.54,
+        }),
+      );
+    }
+  }
+  return slots;
+}
+
+const BRAIN_SLOTS = buildBrainSlots();
+
+/**
+ * Stable starting position for a node, on the shell of the left or right
+ * lobe of the brain, spread over a fixed set of resting slots. Same id
+ * always lands on the same spot.
  */
 export function defaultBrainPosition(id: string): BrainPosition {
-  const first = hashBrainId(id);
-  const second = hashBrainId(`${id}:lobe`);
-  const third = hashBrainId(`${id}:turn`);
-  const side = first % 2 === 0 ? 1 : -1;
-  const polar = Math.acos(2 * (first / 0xffffffff) - 1);
-  const azimuth = (second / 0xffffffff) * Math.PI * 2;
-  const shell = 0.86 + 0.14 * ((third & 255) / 255);
-  const lx = Math.sin(polar) * Math.cos(azimuth) * 0.46 * shell;
-  const ly = Math.cos(polar) * 0.66 * shell;
-  const lz = Math.sin(polar) * Math.sin(azimuth) * 0.58 * shell;
-  return clampPosition({ x: side * 0.34 + lx, y: ly, z: lz });
+  const slot = BRAIN_SLOTS[hashBrainId(id) % BRAIN_SLOTS.length]!;
+  // A small stable offset keeps notes apart when two ids share a slot.
+  const spread = hashBrainId(`${id}:spread`);
+  const offsetX = ((spread & 255) / 255 - 0.5) * 0.07;
+  const offsetY = (((spread >>> 8) & 255) / 255 - 0.5) * 0.07;
+  const offsetZ = (((spread >>> 16) & 255) / 255 - 0.5) * 0.07;
+  return clampPosition({
+    x: slot.x + offsetX,
+    y: slot.y + offsetY,
+    z: slot.z + offsetZ,
+  });
 }
 
 export function createBrainEntry(
@@ -279,6 +320,47 @@ export function setBrainPosition(
     ...state,
     positions: { ...state.positions, [id]: clampPosition(position) },
   };
+}
+
+const WEEKDAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+const TIME_OF_DAY_BUCKETS = [
+  "Morning",
+  "Midday",
+  "Afternoon",
+  "Evening",
+] as const;
+
+function activityStartHour(startDateLocal: string | null): number | null {
+  const match = /[T ](\d{2}):\d{2}/.exec(startDateLocal ?? "");
+  if (!match?.[1]) return null;
+  const hour = Number(match[1]);
+  return Number.isFinite(hour) && hour >= 0 && hour <= 23 ? hour : null;
+}
+
+function timeOfDayBucket(hour: number): (typeof TIME_OF_DAY_BUCKETS)[number] {
+  if (hour < 11) return "Morning";
+  if (hour < 14) return "Midday";
+  if (hour < 18) return "Afternoon";
+  return "Evening";
+}
+
+function topIndex(counts: readonly number[]): number | null {
+  let index: number | null = null;
+  for (let current = 0; current < counts.length; current += 1) {
+    const count = counts[current] ?? 0;
+    if (count <= 0) continue;
+    if (index === null || count > (counts[index] ?? 0)) index = current;
+  }
+  return index;
 }
 
 function factEntry(
@@ -408,19 +490,47 @@ export function collectBrainFacts({
   }
 
   const groupCounts = new Map<SportGroupId, number>();
-  let favouriteType: string | null = null;
+  const weekdayCounts = new Array<number>(7).fill(0);
+  const timeCounts = new Array<number>(TIME_OF_DAY_BUCKETS.length).fill(0);
+  const activeWeekStarts = new Set<DateKey>();
   let latest: { activity: ActivitySummary; date: DateKey } | null = null;
+  let earliest: { activity: ActivitySummary; date: DateKey } | null = null;
+  let heartRateTotal = 0;
+  let heartRateCount = 0;
+
   for (const activity of activities) {
     if (activity.limited) continue;
     const date = getActivityDateKey(activity);
     if (!date || date > today) continue;
     const group = getSportGroup(activity.type);
     groupCounts.set(group, (groupCounts.get(group) ?? 0) + 1);
-    if (!favouriteType || group !== "other") favouriteType = group;
+    const weekday = weekdayOfKey(date);
+    weekdayCounts[weekday] = (weekdayCounts[weekday] ?? 0) + 1;
+    activeWeekStarts.add(startOfWeekKey(date, weekStartsOn));
+    const hour = activityStartHour(activity.startDateLocal);
+    if (hour !== null) {
+      const bucket = timeOfDayBucket(hour);
+      const bucketIndex = TIME_OF_DAY_BUCKETS.indexOf(bucket);
+      if (bucketIndex >= 0) {
+        timeCounts[bucketIndex] = (timeCounts[bucketIndex] ?? 0) + 1;
+      }
+    }
+    if (
+      typeof activity.averageHeartRate === "number" &&
+      Number.isFinite(activity.averageHeartRate) &&
+      activity.averageHeartRate > 0
+    ) {
+      heartRateTotal += activity.averageHeartRate;
+      heartRateCount += 1;
+    }
     if (!latest || date > latest.date) latest = { activity, date };
+    if (!earliest || date < earliest.date) earliest = { activity, date };
   }
+
   const topGroup = [...groupCounts.entries()].sort(
-    (a, b) => b[1] - a[1],
+    (a, b) =>
+      b[1] - a[1] ||
+      SPORT_GROUPS[a[0]].label.localeCompare(SPORT_GROUPS[b[0]].label),
   )[0];
   if (topGroup) {
     const [group, count] = topGroup;
@@ -452,6 +562,160 @@ export function collectBrainFacts({
     );
   }
 
+  const averageDistance = totals.distanceMeters / totals.activityCount;
+  const averageTime = totals.movingTimeSeconds / totals.activityCount;
+  if (averageDistance > 0 || averageTime > 0) {
+    const parts = [
+      averageDistance > 0
+        ? formatDistanceShort(averageDistance, unitSystem)
+        : null,
+      averageTime > 0 ? formatDurationShort(averageTime) : null,
+    ].filter(Boolean);
+    facts.push(
+      factEntry(
+        "typical-session",
+        "Typical session",
+        `${parts.join(" and ")} per session on average.`,
+        "training",
+        today,
+      ),
+    );
+  }
+  if (
+    totals.longestDuration &&
+    totals.longestDuration.movingTimeSeconds !== null &&
+    totals.longestDuration.movingTimeSeconds > 0
+  ) {
+    const longest = totals.longestDuration;
+    facts.push(
+      factEntry(
+        "longest-time",
+        "Longest time",
+        `${longest.name}, ${formatDurationShort(
+          longest.movingTimeSeconds,
+        )} on ${formatDayShort(longest.date, true)}.`,
+        "training",
+        today,
+      ),
+    );
+  }
+  if (earliest && totals.activityCount > 1) {
+    const distance =
+      earliest.activity.distanceMeters !== null &&
+      earliest.activity.distanceMeters > 0
+        ? formatDistanceShort(earliest.activity.distanceMeters, unitSystem)
+        : null;
+    facts.push(
+      factEntry(
+        "first-session",
+        "First session",
+        `${earliest.activity.name}${distance ? `, ${distance}` : ""} on ${formatDayShort(
+          earliest.date,
+          true,
+        )}.`,
+        "training",
+        today,
+      ),
+    );
+  }
+  if (totals.elevationGainMeters > 0) {
+    facts.push(
+      factEntry(
+        "climbing",
+        "Total climbing",
+        `${formatLifetimeElevation(
+          totals.elevationGainMeters,
+          unitSystem,
+        )} of elevation gain across ${countLabel}.`,
+        "training",
+        today,
+      ),
+    );
+  }
+  if (groupCounts.size > 1) {
+    const mix = [...groupCounts.entries()]
+      .sort(
+        (a, b) =>
+          b[1] - a[1] ||
+          SPORT_GROUPS[a[0]].label.localeCompare(SPORT_GROUPS[b[0]].label),
+      )
+      .map(
+        ([group, count]) =>
+          `${SPORT_GROUPS[group].label} ${formatLifetimeCount(count)}`,
+      )
+      .join(", ");
+    facts.push(
+      factEntry(
+        "sport-mix",
+        "Sport mix",
+        `${mix}.`,
+        "training",
+        today,
+      ),
+    );
+  }
+  const topWeekday = topIndex(weekdayCounts);
+  if (topWeekday !== null && (weekdayCounts[topWeekday] ?? 0) >= 2) {
+    facts.push(
+      factEntry(
+        "favourite-day",
+        "Favourite training day",
+        `${WEEKDAY_NAMES[topWeekday]}: ${formatLifetimeCount(
+          weekdayCounts[topWeekday] ?? 0,
+        )} of ${countLabel}.`,
+        "preferences",
+        today,
+      ),
+    );
+  }
+  const topTime = topIndex(timeCounts);
+  if (topTime !== null && (timeCounts[topTime] ?? 0) >= 2) {
+    facts.push(
+      factEntry(
+        "favourite-time",
+        "Usual training time",
+        `${TIME_OF_DAY_BUCKETS[topTime]}: ${formatLifetimeCount(
+          timeCounts[topTime] ?? 0,
+        )} of ${countLabel} started then.`,
+        "preferences",
+        today,
+      ),
+    );
+  }
+  if (heartRateCount >= 3) {
+    facts.push(
+      factEntry(
+        "heart-rate",
+        "Average heart rate",
+        `${Math.round(
+          heartRateTotal / heartRateCount,
+        )} bpm across ${formatLifetimeCount(
+          heartRateCount,
+        )} sessions with heart rate.`,
+        "health",
+        today,
+      ),
+    );
+  }
+  if (totals.firstActivityDate) {
+    const weeksOnRecord =
+      Math.floor(diffDays(today, totals.firstActivityDate) / 7) + 1;
+    const activeWeeks = Math.min(weeksOnRecord, activeWeekStarts.size);
+    if (weeksOnRecord >= 2 && activeWeeks > 0) {
+      facts.push(
+        factEntry(
+          "active-weeks",
+          "Training consistency",
+          `Trained in ${activeWeeks} of ${weeksOnRecord} ${
+            weeksOnRecord === 1 ? "week" : "weeks"
+          } since ${formatMonthYear(totals.firstActivityDate)}.`,
+          "training",
+          today,
+        ),
+      );
+    }
+  }
+
   return facts;
 }
 
@@ -479,6 +743,108 @@ export function buildBrainNodes(
     nodes.push({ ...entry, position, isFact });
   }
   return nodes;
+}
+
+export type BrainScreenBox = { id: string; x: number; y: number };
+
+/**
+ * Push note boxes apart in screen space so they do not sit on top of each
+ * other. Anchors stay as close to their projected 3D position as space
+ * allows. Pure and deterministic: the same input always gives the same
+ * layout, inside the given bounds.
+ */
+export function relaxBrainBoxes<T extends BrainScreenBox>(
+  boxes: readonly T[],
+  bounds: { left: number; top: number; right: number; bottom: number },
+  options: {
+    halfWidth: number;
+    halfHeight: number;
+    gap?: number;
+    iterations?: number;
+  },
+): T[] {
+  const gap = options.gap ?? 6;
+  const iterations = options.iterations ?? 40;
+  const minDx = options.halfWidth * 2 + gap;
+  const minDy = options.halfHeight * 2 + gap;
+  const left = bounds.left + options.halfWidth;
+  const right = Math.max(left, bounds.right - options.halfWidth);
+  const top = bounds.top + options.halfHeight;
+  const bottom = Math.max(top, bounds.bottom - options.halfHeight);
+  const result = boxes.map((box) => ({
+    ...box,
+    x: Math.max(left, Math.min(right, box.x)),
+    y: Math.max(top, Math.min(bottom, box.y)),
+  }));
+
+  for (let pass = 0; pass < iterations; pass += 1) {
+    let moved = false;
+    for (let i = 0; i < result.length; i += 1) {
+      for (let j = i + 1; j < result.length; j += 1) {
+        const a = result[i]!;
+        const b = result[j]!;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const overlapX = minDx - Math.abs(dx);
+        if (overlapX <= 0) continue;
+        const overlapY = minDy - Math.abs(dy);
+        if (overlapY <= 0) continue;
+        moved = true;
+        if (overlapX <= overlapY) {
+          const direction =
+            dx === 0 ? ((i + j) % 2 === 0 ? 1 : -1) : Math.sign(dx);
+          const push = overlapX / 2 + 0.05;
+          a.x -= direction * push;
+          b.x += direction * push;
+        } else {
+          const direction =
+            dy === 0 ? ((i + j) % 2 === 0 ? 1 : -1) : Math.sign(dy);
+          const push = overlapY / 2 + 0.05;
+          a.y -= direction * push;
+          b.y += direction * push;
+        }
+      }
+    }
+    for (const box of result) {
+      box.x = Math.max(left, Math.min(right, box.x));
+      box.y = Math.max(top, Math.min(bottom, box.y));
+    }
+    if (!moved) break;
+  }
+
+  const overlaps = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.abs(a.x - b.x) < minDx - 0.01 && Math.abs(a.y - b.y) < minDy - 0.01;
+  const needsFallback = result.some((a, i) =>
+    result.some((b, j) => j > i && overlaps(a, b)),
+  );
+  if (!needsFallback) return result as T[];
+
+  // Fallback for crowded canvases where pushing settles in a bad spot: snap
+  // each note to the nearest free slot on a spacing grid, so boxes never
+  // overlap while staying close to their projected anchors.
+  const columns = Math.max(1, Math.floor((right - left) / minDx) + 1);
+  const rows = Math.max(1, Math.floor((bottom - top) / minDy) + 1);
+  if (columns * rows < result.length) return result as T[];
+  const freeSlots: { x: number; y: number }[] = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      freeSlots.push({ x: left + column * minDx, y: top + row * minDy });
+    }
+  }
+  const snapped: typeof result = [];
+  for (const box of result) {
+    freeSlots.sort(
+      (a, b) =>
+        (a.x - box.x) ** 2 +
+          (a.y - box.y) ** 2 -
+          ((b.x - box.x) ** 2 + (b.y - box.y) ** 2) ||
+        a.y - b.y ||
+        a.x - b.x,
+    );
+    const slot = freeSlots.shift();
+    snapped.push(slot ? { ...box, x: slot.x, y: slot.y } : box);
+  }
+  return snapped as T[];
 }
 
 export type BrainLink = { a: string; b: string };

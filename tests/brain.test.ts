@@ -21,6 +21,7 @@ import {
   createBrainEntry,
   defaultBrainPosition,
   parseBrainState,
+  relaxBrainBoxes,
   removeBrainEntry,
   setBrainPosition,
   updateBrainEntry,
@@ -168,7 +169,7 @@ describe("athlete brain state", () => {
     expect(nodes.find((node) => node.isFact)?.source).toBe("activity");
   });
 
-  it("places notes at stable positions inside the brain", () => {
+  it("places notes at stable positions spread over both lobes", () => {
     const first = defaultBrainPosition("note:stable");
     const second = defaultBrainPosition("note:stable");
     expect(first).toEqual(second);
@@ -176,6 +177,80 @@ describe("athlete brain state", () => {
     expect(Math.abs(first.y)).toBeLessThanOrEqual(1.35);
     expect(Math.abs(first.z)).toBeLessThanOrEqual(1.35);
     expect(defaultBrainPosition("note:other")).not.toEqual(first);
+
+    const ids = [
+      "fact:volume",
+      "fact:time",
+      "fact:load",
+      "fact:longest-distance",
+      "fact:biggest-week",
+      "fact:since",
+      "fact:favourite-sport",
+      "fact:latest",
+      "fact:typical-session",
+      "fact:longest-time",
+      "fact:first-session",
+      "fact:climbing",
+      "fact:sport-mix",
+      "fact:favourite-day",
+      "fact:favourite-time",
+      "fact:heart-rate",
+      "fact:active-weeks",
+    ];
+    const positions = ids.map((id) => defaultBrainPosition(id));
+    const xs = positions.map((position) => position.x);
+    const ys = positions.map((position) => position.y);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.8);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.6);
+  });
+
+  it("keeps note boxes apart and inside the canvas", () => {
+    const bounds = { left: 0, top: 56, right: 360, bottom: 380 };
+    const options = { halfWidth: 44, halfHeight: 13, gap: 6 };
+    const boxes = Array.from({ length: 19 }, (_, index) => ({
+      id: `note:${index}`,
+      x: 180 + Math.cos(index * 1.7) * 130,
+      y: 210 + Math.sin(index * 2.3) * 110,
+    }));
+    const assertApart = (
+      relaxed: ReturnType<typeof relaxBrainBoxes<{ id: string; x: number; y: number }>>,
+      area: typeof bounds,
+      size: typeof options,
+    ) => {
+      for (const box of relaxed) {
+        expect(box.x).toBeGreaterThanOrEqual(area.left + size.halfWidth);
+        expect(box.x).toBeLessThanOrEqual(area.right - size.halfWidth);
+        expect(box.y).toBeGreaterThanOrEqual(area.top + size.halfHeight);
+        expect(box.y).toBeLessThanOrEqual(area.bottom - size.halfHeight);
+      }
+      for (let i = 0; i < relaxed.length; i += 1) {
+        for (let j = i + 1; j < relaxed.length; j += 1) {
+          const a = relaxed[i]!;
+          const b = relaxed[j]!;
+          const apart =
+            Math.abs(a.x - b.x) >= size.halfWidth * 2 + size.gap - 0.01 ||
+            Math.abs(a.y - b.y) >= size.halfHeight * 2 + size.gap - 0.01;
+          expect(apart, `${a.id} overlaps ${b.id}`).toBe(true);
+        }
+      }
+    };
+    const relaxed = relaxBrainBoxes(boxes, bounds, options);
+    expect(relaxBrainBoxes(boxes, bounds, options)).toEqual(relaxed);
+    assertApart(relaxed, bounds, options);
+
+    const narrowBounds = { left: 0, top: 56, right: 273, bottom: 459 - 34 };
+    const narrowOptions = { halfWidth: 40, halfHeight: 19, gap: 6 };
+    const narrowBoxes = boxes.map((box, index) => ({
+      ...box,
+      x: 40 + ((index * 53) % 190),
+      y: 75 + ((index * 71) % 300),
+    }));
+    assertApart(
+      relaxBrainBoxes(narrowBoxes, narrowBounds, narrowOptions),
+      narrowBounds,
+      narrowOptions,
+    );
+    expect(relaxBrainBoxes([], bounds, options)).toEqual([]);
   });
 });
 
@@ -229,6 +304,73 @@ describe("collected athlete facts", () => {
     expect(byId["longest-distance"]?.detail).toContain("Sunday long run");
     expect(byId.latest?.detail).toContain("Sunday long run");
     expect(byId.since?.category).toBe("profile");
+    expect(byId["typical-session"]?.detail).toContain("10.8 km");
+    expect(byId["typical-session"]?.detail).toContain("per session on average");
+    expect(byId["longest-time"]?.detail).toContain("Sunday long run");
+    expect(byId["first-session"]?.detail).toContain("Morning run");
+    expect(byId.climbing?.detail).toContain("240 m");
+    expect(byId["sport-mix"]?.detail).toBe("Run 2, Swim 1.");
+    expect(byId["favourite-time"]?.detail).toBe(
+      "Morning: 2 of 3 activities started then.",
+    );
+    expect(byId["active-weeks"]?.detail).toBe(
+      "Trained in 2 of 3 weeks since December 2026.",
+    );
+    expect(byId["favourite-day"]).toBeUndefined();
+    expect(byId["heart-rate"]).toBeUndefined();
+  });
+
+  it("collects training rhythm, sport mix, and heart-rate facts", () => {
+    const facts = collectBrainFacts({
+      activities: [
+        activity({
+          id: "s1",
+          name: "Saturday parkrun",
+          startDateLocal: "2026-12-05T08:00:00",
+          elevationGainMeters: 40,
+          averageHeartRate: 160,
+        }),
+        activity({
+          id: "s2",
+          name: "Saturday long run",
+          startDateLocal: "2026-12-12T08:30:00",
+          elevationGainMeters: 90,
+          averageHeartRate: 150,
+        }),
+        activity({
+          id: "s3",
+          name: "Sunday easy run",
+          startDateLocal: "2026-12-13T09:00:00",
+          elevationGainMeters: 50,
+          averageHeartRate: 140,
+        }),
+        activity({
+          id: "s4",
+          name: "Evening swim",
+          type: "Swim",
+          startDateLocal: "2026-12-15T18:00:00",
+          distanceMeters: 1500,
+          movingTimeSeconds: 1800,
+          elevationGainMeters: 0,
+          averageHeartRate: null,
+        }),
+      ],
+      today: "2026-12-21",
+      unitSystem: "metric",
+    });
+    const byId = Object.fromEntries(
+      facts.map((fact) => [fact.id.slice(BRAIN_FACT_PREFIX.length), fact]),
+    );
+    expect(byId["favourite-day"]?.detail).toBe("Saturday: 2 of 4 activities.");
+    expect(byId["favourite-time"]?.detail).toBe(
+      "Morning: 3 of 4 activities started then.",
+    );
+    expect(byId["sport-mix"]?.detail).toBe("Run 3, Swim 1.");
+    expect(byId["heart-rate"]?.detail).toBe(
+      "150 bpm across 3 sessions with heart rate.",
+    );
+    expect(byId["heart-rate"]?.category).toBe("health");
+    expect(byId["typical-session"]?.detail).toContain("per session on average");
   });
 });
 
@@ -337,6 +479,82 @@ describe("athlete brain AI tools", () => {
     if (!invalid.ok) expect(invalid.brain).toBeUndefined();
   });
 
+  it("validates and returns Athlete Brain note edits for confirmation", async () => {
+    const prepared = prepareAppWriteAction("mytempo_update_brain_entry", {
+      id: " note:1 ",
+      title: " Marathon goal ",
+      detail: " Sub-3:15 in May. ",
+    });
+    expect(prepared).toEqual({
+      ok: true,
+      tool: "mytempo_update_brain_entry",
+      label: "Update Athlete Brain note: Marathon goal",
+      arguments: {
+        id: "note:1",
+        title: "Marathon goal",
+        detail: "Sub-3:15 in May.",
+      },
+    });
+    expect(
+      prepareAppWriteAction("mytempo_update_brain_entry", {
+        id: "fact:volume",
+        title: "Training volume",
+        detail: "Changed",
+      }).ok,
+    ).toBe(false);
+    expect(
+      prepareAppWriteAction("mytempo_update_brain_entry", {
+        id: "note:1",
+        title: "Only title",
+      }).ok,
+    ).toBe(false);
+    expect(
+      prepareAppWriteAction("mytempo_update_brain_entry", {
+        id: "note:1",
+        title: "Title",
+        detail: "Detail",
+        extra: true,
+      }).ok,
+    ).toBe(false);
+    expect(
+      describeToolCall("mytempo_update_brain_entry", { title: "Marathon goal" }),
+    ).toBe("Update Athlete Brain note: Marathon goal");
+
+    const result = await executeConfirmedAppAction(
+      { sid: "test-session" },
+      {
+        tool: "mytempo_update_brain_entry",
+        arguments: {
+          id: "note:1",
+          title: "Marathon goal",
+          detail: "Sub-3:15 in May.",
+          category: "goals",
+        },
+      },
+    );
+    expect(result).toEqual({
+      tool: "mytempo_update_brain_entry",
+      label: "Update Athlete Brain note: Marathon goal",
+      ok: true,
+      detail: "Updated in your Athlete Brain.",
+      brainEdit: {
+        id: "note:1",
+        title: "Marathon goal",
+        detail: "Sub-3:15 in May.",
+        category: "goals",
+      },
+    });
+    const invalid = await executeConfirmedAppAction(
+      { sid: "test-session" },
+      {
+        tool: "mytempo_update_brain_entry",
+        arguments: { id: "fact:volume", title: "x", detail: "y" },
+      },
+    );
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) expect(invalid.brainEdit).toBeUndefined();
+  });
+
   it("supports background colour changes in preference tools", () => {
     expect(parsePreferencesPatch({ background: "sand" })).toEqual({
       ok: true,
@@ -401,5 +619,87 @@ describe("athlete brain AI tools", () => {
       tool: "mytempo_update_preferences",
       arguments: { background: "sage" },
     });
+  });
+
+  it("plans Athlete Brain note edits in demo chat", () => {
+    const brain = [
+      {
+        id: "note:1",
+        title: "Marathon goal",
+        detail: "Sub-3:30 in May",
+        category: "goals" as const,
+        source: "you" as const,
+      },
+    ];
+    const edit = buildDemoChatReply(
+      [
+        {
+          role: "user",
+          content:
+            "Update my Marathon goal note to say I am aiming for 3:15 in May",
+        },
+      ],
+      { today: "2026-12-21", brain },
+    );
+    expect(edit.pending).toEqual([
+      {
+        id: "demo-pending-1",
+        tool: "mytempo_update_brain_entry",
+        label: "Update Athlete Brain note: Marathon goal",
+        arguments: {
+          id: "note:1",
+          title: "Marathon goal",
+          detail: "I am aiming for 3:15 in May",
+        },
+      },
+    ]);
+    expect(edit.reply).toContain("Confirm it below");
+
+    const rename = buildDemoChatReply(
+      [
+        {
+          role: "user",
+          content: "Rename my Marathon goal note to Spring marathon",
+        },
+      ],
+      { today: "2026-12-21", brain },
+    );
+    expect(rename.pending[0]?.arguments).toEqual({
+      id: "note:1",
+      title: "Spring marathon",
+      detail: "Sub-3:30 in May",
+    });
+
+    const sameTitle = buildDemoChatReply(
+      [{ role: "user", content: "Remember that Marathon goal" }],
+      { today: "2026-12-21", brain },
+    );
+    expect(sameTitle.pending[0]).toMatchObject({
+      tool: "mytempo_update_brain_entry",
+      arguments: { id: "note:1", title: "Marathon goal" },
+    });
+
+    const factOnly = buildDemoChatReply(
+      [
+        {
+          role: "user",
+          content: "Update my Training volume note to say 500 km",
+        },
+      ],
+      {
+        today: "2026-12-21",
+        brain: [
+          {
+            id: "fact:volume",
+            title: "Training volume",
+            detail: "1,043 km across 78 activities.",
+            category: "training",
+            source: "activity",
+          },
+        ],
+      },
+    );
+    expect(factOnly.pending).toEqual([]);
+    expect(factOnly.reply).toContain("activity fact");
   });
 });

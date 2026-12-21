@@ -454,6 +454,7 @@ describe("AI chat loop", () => {
     expect(first.tools.map((entry) => entry.function.name)).toEqual([
       "mytempo_update_preferences",
       "mytempo_save_brain_entry",
+      "mytempo_update_brain_entry",
       "create_workout",
       "schedule_workout",
       "today",
@@ -500,6 +501,7 @@ describe("AI chat loop", () => {
     expect(first.tools?.map((entry) => entry.function.name)).toEqual([
       "mytempo_update_preferences",
       "mytempo_save_brain_entry",
+      "mytempo_update_brain_entry",
     ]);
     expect(first.messages[0]?.content).toContain("Garmin MCP is not connected.");
     expect(first.messages[0]?.content).toContain("intervals.icu is not connected.");

@@ -16,6 +16,13 @@ export type ChatAction = {
   preferences?: PreferencesPatch;
   /** Set when a confirmed Athlete Brain note should be saved in the browser. */
   brain?: { title: string; detail: string; category: BrainCategory };
+  /** Set when a confirmed Athlete Brain note edit should be applied in the browser. */
+  brainEdit?: {
+    id: string;
+    title: string;
+    detail: string;
+    category?: BrainCategory;
+  };
 };
 
 export type PendingAction = {
@@ -248,6 +255,12 @@ export function describeToolCall(
     return title
       ? `Save to Athlete Brain: ${title}`.slice(0, 180)
       : "Save to Athlete Brain";
+  }
+  if (name === "mytempo_update_brain_entry") {
+    const title = firstArgument(args, ["title"]);
+    return title
+      ? `Update Athlete Brain note: ${title}`.slice(0, 180)
+      : "Update Athlete Brain note";
   }
 
   const localLabel = describeLocalToolCall(name, args);

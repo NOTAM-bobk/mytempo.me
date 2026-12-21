@@ -161,6 +161,74 @@ function extractRenamedName(text: string): string | null {
   return cleaned.length >= 1 ? cleaned.slice(0, 160) : null;
 }
 
+function stripTrailingPunctuation(value: string): string {
+  return value.trim().replace(/[.!?;:]+$/, "").trim();
+}
+
+const BRAIN_EDIT_VERBS =
+  /\b(?:edit|update|change|fix|correct|rewrite|rename|retitle|revise|amend)\b/;
+
+function findDemoBrainEntry(
+  text: string,
+  entries: readonly BrainChatEntry[],
+): BrainChatEntry | null {
+  const lower = text.toLowerCase();
+  const byTitle = entries.find((entry) =>
+    lower.includes(entry.title.toLowerCase()),
+  );
+  if (byTitle) return byTitle;
+  const byWord = entries.find((entry) =>
+    entry.title
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .some((word) => word.length >= 5 && lower.includes(word)),
+  );
+  if (byWord) return byWord;
+  return entries.length === 1 ? entries[0]! : null;
+}
+
+function parseDemoBrainEdit(
+  rawText: string,
+  entry: BrainChatEntry,
+): { title: string; detail: string } | null {
+  const text = rawText.trim();
+  const lower = text.toLowerCase();
+  const wantsTitle =
+    /\b(?:rename|retitle)\b|\bcall it\b/.test(lower) ||
+    (/\b(?:title|name)\b/.test(lower) && /\bto\b/.test(lower));
+  const titleMatch = wantsTitle
+    ? (/\bto\s+([^.;\n]+)$/i.exec(text) ??
+      /\bcall it\s+([^.;\n]+)$/i.exec(text))
+    : null;
+  const newTitle = titleMatch?.[1]
+    ? stripTrailingPunctuation(stripWrappingQuotes(titleMatch[1])).slice(0, 80)
+    : null;
+
+  let newDetail: string | null = null;
+  const quoted =
+    /(?:to|say|says|read|reads|:)\s*["“]([^"“”]+)["”]/i.exec(text);
+  if (quoted?.[1]) newDetail = quoted[1];
+  if (!newDetail) {
+    const toSay =
+      /\b(?:should say|should read|to say|to read|to mention|says|say)\b[:\s]+(.+)$/i.exec(
+        text,
+      );
+    if (toSay?.[1]) newDetail = toSay[1];
+  }
+  if (!newDetail && !newTitle) {
+    const toChange = /\b(?:to|as)\s+(.+)$/i.exec(text);
+    if (toChange?.[1]) newDetail = toChange[1];
+  }
+  const detail = newDetail
+    ? stripTrailingPunctuation(stripWrappingQuotes(newDetail)).slice(0, 600)
+    : null;
+  if (!newTitle && !detail) return null;
+  return {
+    title: newTitle ?? entry.title,
+    detail: detail ?? entry.detail,
+  };
+}
+
 function demoEventCategory(text: string): PlannedEventCategory {
   if (/\bnotes?\b/.test(text)) return "NOTE";
   if (/\brace\b|\bmarathon\b|\bhalf\b|\b5k\b|\b10k\b|\bparkrun\b/.test(text)) {
@@ -439,6 +507,23 @@ export function buildDemoChatReply(
     options.today && isValidDateKey(options.today)
       ? options.today
       : new Date().toISOString().slice(0, 10);
+  const brainEntries = options.brain ?? [];
+  const editableBrainEntries = brainEntries.filter(
+    (entry) => entry.source !== "activity",
+  );
+  const matchesEditableNote = editableBrainEntries.some((entry) =>
+    text.includes(entry.title.toLowerCase()),
+  );
+  const settingWords =
+    /\b(?:calendar|planned|metrics?|sidebar|progress|offline|snapshot|inline|badges?)\b/.test(
+      text,
+    );
+  const mentionsBrainOrNote =
+    /\bbrain\b/.test(text) ||
+    matchesEditableNote ||
+    (!settingWords &&
+      /\b(?:my|the|that|this)\s+(?:[\w'-]+\s+){0,4}notes?\b/.test(text));
+  const brainEditIntent = BRAIN_EDIT_VERBS.test(text) && mentionsBrainOrNote;
 
   if (
     /\b(?:what can you do|what do you do|how can you help|what are your (?:skills|abilities))\b/.test(
@@ -448,7 +533,7 @@ export function buildDemoChatReply(
   ) {
     return {
       reply:
-        "In the demo I can answer training questions from the sample week, change app settings in this browser (theme, accent, units, calendar display, and sidebar items), and prepare calendar events, notes, and edits to show how confirmation works. Demo calendar changes are read-only. Connect your own account to create real calendar events, manage Garmin workouts, and use live training data.",
+        "In the demo I can answer training questions from the sample week, change app settings in this browser (theme, accent, background, units, calendar display, and sidebar items), remember details in your Athlete Brain, edit brain notes, and prepare calendar events, notes, and edits to show how confirmation works. Demo calendar changes are read-only. Connect your own account to create real calendar events, manage Garmin workouts, and use live training data.",
       actions: [],
       pending: [],
     };
@@ -470,6 +555,7 @@ export function buildDemoChatReply(
 
   if (
     deleteVerb &&
+    !brainEditIntent &&
     (explicitEventWord || (calendarWord && activityWords))
   ) {
     const eventId = parseDemoEventId(last);
@@ -499,6 +585,7 @@ export function buildDemoChatReply(
 
   if (
     updateVerb &&
+    !brainEditIntent &&
     (explicitEventWord || (calendarWord && activityWords)) &&
     !deleteVerb
   ) {
@@ -533,6 +620,7 @@ export function buildDemoChatReply(
 
   if (
     createVerb &&
+    !brainEditIntent &&
     activityWords &&
     (calendarWord || explicitEventWord || datePhrase)
   ) {
@@ -591,6 +679,48 @@ export function buildDemoChatReply(
     };
   }
 
+  if (brainEditIntent) {
+    const entry = findDemoBrainEntry(last, editableBrainEntries);
+    if (!entry) {
+      const fact = brainEntries.find(
+        (item) =>
+          item.source === "activity" &&
+          text.includes(item.title.toLowerCase()),
+      );
+      return {
+        reply: fact
+          ? `"${fact.title}" is an activity fact. It updates automatically from your activities, so it cannot be edited. Add your own note or ask me to remember a new detail.`
+          : editableBrainEntries.length === 0
+            ? 'There are no saved notes to edit yet. Tell me what to remember, like "remember that ...", or add a note on the Athlete Brain page.'
+            : `Which note should I edit? Your saved notes are: ${editableBrainEntries
+                .slice(0, 6)
+                .map((item) => item.title)
+                .join("; ")}.`,
+        actions: [],
+        pending: [],
+      };
+    }
+    const parsed = parseDemoBrainEdit(last, entry);
+    if (!parsed) {
+      return {
+        reply: `Tell me what to change in "${entry.title}", like "change my ${entry.title} note to say ...".`,
+        actions: [],
+        pending: [],
+      };
+    }
+    const prepared = prepareAppWriteAction("mytempo_update_brain_entry", {
+      id: entry.id,
+      title: parsed.title,
+      detail: parsed.detail,
+    });
+    if (prepared.ok) {
+      return demoPendingReply(
+        prepared,
+        `I prepared an update for your Athlete Brain note "${parsed.title}". Confirm it below to save it in this browser.`,
+      );
+    }
+  }
+
   const remember = /^\s*(?:please\s+)?remember(?:\s+that)?[\s:,-]+(.+)$/i.exec(
     last.trim(),
   );
@@ -612,6 +742,22 @@ export function buildDemoChatReply(
     } else if (/\b(?:train|run|bike|ride|swim|workout|session)\b/.test(detail)) {
       category = "training";
     }
+    const existing = editableBrainEntries.find(
+      (entry) => entry.title.toLowerCase() === title.toLowerCase(),
+    );
+    if (existing) {
+      const prepared = prepareAppWriteAction("mytempo_update_brain_entry", {
+        id: existing.id,
+        title,
+        detail,
+      });
+      if (prepared.ok) {
+        return demoPendingReply(
+          prepared,
+          `I prepared an update to your Athlete Brain note "${title}". Confirm it below to save it in this browser.`,
+        );
+      }
+    }
     const prepared = prepareAppWriteAction("mytempo_save_brain_entry", {
       title,
       detail,
@@ -629,7 +775,7 @@ export function buildDemoChatReply(
     /\b(?:athlete\s+)?brain\b/.test(text) &&
     /\b(?:what|show|list|see|view|know|remember|stored|saved)\b/.test(text)
   ) {
-    const entries = options.brain ?? [];
+    const entries = brainEntries;
     return {
       reply:
         entries.length === 0

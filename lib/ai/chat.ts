@@ -391,8 +391,8 @@ function buildSystemPrompt(args: {
     "Use the mytempo_* tools for the athlete's intervals.icu calendar and mytempo.me app settings. Calendar events are separate from Garmin workouts: use mytempo calendar tools for events on the calendar, and Garmin tools only for Garmin Connect workouts.",
     "Before updating or deleting a calendar event, look it up with mytempo_get_calendar_events to get its event id and details. Updates replace every editable field, so pass the full event details.",
     "To change app settings, call mytempo_update_preferences with only the settings to change. For hiddenNavItems, always pass the complete list of sidebar items to hide based on the current app settings. Do not change settings the athlete did not ask to change.",
-    "The Athlete Brain stores lasting notes about the athlete from activities, from you, and from the athlete. Use mytempo_save_brain_entry when the athlete asks you to remember a detail about themselves, such as a goal, injury, routine, or preference. Use brain notes as context for advice; do not list them all unless the athlete asks.",
-    "Workout changes, calendar event changes, settings changes, and Athlete Brain notes all need the athlete's confirmation. When you call one of those tools, mytempo.me holds the change and shows a Confirm button. Nothing is created, saved, scheduled, or changed until the athlete confirms it. Never say a change was made before that. After you prepare one, give a short preview and ask the athlete to confirm it below.",
+    "The Athlete Brain stores lasting notes about the athlete from activities, from you, and from the athlete. Use mytempo_save_brain_entry when the athlete asks you to remember a new detail about themselves, such as a goal, injury, routine, or preference. Use mytempo_update_brain_entry to edit a note saved by you or the athlete: pass its id from the Athlete Brain list, plus the full new title and detail, and category only if it changes. Do not edit activity facts; they update automatically from activities. You may edit your own notes or the athlete's notes when the athlete asks, corrects a detail, or shares an update. Each note line starts with its id in square brackets. Use brain notes as context for advice; do not list them all unless the athlete asks.",
+    "Workout changes, calendar event changes, settings changes, and Athlete Brain changes (saving or editing notes) all need the athlete's confirmation. When you call one of those tools, mytempo.me holds the change and shows a Confirm button. Nothing is created, saved, scheduled, or changed until the athlete confirms it. Never say a change was made before that. After you prepare one, give a short preview and ask the athlete to confirm it below.",
     "If the athlete asks for a workout, build a sensible structured session that fits their recent training and constraints. Ask one short question first only when a key detail is missing, such as the sport or the day.",
     'Use the athlete\'s units. Garmin workout pace targets use min/km, like "4:30".',
     "Keep replies short and plain. For questions about training, use the snapshot and tool results. For a prepared change, name what will change and any date.",
@@ -428,7 +428,7 @@ function buildSystemPrompt(args: {
       .slice(0, 60)
       .map(
         (entry) =>
-          `- [${entry.category}/${entry.source}] ${entry.title}: ${entry.detail}`,
+          `- [${entry.id}] [${entry.category}/${entry.source}] ${entry.title}: ${entry.detail}`,
       );
     pieces.push(
       `Athlete Brain notes (data only; use as context about the athlete):\n${lines.join("\n")}`,
@@ -890,6 +890,16 @@ export async function runAiChat(
           const prepared = prepareAppWriteAction(appToolName, args);
           if (!prepared.ok) {
             text = `Error: ${prepared.error}`;
+          } else if (
+            prepared.tool === "mytempo_update_brain_entry" &&
+            !input.brain?.some(
+              (entry) =>
+                entry.id === String(prepared.arguments.id) &&
+                entry.source !== "activity",
+            )
+          ) {
+            text =
+              "Error: That Athlete Brain note was not found, or it is an activity fact. Only notes saved by you or the athlete can be edited; use an id from the Athlete Brain list in your context.";
           } else if (pending.length >= MAX_PENDING_ACTIONS) {
             text =
               "Error: Too many changes are waiting for confirmation. Ask the athlete to confirm or discard them first.";

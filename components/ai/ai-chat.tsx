@@ -451,20 +451,45 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
       );
       // Settings changes and Athlete Brain notes are stored in this browser;
       // apply confirmed results right away so the app updates without a reload.
+      const appliedActions: ChatAction[] = [];
       for (const action of data.actions) {
-        if (!action.ok) continue;
+        if (!action.ok) {
+          appliedActions.push(action);
+          continue;
+        }
         if (action.preferences) {
           setPreference(action.preferences);
         }
         if (action.brain) {
           brain.addEntry({ ...action.brain, source: "ai" });
         }
+        const edit = action.brainEdit;
+        if (edit) {
+          const exists = brain.state.entries.some(
+            (entry) => entry.id === edit.id,
+          );
+          if (!exists) {
+            appliedActions.push({
+              ...action,
+              ok: false,
+              detail:
+                "That note is no longer in your Athlete Brain. It may have been removed.",
+            });
+            continue;
+          }
+          brain.updateEntry(edit.id, {
+            title: edit.title,
+            detail: edit.detail,
+            ...(edit.category ? { category: edit.category } : {}),
+          });
+        }
+        appliedActions.push(action);
       }
       updateEntry(entryId, (entry) => ({
         ...entry,
         pending: undefined,
         pendingCancelled: false,
-        actions: [...(entry.actions ?? []), ...data.actions],
+        actions: [...(entry.actions ?? []), ...appliedActions],
       }));
     } catch (caught) {
       setConfirmationError({
