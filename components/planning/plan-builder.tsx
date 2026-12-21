@@ -16,6 +16,7 @@ import { PlanningField } from "@/components/planning/planning-field";
 import { PlanningStep } from "@/components/planning/planning-step";
 import { usePlanCalendar } from "@/components/planning/use-plan-calendar";
 import { Button } from "@/components/ui/button";
+import { MascotBadge } from "@/components/ui/mascot";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { inputClassName } from "@/components/ui/secret-input";
 import { useTodayKey } from "@/hooks/use-today-key";
@@ -186,6 +187,11 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                 weeks, key sessions, cutback weeks, and taper.
               </p>
             </div>
+            <MascotBadge
+              pose="plan"
+              size={52}
+              className="ml-auto hidden shrink-0 sm:inline-grid"
+            />
           </div>
 
           <PlanningStep step={1} title="Sport & distance">

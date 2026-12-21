@@ -78,16 +78,7 @@ function ProgressToolbar() {
   const { preferences, setPreference } = usePreferences();
   return (
     <header className="flex items-center justify-between gap-4">
-      <div className="min-w-0">
-        <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
-          Progress
-        </h1>
-        <p className="mt-1 hidden max-w-xl text-sm leading-relaxed text-muted sm:block">
-          Weekly habits, quests, and personal bests. Rest days count.
-        </p>
-      </div>
-      <div className="flex shrink-0 items-center gap-3">
-        <MascotBadge pose="cheer" size={48} className="hidden md:inline-grid" />
+      <div className="flex min-w-0 items-center gap-3">
         <ProgressToggle
           enabled={preferences.progressEnabled}
           onToggle={() =>
@@ -95,6 +86,7 @@ function ProgressToolbar() {
           }
         />
       </div>
+      <MascotBadge pose="cheer" size={48} className="hidden shrink-0 sm:inline-grid" />
     </header>
   );
 }

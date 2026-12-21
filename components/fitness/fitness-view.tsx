@@ -454,19 +454,7 @@ export function FitnessView() {
   return (
     <div className="space-y-6 sm:space-y-8">
       <header className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
-            Fitness &amp; wellness
-          </h1>
-          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-            Training load, form, and recovery trends.
-          </p>
-        </div>
-        <MascotBadge pose="run" size={52} className="hidden sm:inline-grid" />
-      </header>
-
-      <div className="flex justify-end">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <span id="fitness-range-label" className="sr-only">
             Date range
           </span>
@@ -478,7 +466,8 @@ export function FitnessView() {
             labelledBy="fitness-range-label"
           />
         </div>
-      </div>
+        <MascotBadge pose="run" size={52} className="hidden sm:inline-grid" />
+      </header>
 
       {wellnessQuery.isPending ? (
         <SummarySkeleton />

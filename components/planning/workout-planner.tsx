@@ -10,7 +10,6 @@ import {
 import { AiPlanBuilder } from "@/components/planning/ai-plan-builder";
 import { PlanBuilder } from "@/components/planning/plan-builder";
 import { WorkoutBuilder } from "@/components/planning/workout-builder";
-import { MascotBadge } from "@/components/ui/mascot";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
@@ -74,19 +73,6 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <header className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
-            Planning
-          </h1>
-          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-            Pick a way to plan, fill in a few details, and add it to your
-            calendar.
-          </p>
-        </div>
-        <MascotBadge pose="plan" size={56} className="hidden sm:inline-grid" />
-      </header>
-
       <div
         role="tablist"
         aria-label="Planning tools"
