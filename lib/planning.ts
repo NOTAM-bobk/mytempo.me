@@ -7,6 +7,7 @@ import {
 } from "@/lib/calendar";
 import {
   addDays,
+  addMonthsToKey,
   dateKeyFromDateTime,
   diffDays,
   isValidDateKey,
@@ -63,6 +64,20 @@ export const EVENT_SPORT_OPTIONS: readonly {
   { value: "Hike", label: "Hike" },
   { value: "Other", label: "Other" },
 ];
+
+export const EVENT_REPEAT_OPTIONS = [
+  { value: "none", label: "Does not repeat" },
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "biweekly", label: "Every 2 weeks" },
+  { value: "monthly", label: "Monthly" },
+] as const;
+
+export type EventRepeatFrequency =
+  (typeof EVENT_REPEAT_OPTIONS)[number]["value"];
+
+/** The calendar API allows 30 writes a minute, so one repeat adds at most 20 events. */
+export const MAX_REPEAT_EVENTS = 20;
 
 export function isWritableEventCategory(
   category: string,
@@ -791,6 +806,10 @@ export type EventFormValues = {
   /** In the athlete's display units (km or mi). */
   distance: string;
   load: string;
+  /** New events can repeat as separate copies. Ignored when editing. */
+  repeat: EventRepeatFrequency;
+  /** Inclusive last day for a repeating event. */
+  repeatUntil: string;
 };
 
 export type EventFormField =
@@ -803,7 +822,9 @@ export type EventFormField =
   | "endDate"
   | "durationMinutes"
   | "distance"
-  | "load";
+  | "load"
+  | "repeat"
+  | "repeatUntil";
 
 export type EventFormErrors = Partial<Record<EventFormField, string>>;
 
@@ -827,7 +848,21 @@ export function defaultEventForm(
     durationMinutes: "",
     distance: "",
     load: "",
+    repeat: "none",
+    repeatUntil: "",
   };
+}
+
+/** Suggested last repeat date: four weeks, six days, or three months ahead. */
+export function defaultRepeatUntil(
+  startDate: string,
+  repeat: EventRepeatFrequency,
+): string {
+  if (repeat === "none" || !isValidDateKey(startDate)) return "";
+  if (repeat === "daily") return addDays(startDate, 6);
+  if (repeat === "weekly") return addDays(startDate, 27);
+  if (repeat === "biweekly") return addDays(startDate, 41);
+  return addMonthsToKey(startDate, 3);
 }
 
 export function eventToFormValues(
@@ -877,6 +912,8 @@ export function eventToFormValues(
         : event.plannedLoad !== null && event.plannedLoad > 0
           ? String(Math.round(event.plannedLoad))
           : "",
+    repeat: "none",
+    repeatUntil: "",
   };
 }
 
@@ -1029,6 +1066,94 @@ function replaceDatePart(value: string, day: DateKey): string | null {
   const match = /^(\d{4}-\d{2}-\d{2})(.*)$/.exec(value.trim());
   if (!match) return null;
   return `${day}${match[2]}`;
+}
+
+export type EventRepeatResult =
+  | { ok: true; inputs: EventWriteInput[] }
+  | { ok: false; errors: EventFormErrors };
+
+function repeatOccurrenceDate(
+  start: DateKey,
+  repeat: Exclude<EventRepeatFrequency, "none">,
+  index: number,
+): DateKey {
+  if (repeat === "daily") return addDays(start, index);
+  if (repeat === "weekly") return addDays(start, index * 7);
+  if (repeat === "biweekly") return addDays(start, index * 14);
+  return addMonthsToKey(start, index);
+}
+
+/**
+ * Expand a validated event into its repeated copies. intervals.icu has no
+ * recurring events, so each occurrence becomes its own event on the calendar.
+ * A multi-day event keeps the same length for every copy.
+ */
+export function buildRepeatedEventInputs(
+  first: EventWriteInput,
+  repeat: EventRepeatFrequency,
+  repeatUntil: string,
+): EventRepeatResult {
+  if (repeat === "none") return { ok: true, inputs: [first] };
+
+  const startDate = dateKeyFromDateTime(first.startDateLocal);
+  if (!startDate) {
+    return { ok: false, errors: { startDate: "Choose a valid date." } };
+  }
+  const until = repeatUntil.trim();
+  if (!until) {
+    return {
+      ok: false,
+      errors: { repeatUntil: "Choose the last repeat date." },
+    };
+  }
+  if (!isValidDateKey(until) || until < MIN_DATE_KEY || until > MAX_DATE_KEY) {
+    return {
+      ok: false,
+      errors: { repeatUntil: "Choose a valid last repeat date." },
+    };
+  }
+  if (until < startDate) {
+    return {
+      ok: false,
+      errors: {
+        repeatUntil: "The last repeat date cannot be before the first date.",
+      },
+    };
+  }
+
+  const firstEnd = first.endDateLocal
+    ? dateKeyFromDateTime(first.endDateLocal)
+    : null;
+  const durationDays = firstEnd ? diffDays(firstEnd, startDate) : 0;
+
+  const inputs: EventWriteInput[] = [];
+  for (let index = 0; index < MAX_REPEAT_EVENTS; index += 1) {
+    const day = repeatOccurrenceDate(startDate, repeat, index);
+    if (day > until) break;
+    const startDateLocal = replaceDatePart(first.startDateLocal, day);
+    if (!startDateLocal) {
+      return { ok: false, errors: { startDate: "Choose a valid date." } };
+    }
+    let endDateLocal: string | null = null;
+    if (first.endDateLocal && firstEnd && durationDays >= 0) {
+      endDateLocal = replaceDatePart(
+        first.endDateLocal,
+        addDays(day, durationDays),
+      );
+    }
+    inputs.push({ ...first, startDateLocal, endDateLocal });
+  }
+
+  const nextDay = repeatOccurrenceDate(startDate, repeat, inputs.length);
+  if (nextDay <= until) {
+    return {
+      ok: false,
+      errors: {
+        repeatUntil: `Repeat can add up to ${MAX_REPEAT_EVENTS} events. Choose a shorter range.`,
+      },
+    };
+  }
+  return { ok: true, inputs };
 }
 
 /**

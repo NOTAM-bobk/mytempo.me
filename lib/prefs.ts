@@ -12,6 +12,12 @@ export const BACKGROUNDS = [
   "sky",
   "lavender",
   "rose",
+  "midnight",
+  "forest",
+  "dusk",
+  "ember",
+  "ocean",
+  "graphite",
 ] as const;
 export const CALENDAR_VIEWS = ["week", "month", "agenda"] as const;
 export const NAV_ITEM_IDS = [
@@ -151,18 +157,25 @@ export const ACCENT_OPTIONS: readonly {
   { value: "rose", label: "Rose", swatch: "#c23a70" },
 ];
 
-/** Swatch colours shown in the background picker. */
+/** Swatch colours shown in the background picker (light and dark tints). */
 export const BACKGROUND_OPTIONS: readonly {
   value: BackgroundPreference;
   label: string;
   swatch: string;
+  darkSwatch: string;
 }[] = [
-  { value: "default", label: "Default", swatch: "#e2e5de" },
-  { value: "sand", label: "Sand", swatch: "#eee3cf" },
-  { value: "sage", label: "Sage", swatch: "#dfe9df" },
-  { value: "sky", label: "Sky", swatch: "#dfe9f4" },
-  { value: "lavender", label: "Lavender", swatch: "#e7e2f2" },
-  { value: "rose", label: "Rose", swatch: "#f3e2e5" },
+  { value: "default", label: "Default", swatch: "#e2e5de", darkSwatch: "#050f12" },
+  { value: "sand", label: "Sand", swatch: "#eee3cf", darkSwatch: "#14110b" },
+  { value: "sage", label: "Sage", swatch: "#dfe9df", darkSwatch: "#0a1410" },
+  { value: "sky", label: "Sky", swatch: "#dfe9f4", darkSwatch: "#08121a" },
+  { value: "lavender", label: "Lavender", swatch: "#e7e2f2", darkSwatch: "#100d18" },
+  { value: "rose", label: "Rose", swatch: "#f3e2e5", darkSwatch: "#160d10" },
+  { value: "midnight", label: "Midnight", swatch: "#e3e7f4", darkSwatch: "#0a1230" },
+  { value: "forest", label: "Forest", swatch: "#e2ebdf", darkSwatch: "#07190f" },
+  { value: "dusk", label: "Dusk", swatch: "#ece2f3", darkSwatch: "#1a0e26" },
+  { value: "ember", label: "Ember", swatch: "#f2e4d8", darkSwatch: "#24130b" },
+  { value: "ocean", label: "Ocean", swatch: "#dcebf0", darkSwatch: "#06202b" },
+  { value: "graphite", label: "Graphite", swatch: "#e6e7e4", darkSwatch: "#15181c" },
 ];
 
 export function parsePreferences(raw: string | null): Preferences {

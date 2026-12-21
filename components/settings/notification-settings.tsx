@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { LoaderCircle, Send } from "lucide-react";
+import { CollapsibleSection } from "@/components/settings/collapsible-section";
 import { SettingRow } from "@/components/settings/setting-row";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { buttonClassName } from "@/components/ui/button";
@@ -126,26 +127,11 @@ export function NotificationSettings() {
     notice !== null;
 
   return (
-    <section
-      aria-labelledby="notifications-heading"
-      className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+    <CollapsibleSection
+      title="Notifications"
+      description="Get browser notifications on this device for new activities, planned sessions, notes, and reminders. Notifications arrive while mytempo.me is open in a tab."
     >
-      <div className="px-5 pt-5 sm:px-6 sm:pt-6">
-        <h2
-          id="notifications-heading"
-          className="text-base font-semibold text-on-surface"
-        >
-          Notifications
-        </h2>
-        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-          Get browser notifications on this device for new activities, planned
-          sessions, notes, and reminders. Turn notifications on, then choose
-          Allow when your browser asks. Notifications arrive while mytempo.me is
-          open in a tab.
-        </p>
-      </div>
-
-      <div className="mt-4 divide-y divide-outline border-t border-outline">
+      <div className="divide-y divide-outline">
         <SettingRow
           labelId="notifications-enabled-label"
           title="Send notifications"
@@ -291,6 +277,6 @@ export function NotificationSettings() {
           }
         />
       </div>
-    </section>
+    </CollapsibleSection>
   );
 }

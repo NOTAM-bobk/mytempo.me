@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarPlus, FileUp, LoaderCircle, Trash2 } from "lucide-react";
+import { CollapsibleSection } from "@/components/settings/collapsible-section";
 import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { useImportedCalendar } from "@/hooks/use-imported-calendar";
@@ -89,25 +90,11 @@ export function ImportCalendarSettings() {
   const importedAt = calendar ? formatImportedAt(calendar.importedAt) : "";
 
   return (
-    <section
-      aria-labelledby="import-calendar-heading"
-      className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+    <CollapsibleSection
+      title="Imported calendar"
+      description="Upload an .ics calendar file to fill dates on your calendar. Imported dates show as read-only entries and stay on this device."
     >
-      <div className="px-5 pt-5 sm:px-6 sm:pt-6">
-        <h2
-          id="import-calendar-heading"
-          className="text-base font-semibold text-on-surface"
-        >
-          Imported calendar
-        </h2>
-        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-          Upload an .ics calendar file to fill dates on your calendar. Imported
-          dates show as read-only entries and stay on this device. You can
-          replace or remove the import at any time.
-        </p>
-      </div>
-
-      <div className="mt-4 space-y-4 border-t border-outline px-5 py-5 sm:px-6">
+      <div className="space-y-4 px-5 py-5 sm:px-6">
         {calendar ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline bg-surface-muted/50 px-4 py-3">
             <div className="flex min-w-0 items-start gap-3">
@@ -197,6 +184,6 @@ export function ImportCalendarSettings() {
           <InlineAlert tone={message.tone}>{message.text}</InlineAlert>
         ) : null}
       </div>
-    </section>
+    </CollapsibleSection>
   );
 }

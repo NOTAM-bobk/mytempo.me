@@ -96,6 +96,9 @@ export default function PrivacyPage() {
           address are removed before anything reaches the browser. Activity
           route maps load tiles from OpenStreetMap&apos;s tile server, which
           sees your IP address and the map area, but no key or account data.
+          When you open an activity, its start coordinates and start time are
+          sent to the US National Weather Service (api.weather.gov) to load the
+          weather at that time.
         </p>
       </LegalSection>
 
@@ -153,8 +156,12 @@ export default function PrivacyPage() {
           enter. If the app operator sets a server AI key, session settings
           still win and other requests use the operator&apos;s provider. AI
           automation previews, background automation runs, and recaps send the
-          selected activity data to the same AI provider. The AI provider&apos;s
-          own privacy terms apply.
+          selected activity data to the same AI provider. If the server has a
+          web search key, the assistant can send short search queries to the
+          chosen search provider (Tavily, Brave Search, Exa, or Serper) and
+          treats the returned results as data. Search requests never include
+          your training data or provider keys. The AI provider&apos;s own
+          privacy terms apply.
         </p>
       </LegalSection>
     </LegalPage>

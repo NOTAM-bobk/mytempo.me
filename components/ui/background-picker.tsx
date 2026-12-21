@@ -34,7 +34,7 @@ export function BackgroundPicker({
         return (
           <label
             key={option.value}
-            title={option.label}
+            title={`${option.label} (light and dark)`}
             className="relative shrink-0 cursor-pointer select-none"
           >
             <input
@@ -53,7 +53,9 @@ export function BackgroundPicker({
                   checked &&
                     "ring-2 ring-on-surface ring-offset-2 ring-offset-surface",
                 )}
-                style={{ backgroundColor: option.swatch }}
+                style={{
+                  background: `linear-gradient(135deg, ${option.swatch} 48%, ${option.darkSwatch} 52%)`,
+                }}
               />
             </span>
             <span className="sr-only">{option.label}</span>

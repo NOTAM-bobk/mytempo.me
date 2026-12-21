@@ -1,6 +1,7 @@
 import {
   addDays,
   diffDays,
+  eachDayKey,
   isValidDateKey,
   startOfWeekKey,
   weekdayOfKey,
@@ -10,13 +11,21 @@ import { eventWriteSchema, type EventWriteInput } from "@/lib/planning";
 import { displayDistanceToMeters, type UnitSystem } from "@/lib/units";
 
 export const PLAN_TEMPLATE_IDS = [
+  "mile",
   "5k",
   "10k",
+  "15k",
+  "10mile",
   "half",
   "marathon",
+  "50k",
   "cycling",
+  "century",
   "swimming",
+  "5k-swim",
   "triathlon",
+  "olympic",
+  "half-iron",
 ] as const;
 export type PlanTemplateId = (typeof PLAN_TEMPLATE_IDS)[number];
 
@@ -54,9 +63,39 @@ export type PlanTemplate = {
   weeklyDistanceLabel: string;
   /** Suggested training days per week. */
   defaultDaysPerWeek: number;
+  /** Race-day distances for triathlon plans. */
+  triDistances?: {
+    swimMeters: number;
+    bikeMeters: number;
+    runMeters: number;
+  };
+  /** Peak swim volume per week in metres for triathlon plans. */
+  triSwimCapMeters?: number;
+  /** Suggested peak long-run distance in metres for triathlon plans. */
+  triPeakRunMeters?: Record<PlanLevel, number>;
 };
 
 export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
+  {
+    id: "mile",
+    family: "run",
+    name: "1 Mile",
+    distanceMeters: 1_609.344,
+    tagline: "Sharp speed for one fast mile.",
+    description:
+      "Short intervals, strides, and easy miles that build leg speed and confidence for a one-mile race.",
+    minWeeks: 4,
+    maxWeeks: 12,
+    defaultWeeks: 6,
+    baseWeeklyKm: { beginner: 10, intermediate: 16, advanced: 24 },
+    peakLongMeters: { beginner: 5_500, intermediate: 7_000, advanced: 8_500 },
+    longRunShare: 0.3,
+    targetTimeExample: "7:30",
+    goalTimeFormat: "min:sec",
+    longDayLabel: "Long-run day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 4,
+  },
   {
     id: "5k",
     family: "run",
@@ -93,6 +132,46 @@ export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
     longRunShare: 0.34,
     targetTimeExample: "50:00",
     goalTimeFormat: "min:sec",
+    longDayLabel: "Long-run day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 4,
+  },
+  {
+    id: "15k",
+    family: "run",
+    name: "15K",
+    distanceMeters: 15_000,
+    tagline: "Bridge 10K fitness to 15 km.",
+    description:
+      "A steady long-run build with tempo and threshold work that adds endurance for 15 km.",
+    minWeeks: 6,
+    maxWeeks: 18,
+    defaultWeeks: 10,
+    baseWeeklyKm: { beginner: 25, intermediate: 36, advanced: 48 },
+    peakLongMeters: { beginner: 14_000, intermediate: 18_000, advanced: 22_000 },
+    longRunShare: 0.36,
+    targetTimeExample: "1:15",
+    goalTimeFormat: "hours:minutes",
+    longDayLabel: "Long-run day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 4,
+  },
+  {
+    id: "10mile",
+    family: "run",
+    name: "10 Mile",
+    distanceMeters: 16_093.44,
+    tagline: "Ten miles of steady strength.",
+    description:
+      "A long-run build with tempo and threshold sessions that peaks for 10 miles (16.1 km).",
+    minWeeks: 6,
+    maxWeeks: 18,
+    defaultWeeks: 10,
+    baseWeeklyKm: { beginner: 26, intermediate: 38, advanced: 50 },
+    peakLongMeters: { beginner: 14_000, intermediate: 18_500, advanced: 22_000 },
+    longRunShare: 0.37,
+    targetTimeExample: "1:20",
+    goalTimeFormat: "hours:minutes",
     longDayLabel: "Long-run day",
     weeklyDistanceLabel: "Weekly distance",
     defaultDaysPerWeek: 4,
@@ -138,6 +217,26 @@ export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
     defaultDaysPerWeek: 4,
   },
   {
+    id: "50k",
+    family: "run",
+    name: "50K Trail",
+    distanceMeters: 50_000,
+    tagline: "Go long on trails and hills.",
+    description:
+      "A patient long-run build with tempo efforts, plenty of easy time on feet, and a three-week taper for a 50 km trail race.",
+    minWeeks: 12,
+    maxWeeks: 24,
+    defaultWeeks: 16,
+    baseWeeklyKm: { beginner: 40, intermediate: 55, advanced: 75 },
+    peakLongMeters: { beginner: 28_000, intermediate: 34_000, advanced: 42_000 },
+    longRunShare: 0.42,
+    targetTimeExample: "5:30",
+    goalTimeFormat: "hours:minutes",
+    longDayLabel: "Long-run day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 5,
+  },
+  {
     id: "cycling",
     family: "ride",
     name: "Cycling · 100 km",
@@ -152,6 +251,26 @@ export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
     peakLongMeters: { beginner: 60_000, intermediate: 75_000, advanced: 90_000 },
     longRunShare: 0.45,
     targetTimeExample: "3:30",
+    goalTimeFormat: "hours:minutes",
+    longDayLabel: "Long ride day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 4,
+  },
+  {
+    id: "century",
+    family: "ride",
+    name: "Cycling · 100 mi",
+    distanceMeters: 160_934.4,
+    tagline: "Ride a full century (160.9 km).",
+    description:
+      "Endurance rides, tempo blocks, and long weekend rides with a taper before your 100-mile goal.",
+    minWeeks: 8,
+    maxWeeks: 24,
+    defaultWeeks: 14,
+    baseWeeklyKm: { beginner: 90, intermediate: 140, advanced: 200 },
+    peakLongMeters: { beginner: 80_000, intermediate: 105_000, advanced: 130_000 },
+    longRunShare: 0.45,
+    targetTimeExample: "6:00",
     goalTimeFormat: "hours:minutes",
     longDayLabel: "Long ride day",
     weeklyDistanceLabel: "Weekly distance",
@@ -178,6 +297,26 @@ export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
     defaultDaysPerWeek: 4,
   },
   {
+    id: "5k-swim",
+    family: "swim",
+    name: "Swimming · 5 km",
+    distanceMeters: 5_000,
+    tagline: "Build to a 5 km open-water swim.",
+    description:
+      "Technique work, timed sets, and steady endurance swims that build to 5 km.",
+    minWeeks: 6,
+    maxWeeks: 16,
+    defaultWeeks: 10,
+    baseWeeklyKm: { beginner: 5, intermediate: 8, advanced: 11 },
+    peakLongMeters: { beginner: 4_000, intermediate: 5_000, advanced: 6_000 },
+    longRunShare: 0.35,
+    targetTimeExample: "1:30",
+    goalTimeFormat: "hours:minutes",
+    longDayLabel: "Long swim day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 4,
+  },
+  {
     id: "triathlon",
     family: "tri",
     name: "Sprint Triathlon",
@@ -196,11 +335,63 @@ export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
     longDayLabel: "Long ride day",
     weeklyDistanceLabel: "Weekly distance (all sports)",
     defaultDaysPerWeek: 5,
+    triDistances: { swimMeters: 750, bikeMeters: 20_000, runMeters: 5_000 },
+    triSwimCapMeters: 4_500,
+    triPeakRunMeters: { beginner: 7_000, intermediate: 9_000, advanced: 12_000 },
+  },
+  {
+    id: "olympic",
+    family: "tri",
+    name: "Olympic Triathlon",
+    distanceMeters: 51_500,
+    tagline: "Swim 1.5 km, bike 40 km, run 10 km.",
+    description:
+      "A balanced swim, bike, and run plan with weekly brick workouts to prepare for an Olympic-distance race.",
+    minWeeks: 8,
+    maxWeeks: 24,
+    defaultWeeks: 12,
+    baseWeeklyKm: { beginner: 40, intermediate: 65, advanced: 95 },
+    peakLongMeters: { beginner: 45_000, intermediate: 60_000, advanced: 80_000 },
+    longRunShare: 0.34,
+    targetTimeExample: "2:45",
+    goalTimeFormat: "hours:minutes",
+    longDayLabel: "Long ride day",
+    weeklyDistanceLabel: "Weekly distance (all sports)",
+    defaultDaysPerWeek: 5,
+    triDistances: { swimMeters: 1_500, bikeMeters: 40_000, runMeters: 10_000 },
+    triSwimCapMeters: 7_000,
+    triPeakRunMeters: { beginner: 10_000, intermediate: 13_000, advanced: 16_000 },
+  },
+  {
+    id: "half-iron",
+    family: "tri",
+    name: "Half Ironman · 70.3",
+    distanceMeters: 113_000,
+    tagline: "Swim 1.9 km, bike 90 km, run 21.1 km.",
+    description:
+      "A full half-distance build with long rides, brick sessions, and a taper to prepare for a 70.3 race.",
+    minWeeks: 12,
+    maxWeeks: 30,
+    defaultWeeks: 18,
+    baseWeeklyKm: { beginner: 65, intermediate: 100, advanced: 150 },
+    peakLongMeters: { beginner: 85_000, intermediate: 110_000, advanced: 135_000 },
+    longRunShare: 0.36,
+    targetTimeExample: "6:00",
+    goalTimeFormat: "hours:minutes",
+    longDayLabel: "Long ride day",
+    weeklyDistanceLabel: "Weekly distance (all sports)",
+    defaultDaysPerWeek: 5,
+    triDistances: { swimMeters: 1_900, bikeMeters: 90_000, runMeters: 21_097.5 },
+    triSwimCapMeters: 9_000,
+    triPeakRunMeters: { beginner: 16_000, intermediate: 19_000, advanced: 22_000 },
   },
 ];
 
 export function getPlanTemplate(id: PlanTemplateId): PlanTemplate {
-  return PLAN_TEMPLATES.find((template) => template.id === id) ?? PLAN_TEMPLATES[1]!;
+  return (
+    PLAN_TEMPLATES.find((template) => template.id === id) ??
+    PLAN_TEMPLATES.find((template) => template.id === "10k")!
+  );
 }
 
 export const PLAN_LEVELS = ["beginner", "intermediate", "advanced"] as const;
@@ -234,7 +425,7 @@ export type PlanSessionType =
   | "strength"
   | "brick";
 
-export type PlanSport = "Run" | "Ride" | "Swim" | "Other";
+export type PlanSport = "Run" | "Ride" | "Swim" | "WeightTraining" | "Other";
 
 export type PlanSession = {
   date: DateKey;
@@ -285,6 +476,10 @@ export type PlanFormValues = {
   targetTime: string;
   /** 0 = Sunday, 1 = Monday, ... 6 = Saturday. */
   longRunDay: string;
+  /** Optional race name shown in the plan title. */
+  raceName?: string;
+  /** Add one short strength and mobility session each week. */
+  includeStrength?: boolean;
 };
 
 export type PlanFormField =
@@ -293,7 +488,8 @@ export type PlanFormField =
   | "weeklyDistance"
   | "level"
   | "targetTime"
-  | "longRunDay";
+  | "longRunDay"
+  | "raceName";
 
 export type PlanFormErrors = Partial<Record<PlanFormField, string>>;
 
@@ -355,13 +551,21 @@ function phaseFocus(family: PlanTemplateFamily, phase: PlanPhase): string {
 /* -------------------------------------------------------------------------- */
 
 const GOAL_TIME_RANGES: Record<PlanTemplateId, { min: number; max: number }> = {
+  mile: { min: 4 * 60, max: 15 * 60 },
   "5k": { min: 11 * 60, max: 90 * 60 },
   "10k": { min: 24 * 60, max: 150 * 60 },
+  "15k": { min: 45 * 60, max: 150 * 60 },
+  "10mile": { min: 50 * 60, max: 3 * 3_600 },
   half: { min: 55 * 60, max: 4 * 3_600 },
   marathon: { min: 2 * 3_600, max: 8 * 3_600 },
+  "50k": { min: 3 * 3_600, max: 12 * 3_600 },
   cycling: { min: 2 * 3_600, max: 8 * 3_600 },
+  century: { min: 3 * 3_600, max: 12 * 3_600 },
   swimming: { min: 15 * 60, max: 90 * 60 },
+  "5k-swim": { min: 45 * 60, max: 5 * 3_600 },
   triathlon: { min: 45 * 60, max: 4 * 3_600 },
+  olympic: { min: 90 * 60, max: 6 * 3_600 },
+  "half-iron": { min: 3 * 3_600, max: 12 * 3_600 },
 };
 
 export type TargetTimeResult =
@@ -468,6 +672,8 @@ export function defaultPlanForm(
     level: "intermediate",
     targetTime: "",
     longRunDay: "0",
+    raceName: "",
+    includeStrength: false,
   };
 }
 
@@ -481,13 +687,25 @@ const EASY_PACE_ADJUST: Record<PlanLevel, number> = {
   advanced: -0.45,
 };
 
-type RunTemplateId = "5k" | "10k" | "half" | "marathon";
+type RunTemplateId =
+  | "mile"
+  | "5k"
+  | "10k"
+  | "15k"
+  | "10mile"
+  | "half"
+  | "marathon"
+  | "50k";
 
 const TEMPLATE_RACE_PACE: Record<RunTemplateId, Record<PlanLevel, number>> = {
+  mile: { beginner: 5.8, intermediate: 5.0, advanced: 4.3 },
   "5k": { beginner: 5.7, intermediate: 5.0, advanced: 4.4 },
   "10k": { beginner: 6.2, intermediate: 5.5, advanced: 4.9 },
+  "15k": { beginner: 6.3, intermediate: 5.6, advanced: 5.0 },
+  "10mile": { beginner: 6.4, intermediate: 5.7, advanced: 5.1 },
   half: { beginner: 6.8, intermediate: 6.0, advanced: 5.3 },
   marathon: { beginner: 7.6, intermediate: 6.7, advanced: 6.0 },
+  "50k": { beginner: 8.2, intermediate: 7.4, advanced: 6.6 },
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -505,7 +723,14 @@ function formatRepDistance(meters: number): string {
 }
 
 function easyPace(templateId: PlanTemplateId, level: PlanLevel): number {
-  const base = templateId === "marathon" ? 6.9 : templateId === "half" ? 6.7 : 6.5;
+  const base =
+    templateId === "50k"
+      ? 7.4
+      : templateId === "marathon"
+        ? 6.9
+        : templateId === "half" || templateId === "10mile"
+          ? 6.7
+          : 6.5;
   return base + EASY_PACE_ADJUST[level];
 }
 
@@ -616,11 +841,23 @@ function longRunDescription(
   if (isCutback) {
     return "Cutback week: keep this long run easy and short so the body absorbs the last block of training.";
   }
+  if (templateId === "50k") {
+    if (phase === "peak") {
+      return "Your longest trail run. Practise hiking steep climbs, fueling early and often, and keeping the effort easy on the flats.";
+    }
+    return "Easy trail long run at conversational effort (RPE 4/10). Walk steep climbs and practise race fuel and fluids.";
+  }
   if (phase === "peak") {
     if (templateId === "marathon") {
       return "Your key long run. Keep the first half relaxed, then hold goal marathon pace for the final 20 min if you feel strong. Practice race fuel and fluids.";
     }
-    if (templateId === "5k" || templateId === "10k") {
+    if (
+      templateId === "mile" ||
+      templateId === "5k" ||
+      templateId === "10k" ||
+      templateId === "15k" ||
+      templateId === "10mile"
+    ) {
       return "Longest run of the week at conversational pace (RPE 4/10). Finish with 4 × 20 s relaxed strides.";
     }
     return "Longest run of the week. Keep the first half easy, then hold a steady effort to the finish. Practice race fuel and fluids.";
@@ -841,6 +1078,88 @@ function buildPlanResult(
         sessionsPerWeek: Math.round((totalSessions / Math.max(1, totalWeeks)) * 10) / 10,
       },
       notes,
+    },
+  };
+}
+
+/**
+ * Apply the optional plan extras after the base schedule is built: an
+ * optional race name in the title and one short strength and mobility
+ * session each week. Strength sessions do not add distance.
+ */
+function applyPlanOptions(
+  result: PlanBuildResult,
+  raceName: string,
+  includeStrength: boolean,
+): PlanBuildResult {
+  if (!result.ok) return result;
+  const plan = result.plan;
+  let weeks = plan.weeks;
+  let addedStrength = 0;
+
+  if (includeStrength) {
+    weeks = plan.weeks.map((week) => {
+      if (week.phase === "race" || week.sessions.length === 0) return week;
+      const used = new Set(week.sessions.map((session) => session.date));
+      const day = eachDayKey(week.startDate, week.endDate).find(
+        (candidate) => !used.has(candidate),
+      );
+      if (!day) return week;
+      addedStrength += 1;
+      const session: PlanSession = {
+        date: day,
+        type: "strength",
+        sport: "WeightTraining",
+        name: "Strength & mobility",
+        description:
+          week.phase === "taper"
+            ? "20 min light strength and mobility: bodyweight squats, hip mobility, calf raises, and core. Keep it easy before race day."
+            : "30 min general strength: squats, hip hinges, single-leg work, calf raises, core, and mobility. Stop 2-3 reps before failure and keep the effort easy on hard training days.",
+        durationMinutes: week.phase === "taper" ? 20 : 30,
+        distanceMeters: null,
+      };
+      return {
+        ...week,
+        sessions: [...week.sessions, session].sort((a, b) =>
+          a.date.localeCompare(b.date),
+        ),
+      };
+    });
+  }
+
+  const totalSessions = weeks.reduce(
+    (sum, week) => sum + week.sessions.length,
+    0,
+  );
+  const notes = [...plan.notes];
+  if (addedStrength > 0) {
+    notes.push(
+      `Includes ${addedStrength} short strength and mobility session${
+        addedStrength === 1 ? "" : "s"
+      }, one each week.`,
+    );
+  }
+  const trimmedName = raceName.trim();
+  const title = trimmedName
+    ? `${trimmedName} plan · ${plan.summary.totalWeeks} week${
+        plan.summary.totalWeeks === 1 ? "" : "s"
+      }`
+    : plan.title;
+
+  return {
+    ok: true,
+    plan: {
+      ...plan,
+      title,
+      weeks,
+      notes,
+      summary: {
+        ...plan.summary,
+        sessionsPerWeek:
+          Math.round(
+            (totalSessions / Math.max(1, plan.summary.totalWeeks)) * 10,
+          ) / 10,
+      },
     },
   };
 }
@@ -1207,7 +1526,14 @@ function buildTriathlonPlan(ctx: PlanBuildContext): PlanBuildResult {
   } = ctx;
   const peakLong = template.peakLongMeters[level];
   const peakLongRun =
-    level === "beginner" ? 7_000 : level === "advanced" ? 12_000 : 9_000;
+    template.triPeakRunMeters?.[level] ??
+    (level === "beginner" ? 7_000 : level === "advanced" ? 12_000 : 9_000);
+  const triRace = template.triDistances ?? {
+    swimMeters: 750,
+    bikeMeters: 20_000,
+    runMeters: 5_000,
+  };
+  const triRaceText = `${triRace.swimMeters >= 1_000 ? formatKmShort(triRace.swimMeters) : `${triRace.swimMeters} m`} swim, ${formatKmShort(triRace.bikeMeters)} bike, ${formatKmShort(triRace.runMeters)} run`;
   const ridePace = triPace("ride", level);
   const runPace = triPace("run", level);
   const weeks: PlanWeek[] = [];
@@ -1222,7 +1548,15 @@ function buildTriathlonPlan(ctx: PlanBuildContext): PlanBuildResult {
       /* Race week: short shakeouts, then race day */
       const sessions: PlanSession[] = [];
       const raceMeters = Math.round(template.distanceMeters);
-      const raceDuration = targetSeconds !== null ? Math.round(targetSeconds / 60) : 95;
+      const estimatedMinutes = Math.round(
+        (triRace.swimMeters / 1_000) * triPace("swim", level) +
+          (triRace.bikeMeters / 1_000) * ridePace +
+          (triRace.runMeters / 1_000) * runPace,
+      );
+      const raceDuration =
+        targetSeconds !== null
+          ? Math.round(targetSeconds / 60)
+          : Math.max(60, estimatedMinutes);
       const shakeoutCount = daysPerWeek >= 5 ? 2 : 1;
       const shakeoutDays = [3, 5, 2, 4, 6];
       let added = 0;
@@ -1256,9 +1590,9 @@ function buildTriathlonPlan(ctx: PlanBuildContext): PlanBuildResult {
         type: "race",
         sport: "Other",
         name: `${template.name} race day`,
-        description: `Race day! ${template.name} — 750 m swim, 20 km bike, 5 km run${
+        description: `Race day! ${template.name} — ${triRaceText}${
           targetLabel ? `, target time ${targetLabel}` : ""
-        }. Set up a calm T1, ride within yourself, and build the run over the final 2 km.`,
+        }. Set up a calm T1, settle into your rhythm, and finish the run strong.`,
         durationMinutes: raceDuration,
         distanceMeters: raceMeters,
       });
@@ -1304,10 +1638,10 @@ function buildTriathlonPlan(ctx: PlanBuildContext): PlanBuildResult {
 
     const longProgress =
       phase === "taper" ? (taperIndex === 0 ? 0.72 : 0.5) : 0.55 + 0.45 * tValue;
-    // weeklyTarget is in metres. Sprint triathlon swim volume stays capped so
-    // a single swim session does not turn into a multi-hour workout.
+    // weeklyTarget is in metres. Swim volume stays capped so a single swim
+    // session does not turn into a multi-hour workout.
     const weeklySwimMeters = Math.min(
-      4_500,
+      template.triSwimCapMeters ?? 4_500,
       Math.max(1_500, weeklyTarget * 0.1),
     );
     const bikeMeters = weeklyTarget * 0.55;
@@ -1531,6 +1865,12 @@ export function buildTrainingPlan(
       : null;
   if (longDay === null) errors.longRunDay = "Choose a long session day.";
 
+  /* Optional race name */
+  const raceName = (values.raceName ?? "").trim();
+  if (raceName.length > 80) {
+    errors.raceName = "Keep the race name to 80 characters or fewer.";
+  }
+
   if (
     Object.keys(errors).length > 0 ||
     raceDate === null ||
@@ -1556,7 +1896,7 @@ export function buildTrainingPlan(
   const growth =
     level === "beginner" ? 0.28 : level === "advanced" ? 0.46 : 0.38;
   let taperWeeks =
-    template.id === "marathon" ? 3 : template.id === "half" ? 2 : 2;
+    template.id === "marathon" || template.id === "50k" ? 3 : 2;
   if (totalWeeks <= 5) taperWeeks = 1;
   taperWeeks = Math.min(taperWeeks, Math.max(1, totalWeeks - 1));
   const nonTaperWeeks = totalWeeks - taperWeeks;
@@ -1590,9 +1930,11 @@ export function buildTrainingPlan(
       buildEnd,
       longDay,
     };
-    return template.family === "tri"
-      ? buildTriathlonPlan(planContext)
-      : buildSingleSportPlan(planContext);
+    const built =
+      template.family === "tri"
+        ? buildTriathlonPlan(planContext)
+        : buildSingleSportPlan(planContext);
+    return applyPlanOptions(built, raceName, values.includeStrength === true);
   }
 
   const weeks: PlanWeek[] = [];
@@ -1934,24 +2276,28 @@ export function buildTrainingPlan(
     );
   }
 
-  return {
-    ok: true,
-    plan: {
-      templateId: template.id,
-      title: `${template.name} plan · ${totalWeeks} week${totalWeeks === 1 ? "" : "s"}`,
-      goalDistanceMeters: Math.round(template.distanceMeters),
-      raceDate,
-      startDate: planStartDate,
-      weeks,
-      summary: {
-        totalWeeks,
-        totalDistanceMeters,
-        peakWeekMeters,
-        sessionsPerWeek: Math.round((totalSessions / Math.max(1, totalWeeks)) * 10) / 10,
+  return applyPlanOptions(
+    {
+      ok: true,
+      plan: {
+        templateId: template.id,
+        title: `${template.name} plan · ${totalWeeks} week${totalWeeks === 1 ? "" : "s"}`,
+        goalDistanceMeters: Math.round(template.distanceMeters),
+        raceDate,
+        startDate: planStartDate,
+        weeks,
+        summary: {
+          totalWeeks,
+          totalDistanceMeters,
+          peakWeekMeters,
+          sessionsPerWeek: Math.round((totalSessions / Math.max(1, totalWeeks)) * 10) / 10,
+        },
+        notes,
       },
-      notes,
     },
-  };
+    raceName,
+    values.includeStrength === true,
+  );
 }
 
 /* -------------------------------------------------------------------------- */

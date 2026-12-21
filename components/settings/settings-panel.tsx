@@ -21,6 +21,7 @@ import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { CollapsibleSection } from "@/components/settings/collapsible-section";
 import {
   AddConnectionForm,
   RemoveConnectionButton,
@@ -489,25 +490,12 @@ export function SettingsPanel({
         </InlineAlert>
       ) : null}
 
-      <section
-        aria-labelledby="profile-heading"
-        className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+      <CollapsibleSection
+        title="Profile"
+        description="Make the account yours. Your profile icon stays on this device."
       >
-        <div className="px-5 pt-5 sm:px-6 sm:pt-6">
-          <h2
-            id="profile-heading"
-            className="text-base font-semibold text-on-surface"
-          >
-            Profile
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            Make the account yours. Your profile icon stays on this device.
-          </p>
-        </div>
-        <div className="mt-4 border-t border-outline">
-          <ProfileIconSettings name={athlete?.name} />
-        </div>
-      </section>
+        <ProfileIconSettings name={athlete?.name} />
+      </CollapsibleSection>
 
       <section
         aria-labelledby="connections-heading"
@@ -632,20 +620,12 @@ export function SettingsPanel({
         </div>
       </section>
 
-      <section
-        aria-labelledby="preferences-heading"
-        className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+      <CollapsibleSection
+        title="Appearance"
+        description="Units, theme, accent color, and page background. Backgrounds include extra dark-mode tints: Midnight, Forest, Dusk, Ember, Ocean, and Graphite."
+        defaultOpen
       >
-        <div className="px-5 pt-5 sm:px-6 sm:pt-6">
-          <h2
-            id="preferences-heading"
-            className="text-base font-semibold text-on-surface"
-          >
-            Preferences
-          </h2>
-        </div>
-
-        <div className="mt-4 divide-y divide-outline border-t border-outline">
+        <div className="divide-y divide-outline">
           <SettingRow
             labelId="units-label"
             title="Units"
@@ -717,6 +697,14 @@ export function SettingsPanel({
             }
           />
 
+        </div>
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        title="Calendar & schedule"
+        description="Week start, default view, and what shows on the calendar."
+      >
+        <div className="divide-y divide-outline">
           <SettingRow
             labelId="week-start-label"
             title="First day of week"
@@ -753,7 +741,7 @@ export function SettingsPanel({
 
           <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
             <h3 className="text-sm font-semibold text-on-surface">
-              Calendar display
+              Show on calendar
             </h3>
             <p className="mt-0.5 text-xs leading-relaxed text-muted">
               Choose what the calendar shows. These settings apply to week,
@@ -836,9 +824,17 @@ export function SettingsPanel({
             }
           />
 
+        </div>
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        title="Progress & sidebar"
+        description="XP, badges, quests, streak, and which pages show in the sidebar and menus."
+      >
+        <div className="divide-y divide-outline">
           <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
             <h3 className="text-sm font-semibold text-on-surface">
-              Progress
+              Progress & achievements
             </h3>
             <p className="mt-0.5 text-xs leading-relaxed text-muted">
               Turn consistent training and recovery into XP, badges, quests,
@@ -938,12 +934,14 @@ export function SettingsPanel({
             );
           })}
 
-          <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
-            <h3 className="text-sm font-semibold text-on-surface">
-              Offline and privacy
-            </h3>
-          </div>
+        </div>
+      </CollapsibleSection>
 
+      <CollapsibleSection
+        title="Offline & privacy"
+        description="Keep a read-only calendar and fitness summary on this device when you are offline."
+      >
+        <div className="divide-y divide-outline">
           <SettingRow
             labelId="offline-snapshot-label"
             title="Offline snapshot"
@@ -959,7 +957,7 @@ export function SettingsPanel({
             }
           />
         </div>
-      </section>
+      </CollapsibleSection>
 
       <NotificationSettings />
 

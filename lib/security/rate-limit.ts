@@ -106,6 +106,12 @@ export const workoutWriteRateLimiter = new SlidingWindowRateLimiter(
   60_000,
 );
 
+/** AI web searches are limited per session: 20 per minute. */
+export const webSearchRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
+
+/** Weather lookups are limited per session: 30 per minute. */
+export const weatherRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
+
 /** Strava automation scans are limited per session: 10 per minute. */
 export const stravaAutomationRateLimiter = new SlidingWindowRateLimiter(
   10,

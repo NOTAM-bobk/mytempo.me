@@ -5,6 +5,7 @@ import {
   Bike,
   CalendarClock,
   Footprints,
+  Mountain,
   Sparkles,
   Trophy,
   Waves,
@@ -44,6 +45,7 @@ const FIELD_IDS: Record<PlanFormField, string> = {
   level: "plan-level",
   targetTime: "plan-targetTime",
   longRunDay: "plan-longRunDay",
+  raceName: "plan-raceName",
 };
 
 const FIELD_ORDER: readonly PlanFormField[] = [
@@ -53,6 +55,7 @@ const FIELD_ORDER: readonly PlanFormField[] = [
   "level",
   "targetTime",
   "longRunDay",
+  "raceName",
 ];
 
 function errorIdFor(field: PlanFormField): string {
@@ -60,25 +63,38 @@ function errorIdFor(field: PlanFormField): string {
 }
 
 const TEMPLATE_ICONS: Record<PlanTemplateId, LucideIcon> = {
+  mile: Footprints,
   "5k": Footprints,
   "10k": Footprints,
+  "15k": Footprints,
+  "10mile": Footprints,
   half: Footprints,
   marathon: Footprints,
+  "50k": Mountain,
   cycling: Bike,
+  century: Bike,
   swimming: Waves,
+  "5k-swim": Waves,
   triathlon: Trophy,
+  olympic: Trophy,
+  "half-iron": Trophy,
 };
 
 const WEEKLY_DISTANCE_HINTS: Partial<Record<PlanTemplateId, string>> = {
   cycling: "Average ride distance each week.",
+  century: "Average ride distance each week.",
   swimming: "Average pool or open-water distance each week.",
+  "5k-swim": "Average pool or open-water distance each week.",
   triathlon: "Total swim, bike, and run distance each week.",
+  olympic: "Total swim, bike, and run distance each week.",
+  "half-iron": "Total swim, bike, and run distance each week.",
 };
 
 /**
- * Race and event plan templates (running, cycling, swimming, and sprint
- * triathlon with bricks) with a short form that scales the schedule to the
- * athlete's date, weekly distance, and level.
+ * Race and event plan templates (1 mile to 50K trail, century rides, 1.5 km to
+ * 5 km swims, and sprint to half-Ironman triathlons with bricks) with a short
+ * form that scales the schedule to the athlete's date, weekly distance, and
+ * level.
  */
 export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean }) {
   const todayKey = useTodayKey();
@@ -419,6 +435,52 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                     ))}
                   </select>
                 </PlanningField>
+
+                <PlanningField
+                  label="Race name"
+                  htmlFor={FIELD_IDS.raceName}
+                  error={errors.raceName}
+                  errorId={errorIdFor("raceName")}
+                  hint="Optional. Used in the plan title."
+                  optional
+                >
+                  <input
+                    id={FIELD_IDS.raceName}
+                    name="raceName"
+                    type="text"
+                    value={form.raceName ?? ""}
+                    maxLength={80}
+                    onChange={(event) =>
+                      update("raceName", event.target.value)
+                    }
+                    placeholder="e.g. Autumn half marathon"
+                    autoComplete="off"
+                    aria-invalid={errors.raceName ? true : undefined}
+                    aria-describedby={errorDescribedBy("raceName")}
+                    className={inputClassName(Boolean(errors.raceName))}
+                  />
+                </PlanningField>
+
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-outline bg-surface-muted/60 px-3.5 py-3 text-sm sm:col-span-2 xl:col-span-3">
+                  <input
+                    type="checkbox"
+                    name="includeStrength"
+                    checked={form.includeStrength === true}
+                    onChange={(event) =>
+                      update("includeStrength", event.target.checked)
+                    }
+                    className="mt-0.5 size-4 accent-[var(--primary)]"
+                  />
+                  <span>
+                    <span className="block font-semibold text-on-surface">
+                      Add strength & mobility sessions
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                      Adds one short 30 min general strength session each week.
+                      It does not count toward your weekly distance.
+                    </span>
+                  </span>
+                </label>
               </div>
             </PlanningStep>
 

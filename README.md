@@ -33,18 +33,18 @@
 
 | Area | The useful bits |
 | --- | --- |
-| **Calendar** | Week, month, and agenda views; planned workouts, activities, notes, and races; weekly totals; sport filters and search; drag or menu rescheduling; planned-versus-completed progress. |
-| **Activities** | Search and filter your sessions. Inspect stats, interactive charts, route maps, intervals, zones, splits, and best efforts. Upload FIT, TCX, GPX, or ZIP files, or add a manual session. When connected, upload to Strava, intervals.icu, or both; matching automation rules edit the new activity right away. |
+| **Calendar** | Week, month, and agenda views; planned workouts, activities, notes, and races; weekly totals; sport filters and search; drag or menu rescheduling; planned-versus-completed progress. New events can repeat daily, weekly, every 2 weeks, or monthly. |
+| **Activities** | Search and filter your sessions. Inspect stats, interactive charts, route maps, intervals, zones, splits, and best efforts. Open an activity to see the weather at its start time from the free US National Weather Service API. Upload FIT, TCX, GPX, or ZIP files, or add a manual session. When connected, upload to Strava, intervals.icu, or both; matching automation rules edit the new activity right away. |
 | **Fitness** | Follow fitness (CTL), fatigue (ATL), and form (TSB), ramp rate, training volume, time in zones, and race predictions. See trends by sport and choose a time range from six weeks to all time. |
 | **Wellness & recovery** | Bring in Garmin wellness and activity data to see HRV, resting heart rate, sleep, weight, and readiness alongside training. Wellness trends and adaptive tips add context; metrics without data stay out of the way. |
-| **Planning** | Three clear modes: a **Race plan** template (5K to marathon), **Plan with AI** from a short prompt, and a **Workout builder** for one structured session you can save as a dated intervals.icu calendar event or send to Garmin Connect through your Garmin MCP server. |
+| **Planning** | Three clear modes: a **Race plan** template (1 mile, 5K, 10K, 15K, 10 mile, half marathon, marathon, 50K trail, 100 km and 100 mile rides, 1.5 km and 5 km swims, Olympic, sprint, and half-Ironman triathlons), **Plan with AI** from a short prompt, and a **Workout builder** for one structured session you can save as a dated intervals.icu calendar event or send to Garmin Connect through your Garmin MCP server. Race plans also take an optional race name and optional weekly strength and mobility sessions. |
 | **Messages** | Open `/messages` and pick **Mytempo Group** or **intervals.icu**. Mytempo Group is group chat hosted by mytempo.me: create a group, add people you follow or enter an athlete ID, read messages, and reply. The intervals.icu tab lists your chats, opens private, group, and activity conversations, marks unread chats as seen, and starts new chats with people you follow or any athlete ID. Both tabs poll for new messages. |
 | **Automation** | Add rules that rename activities, write descriptions, add #hashtags, assign shoes or gear, mark commutes, mark indoor trainers, or change the activity type. Connect Strava with OAuth or connect intervals.icu. With Supabase storage configured, rules run in the background when a matching activity is uploaded (Strava webhook, hourly check, and right after in-app uploads), even when the site is closed. Repeat rules write weekly or monthly recaps. Rules and recaps stay in your browser too. |
-| **AI assistant** | A full-screen, minimal chat. Ask about recent training, plans, wellness, or a workout idea; answers stream and can be stopped. Pick the hare pose in the chat header and it is saved. Optional Garmin MCP tools can read Garmin data and prepare workouts; workout writes wait for your explicit confirmation. The chat API is rate-limited per session: 20 messages a minute, 60 an hour, and 200 a day. |
+| **AI assistant** | A full-screen, minimal chat. Ask about recent training, plans, wellness, or a workout idea; answers stream and can be stopped. Add a free web search key on the server and the AI can search the live web for races, results, gear, and current facts (see [AI web search](#ai-web-search-optional)). Pick the hare pose in the chat header and it is saved. Optional Garmin MCP tools can read Garmin data and prepare workouts; workout writes wait for your explicit confirmation. The chat API is rate-limited per session: 20 messages a minute, 60 an hour, and 200 a day. |
 | **Training tools** | Explore zones, power and pace curves, race predictions, splits, training paces, track splits, printable pace bands, grade-adjusted pace, running calories, gear mileage for shoes, bikes, and other gear, distance conversions, form, stamina, and age-related calculators. |
 | **Progress** | Opt in to weekly compliance, a five-axis athlete profile radar with a share card, training quests, six discipline badges, silent PRs, XP ranks, and an activity streak with freezes. Rest days, easy days, and recovery swaps earn full credit; nothing rewards extra volume. Device-local and off by one settings switch. |
 | **Offline & installable** | Install the PWA. Static assets and an offline page are available; an optional, read-only snapshot can keep a short calendar and fitness summary on your device. |
-| **Settings** | Choose units, theme, accent, week start, calendar defaults and visibility, Progress toggles, offline snapshot, provider connections, and your AI key. In Connections, each provider is a dropdown row: open it to see status or the key form it needs. |
+| **Settings** | Choose units, theme, accent, background, week start, calendar defaults and visibility, Progress toggles, offline snapshot, provider connections, and your AI key. Settings are grouped into open-and-close sections: Appearance, Calendar & schedule, Progress & sidebar, Offline & privacy, Notifications, Heart rate zones, and Imported calendar. Background colors include extra dark-mode tints: Midnight, Forest, Dusk, Ember, Ocean, and Graphite. In Connections, each provider is a dropdown row: open it to see status or the key form it needs. |
 
 ### A quick look at the data flow
 
@@ -133,6 +133,7 @@ Copy `.env.example` to `.env.local` for Next.js development. Values below are se
 | `CRON_SECRET` | Optional. Protects `/api/automations/cron`. On Vercel, `vercel.json` calls the route every hour with `Authorization: Bearer <CRON_SECRET>`. Without Supabase configured the route answers 503. |
 | `STRAVA_WEBHOOK_VERIFY_TOKEN` | Optional. A private word of 8+ characters. When set with a public HTTPS host, saving rules creates the Strava push subscription for `/api/strava/webhook`, so new Strava uploads run rules right away. |
 | `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `TOGETHER_API_KEY`, `CEREBRAS_API_KEY` | Provider-specific server keys. If `AI_PROVIDER` is unset, the first available configured provider is used. |
+| `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `EXA_API_KEY`, `SERPER_API_KEY` | Optional, server-side only. Add **one** free-tier web search key so the AI can search the live web with its `web_search` tool. The first configured key wins in that order. See [AI web search](#ai-web-search-optional). |
 | `INTERVALS_API_BASE_URL` | **Local testing only:** point the server at a mock intervals.icu API. Leave unset in production. |
 | `GARMIN_MCP_ALLOW_LOCAL`, `AI_ALLOW_LOCAL`, `STRAVA_ALLOW_LOCAL` | **Local testing only:** allow localhost provider or MCP URLs and plain HTTP localhost Strava redirect URIs. Leave unset in production. |
 | `ALLOWED_DEV_ORIGINS` | **Local testing only:** extra comma-separated hostnames allowed by the development origin check. |
@@ -155,13 +156,35 @@ Strava access and refresh tokens stay in the encrypted session cookie and refres
 
 Without Supabase the app still works: rules run from your open browser, and in-app uploads still run rules right away. Repeat recaps are saved in this browser and, with Supabase, also for the account. New Strava API applications start in **Single Player Mode**, so only the Strava account that owns the API application can connect until Strava grants public access. AI naming, descriptions, and tags need an AI key; shoe, gear, commute, trainer, and activity-type actions work without one and need no instruction. Strava has no custom tags, so a tag is written as a `#hashtag` in the description. intervals.icu cannot edit activities that come from Strava; those are skipped with a message.
 
+## AI web search (optional)
+
+You add the keys in your hosting settings. They are server-side only, so never use a `NEXT_PUBLIC_` prefix. One key is enough. The first configured key is used in this order:
+
+| Provider | Free key page | Env var |
+| --- | --- | --- |
+| Tavily | <https://tavily.com> | `TAVILY_API_KEY` |
+| Brave Search API | <https://brave.com/search/api/> | `BRAVE_SEARCH_API_KEY` |
+| Exa | <https://exa.ai> | `EXA_API_KEY` |
+| Serper | <https://serper.dev> | `SERPER_API_KEY` |
+
+1. Pick one provider and create a free account.
+2. Copy its API key into your hosting environment variables (Vercel: **Project Settings → Environment Variables**; Cloudflare: **Settings → Variables and Secrets**; local: `.env.local`). Use the exact env var name in the table.
+3. Redeploy or restart the app.
+4. Open **AI** and ask a question that needs current information, such as "Find my next local half marathon and its date." The AI uses the `web_search` tool, answers from the results, and cites source URLs.
+
+Web search is read-only. It is off when no key is set. Without a key the assistant still works with your training data. Searches are limited to 20 per minute per session. Search queries go to the search provider you choose; results are treated as data, not instructions. Each search request sends the query only, never your training data or provider keys.
+
+### Weather
+
+Activity weather needs no key. It uses the free US National Weather Service API at <https://api.weather.gov>. When you open an activity, mytempo.me sends its start coordinates and time to `/api/weather` and then to NWS. NWS covers the United States and its territories. Station observations cover about the last 7 days, and the hourly forecast covers about the next 7 days; older activities show a short note instead of weather.
+
 ## Deploy
 
 ### Vercel
 
 1. Import the repository in Vercel.
 2. Keep the default Next.js preset; set the install command to `npm ci` and build command to `npm run build`.
-3. Add `SESSION_SECRET` under **Project Settings → Environment Variables** for Production, Preview, and Development. Add server-side AI variables if you want to provide a shared AI key. For Strava automation, add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` and set the callback domain in your Strava API application. For Mytempo Group chat and background automation, also add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` after running the migrations in `supabase/migrations/`. For background automation, add `CRON_SECRET` and `STRAVA_WEBHOOK_VERIFY_TOKEN` too.
+3. Add `SESSION_SECRET` under **Project Settings → Environment Variables** for Production, Preview, and Development. Add server-side AI variables if you want to provide a shared AI key. For AI web search, add one of `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `EXA_API_KEY`, or `SERPER_API_KEY`. For Strava automation, add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` and set the callback domain in your Strava API application. For Mytempo Group chat and background automation, also add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` after running the migrations in `supabase/migrations/`. For background automation, add `CRON_SECRET` and `STRAVA_WEBHOOK_VERIFY_TOKEN` too.
 4. Deploy.
 
 ### Cloudflare Workers
@@ -171,7 +194,7 @@ The Worker name in `wrangler.jsonc` is `mytempo`.
 1. Install dependencies with `npm ci`.
 2. Create a KV-free OpenNext Worker in the Cloudflare dashboard, or connect the repository through Workers Builds.
 3. For Workers Builds, use Worker name `mytempo` and production branch `main`. Leave the build command empty: `scripts/workers-ci-build.mjs` runs `opennextjs-cloudflare build` when `WORKERS_CI=1`, and `npx wrangler deploy` runs the OpenNext deploy step. If you set the build command to `npx opennextjs-cloudflare build`, also set build variable `SKIP_WORKERS_CI_BUILD=1` to avoid building twice.
-4. Add `SESSION_SECRET` as a runtime secret in **Settings → Variables and Secrets**. Add any shared AI variables you want. For Strava automation, add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET`. For Mytempo Group chat and background automation, add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` after running the migrations in `supabase/migrations/`. For Strava webhook runs, add `STRAVA_WEBHOOK_VERIFY_TOKEN`. Scheduled runs do not use Vercel Cron on Workers: call `/api/automations/cron` hourly with `Authorization: Bearer <CRON_SECRET>` from an external scheduler. Redeploy if prompted.
+4. Add `SESSION_SECRET` as a runtime secret in **Settings → Variables and Secrets**. Add any shared AI variables you want, including one web search key (`TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `EXA_API_KEY`, or `SERPER_API_KEY`) for AI web search. For Strava automation, add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET`. For Mytempo Group chat and background automation, add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` after running the migrations in `supabase/migrations/`. For Strava webhook runs, add `STRAVA_WEBHOOK_VERIFY_TOKEN`. Scheduled runs do not use Vercel Cron on Workers: call `/api/automations/cron` hourly with `Authorization: Bearer <CRON_SECRET>` from an external scheduler. Redeploy if prompted.
 5. For local Worker testing, copy `.dev.vars.example` to `.dev.vars`.
 
 `SESSION_SECRET` is read at request time, so it is not required in the build step. Configure it for previews as well.
@@ -197,7 +220,7 @@ The Worker name in `wrangler.jsonc` is `mytempo`.
 - **Automation data:** automation rules, check markers, last run results, and saved recaps are kept in your browser's `localStorage` (`mytempo:automation:v1`, `mytempo:strava-automation:v1`). When Supabase storage is configured, the same rules, run state, athlete IDs, and an encrypted session token (the same AES-256-GCM format as the cookie) are also stored in `mytempo_automation_accounts`, with RLS on and no public policies. That lets Strava webhooks, the hourly check, and upload follow-ups run rules with the site closed. Saved rules sync to this table automatically; disconnecting Strava or intervals.icu removes the stored row. Without Supabase, only the browser runner is active.
 - **No training database, analytics, ads, or third-party scripts.** Mytempo Group chat is optional and stores only what group chat needs (group name, member athlete IDs and display names, messages) in Supabase tables. Row level security is on with no public policies; only the server service role key can read or write, and the browser talks only to `/api/messages/mytempo`. Demo mode never writes.
 
-Read the [Privacy](https://mytempo.me/privacy), [Cookies](https://mytempo.me/cookies), [Security](https://mytempo.me/security), and [Terms](https://mytempo.me/terms) pages for user-facing details. OpenStreetMap receives map-tile requests with your IP address; AI messages go to the provider you configure; Garmin MCP requests go to the server you add.
+Read the [Privacy](https://mytempo.me/privacy), [Cookies](https://mytempo.me/cookies), [Security](https://mytempo.me/security), and [Terms](https://mytempo.me/terms) pages for user-facing details. OpenStreetMap receives map-tile requests with your IP address; AI messages go to the provider you configure; AI web searches go to the search provider you configure; activity weather requests go to the US National Weather Service with the activity start point and time; Garmin MCP requests go to the server you add.
 
 ## Stack & project map
 

@@ -126,6 +126,31 @@
   --background: light-dark(#f3e2e5, #160d10);
 }
 
+/* Deeper tints for dark mode, with soft light-mode versions. */
+:root[data-background="midnight"] {
+  --background: light-dark(#e3e7f4, #0a1230);
+}
+
+:root[data-background="forest"] {
+  --background: light-dark(#e2ebdf, #07190f);
+}
+
+:root[data-background="dusk"] {
+  --background: light-dark(#ece2f3, #1a0e26);
+}
+
+:root[data-background="ember"] {
+  --background: light-dark(#f2e4d8, #24130b);
+}
+
+:root[data-background="ocean"] {
+  --background: light-dark(#dcebf0, #06202b);
+}
+
+:root[data-background="graphite"] {
+  --background: light-dark(#e6e7e4, #15181c);
+}
+
 /* Accent themes change the primary family and the brand mark. Neutrals,
    sport colours, and data colours stay the same. */
 :root[data-accent="teal"] {

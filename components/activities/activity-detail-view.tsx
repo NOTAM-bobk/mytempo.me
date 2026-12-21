@@ -28,6 +28,7 @@ import { ActivityIntervals } from "@/components/activities/activity-intervals";
 import { ActivityMap } from "@/components/activities/activity-map";
 import { ActivityGearCard } from "@/components/activities/activity-gear-card";
 import { ActivitySplits } from "@/components/activities/activity-splits";
+import { ActivityWeatherCard } from "@/components/activities/activity-weather-card";
 import { ActivityZones } from "@/components/activities/activity-zones";
 import { DataError } from "@/components/app/data-error";
 import { buttonClassName } from "@/components/ui/button";
@@ -64,7 +65,7 @@ import {
   formatDayLong,
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
-import type { ActivitySummary } from "@/lib/intervals/types";
+import type { ActivityStreams, ActivitySummary } from "@/lib/intervals/types";
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import {
   formatDistanceShort,
@@ -82,6 +83,28 @@ const GROUP_ICONS: Record<DetailStatGroup["id"], LucideIcon> = {
 };
 
 type CopyState = "idle" | "copied" | "error";
+
+/** First GPS point in the streams, used as the place for activity weather. */
+function firstRoutePoint(
+  streams: ActivityStreams | null,
+): { latitude: number; longitude: number } | null {
+  if (!streams) return null;
+  for (let index = 0; index < streams.latitude.length; index += 1) {
+    const latitude = streams.latitude[index];
+    const longitude = streams.longitude[index];
+    if (
+      typeof latitude === "number" &&
+      typeof longitude === "number" &&
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude) &&
+      Math.abs(latitude) <= 90 &&
+      Math.abs(longitude) <= 180
+    ) {
+      return { latitude, longitude };
+    }
+  }
+  return null;
+}
 
 function ActivityDetailSkeleton() {
   return (
@@ -305,6 +328,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   );
 
   const streams = streamsQuery.data ?? null;
+  const weatherPoint = firstRoutePoint(streams);
   const intervals = intervalsQuery.data ?? [];
   const safeSelectedIndex =
     selectedIntervalIndex !== null &&
@@ -630,6 +654,16 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           ) : null}
         </div>
       </header>
+
+      {!detail.limited && weatherPoint && detail.startDate ? (
+        <ActivityWeatherCard
+          activityId={activityId}
+          latitude={weatherPoint.latitude}
+          longitude={weatherPoint.longitude}
+          at={detail.startDate}
+          unitSystem={unitSystem}
+        />
+      ) : null}
 
       {!detail.limited ? <ActivityGearCard activity={detail} /> : null}
 

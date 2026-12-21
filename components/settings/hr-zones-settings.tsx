@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { CollapsibleSection } from "@/components/settings/collapsible-section";
 import {
   DEFAULT_HR_ZONE_SETTINGS,
   HrZoneEditor,
@@ -92,22 +93,12 @@ export function HrZonesSettings({
           : `These starting ${sportLabel} zones use 60 to 90 percent of max HR. Change them and save to set your own ${sportLabel} zones.`;
 
   return (
-    <section
-      aria-labelledby="hr-zones-heading"
-      className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+    <CollapsibleSection
+      title="Heart rate zones"
+      description="Set heart-rate zones for each sport in beats per minute. Saved zones apply to that sport in the Zones tool and on activity zone charts."
     >
-      <div className="px-5 pt-5 sm:px-6 sm:pt-6">
-        <h2
-          id="hr-zones-heading"
-          className="text-base font-semibold text-on-surface"
-        >
-          Heart rate zones
-        </h2>
-        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-          Set heart-rate zones for each sport in beats per minute. Saved zones
-          apply to that sport in the Zones tool and on activity zone charts.
-        </p>
-        <div className="mt-4">
+      <div className="px-5 py-5 sm:px-6">
+        <div>
           <span
             id="hr-zones-sport-label"
             className="block text-xs font-medium text-muted"
@@ -139,8 +130,8 @@ export function HrZonesSettings({
         onFeedback={setFeedback}
         onSave={handleSave}
         onReset={handleReset}
-        className="mt-4 space-y-4 border-t border-outline px-5 py-5 sm:px-6"
+        className="space-y-4 border-t border-outline px-5 py-5 sm:px-6"
       />
-    </section>
+    </CollapsibleSection>
   );
 }

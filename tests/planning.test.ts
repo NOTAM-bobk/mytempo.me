@@ -76,6 +76,8 @@ function validForm(overrides: Partial<EventFormValues> = {}): EventFormValues {
     durationMinutes: "90",
     distance: "10",
     load: "80",
+    repeat: "none",
+    repeatUntil: "",
     ...overrides,
   };
 }

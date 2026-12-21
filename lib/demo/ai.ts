@@ -1026,8 +1026,17 @@ function parseCount(token: string | undefined): number | null {
 
 function detectPlanTemplate(prompt: string): PlanTemplateId {
   const text = prompt.toLowerCase();
+  if (/half[\s-]*(?:iron(?:man)?|distance)|70\.3/.test(text)) return "half-iron";
+  if (/olympic[\s-]*tri|standard tri/.test(text)) return "olympic";
+  if (/sprint[\s-]*tri|\btriathlon\b/.test(text)) return "triathlon";
+  if (/100\s*(?:mi|mile)|century/.test(text)) return "century";
+  if (/(?:5|5\.0)\s*(?:k|km)\s*(?:swim|open[\s-]*water)/.test(text)) return "5k-swim";
+  if (/\b50\s*k(?:m)?\b|ultra/.test(text)) return "50k";
+  if (/\b15\s*k(?:m)?\b/.test(text)) return "15k";
+  if (/10[\s-]*(?:mi|mile)/.test(text)) return "10mile";
   if (/half[\s-]*(?:marathon)?|21(?:\.1)?\s*k/.test(text)) return "half";
   if (/marathon|42(?:\.2)?\s*k/.test(text)) return "marathon";
+  if (/\b1\s*(?:mi|mile)\b|one[\s-]*mile/.test(text)) return "mile";
   if (/\b5\s*k(?:m)?\b/.test(text)) return "5k";
   if (/\b10\s*k(?:m)?\b/.test(text)) return "10k";
   return "10k";

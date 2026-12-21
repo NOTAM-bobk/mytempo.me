@@ -9,6 +9,7 @@ import type {
   ActivitySummary,
 } from "@/lib/intervals/types";
 import { apiRetryDelay, shouldRetryApiQuery } from "@/lib/query-retry";
+import type { WeatherLookupResult } from "@/lib/weather";
 
 const DETAIL_STALE_MS = 30 * 60 * 1_000;
 const AROUND_STALE_MS = 5 * 60 * 1_000;
@@ -27,6 +28,10 @@ export function activityStreamsQueryKey(id: string) {
 
 export function activitiesAroundQueryKey(id: string) {
   return ["activity", id, "around"] as const;
+}
+
+export function activityWeatherQueryKey(id: string) {
+  return ["activity", id, "weather"] as const;
 }
 
 export async function fetchActivityDetail(id: string): Promise<ActivityDetail> {
@@ -112,6 +117,35 @@ export function useActivitiesAround(id: string) {
     queryKey: activitiesAroundQueryKey(id),
     queryFn: () => fetchActivitiesAround(id),
     staleTime: AROUND_STALE_MS,
+    retry: shouldRetryApiQuery,
+    retryDelay: apiRetryDelay,
+  });
+}
+
+export async function fetchActivityWeather(
+  latitude: number,
+  longitude: number,
+  at: string,
+): Promise<WeatherLookupResult> {
+  const params = new URLSearchParams({
+    lat: latitude.toFixed(5),
+    lon: longitude.toFixed(5),
+    at,
+  });
+  return apiJson<WeatherLookupResult>(`/api/weather?${params.toString()}`);
+}
+
+/** Weather at the activity start from the US National Weather Service. */
+export function useActivityWeather(
+  id: string,
+  latitude: number,
+  longitude: number,
+  at: string,
+) {
+  return useQuery<WeatherLookupResult, Error>({
+    queryKey: activityWeatherQueryKey(id),
+    queryFn: () => fetchActivityWeather(latitude, longitude, at),
+    staleTime: DETAIL_STALE_MS,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,
   });

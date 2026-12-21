@@ -20,13 +20,18 @@ import {
 import type { CalendarEventSummary } from "@/lib/intervals/types";
 import {
   EVENT_CATEGORY_OPTIONS,
+  EVENT_REPEAT_OPTIONS,
   buildEventWriteInput,
+  buildRepeatedEventInputs,
   defaultEventForm,
+  defaultRepeatUntil,
   eventToFormValues,
   getEventSportOptions,
   type EventFormErrors,
   type EventFormField,
   type EventFormValues,
+  type EventRepeatFrequency,
+  type EventWriteInput,
 } from "@/lib/planning";
 import { distanceUnitLabel, type UnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
@@ -200,6 +205,29 @@ export function EventEditor({
     });
   }
 
+  function handleRepeatChange(next: EventRepeatFrequency) {
+    setValues((previous) => {
+      const keepUntil =
+        next !== "none" &&
+        previous.repeatUntil &&
+        isValidDateKey(previous.repeatUntil) &&
+        previous.repeatUntil >= previous.startDate;
+      return {
+        ...previous,
+        repeat: next,
+        repeatUntil:
+          next === "none"
+            ? ""
+            : keepUntil
+              ? previous.repeatUntil
+              : defaultRepeatUntil(previous.startDate, next),
+      };
+    });
+    clearError("repeat");
+    clearError("repeatUntil");
+    setServerError(null);
+  }
+
   function handleCategoryChange(next: EventFormValues["category"]) {
     setValues((previous) => {
       if (next === "NOTE") {
@@ -264,10 +292,30 @@ export function EventEditor({
           "distance",
           "load",
           "description",
+          "repeat",
+          "repeatUntil",
         ] as const
       ).find((field) => result.errors[field]);
       if (firstField) focusField(firstField);
       return;
+    }
+
+    let repeatInputs: EventWriteInput[] | null = null;
+    if (target.mode === "create" && values.repeat !== "none") {
+      const repeated = buildRepeatedEventInputs(
+        result.input,
+        values.repeat,
+        values.repeatUntil,
+      );
+      if (!repeated.ok) {
+        setErrors(repeated.errors);
+        const repeatField = (["repeatUntil", "repeat"] as const).find(
+          (field) => repeated.errors[field],
+        );
+        if (repeatField) focusField(repeatField);
+        return;
+      }
+      repeatInputs = repeated.inputs;
     }
 
     setErrors({});
@@ -279,6 +327,29 @@ export function EventEditor({
           input: result.input,
         });
         onSaved(response.event, `Saved "${response.event.name}".`);
+      } else if (repeatInputs) {
+        let lastEvent: CalendarEventSummary | null = null;
+        let created = 0;
+        try {
+          for (const input of repeatInputs) {
+            const response = await createEvent({ input });
+            lastEvent = response.event;
+            created += 1;
+          }
+        } catch (error) {
+          const detail =
+            error instanceof ApiClientError ? ` ${error.message}` : "";
+          setServerError(
+            `Added ${created} of ${repeatInputs.length} events, then stopped.${detail}`,
+          );
+          return;
+        }
+        if (lastEvent) {
+          onSaved(
+            lastEvent,
+            `Added ${created} event${created === 1 ? "" : "s"} for "${lastEvent.name}".`,
+          );
+        }
       } else {
         const response = await createEvent({ input: result.input });
         onSaved(response.event, `Added "${response.event.name}".`);
@@ -311,6 +382,24 @@ export function EventEditor({
 
   const descriptionHint = `${values.description.length}/1,000 characters.`;
   const distanceUnit = distanceUnitLabel(unitSystem);
+  let repeatHint: string | undefined;
+  if (!isEdit && values.repeat !== "none") {
+    const base = buildEventWriteInput(values, unitSystem);
+    if (base.ok) {
+      const repeated = buildRepeatedEventInputs(
+        base.input,
+        values.repeat,
+        values.repeatUntil,
+      );
+      if (repeated.ok) {
+        repeatHint = `Creates ${repeated.inputs.length} event${
+          repeated.inputs.length === 1 ? "" : "s"
+        }. Each copy can be edited or deleted on its own.`;
+      } else if (repeated.errors.repeatUntil) {
+        repeatHint = repeated.errors.repeatUntil;
+      }
+    }
+  }
 
   return (
     <dialog
@@ -524,6 +613,75 @@ export function EventEditor({
                     </span>
                   </span>
                 </label>
+
+                {!isEdit ? (
+                  <>
+                    <Field
+                      label="Repeat"
+                      htmlFor={`${formId}-repeat`}
+                      error={errors.repeat}
+                      errorId={errorId("repeat")}
+                    >
+                      <select
+                        id={`${formId}-repeat`}
+                        name="repeat"
+                        value={values.repeat}
+                        onChange={(event) =>
+                          handleRepeatChange(
+                            event.target.value as EventRepeatFrequency,
+                          )
+                        }
+                        disabled={isBusy}
+                        className={fieldClass(Boolean(errors.repeat))}
+                      >
+                        {EVENT_REPEAT_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+
+                    {values.repeat !== "none" ? (
+                      <Field
+                        label="Repeat until"
+                        htmlFor={`${formId}-repeatUntil`}
+                        error={errors.repeatUntil}
+                        errorId={errorId("repeatUntil")}
+                        hint={repeatHint}
+                      >
+                        <input
+                          id={`${formId}-repeatUntil`}
+                          name="repeatUntil"
+                          type="date"
+                          value={values.repeatUntil}
+                          min={
+                            values.startDate && isValidDateKey(values.startDate)
+                              ? values.startDate
+                              : MIN_DATE_KEY
+                          }
+                          max={MAX_DATE_KEY}
+                          onChange={(event) =>
+                            setField("repeatUntil", event.target.value)
+                          }
+                          disabled={isBusy}
+                          required
+                          aria-invalid={errors.repeatUntil ? true : undefined}
+                          aria-describedby={describedBy(
+                            "repeatUntil",
+                            repeatHint,
+                          )}
+                          className={cn(
+                            fieldClass(Boolean(errors.repeatUntil)),
+                            "tnum",
+                          )}
+                        />
+                      </Field>
+                    ) : (
+                      <div className="hidden sm:block" aria-hidden="true" />
+                    )}
+                  </>
+                ) : null}
 
                 {showsEndDate ? (
                   <Field
