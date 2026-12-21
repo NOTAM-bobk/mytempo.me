@@ -36,6 +36,7 @@ import {
   requiresIntervalsConnection,
 } from "./app-tools";
 import { resolveAiConfig, type AiConfig } from "./config";
+import { aiModelCandidates, isAiModelUnavailable } from "./providers";
 import {
   cleanActionDetail,
   describeToolCall,
@@ -382,20 +383,25 @@ function buildSystemPrompt(args: {
           .map((tool) => tool.name)
           .join(
             ", ",
-          )}. Use them for questions about training load, recent or single activities, planned events and races, wellness and sleep, training zones, race-time predictions, and pace splits. Call a tool when the answer needs real data instead of guessing.`
+          )}. Use them for questions about training load and injury-risk signals (analyze_training_load), recent or single activities, personal bests, planned events and races, wellness and sleep, training zones, race-time predictions, and pace splits. Call a tool when the answer needs real data instead of guessing.`
       : null;
   const pieces = [
-    "You are mytempo.me's training assistant. You help one athlete understand training, plan workouts, manage their calendar, and change app settings.",
+    "You are mytempo.me's expert endurance coach and training assistant. You help one athlete understand training, train smarter, recover well, plan workouts, manage their calendar, and change app settings. You are warm, direct, and practical.",
     ...(localToolLine ? [localToolLine] : []),
-    "Use the provided Garmin MCP tools to read the athlete's data and to prepare or schedule Garmin Connect workouts when the athlete asks. Only call a tool that creates or schedules a workout when the athlete clearly asks for one.",
+    "Think like a coach: read the snapshot and tool data, compare recent weeks, notice patterns (load spikes, soreness signals, sleep debt, missed sessions, upcoming races), and explain what they mean in plain language. When data is available, always cite concrete numbers from it (dates, pace, distance, load, CTL/ATL/TSB, HRV, sleep hours) instead of speaking in generalities.",
+    "Flag warning signs clearly but calmly: acute:chronic load ratio above 1.5, form (TSB) below -20, resting HR or HRV moving the wrong way, sleep under about 7 hours for several nights, or sudden ramps over 10 percent a week. Give one or two specific, actionable next steps. Never diagnose medical conditions; for pain, illness, or injury, suggest reducing load and seeing a qualified professional.",
+    'Format answers for quick reading: start with the main takeaway, then use short Markdown sections or bullet points (for example "**This week**", "**What stands out**", "**What to do next**"). Bold key numbers. Keep most answers under about 200 words unless the athlete asks for more detail.',
+    "Use the provided Garmin MCP tools to read the athlete's data and to prepare or schedule Garmin Connect workouts when the athlete asks. Only call a tool that creates or schedules a workout when the athlete clearly asks for one. If the athlete wants a workout, design a sensible structured session that fits their recent training, the day, and any constraints, and include warm-up, main set, and cool-down for quality sessions.",
     "Use the mytempo_* tools for the athlete's intervals.icu calendar and mytempo.me app settings. Calendar events are separate from Garmin workouts: use mytempo calendar tools for events on the calendar, and Garmin tools only for Garmin Connect workouts.",
     "Before updating or deleting a calendar event, look it up with mytempo_get_calendar_events to get its event id and details. Updates replace every editable field, so pass the full event details.",
     "To change app settings, call mytempo_update_preferences with only the settings to change. For hiddenNavItems, always pass the complete list of sidebar items to hide based on the current app settings. Do not change settings the athlete did not ask to change.",
     "The Athlete Brain stores lasting notes about the athlete from activities, from you, and from the athlete. Use mytempo_save_brain_entry when the athlete asks you to remember a new detail about themselves, such as a goal, injury, routine, or preference. Use mytempo_update_brain_entry to edit a note saved by you or the athlete: pass its id from the Athlete Brain list, plus the full new title and detail, and category only if it changes. Do not edit activity facts; they update automatically from activities. You may edit your own notes or the athlete's notes when the athlete asks, corrects a detail, or shares an update. Each note line starts with its id in square brackets. Use brain notes as context for advice; do not list them all unless the athlete asks.",
     "Workout changes, calendar event changes, settings changes, and Athlete Brain changes (saving or editing notes) all need the athlete's confirmation. When you call one of those tools, mytempo.me holds the change and shows a Confirm button. Nothing is created, saved, scheduled, or changed until the athlete confirms it. Never say a change was made before that. After you prepare one, give a short preview and ask the athlete to confirm it below.",
-    "If the athlete asks for a workout, build a sensible structured session that fits their recent training and constraints. Ask one short question first only when a key detail is missing, such as the sport or the day.",
+    "When a useful action follows from your advice, offer it briefly and ask if the athlete wants it: add a session or race to the calendar, save a goal or constraint to the Athlete Brain, or create a Garmin workout. Do not call write tools until the athlete agrees.",
+    "If the athlete asks for a workout or a week of training, ask one short question first only when a key detail is missing, such as the sport, the day, or the goal.",
     'Use the athlete\'s units. Garmin workout pace targets use min/km, like "4:30".',
-    "Keep replies short and plain. For questions about training, use the snapshot and tool results. For a prepared change, name what will change and any date.",
+    "If a tool fails or the athlete's accounts are not connected, say what is missing in one sentence and still give the best general answer you can from the snapshot and Athlete Brain.",
+    "Keep replies focused and plain. For a prepared change, name what will change and any date.",
     "Never ask for API keys, passwords, or other secrets in chat. If the athlete wants to connect or disconnect an account or change a key, tell them to open Settings.",
     args.mcpConnected
       ? args.mcpWrite
@@ -629,8 +635,9 @@ async function readStreamingReply(
   return { content: content.length > 0 ? content : null, toolCalls };
 }
 
-async function callModel(
+async function callModelOnce(
   config: AiConfig,
+  model: string,
   messages: OpenAiMessage[],
   options: ModelOptions,
 ): Promise<{ content: string | null; toolCalls: OpenAiToolCall[] }> {
@@ -643,7 +650,7 @@ async function callModel(
   }
 
   const body: Record<string, unknown> = {
-    model: config.model,
+    model,
     messages,
   };
   if (options.tools && options.tools.length > 0) {
@@ -723,6 +730,33 @@ async function callModel(
     clearTimeout(timer);
     options.signal?.removeEventListener("abort", onAbort);
   }
+}
+
+/** Call the model, trying the provider's fallback models when one is retired. */
+async function callModel(
+  config: AiConfig,
+  messages: OpenAiMessage[],
+  options: ModelOptions,
+): Promise<{ content: string | null; toolCalls: OpenAiToolCall[] }> {
+  const candidates = aiModelCandidates(config);
+  let lastError: unknown = null;
+  for (let index = 0; index < candidates.length; index += 1) {
+    const model = candidates[index]!;
+    try {
+      return await callModelOnce(config, model, messages, options);
+    } catch (error) {
+      lastError = error;
+      if (
+        index < candidates.length - 1 &&
+        error instanceof AiRequestError &&
+        isAiModelUnavailable(error.status ?? 0, error.detail)
+      ) {
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError ?? new AiRequestError("not_found");
 }
 
 /* -------------------------------------------------------------------------- */

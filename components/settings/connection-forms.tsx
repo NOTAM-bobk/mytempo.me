@@ -13,6 +13,7 @@ import {
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import {
   AI_PROVIDER_OPTIONS,
+  detectAiProviderFromKey,
   getAiProviderOption,
   type AiProviderId,
 } from "@/lib/ai/providers";
@@ -146,7 +147,7 @@ export function AddConnectionForm({
     setFormError(null);
   }
 
-  function selectAiProvider(id: AiProviderId) {
+  function applyAiProvider(id: AiProviderId) {
     const next = getAiProviderOption(id);
     setAiProvider(id);
     setAiBaseUrl(next.baseUrl);
@@ -157,6 +158,21 @@ export function AddConnectionForm({
       aiModel: undefined,
     }));
     setFormError(null);
+  }
+
+  function selectAiProvider(id: AiProviderId) {
+    applyAiProvider(id);
+  }
+
+  function handleAiKeyChange(value: string) {
+    setAiApiKey(value);
+    clearError("aiApiKey");
+    // Pasting a Google, Groq, OpenRouter, xAI, or Cerebras key picks the
+    // matching provider so the key and endpoint always agree.
+    const detected = detectAiProviderFromKey(value);
+    if (detected && detected !== aiProvider) {
+      applyAiProvider(detected);
+    }
   }
 
   useEffect(() => {
@@ -710,10 +726,7 @@ export function AddConnectionForm({
                 id="addAiApiKey"
                 name="aiApiKey"
                 value={aiApiKey}
-                onChange={(value) => {
-                  setAiApiKey(value);
-                  clearError("aiApiKey");
-                }}
+                onChange={handleAiKeyChange}
                 placeholder={`Paste your ${aiOption.shortLabel} API key`}
                 disabled={isSubmitting}
                 invalid={Boolean(fieldErrors.aiApiKey)}

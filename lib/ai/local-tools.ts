@@ -1,7 +1,7 @@
 import { getSecondaryMetric } from "@/lib/activities";
 import { describeToolCall } from "@/lib/ai/chat-events";
 import { getActivityDateKey } from "@/lib/calendar";
-import { addDays, type DateKey } from "@/lib/date-keys";
+import { addDays, startOfWeekKey, type DateKey } from "@/lib/date-keys";
 import { intervalsGet } from "@/lib/intervals/server";
 import {
   toPublicActivities,
@@ -921,6 +921,338 @@ const calculateSplits: LocalAiTool = {
   },
 };
 
+const LOAD_ANALYSIS_MIN_DAYS = 14;
+const LOAD_ANALYSIS_MAX_DAYS = 56;
+const LOAD_ANALYSIS_DEFAULT_DAYS = 28;
+
+const analyzeTrainingLoad: LocalAiTool = {
+  name: "analyze_training_load",
+  description:
+    "Analyze training load: acute (7-day) vs chronic (28-day) load, acute:chronic workload ratio (ACWR), ramp risk, training monotony and strain, weekly load totals, and recent fitness/fatigue/form. Use this for questions about overtraining, load spikes, or whether training is safe.",
+  parameters: {
+    type: "object",
+    properties: {
+      days: {
+        type: "integer",
+        minimum: LOAD_ANALYSIS_MIN_DAYS,
+        maximum: LOAD_ANALYSIS_MAX_DAYS,
+        description: `How many days of weekly totals to show (default ${LOAD_ANALYSIS_DEFAULT_DAYS}, max ${LOAD_ANALYSIS_MAX_DAYS}). The 28-day chronic window is always used.`,
+      },
+    },
+    additionalProperties: false,
+  },
+  label: (args) => describeToolCall("analyze_training_load", args),
+  async execute(args, ctx) {
+    const days =
+      argNumber(args, "days", {
+        min: LOAD_ANALYSIS_MIN_DAYS,
+        max: LOAD_ANALYSIS_MAX_DAYS,
+        fallback: LOAD_ANALYSIS_DEFAULT_DAYS,
+        integer: true,
+      }) ?? LOAD_ANALYSIS_DEFAULT_DAYS;
+    const lookback = Math.max(days, 28);
+    const from = addDays(ctx.today, -(lookback - 1));
+    const [activities, wellness] = await Promise.all([
+      fetchActivities(ctx, from, ctx.today),
+      fetchWellness(ctx, addDays(ctx.today, -13), ctx.today).catch(() => []),
+    ]);
+
+    // Daily training load map for the 28-day chronic window.
+    const chronicFrom = addDays(ctx.today, -27);
+    const daily = new Map<string, number>();
+    for (const activity of activities) {
+      const day = getActivityDateKey(activity);
+      if (!day || day < chronicFrom || day > ctx.today) continue;
+      const load = activity.trainingLoad ?? 0;
+      if (load <= 0) continue;
+      daily.set(day, (daily.get(day) ?? 0) + load);
+    }
+
+    const windowLoad = (start: DateKey, end: DateKey): number => {
+      let total = 0;
+      for (const [day, load] of daily) {
+        if (day >= start && day <= end) total += load;
+      }
+      return total;
+    };
+
+    const acuteFrom = addDays(ctx.today, -6);
+    const acute = windowLoad(acuteFrom, ctx.today);
+    const chronicTotal = windowLoad(chronicFrom, ctx.today);
+    const chronicWeekly = chronicTotal / 4;
+    const acwr = chronicWeekly > 0 ? acute / chronicWeekly : null;
+    const rampPct =
+      chronicWeekly > 0 ? ((acute - chronicWeekly) / chronicWeekly) * 100 : null;
+
+    // Training monotony and strain over the last 7 days.
+    const sevenDayLoads: number[] = [];
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      sevenDayLoads.push(daily.get(addDays(ctx.today, -offset)) ?? 0);
+    }
+    const mean = acute / 7;
+    const variance =
+      sevenDayLoads.reduce((sum, value) => sum + (value - mean) ** 2, 0) / 7;
+    const stdDev = Math.sqrt(variance);
+    const monotony = stdDev > 0 ? mean / stdDev : null;
+    const strain = monotony !== null ? acute * monotony : null;
+
+    const lines: string[] = [];
+    lines.push(`Training load analysis for ${ctx.today} (units: ${ctx.units}).`);
+    lines.push(
+      `- Acute load (last 7 days): ${Math.round(acute)}\n- Chronic load (28-day weekly average): ${Math.round(chronicWeekly)}`,
+    );
+    if (acwr !== null) {
+      lines.push(
+        `- Acute:chronic ratio (ACWR): ${acwr.toFixed(2)}${rampPct !== null ? ` (${signed1(rampPct)}% vs your 4-week average)` : ""}`,
+      );
+    } else {
+      lines.push("- ACWR: not enough recent load data.");
+    }
+    if (monotony !== null) {
+      lines.push(
+        `- Training monotony (7 days): ${monotony.toFixed(2)}${
+          strain !== null ? `; strain ${Math.round(strain)}` : ""
+        }`,
+      );
+    }
+
+    lines.push("Weekly load totals (rolling 7-day windows, newest first):");
+    const weekCount = Math.ceil(days / 7);
+    for (let index = 0; index < weekCount; index += 1) {
+      const to = addDays(ctx.today, -7 * index);
+      const weekFrom = addDays(to, -6);
+      let total = 0;
+      let sessions = 0;
+      for (const activity of activities) {
+        const day = getActivityDateKey(activity);
+        if (!day || day < weekFrom || day > to) continue;
+        sessions += 1;
+        total += activity.trainingLoad ?? 0;
+      }
+      lines.push(
+        `- ${weekFrom} to ${to}: load ${Math.round(total)}, ${sessions} ${
+          sessions === 1 ? "session" : "sessions"
+        }`,
+      );
+    }
+
+    const latest = [...wellness].sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (latest) {
+      const form =
+        latest.ctl !== null && latest.atl !== null
+          ? latest.ctl - latest.atl
+          : null;
+      const parts = [
+        latest.ctl !== null ? `fitness (CTL) ${fixed1(latest.ctl)}` : null,
+        latest.atl !== null ? `fatigue (ATL) ${fixed1(latest.atl)}` : null,
+        form !== null ? `form (TSB) ${signed1(form)}` : null,
+        latest.hrv !== null ? `HRV ${Math.round(latest.hrv)} ms` : null,
+        latest.restingHeartRate !== null
+          ? `resting HR ${Math.round(latest.restingHeartRate)} bpm`
+          : null,
+      ].filter(Boolean);
+      if (parts.length > 0) {
+        lines.push(`Latest fitness and recovery (${latest.date}): ${parts.join(", ")}.`);
+      }
+      if (form !== null && form < -20) {
+        lines.push(
+          `Signal: form is ${signed1(form)}. Fatigue is high. Favor easy work, sleep, and recovery.`,
+        );
+      }
+    }
+
+    const signals: string[] = [];
+    if (acwr !== null) {
+      if (acwr > 1.5) {
+        signals.push(
+          `ACWR ${acwr.toFixed(2)} is above 1.5. Load jumped sharply; injury risk is higher. Keep the next few days easy or rest.`,
+        );
+      } else if (acwr > 1.3) {
+        signals.push(
+          `ACWR ${acwr.toFixed(2)} is in the caution zone (1.3 to 1.5). Hold volume steady this week.`,
+        );
+      } else if (acwr < 0.8) {
+        signals.push(
+          `ACWR ${acwr.toFixed(2)} is below 0.8. Load is well under your recent base; fine for recovery, but rebuild gradually.`,
+        );
+      } else {
+        signals.push(`ACWR ${acwr.toFixed(2)} is in the steady range (0.8 to 1.3).`);
+      }
+    }
+    if (monotony !== null && monotony > 2) {
+      signals.push(
+        `Monotony is high (${monotony.toFixed(2)}). Training is very uniform; vary hard and easy days.`,
+      );
+    }
+    if (signals.length > 0) {
+      lines.push("Interpretation:");
+      for (const signal of signals) lines.push(`- ${signal}`);
+    }
+    lines.push(
+      "ACWR, monotony, and strain are training-load guides, not medical advice.",
+    );
+    return lines.join("\n");
+  },
+};
+
+const PERSONAL_BEST_MIN_DAYS = 30;
+const PERSONAL_BEST_MAX_DAYS = 365;
+const PERSONAL_BEST_DEFAULT_DAYS = 180;
+
+const getPersonalBests: LocalAiTool = {
+  name: "get_personal_bests",
+  description:
+    "Find the athlete's best performances in a date range: longest distance, longest time, biggest single-session load, fastest average running pace over 5 km and 10 km, highest average power, and the biggest training week. Optionally filter by sport.",
+  parameters: {
+    type: "object",
+    properties: {
+      days: {
+        type: "integer",
+        minimum: PERSONAL_BEST_MIN_DAYS,
+        maximum: PERSONAL_BEST_MAX_DAYS,
+        description: `How many days back to search (default ${PERSONAL_BEST_DEFAULT_DAYS}, max ${PERSONAL_BEST_MAX_DAYS}).`,
+      },
+      sport: {
+        type: "string",
+        description:
+          "Optional sport filter: run, ride, swim, strength, walk, or other.",
+      },
+    },
+    additionalProperties: false,
+  },
+  label: (args) => describeToolCall("get_personal_bests", args),
+  async execute(args, ctx) {
+    const days =
+      argNumber(args, "days", {
+        min: PERSONAL_BEST_MIN_DAYS,
+        max: PERSONAL_BEST_MAX_DAYS,
+        fallback: PERSONAL_BEST_DEFAULT_DAYS,
+        integer: true,
+      }) ?? PERSONAL_BEST_DEFAULT_DAYS;
+    const sport = argText(args, "sport", 30)?.toLowerCase() ?? null;
+    const from = addDays(ctx.today, -(days - 1));
+    const activities = sortedActivities(await fetchActivities(ctx, from, ctx.today));
+    const filtered = activities.filter((activity) => {
+      if (!sport) return true;
+      const group = getSportGroup(activity.type);
+      const type = (activity.type ?? "").toLowerCase();
+      return group === sport || type === sport || type.includes(sport);
+    });
+    if (filtered.length === 0) {
+      return `No activities found from ${from} to ${ctx.today}${
+        sport ? ` for ${sport}` : ""
+      }.`;
+    }
+
+    const dayOf = (activity: ActivitySummary): string =>
+      getActivityDateKey(activity) ?? "unknown date";
+    const nameOf = (activity: ActivitySummary): string =>
+      `"${activity.name.replace(/\s+/g, " ").trim().slice(0, 80)}" on ${dayOf(activity)}`;
+
+    const lines = [
+      `Personal bests from ${from} to ${ctx.today} (${filtered.length} activities, units: ${ctx.units}):`,
+    ];
+
+    const longest = [...filtered]
+      .filter((activity) => (activity.distanceMeters ?? 0) > 0)
+      .sort((a, b) => (b.distanceMeters ?? 0) - (a.distanceMeters ?? 0))[0];
+    if (longest) {
+      lines.push(
+        `- Longest distance: ${formatDistanceShort(longest.distanceMeters ?? 0, ctx.units)} (${nameOf(longest)})`,
+      );
+    }
+
+    const longestTime = [...filtered]
+      .filter((activity) => (activity.movingTimeSeconds ?? 0) > 0)
+      .sort(
+        (a, b) => (b.movingTimeSeconds ?? 0) - (a.movingTimeSeconds ?? 0),
+      )[0];
+    if (longestTime) {
+      lines.push(
+        `- Longest session: ${formatDurationShort(longestTime.movingTimeSeconds ?? 0)} (${nameOf(longestTime)})`,
+      );
+    }
+
+    const biggestLoad = [...filtered]
+      .filter((activity) => (activity.trainingLoad ?? 0) > 0)
+      .sort((a, b) => (b.trainingLoad ?? 0) - (a.trainingLoad ?? 0))[0];
+    if (biggestLoad) {
+      lines.push(
+        `- Highest session load: ${Math.round(biggestLoad.trainingLoad ?? 0)} (${nameOf(biggestLoad)})`,
+      );
+    }
+
+    const runLike = filtered.filter((activity) => {
+      const group = getSportGroup(activity.type);
+      return group === "run" || group === "walk";
+    });
+    for (const [label, minMeters] of [
+      ["5 km", 5000],
+      ["10 km", 10000],
+    ] as const) {
+      const best = runLike
+        .filter(
+          (activity) =>
+            (activity.distanceMeters ?? 0) >= minMeters &&
+            (activity.averageSpeedMps ?? 0) > 0,
+        )
+        .sort(
+          (a, b) => (b.averageSpeedMps ?? 0) - (a.averageSpeedMps ?? 0),
+        )[0];
+      if (best?.averageSpeedMps) {
+        lines.push(
+          `- Fastest average pace over ${label}: ${formatPace(1000 / best.averageSpeedMps, ctx.units)} (${formatDistanceShort(best.distanceMeters ?? 0, ctx.units)}, ${nameOf(best)})`,
+        );
+      }
+    }
+
+    const bestPower = [...filtered]
+      .filter((activity) => (activity.averageWatts ?? 0) > 0)
+      .sort((a, b) => (b.averageWatts ?? 0) - (a.averageWatts ?? 0))[0];
+    if (bestPower) {
+      lines.push(
+        `- Highest average power: ${Math.round(bestPower.averageWatts ?? 0)} W (${nameOf(bestPower)})`,
+      );
+    }
+
+    const weeks = new Map<
+      string,
+      { meters: number; load: number; sessions: number }
+    >();
+    for (const activity of filtered) {
+      const day = getActivityDateKey(activity);
+      if (!day) continue;
+      const weekKey = startOfWeekKey(day, 1);
+      const entry = weeks.get(weekKey) ?? { meters: 0, load: 0, sessions: 0 };
+      entry.meters += activity.distanceMeters ?? 0;
+      entry.load += activity.trainingLoad ?? 0;
+      entry.sessions += 1;
+      weeks.set(weekKey, entry);
+    }
+    const bestWeek = [...weeks.entries()].sort(
+      (a, b) => b[1].load - a[1].load || b[1].meters - a[1].meters,
+    )[0];
+    if (bestWeek) {
+      const [weekKey, entry] = bestWeek;
+      const weekParts = [
+        entry.meters > 0
+          ? formatDistanceShort(entry.meters, ctx.units)
+          : null,
+        entry.load > 0 ? `load ${Math.round(entry.load)}` : null,
+        `${entry.sessions} ${entry.sessions === 1 ? "session" : "sessions"}`,
+      ].filter(Boolean);
+      lines.push(
+        `- Biggest training week: week of ${weekKey} with ${weekParts.join(", ")}`,
+      );
+    }
+
+    lines.push(
+      "These are average-speed and summary bests, not official race results.",
+    );
+    return lines.join("\n");
+  },
+};
+
 export const LOCAL_AI_TOOLS: readonly LocalAiTool[] = [
   getTrainingOverview,
   getRecentActivities,
@@ -930,6 +1262,8 @@ export const LOCAL_AI_TOOLS: readonly LocalAiTool[] = [
   getZones,
   predictRaceTimes,
   calculateSplits,
+  analyzeTrainingLoad,
+  getPersonalBests,
 ];
 
 const LOCAL_TOOL_BY_NAME = new Map(

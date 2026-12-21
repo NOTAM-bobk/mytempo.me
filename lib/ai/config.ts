@@ -69,6 +69,30 @@ export function resolveAiConfig(
 
 type FetchLike = typeof fetch;
 
+/** Short error message from a provider response, when the body has one. */
+async function readProviderDetail(
+  response: Response,
+): Promise<string | undefined> {
+  try {
+    const raw = await response.text();
+    const parsed = JSON.parse(raw) as {
+      error?: { message?: unknown } | string;
+      message?: unknown;
+    };
+    const message =
+      typeof parsed.error === "string"
+        ? parsed.error
+        : typeof parsed.error?.message === "string"
+          ? parsed.error.message
+          : typeof parsed.message === "string"
+            ? parsed.message
+            : undefined;
+    return message?.replace(/\s+/g, " ").trim().slice(0, 180);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Check an OpenAI-compatible API key and base URL with a models request.
  * The key is sent only to the provider the athlete entered.
@@ -103,25 +127,41 @@ export async function validateAiConnection(
     clearTimeout(timer);
   }
 
-  await response.body?.cancel().catch(() => {});
+  if (response.ok) {
+    await response.body?.cancel().catch(() => {});
+  }
 
   if (response.status === 401 || response.status === 403) {
-    throw new AiRequestError("unauthorized", response.status);
+    throw new AiRequestError(
+      "unauthorized",
+      response.status,
+      await readProviderDetail(response),
+    );
   }
   if (response.status === 404) {
-    throw new AiRequestError("not_found", 404);
+    throw new AiRequestError(
+      "not_found",
+      404,
+      await readProviderDetail(response),
+    );
   }
   if (response.status === 429) {
+    await response.body?.cancel().catch(() => {});
     throw new AiRequestError("rate_limited", 429);
   }
   if (
     response.type === "opaqueredirect" ||
     (response.status >= 300 && response.status < 400)
   ) {
+    await response.body?.cancel().catch(() => {});
     throw new AiRequestError("upstream", response.status);
   }
   if (!response.ok) {
-    throw new AiRequestError("upstream", response.status);
+    throw new AiRequestError(
+      "upstream",
+      response.status,
+      await readProviderDetail(response),
+    );
   }
   return { baseUrl, model: input.model || DEFAULT_AI_MODEL };
 }

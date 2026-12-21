@@ -133,6 +133,26 @@ describe("server AI env resolution", () => {
     });
   });
 
+  it("detects the provider from AI_API_KEY when AI_PROVIDER is unset", () => {
+    expect(
+      resolveServerAiEnv(cleanEnv({ AI_API_KEY: "AIzaSyExampleGoogleKey" })),
+    ).toMatchObject({
+      provider: "google",
+      apiKey: "AIzaSyExampleGoogleKey",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+      model: "gemini-2.5-flash",
+    });
+    expect(
+      resolveServerAiEnv(cleanEnv({ AI_API_KEY: "gsk_exampleGroqKey" })),
+    ).toMatchObject({ provider: "groq", apiKey: "gsk_exampleGroqKey" });
+    expect(
+      resolveServerAiEnv(cleanEnv({ AI_API_KEY: "sk-or-exampleOpenRouter" })),
+    ).toMatchObject({ provider: "openrouter" });
+    expect(
+      resolveServerAiEnv(cleanEnv({ AI_API_KEY: "xai-exampleKey" })),
+    ).toMatchObject({ provider: "xai" });
+  });
+
   it("picks the first provider key when AI_PROVIDER is unset", () => {
     expect(
       resolveServerAiEnv(cleanEnv({ GROQ_API_KEY: "gsk_1" })),

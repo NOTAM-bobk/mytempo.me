@@ -180,6 +180,8 @@ const LOCAL_TOOL_LABELS: Record<string, string> = {
   get_zones: "Get zones",
   predict_race_times: "Predict race times",
   calculate_splits: "Calculate splits",
+  analyze_training_load: "Analyze training load",
+  get_personal_bests: "Get personal bests",
 };
 
 function describeLocalToolCall(
@@ -197,7 +199,7 @@ function describeLocalToolCall(
     const sport = firstArgument(args, ["sport"]);
     return sport ? `${base} (${sport.toLowerCase()})` : base;
   }
-  if (name === "get_zones") {
+  if (name === "get_zones" || name === "get_personal_bests") {
     const sport = firstArgument(args, ["sport"]);
     return sport ? `${base} (${sport.toLowerCase()})` : base;
   }

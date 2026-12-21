@@ -26,9 +26,16 @@ export type AiConnectFailure = {
   status: number;
   code: string;
   message: string;
-  field?: "apiKey" | "baseUrl";
+  field?: "apiKey" | "baseUrl" | "model";
   retryAfterSeconds?: number;
 };
+
+function providerHint(detail: string | undefined, maxLength = 100): string {
+  if (!detail) return "";
+  const cleaned = detail.replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  return ` Provider said: ${cleaned.slice(0, maxLength)}`;
+}
 
 export function aiConnectFailure(error: unknown): AiConnectFailure {
   if (error instanceof AiRequestError) {
@@ -46,15 +53,14 @@ export function aiConnectFailure(error: unknown): AiConnectFailure {
           status: 401,
           code: "invalid_ai_key",
           field: "apiKey",
-          message: "The AI provider did not accept this API key. Check the key and try again.",
+          message: `The AI provider did not accept this API key. Check that it matches the chosen provider.${providerHint(error.detail)}`,
         };
       case "not_found":
         return {
           status: 404,
           code: "invalid_ai_base_url",
           field: "baseUrl",
-          message:
-            "The AI provider has no API at this base URL. Use an OpenAI-compatible URL like https://api.openai.com/v1.",
+          message: `The AI provider has no API at this base URL. Use an OpenAI-compatible URL like https://api.openai.com/v1.${providerHint(error.detail)}`,
         };
       case "rate_limited":
         return {
@@ -70,7 +76,27 @@ export function aiConnectFailure(error: unknown): AiConnectFailure {
           field: "baseUrl",
           message: "Could not reach the AI provider. Check the base URL and your connection.",
         };
-      case "upstream":
+      case "upstream": {
+        if (
+          error.detail &&
+          /model/i.test(error.detail) &&
+          /(not found|does not exist|invalid|unknown|unsupported|unavailable|access|permission|does not have)/i.test(
+            error.detail,
+          )
+        ) {
+          return {
+            status: 400,
+            code: "invalid_ai_model",
+            field: "model",
+            message: `The AI provider did not accept this model. Try another model name, like the default for this provider.${providerHint(error.detail)}`,
+          };
+        }
+        return {
+          status: 502,
+          code: "ai_provider_error",
+          message: `The AI provider returned an error. Check the base URL and try again.${providerHint(error.detail)}`,
+        };
+      }
       case "invalid_response":
       case "not_configured":
         return {

@@ -33,11 +33,13 @@ export type AiProviderOption = {
   keyUrl: string;
   /** Deployment env vars that hold this provider's key. */
   envKeys: readonly string[];
+  /** Extra models to try when the selected model is retired or missing. */
+  fallbackModels?: readonly string[];
   steps: readonly string[];
 };
 
 export const AI_OPENAI_BASE_URL = "https://api.openai.com/v1";
-export const AI_OPENAI_MODEL = "gpt-4o-mini";
+export const AI_OPENAI_MODEL = "gpt-4.1-mini";
 
 export const AI_PROVIDER_OPTIONS: readonly AiProviderOption[] = [
   {
@@ -46,6 +48,7 @@ export const AI_PROVIDER_OPTIONS: readonly AiProviderOption[] = [
     shortLabel: "OpenAI",
     baseUrl: AI_OPENAI_BASE_URL,
     defaultModel: AI_OPENAI_MODEL,
+    fallbackModels: ["gpt-4o-mini", "gpt-4.1"],
     keyUrl: "https://platform.openai.com/api-keys",
     envKeys: ["OPENAI_API_KEY"],
     steps: [
@@ -60,6 +63,7 @@ export const AI_PROVIDER_OPTIONS: readonly AiProviderOption[] = [
     shortLabel: "Google AI Studio",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     defaultModel: "gemini-2.5-flash",
+    fallbackModels: ["gemini-flash-latest", "gemini-2.0-flash"],
     keyUrl: "https://aistudio.google.com/apikey",
     envKeys: ["GEMINI_API_KEY", "GOOGLE_AI_API_KEY", "GOOGLE_API_KEY"],
     steps: [
@@ -87,7 +91,8 @@ export const AI_PROVIDER_OPTIONS: readonly AiProviderOption[] = [
     label: "OpenRouter",
     shortLabel: "OpenRouter",
     baseUrl: "https://openrouter.ai/api/v1",
-    defaultModel: "openai/gpt-4o-mini",
+    defaultModel: "openai/gpt-4.1-mini",
+    fallbackModels: ["openai/gpt-4o-mini"],
     keyUrl: "https://openrouter.ai/keys",
     envKeys: ["OPENROUTER_API_KEY"],
     steps: [
@@ -222,6 +227,58 @@ export function parseAiProviderId(value: string | undefined): AiProviderId | nul
   return PROVIDER_ALIASES[key] ?? null;
 }
 
+/**
+ * Guess the provider from well-known API key prefixes. Returns null when the
+ * key could belong to more than one provider (for example plain "sk-" keys).
+ */
+export function detectAiProviderFromKey(
+  apiKey: string | undefined,
+): AiProviderId | null {
+  const key = apiKey?.trim() ?? "";
+  if (!key) return null;
+  if (key.startsWith("AIza")) return "google";
+  if (key.startsWith("gsk_")) return "groq";
+  if (key.startsWith("sk-or-")) return "openrouter";
+  if (key.startsWith("xai-")) return "xai";
+  if (key.startsWith("csk-") || key.startsWith("csk_")) return "cerebras";
+  return null;
+}
+
+/**
+ * Ordered model names to try for one config: the chosen model first, then
+the provider preset default and its known fallbacks when the base URL
+ * matches a built-in provider. Unknown or custom endpoints keep one model.
+ */
+export function aiModelCandidates(config: {
+  baseUrl: string;
+  model: string;
+}): string[] {
+  const candidates = [config.model];
+  const normalized = config.baseUrl.trim().replace(/\/+$/, "").toLowerCase();
+  const option = AI_PROVIDER_OPTIONS.find(
+    (item) => item.baseUrl && item.baseUrl.toLowerCase() === normalized,
+  );
+  if (!option) return candidates;
+  for (const name of [option.defaultModel, ...(option.fallbackModels ?? [])]) {
+    if (name && !candidates.includes(name)) candidates.push(name);
+  }
+  return candidates;
+}
+
+/** True when a provider error means the model name is missing or retired. */
+export function isAiModelUnavailable(
+  status: number,
+  detail?: string,
+): boolean {
+  if (status === 404) return true;
+  if (status !== 400 && status !== 422) return false;
+  const text = (detail ?? "").toLowerCase();
+  if (!text.includes("model")) return false;
+  return /(not found|does not exist|invalid|unknown|unsupported|unavailable|no endpoints|not available|decommission|deprecat|not supported|does not support)/.test(
+    text,
+  );
+}
+
 function envValue(
   env: Record<string, string | undefined>,
   name: string,
@@ -271,6 +328,11 @@ export function resolveServerAiEnv(
 
   if (provider) {
     apiKey = keyFor(getAiProviderOption(provider));
+  } else if (genericKey) {
+    // A generic AI_API_KEY works with any provider. Detect Google, Groq,
+    // OpenRouter, xAI, and Cerebras keys by prefix so one env var is enough.
+    provider = detectAiProviderFromKey(genericKey) ?? "openai";
+    apiKey = genericKey;
   } else {
     const openaiKey = keyFor(getAiProviderOption("openai"));
     if (openaiKey) {
