@@ -10,6 +10,7 @@ import {
 } from "react";
 import { LoaderCircle, Upload, X } from "lucide-react";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useAutomationRules } from "@/hooks/use-automation";
 import { useImportedCalendar } from "@/hooks/use-imported-calendar";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError, apiJson } from "@/lib/api-client";
@@ -19,6 +20,7 @@ import {
   buildManualActivityInput,
   defaultManualActivityForm,
   MANUAL_ACTIVITY_SPORT_OPTIONS,
+  stravaUploadTypeForFile,
   validateActivityUploadFile,
   type ManualActivityFormErrors,
   type ManualActivityFormField,
@@ -102,10 +104,43 @@ function Field({
   );
 }
 
-async function uploadActivityFile(formData: FormData): Promise<void> {
+type UploadTarget = "strava" | "intervals";
+
+type UploadResult = {
+  ok: true;
+  uploadedTo: UploadTarget[];
+  stravaActivityId?: string | null;
+  intervalsActivityId?: string | null;
+  automation?: { ran: boolean; updated: number };
+  warnings?: string[];
+};
+
+function targetsLabel(targets: readonly UploadTarget[]): string {
+  return targets.length > 1
+    ? "Strava and intervals.icu"
+    : targets[0] === "strava"
+      ? "Strava"
+      : "intervals.icu";
+}
+
+function uploadMessage(base: string, data: UploadResult): string {
+  const parts: string[] = [base];
+  const updated = data.automation?.updated ?? 0;
+  if (updated > 0) {
+    parts.push(
+      `Automation updated ${updated} ${
+        updated === 1 ? "activity" : "activities"
+      }.`,
+    );
+  }
+  for (const warning of data.warnings ?? []) parts.push(warning);
+  return parts.join(" ");
+}
+
+async function postActivityFile(formData: FormData): Promise<UploadResult> {
   let response: Response;
   try {
-    response = await fetch("/api/intervals/athlete/0/activities", {
+    response = await fetch("/api/activities", {
       method: "POST",
       body: formData,
       credentials: "same-origin",
@@ -138,6 +173,7 @@ async function uploadActivityFile(formData: FormData): Promise<void> {
       typeof error?.field === "string" ? error.field : undefined,
     );
   }
+  return body as UploadResult;
 }
 
 /**
@@ -148,10 +184,14 @@ async function uploadActivityFile(formData: FormData): Promise<void> {
  */
 export function ActivityUploadDialog({
   defaultDate,
+  stravaConnected = false,
+  intervalsConnected = true,
   onClose,
   onDone,
 }: {
   defaultDate: string;
+  stravaConnected?: boolean;
+  intervalsConnected?: boolean;
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
@@ -159,6 +199,7 @@ export function ActivityUploadDialog({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const formId = useId();
   const unitSystem = useUnitSystem();
+  const { rules } = useAutomationRules();
   const { saveCalendar } = useImportedCalendar();
   const initialDate =
     defaultDate && isValidDateKey(defaultDate)
@@ -168,6 +209,12 @@ export function ActivityUploadDialog({
   const [mode, setMode] = useState<UploadMode>("file");
   const [isBusy, setIsBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  // Defaults: intervals.icu (the old behavior), or Strava when it is the only
+  // connected account. The Strava check box is always opt-in.
+  const [targetStrava, setTargetStrava] = useState(
+    stravaConnected && !intervalsConnected,
+  );
+  const [targetIntervals, setTargetIntervals] = useState(intervalsConnected);
 
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | undefined>();
@@ -283,17 +330,43 @@ export function ActivityUploadDialog({
       return;
     }
 
+    const targets: UploadTarget[] = [
+      ...(stravaConnected && targetStrava ? (["strava"] as const) : []),
+      ...(intervalsConnected && targetIntervals
+        ? (["intervals"] as const)
+        : []),
+    ];
+    if (targets.length === 0) {
+      setServerError("Choose at least one place to upload this activity.");
+      return;
+    }
+    if (targets.includes("strava") && !stravaUploadTypeForFile(file.name)) {
+      setFileError(
+        "Strava accepts FIT, TCX, or GPX files. Unzip the file, or clear the Upload to Strava check box.",
+      );
+      fileInputRef.current?.focus();
+      return;
+    }
+
     const formData = new FormData();
     formData.append("file", file, file.name);
     if (uploadName.trim().length > 0) formData.append("name", uploadName.trim());
     if (uploadDescription.trim().length > 0) {
       formData.append("description", uploadDescription.trim());
     }
+    formData.append("targets", targets.join(","));
+    formData.append("units", unitSystem);
+    if (rules.length > 0) formData.append("rules", JSON.stringify(rules));
 
     setIsBusy(true);
     try {
-      await uploadActivityFile(formData);
-      onDone(`Uploaded "${uploadName.trim() || file.name}".`);
+      const data = await postActivityFile(formData);
+      onDone(
+        uploadMessage(
+          `Uploaded "${uploadName.trim() || file.name}" to ${targetsLabel(targets)}.`,
+          data,
+        ),
+      );
     } catch (error) {
       handleApiError(error, "Could not upload the activity file. Try again.", "file");
     } finally {
@@ -329,13 +402,47 @@ export function ActivityUploadDialog({
       return;
     }
 
+    const targets: UploadTarget[] = [
+      ...(stravaConnected && targetStrava ? (["strava"] as const) : []),
+      ...(intervalsConnected && targetIntervals
+        ? (["intervals"] as const)
+        : []),
+    ];
+    if (targets.length === 0) {
+      setServerError("Choose at least one place to upload this activity.");
+      return;
+    }
+    if (targets.includes("strava") && values.durationMinutes.trim().length === 0) {
+      setErrors({
+        durationMinutes: "Add a duration to upload a manual session to Strava.",
+      });
+      window.requestAnimationFrame(() => {
+        dialogRef.current
+          ?.querySelector<HTMLElement>('[name="durationMinutes"]')
+          ?.focus();
+      });
+      return;
+    }
+
     setIsBusy(true);
     try {
-      await apiJson<{ ok: true }>("/api/intervals/athlete/0/activities/manual", {
+      const data = await apiJson<UploadResult>("/api/activities", {
         method: "POST",
-        body: JSON.stringify(result.input),
+        body: JSON.stringify({
+          kind: "manual",
+          activity: result.input,
+          targets,
+          rules,
+          units: unitSystem,
+          timezoneOffsetMinutes: new Date().getTimezoneOffset(),
+        }),
       });
-      onDone(`Added "${result.input.name}".`);
+      onDone(
+        uploadMessage(
+          `Added "${result.input.name}" to ${targetsLabel(targets)}.`,
+          data,
+        ),
+      );
     } catch (error) {
       handleApiError(error, "Could not add the activity. Try again.", "manual");
     } finally {
@@ -777,6 +884,78 @@ export function ActivityUploadDialog({
                   </Field>
                 </div>
               )}
+
+              {mode !== "calendar" ? (
+                <fieldset className="mt-5 rounded-xl border border-outline px-3.5 py-3">
+                  <legend className="px-1 text-xs font-semibold text-on-surface">
+                    Upload to
+                  </legend>
+                  {stravaConnected || intervalsConnected ? (
+                    <div className="grid gap-2.5">
+                      {stravaConnected ? (
+                        <label className="flex cursor-pointer items-start gap-2.5 text-sm text-on-surface">
+                          <input
+                            type="checkbox"
+                            checked={targetStrava}
+                            onChange={(event) => {
+                              setTargetStrava(event.target.checked);
+                              setServerError(null);
+                            }}
+                            disabled={isBusy}
+                            className="mt-0.5 size-4 accent-[var(--primary)]"
+                          />
+                          <span>
+                            <span className="font-medium">Upload to Strava</span>
+                            <span className="block text-xs leading-relaxed text-muted">
+                              Automation rules can edit the new activity in Strava.
+                            </span>
+                          </span>
+                        </label>
+                      ) : null}
+                      {intervalsConnected ? (
+                        <label className="flex cursor-pointer items-start gap-2.5 text-sm text-on-surface">
+                          <input
+                            type="checkbox"
+                            checked={targetIntervals}
+                            onChange={(event) => {
+                              setTargetIntervals(event.target.checked);
+                              setServerError(null);
+                            }}
+                            disabled={isBusy}
+                            className="mt-0.5 size-4 accent-[var(--primary)]"
+                          />
+                          <span>
+                            <span className="font-medium">
+                              Upload to intervals.icu
+                            </span>
+                            <span className="block text-xs leading-relaxed text-muted">
+                              Automation rules can edit the new activity in
+                              intervals.icu.
+                            </span>
+                          </span>
+                        </label>
+                      ) : null}
+                      {mode === "manual" && targetStrava ? (
+                        <p className="text-[0.68rem] leading-relaxed text-muted">
+                          Strava manual uploads need a duration. They are sent as
+                          a TCX file.
+                        </p>
+                      ) : null}
+                      {mode === "file" && targetStrava ? (
+                        <p className="text-[0.68rem] leading-relaxed text-muted">
+                          Strava accepts FIT, TCX, or GPX files. ZIP files can
+                          only go to intervals.icu.
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted">
+                      Connect Strava or intervals.icu in Settings to add
+                      activities.
+                    </p>
+                  )}
+                </fieldset>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-outline bg-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-6">

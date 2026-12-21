@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   Check,
@@ -18,6 +19,7 @@ import {
   Sparkles,
   Tag,
   Trash2,
+  Unlink,
 } from "lucide-react";
 import {
   RuleEditor,
@@ -28,14 +30,12 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { inputClassName } from "@/components/ui/secret-input";
 import { useActivitiesRange } from "@/hooks/use-activities";
 import { useAutomationRules } from "@/hooks/use-automation";
+import { useAutomationServer } from "@/hooks/use-automation-server";
 import {
   useStravaActivities,
   useStravaGear,
 } from "@/hooks/use-strava";
-import {
-  useStravaAutomationRunner,
-  useStravaAutomationState,
-} from "@/hooks/use-strava-automation";
+import { useStravaAutomationRunner, useStravaAutomationState } from "@/hooks/use-strava-automation";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { MascotBadge } from "@/components/ui/mascot";
 import {
@@ -45,6 +45,7 @@ import {
   createBlankRule,
   createRuleFromTemplate,
   createRuleId,
+  activityTypeLabel,
   formatRuleActions,
   formatRuleSports,
   formatTrigger,
@@ -161,6 +162,11 @@ function resultAppliedLines(result: StravaAutomationActivityResult): string[] {
       `Gear: ${result.applied.gearName ?? result.applied.gearId}`,
     );
   }
+  if (result.applied.commute) lines.push("Marked as commute");
+  if (result.applied.trainer) lines.push("Marked as indoor trainer");
+  if (result.applied.sportType) {
+    lines.push(`Type set to ${activityTypeLabel(result.applied.sportType)}`);
+  }
   return lines;
 }
 
@@ -180,6 +186,7 @@ export function AutomationView({
   stravaNotice?: { tone: "success" | "error"; message: string } | null;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const todayKey = useTodayKey();
   const { rules, saveRule, deleteRule, setRuleEnabled } = useAutomationRules();
   const stravaConnected = providers.strava && Boolean(stravaAthleteId);
@@ -197,11 +204,18 @@ export function AutomationView({
   const stravaState = useStravaAutomationState(
     stravaConnected ? stravaAthleteId : null,
   );
+  const server = useAutomationServer({
+    rules,
+    units: unitSystem,
+    enabled: providers.strava || providers.intervals,
+  });
 
   const [editing, setEditing] = useState<AutomationRule | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [testState, setTestState] = useState<TestState | null>(null);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [disconnectError, setDisconnectError] = useState<string | null>(null);
 
   // Strava is the write target, so prefer its activities whenever it is
   // connected. Intervals.icu activities remain the fallback for previews.
@@ -362,8 +376,8 @@ export function AutomationView({
     setEditing(null);
     setEditorError(null);
     announce(
-      stravaConnected
-        ? `Saved rule “${saved.name}”. It will run on new Strava activities.`
+      stravaConnected || providers.intervals
+        ? `Saved rule “${saved.name}”. It will run on new matching activities.`
         : `Saved rule “${saved.name}”.`,
     );
   }
@@ -396,6 +410,42 @@ export function AutomationView({
       result: null,
       error: null,
     });
+  }
+
+  async function handleDisconnectStrava() {
+    if (disconnecting) return;
+    setDisconnecting(true);
+    setDisconnectError(null);
+    setStatusMessage(null);
+    try {
+      // Stop background runs first, then remove the Strava connection.
+      try {
+        await apiJson<{ ok: true }>("/api/automations/config", {
+          method: "DELETE",
+        });
+      } catch {
+        // The connection removal below is the important step.
+      }
+      await apiJson<{ ok: true; providers: ProviderStatus }>(
+        "/api/auth/connections",
+        {
+          method: "DELETE",
+          body: JSON.stringify({ provider: "strava" }),
+        },
+      );
+      queryClient.clear();
+      // Re-save the rules for any remaining account (for example intervals.icu).
+      if (providers.intervals) server.resync();
+      router.refresh();
+    } catch (error) {
+      setDisconnectError(
+        error instanceof ApiClientError
+          ? error.message
+          : "Could not disconnect Strava. Try again.",
+      );
+    } finally {
+      setDisconnecting(false);
+    }
   }
 
   async function handleCheckNow() {
@@ -516,30 +566,58 @@ export function AutomationView({
     }
   }
 
-  const lastRunLabel = formatRunTime(stravaState?.lastRunAt);
-  const lastResults = stravaState?.lastResults ?? [];
-  const savedRecaps = stravaState?.recaps ?? [];
+  const serverState = server.config?.state ?? null;
+  const serverActive = Boolean(
+    server.config?.configured && server.config?.active,
+  );
+  const serverLastRunMs = serverState?.lastRunAt
+    ? Date.parse(serverState.lastRunAt)
+    : 0;
+  const localLastRunMs = stravaState?.lastRunAt
+    ? Date.parse(stravaState.lastRunAt)
+    : 0;
+  const useServerResults =
+    serverState !== null &&
+    serverState.lastResults.length > 0 &&
+    serverLastRunMs >= localLastRunMs;
+  const lastResults: (StravaAutomationActivityResult & {
+    target?: "strava" | "intervals";
+  })[] = useServerResults
+    ? serverState.lastResults
+    : (stravaState?.lastResults ?? []);
+  const effectiveLastRunAt = useServerResults
+    ? (serverState?.lastRunAt ?? null)
+    : (stravaState?.lastRunAt ?? null);
+  const lastRunLabel = formatRunTime(effectiveLastRunAt);
+  const recapMap = new Map<
+    string,
+    {
+      id: string;
+      ruleId: string;
+      ruleName: string;
+      periodStart: string;
+      periodEnd: string;
+      text: string;
+      createdAt: string;
+    }
+  >();
+  for (const recap of [
+    ...(serverState?.recaps ?? []),
+    ...(stravaState?.recaps ?? []),
+  ]) {
+    recapMap.set(recap.id, recap);
+  }
+  const savedRecaps = [...recapMap.values()].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
   const stravaUpdatedCount = lastResults.filter(
     (result) => result.status === "updated",
   ).length;
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="min-w-0">
-            <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
-              Automation
-            </h1>
-            <p className="mt-1 text-sm leading-relaxed text-muted">
-              {stravaConnected
-                ? "Rules that rename, describe, tag, and assign gear on new Strava activities."
-                : "Rules that test with AI before anything changes."}
-            </p>
-          </div>
-          <MascotBadge pose="plan" size={48} className="hidden sm:inline-grid" />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <header className="flex items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
         {stravaConnected ? (
           <>
             <span className="inline-flex h-9 max-w-full items-center gap-2 rounded-lg border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-3 text-[0.8125rem] font-medium text-on-surface">
@@ -564,6 +642,26 @@ export function AutomationView({
                 strokeWidth={1.9}
               />
               {stravaChecking ? "Checking..." : "Check now"}
+            </Button>
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => void handleDisconnectStrava()}
+              disabled={disconnecting}
+            >
+              {disconnecting ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-4 animate-spin"
+                />
+              ) : (
+                <Unlink
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={1.9}
+                />
+              )}
+              {disconnecting ? "Disconnecting..." : "Disconnect Strava"}
             </Button>
           </>
         ) : stravaConfigured ? (
@@ -603,6 +701,11 @@ export function AutomationView({
           New rule
         </Button>
         </div>
+        <MascotBadge
+          pose="plan"
+          size={52}
+          className="hidden shrink-0 sm:inline-grid"
+        />
       </header>
 
       {stravaNotice ? (
@@ -622,14 +725,11 @@ export function AutomationView({
         </InlineAlert>
       ) : null}
 
-      <InlineAlert tone="info">
-        <span>
-          Rules are saved in this browser.{" "}
-          {stravaConnected
-            ? "New matching Strava activities are renamed, described, tagged, or given gear when the app checks Strava. AI test shows a preview without changing anything."
-            : "AI test shows what a rule would write. Connect Strava to apply rules to new activities."}
-        </span>
-      </InlineAlert>
+      {disconnectError ? (
+        <InlineAlert tone="error">
+          <span>{disconnectError}</span>
+        </InlineAlert>
+      ) : null}
 
       {statusMessage ? (
         <p
@@ -645,22 +745,7 @@ export function AutomationView({
         </p>
       ) : null}
 
-      {!providers.ai ? (
-        <InlineAlert tone="info">
-          <span>
-            AI actions need an AI key. Add one in Settings to rename or describe
-            activities with AI. Shoe and gear rules work without AI.{" "}
-            <Link
-              href="/settings"
-              className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
-            >
-              Open Settings
-            </Link>
-          </span>
-        </InlineAlert>
-      ) : null}
-
-      {stravaConnected ? (
+      {stravaConnected || providers.intervals ? (
         <section
           aria-labelledby="strava-run-heading"
           className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
@@ -671,24 +756,35 @@ export function AutomationView({
                 id="strava-run-heading"
                 className="text-sm font-semibold text-on-surface"
               >
-                Strava automation run
+                Automation runs
               </h2>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
-                New activities are checked when you open the app or select Check
-                now. Rules only change activities that arrive after a rule is
-                active.
+                {serverActive
+                  ? "Rules run in the background when a matching activity arrives on Strava or intervals.icu, even when this page is closed. Rules only change activities that arrive after a rule is active."
+                  : stravaConnected
+                    ? "New activities are checked when you open the app, select Check now, or upload an activity. Rules only change activities that arrive after a rule is active."
+                    : "Rules run right after you upload an activity to intervals.icu. Rules only change activities that arrive after a rule is active."}
               </p>
             </div>
             <div className="flex flex-col items-start gap-1 sm:items-end">
               <span className="text-xs font-medium text-muted">
-                {lastRunLabel ? `Last check: ${lastRunLabel}` : "Not checked yet"}
+                {lastRunLabel ? `Last run: ${lastRunLabel}` : "Not run yet"}
               </span>
-              <Link
-                href="/settings"
-                className="text-xs font-medium text-secondary underline-offset-2 hover:underline"
-              >
-                Manage Strava
-              </Link>
+              {serverActive ? (
+                <span className="text-xs font-medium text-secondary">
+                  Background runs on
+                </span>
+              ) : server.syncing ? (
+                <span className="text-xs text-muted">Saving rules...</span>
+              ) : null}
+              {stravaConnected ? (
+                <Link
+                  href="/settings"
+                  className="text-xs font-medium text-secondary underline-offset-2 hover:underline"
+                >
+                  Manage Strava
+                </Link>
+              ) : null}
             </div>
           </div>
 
@@ -702,7 +798,7 @@ export function AutomationView({
             <div className="mt-4 border-t border-outline pt-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-                  Last check
+                  Last run
                 </p>
                 <span className="text-xs text-muted">
                   {stravaUpdatedCount > 0
@@ -748,6 +844,11 @@ export function AutomationView({
                               {result.activityDate}
                             </span>
                           ) : null}
+                          {result.target === "intervals" ? (
+                            <span className="shrink-0 rounded-md border border-outline px-1.5 py-0.5 text-[0.62rem] font-medium text-muted">
+                              intervals.icu
+                            </span>
+                          ) : null}
                         </div>
                         <span
                           className={cn(
@@ -790,9 +891,11 @@ export function AutomationView({
             </div>
           ) : (
             <p className="mt-4 border-t border-outline pt-3.5 text-sm leading-relaxed text-muted">
-              {stravaState?.lastRunAt
-                ? "The last check found no matching activities. New activities will be checked automatically."
-                : "No checks yet. New matching activities will be updated automatically."}
+              {effectiveLastRunAt
+                ? "The last run found no matching activities. New matching activities will be updated automatically."
+                : serverActive
+                  ? "Background runs are on. New matching activities will be updated automatically, even when this page is closed."
+                  : "No runs yet. New matching activities will be updated automatically."}
             </p>
           )}
 
@@ -811,7 +914,9 @@ export function AutomationView({
             >
               Saved recaps
             </h2>
-            <span className="text-xs font-medium text-muted">On this device</span>
+            <span className="text-xs font-medium text-muted">
+              {serverActive ? "This account and this device" : "On this device"}
+            </span>
           </div>
           <ul className="space-y-3">
             {savedRecaps.map((recap) => (
@@ -879,7 +984,8 @@ export function AutomationView({
             </h3>
             <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-muted">
               Start from an example below or create your own rule. Connect
-              Strava to let it rename activities, write descriptions, add tags,
+              Strava or intervals.icu to let rules rename activities, write
+              descriptions, add tags, mark commutes, change the activity type,
               and assign shoes automatically.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -1043,9 +1149,11 @@ export function AutomationView({
                     </ul>
                   ) : null}
 
-                  <p className="mt-3 text-sm leading-relaxed text-muted">
-                    “{rule.instruction}”
-                  </p>
+                  {rule.instruction.trim().length > 0 ? (
+                    <p className="mt-3 text-sm leading-relaxed text-muted">
+                      “{rule.instruction}”
+                    </p>
+                  ) : null}
 
                   {isTesting && testState && ruleUsesAi ? (
                     <div className="mt-4 rounded-lg border border-outline bg-surface-muted/40 p-4">
@@ -1264,9 +1372,10 @@ export function AutomationView({
                             </div>
                           ) : null}
                           <p className="text-xs leading-relaxed text-muted">
-                            Preview only. {stravaConnected
-                              ? "Use Check now to apply rules to new Strava activities."
-                              : "Connect Strava to apply rules to new activities."}
+                            Preview only.{" "}
+                            {stravaConnected
+                              ? "Rules run on new activities automatically, or use Check now for recent Strava activities."
+                              : "Connect Strava or intervals.icu to let rules edit new activities."}
                           </p>
                         </div>
                       ) : null}

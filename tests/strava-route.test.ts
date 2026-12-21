@@ -84,6 +84,10 @@ const ALL_OFF: AutomationActions = {
   autoShoe: false,
   shoeId: "",
   shoeName: "",
+  markCommute: false,
+  markTrainer: false,
+  changeType: false,
+  sportType: "",
 };
 
 function activityRule(overrides: Partial<AutomationRule> = {}): AutomationRule {

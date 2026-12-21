@@ -743,6 +743,7 @@ export function CalendarView({
     showNotice("success", message);
     void queryClient.invalidateQueries({ queryKey: ["calendar"] });
     void queryClient.invalidateQueries({ queryKey: ["heatmap", "activities"] });
+    void queryClient.invalidateQueries({ queryKey: ["strava"] });
   }
 
   function handleSelectSearchDay(day: DateKey) {
@@ -1235,6 +1236,8 @@ export function CalendarView({
           {uploadOpen ? (
             <ActivityUploadDialog
               defaultDate={anchorKey}
+              stravaConnected={Boolean(providers.strava)}
+              intervalsConnected={Boolean(providers.intervals)}
               onClose={() => setUploadOpen(false)}
               onDone={handleUploadDone}
             />

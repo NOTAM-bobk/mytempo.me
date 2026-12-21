@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   automationRuleSchema,
   hasAiActions,
+  isAutomationActivityType,
   type AutomationActions,
   type AutomationActivity,
   type AutomationResult,
@@ -55,6 +56,9 @@ export type StravaAutomationApplied = {
   description?: string;
   gearId?: string;
   gearName?: string;
+  commute?: boolean;
+  trainer?: boolean;
+  sportType?: string;
 };
 
 export type StravaAutomationActivityResult = {
@@ -122,7 +126,20 @@ export function ruleMatchesStravaActivity(
 export function ruleHasWritableActions(actions: AutomationActions): boolean {
   return (
     hasAiActions(actions) ||
+    actions.markCommute ||
+    actions.markTrainer ||
+    (actions.changeType && isAutomationActivityType(actions.sportType)) ||
     (actions.autoShoe && STRAVA_GEAR_ID_PATTERN.test(actions.shoeId))
+  );
+}
+
+/** True when the rule can change an intervals.icu activity. Gear is Strava only. */
+export function ruleHasIntervalsActions(actions: AutomationActions): boolean {
+  return (
+    hasAiActions(actions) ||
+    actions.markCommute ||
+    actions.markTrainer ||
+    (actions.changeType && isAutomationActivityType(actions.sportType))
   );
 }
 
@@ -180,6 +197,9 @@ export type MergedRuleOutput = {
     tags: string[];
     gearId?: string;
     gearName?: string;
+    commute?: boolean;
+    trainer?: boolean;
+    sportType?: string;
   };
   ruleNames: string[];
   messages: string[];
@@ -197,6 +217,9 @@ export function mergeActivityRuleOutputs(
   let description: string | undefined;
   let gearId: string | undefined;
   let gearName: string | undefined;
+  let sportType: string | undefined;
+  let commute = false;
+  let trainer = false;
   const tags: string[] = [];
   const ruleNames: string[] = [];
   const messages: string[] = [];
@@ -213,6 +236,16 @@ export function mergeActivityRuleOutputs(
     ) {
       gearId = rule.actions.shoeId;
       gearName = rule.actions.shoeName || rule.actions.shoeId;
+    }
+
+    if (rule.actions.markCommute) commute = true;
+    if (rule.actions.markTrainer) trainer = true;
+    if (
+      rule.actions.changeType &&
+      isAutomationActivityType(rule.actions.sportType) &&
+      !sportType
+    ) {
+      sportType = rule.actions.sportType;
     }
 
     if (!result) continue;
@@ -236,6 +269,9 @@ export function mergeActivityRuleOutputs(
       ...(description ? { description } : {}),
       tags,
       ...(gearId ? { gearId, gearName } : {}),
+      ...(commute ? { commute: true } : {}),
+      ...(trainer ? { trainer: true } : {}),
+      ...(sportType ? { sportType } : {}),
     },
     ruleNames,
     messages,
@@ -254,8 +290,25 @@ export function composeStravaUpdate(input: {
   gearId?: string;
   /** Required when only tags change: the activity's current description. */
   existingDescription?: string | null;
-}): { name?: string; description?: string; gearId?: string } {
-  const update: { name?: string; description?: string; gearId?: string } = {};
+  commute?: boolean;
+  trainer?: boolean;
+  sportType?: string;
+}): {
+  name?: string;
+  description?: string;
+  gearId?: string;
+  commute?: boolean;
+  trainer?: boolean;
+  sportType?: string;
+} {
+  const update: {
+    name?: string;
+    description?: string;
+    gearId?: string;
+    commute?: boolean;
+    trainer?: boolean;
+    sportType?: string;
+  } = {};
 
   const name = input.name?.trim().slice(0, 80);
   if (name) update.name = name;
@@ -271,6 +324,11 @@ export function composeStravaUpdate(input: {
 
   if (input.gearId && STRAVA_GEAR_ID_PATTERN.test(input.gearId)) {
     update.gearId = input.gearId;
+  }
+  if (input.commute) update.commute = true;
+  if (input.trainer) update.trainer = true;
+  if (input.sportType && isAutomationActivityType(input.sportType)) {
+    update.sportType = input.sportType;
   }
   return update;
 }

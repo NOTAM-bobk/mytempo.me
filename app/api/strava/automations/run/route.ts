@@ -294,11 +294,17 @@ export async function POST(request: NextRequest) {
           tags: merged.patch.tags,
           gearId: merged.patch.gearId,
           existingDescription,
+          commute: merged.patch.commute,
+          trainer: merged.patch.trainer,
+          sportType: merged.patch.sportType,
         });
         const changed =
           update.name !== undefined ||
           update.description !== undefined ||
-          update.gearId !== undefined;
+          update.gearId !== undefined ||
+          update.commute !== undefined ||
+          update.trainer !== undefined ||
+          update.sportType !== undefined;
 
         if (!changed) {
           results.push({
@@ -332,6 +338,9 @@ export async function POST(request: NextRequest) {
                     : {}),
                 }
               : {}),
+            ...(update.commute ? { commute: true } : {}),
+            ...(update.trainer ? { trainer: true } : {}),
+            ...(update.sportType ? { sportType: update.sportType } : {}),
           },
           messages: merged.messages,
         });

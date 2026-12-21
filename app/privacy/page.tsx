@@ -52,8 +52,14 @@ export default function PrivacyPage() {
           <li>
             Automation rules, the last Strava check times, processed activity
             IDs, last run results, and saved recaps stay in your
-            browser&apos;s local storage. They are not sent to mytempo.me for
-            storage.
+            browser&apos;s local storage. If the app operator has configured
+            shared storage (Supabase), your rules, run state, Strava and
+            intervals.icu athlete IDs, and an encrypted copy of your session
+            token are also stored on the server so rules can run in the
+            background when the site is closed. The token uses the same
+            encryption as the session cookie and is removed when you
+            disconnect Strava or intervals.icu. Delete all rules, or
+            disconnect, to remove the stored row.
           </li>
           <li>
             If you turn on Offline snapshot in Settings, a read-only copy of
@@ -146,8 +152,9 @@ export default function PrivacyPage() {
           If you connect your own AI key, requests go to the base URL you
           enter. If the app operator sets a server AI key, session settings
           still win and other requests use the operator&apos;s provider. AI
-          automation previews and recaps send the selected activity data to
-          the same AI provider. The AI provider&apos;s own privacy terms apply.
+          automation previews, background automation runs, and recaps send the
+          selected activity data to the same AI provider. The AI provider&apos;s
+          own privacy terms apply.
         </p>
       </LegalSection>
     </LegalPage>

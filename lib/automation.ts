@@ -73,13 +73,60 @@ export const automationActionsSchema = z
       .trim()
       .max(80, "Keep the shoe name to 80 characters or fewer.")
       .default(""),
+    // Flag and type actions work on Strava and intervals.icu without an AI key.
+    markCommute: z.boolean().default(false),
+    markTrainer: z.boolean().default(false),
+    changeType: z.boolean().default(false),
+    sportType: z.string().trim().max(40).default(""),
   })
   .strict();
 export type AutomationActions = z.infer<typeof automationActionsSchema>;
 
+/** Activity types a rule can set. Strava and intervals.icu accept these names. */
+export const AUTOMATION_ACTIVITY_TYPES = [
+  { value: "Run", label: "Run" },
+  { value: "TrailRun", label: "Trail run" },
+  { value: "Ride", label: "Ride" },
+  { value: "MountainBikeRide", label: "Mountain bike ride" },
+  { value: "GravelRide", label: "Gravel ride" },
+  { value: "VirtualRide", label: "Virtual ride" },
+  { value: "Swim", label: "Swim" },
+  { value: "Walk", label: "Walk" },
+  { value: "Hike", label: "Hike" },
+  { value: "WeightTraining", label: "Strength" },
+  { value: "Yoga", label: "Yoga" },
+  { value: "Other", label: "Other" },
+] as const;
+
+export type AutomationActivityType =
+  (typeof AUTOMATION_ACTIVITY_TYPES)[number]["value"];
+
+export function isAutomationActivityType(
+  value: string,
+): value is AutomationActivityType {
+  return AUTOMATION_ACTIVITY_TYPES.some((option) => option.value === value);
+}
+
+export function activityTypeLabel(value: string): string {
+  return (
+    AUTOMATION_ACTIVITY_TYPES.find((option) => option.value === value)?.label ??
+    value
+  );
+}
+
 /** True when the rule asks AI to change the activity. */
 export function hasAiActions(actions: AutomationActions): boolean {
   return actions.autoName || actions.autoDescription || actions.addTag;
+}
+
+/** True when the rule changes the activity without AI. */
+export function hasNonAiActions(actions: AutomationActions): boolean {
+  return (
+    actions.autoShoe ||
+    actions.markCommute ||
+    actions.markTrainer ||
+    actions.changeType
+  );
 }
 
 export const automationRuleSchema = z
@@ -106,11 +153,21 @@ export const automationRuleSchema = z
   .strict()
   .superRefine((rule, ctx) => {
     if (rule.trigger.type === "activity") {
-      if (!hasAiActions(rule.actions) && !rule.actions.autoShoe) {
+      if (!hasAiActions(rule.actions) && !hasNonAiActions(rule.actions)) {
         ctx.addIssue({
           code: "custom",
           path: ["actions"],
           message: "Turn on at least one action.",
+        });
+      }
+      if (
+        rule.actions.changeType &&
+        !isAutomationActivityType(rule.actions.sportType)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["actions", "sportType"],
+          message: "Choose the activity type to set.",
         });
       }
       if (rule.actions.addTag && rule.actions.tag.length === 0) {
@@ -184,6 +241,10 @@ export function createBlankRule(id: string): AutomationRule {
       autoShoe: false,
       shoeId: "",
       shoeName: "",
+      markCommute: false,
+      markTrainer: false,
+      changeType: false,
+      sportType: "",
     },
     instruction: "",
     enabled: true,
@@ -218,6 +279,10 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
         autoShoe: false,
         shoeId: "",
         shoeName: "",
+        markCommute: false,
+        markTrainer: false,
+        changeType: false,
+        sportType: "",
       },
       instruction:
         "Give each run a short, friendly name with the distance and time of day. Keep it under five words.",
@@ -242,6 +307,10 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
         autoShoe: false,
         shoeId: "",
         shoeName: "",
+        markCommute: false,
+        markTrainer: false,
+        changeType: false,
+        sportType: "",
       },
       instruction:
         "Write two short sentences about the ride. Mention the route feel and the main effort. Do not invent details.",
@@ -266,6 +335,10 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
         autoShoe: false,
         shoeId: "",
         shoeName: "",
+        markCommute: false,
+        markTrainer: false,
+        changeType: false,
+        sportType: "",
       },
       instruction:
         "Check if the run includes repeated hard efforts or fast laps. If it does, add the tag intervals.",
@@ -297,9 +370,158 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
         autoShoe: false,
         shoeId: "",
         shoeName: "",
+        markCommute: false,
+        markTrainer: false,
+        changeType: false,
+        sportType: "",
       },
       instruction:
         "Summarize last week's training: number of sessions, total distance, total load, and one highlight.",
+    },
+  },
+  {
+    id: "mark-commutes",
+    title: "Mark commute rides",
+    description:
+      "Turn on the commute flag for every ride. No AI key or instruction is needed.",
+    example: "Commute flag turned on",
+    rule: {
+      name: "Mark commute rides",
+      trigger: { type: "activity" },
+      sports: ["ride"],
+      actions: {
+        autoName: false,
+        autoDescription: false,
+        addTag: false,
+        tag: "",
+        recap: false,
+        autoShoe: false,
+        shoeId: "",
+        shoeName: "",
+        markCommute: true,
+        markTrainer: false,
+        changeType: false,
+        sportType: "",
+      },
+      instruction: "",
+    },
+  },
+  {
+    id: "name-rides",
+    title: "Auto-name rides",
+    description:
+      "Give every ride a short, friendly name with the distance and time of day.",
+    example: "Lunch spin 32K",
+    rule: {
+      name: "Auto-name rides",
+      trigger: { type: "activity" },
+      sports: ["ride"],
+      actions: {
+        autoName: true,
+        autoDescription: false,
+        addTag: false,
+        tag: "",
+        recap: false,
+        autoShoe: false,
+        shoeId: "",
+        shoeName: "",
+        markCommute: false,
+        markTrainer: false,
+        changeType: false,
+        sportType: "",
+      },
+      instruction:
+        "Give each ride a short, friendly name with the distance and time of day. Keep it under five words.",
+    },
+  },
+  {
+    id: "describe-strength",
+    title: "Describe strength sessions",
+    description:
+      "Write a short note for each strength session: the main focus and how hard it felt.",
+    example: "Full-body strength session with a focus on legs and core. Steady effort.",
+    rule: {
+      name: "Describe strength sessions",
+      trigger: { type: "activity" },
+      sports: ["strength"],
+      actions: {
+        autoName: false,
+        autoDescription: true,
+        addTag: false,
+        tag: "",
+        recap: false,
+        autoShoe: false,
+        shoeId: "",
+        shoeName: "",
+        markCommute: false,
+        markTrainer: false,
+        changeType: false,
+        sportType: "",
+      },
+      instruction:
+        "Write one or two short sentences about the strength session. Mention the main focus and how hard it felt. Do not invent details.",
+    },
+  },
+  {
+    id: "monthly-recap",
+    title: "Monthly recap",
+    description:
+      "On the first morning of each month, recap last month's training with sessions, distance, load, and one highlight.",
+    example:
+      "Last month: 21 sessions, 186 km, load 1420. Three long rides and a new 10K best.",
+    rule: {
+      name: "Monthly recap",
+      trigger: {
+        type: "repeat",
+        frequency: "monthly",
+        weekday: 1,
+        dayOfMonth: 1,
+        time: "08:00",
+      },
+      sports: [],
+      actions: {
+        autoName: false,
+        autoDescription: false,
+        addTag: false,
+        tag: "",
+        recap: true,
+        autoShoe: false,
+        shoeId: "",
+        shoeName: "",
+        markCommute: false,
+        markTrainer: false,
+        changeType: false,
+        sportType: "",
+      },
+      instruction:
+        "Summarize last month's training: number of sessions, total distance, total load, and one highlight.",
+    },
+  },
+  {
+    id: "set-trail-type",
+    title: "Fix trail run type",
+    description:
+      "Set the activity type of every run to Trail run. No AI key or instruction is needed.",
+    example: "Activity type set to Trail run",
+    rule: {
+      name: "Fix trail run type",
+      trigger: { type: "activity" },
+      sports: ["run"],
+      actions: {
+        autoName: false,
+        autoDescription: false,
+        addTag: false,
+        tag: "",
+        recap: false,
+        autoShoe: false,
+        shoeId: "",
+        shoeName: "",
+        markCommute: false,
+        markTrainer: false,
+        changeType: true,
+        sportType: "TrailRun",
+      },
+      instruction: "",
     },
   },
 ];
@@ -380,6 +602,15 @@ export function formatRuleActions(rule: {
         : rule.actions.shoeId
           ? `Assign gear "${rule.actions.shoeId}"`
           : "Assign a shoe",
+    );
+  }
+  if (rule.actions.markCommute) lines.push("Mark as commute");
+  if (rule.actions.markTrainer) lines.push("Mark as trainer");
+  if (rule.actions.changeType) {
+    lines.push(
+      rule.actions.sportType
+        ? `Set type to ${activityTypeLabel(rule.actions.sportType)}`
+        : "Change activity type",
     );
   }
   return lines;

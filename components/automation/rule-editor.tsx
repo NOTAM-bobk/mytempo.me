@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { inputClassName } from "@/components/ui/secret-input";
 import {
+  AUTOMATION_ACTIVITY_TYPES,
   AUTOMATION_SPORTS,
   PROMPT_SUGGESTIONS,
   WEEKDAY_NAMES,
   type AutomationRule,
   type AutomationSport,
   type AutomationTrigger,
-} from "@/lib/automation";
+} from "@/lib/automation"; 
 import { SPORT_GROUPS } from "@/lib/sports";
 import type { StravaGear } from "@/lib/strava/types";
 import { cn } from "@/lib/utils";
@@ -86,6 +87,10 @@ export function RuleEditor({
           autoShoe: false,
           shoeId: "",
           shoeName: "",
+          markCommute: false,
+          markTrainer: false,
+          changeType: false,
+          sportType: "",
         },
       });
       return;
@@ -102,6 +107,10 @@ export function RuleEditor({
         autoShoe: false,
         shoeId: "",
         shoeName: "",
+        markCommute: false,
+        markTrainer: false,
+        changeType: false,
+        sportType: "",
       },
     });
   }
@@ -399,7 +408,22 @@ export function RuleEditor({
                   {
                     key: "autoShoe" as const,
                     title: "Assign a shoe or gear",
-                    hint: "Set one of your Strava shoes or bikes on matching activities. No AI key needed.",
+                    hint: "Set one of your Strava shoes or bikes on matching activities. Strava only. No AI key needed.",
+                  },
+                  {
+                    key: "markCommute" as const,
+                    title: "Mark as commute",
+                    hint: "Turn on the commute flag on Strava and intervals.icu. No AI key needed.",
+                  },
+                  {
+                    key: "markTrainer" as const,
+                    title: "Mark as indoor trainer",
+                    hint: "Turn on the trainer flag for indoor sessions. No AI key needed.",
+                  },
+                  {
+                    key: "changeType" as const,
+                    title: "Change activity type",
+                    hint: "Set the activity type to the sport you pick. No AI key needed.",
                   },
                 ] as const
               ).map((action) => (
@@ -410,15 +434,21 @@ export function RuleEditor({
                   <input
                     type="checkbox"
                     checked={editing.actions[action.key]}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const checked = event.target.checked;
                       onChange({
                         ...editing,
                         actions: {
                           ...editing.actions,
-                          [action.key]: event.target.checked,
+                          [action.key]: checked,
+                          ...(action.key === "changeType" &&
+                          checked &&
+                          !editing.actions.sportType
+                            ? { sportType: "Run" }
+                            : {}),
                         },
-                      })
-                    }
+                      });
+                    }}
                     className="mt-0.5 accent-[var(--primary)]"
                   />
                   <span className="min-w-0">
@@ -456,6 +486,40 @@ export function RuleEditor({
                   <p className={hintClassName}>
                     Strava has no custom tags, so mytempo.me adds this as a
                     #hashtag in the activity description.
+                  </p>
+                </div>
+              ) : null}
+              {editing.actions.changeType ? (
+                <div className="pl-1">
+                  <label
+                    htmlFor="rule-sport-type"
+                    className="text-xs font-medium text-muted"
+                  >
+                    Set activity type to
+                  </label>
+                  <select
+                    id="rule-sport-type"
+                    value={editing.actions.sportType}
+                    onChange={(event) =>
+                      onChange({
+                        ...editing,
+                        actions: {
+                          ...editing.actions,
+                          sportType: event.target.value,
+                        },
+                      })
+                    }
+                    className={inputClassName(false, "mt-1.5 w-full max-w-xs")}
+                  >
+                    {AUTOMATION_ACTIVITY_TYPES.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className={hintClassName}>
+                    This changes the sport in Strava or intervals.icu. It runs
+                    without an AI key.
                   </p>
                 </div>
               ) : null}
@@ -632,7 +696,7 @@ export function RuleEditor({
           </div>
         ) : (
           <p className={hintClassName}>
-            Shoe and gear rules do not use the AI. No instruction is needed.
+            Actions without AI do not need an instruction.
           </p>
         )}
 

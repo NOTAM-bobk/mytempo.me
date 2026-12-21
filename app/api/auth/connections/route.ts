@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { validateAiConnection } from "@/lib/ai/config";
+import { forgetStoredAutomation } from "@/lib/automation-server";
 import { aiConnectFailure } from "@/lib/ai/errors";
 import { garminConnectFailure } from "@/lib/garmin/errors";
 import { validateGarminConnection } from "@/lib/garmin/server";
@@ -206,6 +207,13 @@ export async function DELETE(request: NextRequest) {
   const session = await readSessionFromCookies();
   if (!session) {
     return jsonError(401, "reauth_required", "Connect an account to continue.");
+  }
+
+  // Removing a provider stops its background automations too.
+  if (parsed.data.provider === "strava") {
+    await forgetStoredAutomation({ stravaAthleteId: session.stravaAthleteId });
+  } else if (parsed.data.provider === "intervals") {
+    await forgetStoredAutomation({ intervalsAthleteId: session.athleteId });
   }
 
   const nextCredentials: SessionInput = sessionCredentials(session);

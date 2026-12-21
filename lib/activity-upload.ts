@@ -20,6 +20,18 @@ export const ACTIVITY_FILE_EXTENSIONS = [
 
 export const ACTIVITY_FILE_ACCEPT = ACTIVITY_FILE_EXTENSIONS.join(",");
 
+/** True when Strava accepts this file name (FIT, TCX, or GPX, optionally gzipped). */
+export function stravaUploadTypeForFile(fileName: string): string | null {
+  const lower = fileName.trim().toLowerCase();
+  if (lower.endsWith(".fit.gz")) return "fit.gz";
+  if (lower.endsWith(".tcx.gz")) return "tcx.gz";
+  if (lower.endsWith(".gpx.gz")) return "gpx.gz";
+  if (lower.endsWith(".fit")) return "fit";
+  if (lower.endsWith(".tcx")) return "tcx";
+  if (lower.endsWith(".gpx")) return "gpx";
+  return null;
+}
+
 export const MANUAL_ACTIVITY_SPORT_OPTIONS: readonly {
   value: string;
   label: string;
@@ -182,6 +194,93 @@ export const manualActivityWriteSchema = manualActivityBaseSchema
     trainingLoad: value.trainingLoad,
     description: cleanedText(value.description),
   }));
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function tcxSportFor(type: string): string {
+  switch (type) {
+    case "Run":
+    case "TrailRun":
+    case "VirtualRun":
+      return "Running";
+    case "Ride":
+    case "VirtualRide":
+    case "MountainBikeRide":
+    case "GravelRide":
+    case "EBikeRide":
+      return "Biking";
+    case "Swim":
+      return "Swimming";
+    default:
+      return "Other";
+  }
+}
+
+/**
+ * Build a minimal TCX file for a manual session so it can be uploaded to
+ * Strava. Strava has no manual-create API, so a manual session becomes a TCX
+ * with two trackpoints (start and end).
+ */
+export function buildManualActivityTcx(
+  input: ManualActivityInput,
+  timezoneOffsetMinutes = 0,
+): string | null {
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/.exec(
+      input.startDateLocal,
+    );
+  if (!match || input.movingTimeSeconds === null) return null;
+  const offset = Number.isFinite(timezoneOffsetMinutes)
+    ? Math.max(-840, Math.min(840, Math.round(timezoneOffsetMinutes)))
+    : 0;
+  const startMs =
+    Date.UTC(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3]),
+      Number(match[4]),
+      Number(match[5]),
+      Number(match[6]),
+    ) +
+    offset * 60_000;
+  if (!Number.isFinite(startMs)) return null;
+  const endMs = startMs + input.movingTimeSeconds * 1_000;
+  const iso = (ms: number) =>
+    new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const distance = input.distanceMeters ?? 0;
+  const sport = tcxSportFor(input.type);
+  const name = escapeXml(input.name);
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">',
+    "  <Activities>",
+    `    <Activity Sport="${sport}">`,
+    `      <Id>${iso(startMs)}</Id>`,
+    `      <Lap StartTime="${iso(startMs)}">`,
+    `        <TotalTimeSeconds>${input.movingTimeSeconds}</TotalTimeSeconds>`,
+    `        <DistanceMeters>${distance.toFixed(2)}</DistanceMeters>`,
+    "        <Calories>0</Calories>",
+    "        <Intensity>Active</Intensity>",
+    "        <TriggerMethod>Manual</TriggerMethod>",
+    "        <Track>",
+    `          <Trackpoint><Time>${iso(startMs)}</Time><DistanceMeters>0</DistanceMeters></Trackpoint>`,
+    `          <Trackpoint><Time>${iso(endMs)}</Time><DistanceMeters>${distance.toFixed(2)}</DistanceMeters></Trackpoint>`,
+    "        </Track>",
+    "      </Lap>",
+    `      <Notes>${name}</Notes>`,
+    "    </Activity>",
+    "  </Activities>",
+    "</TrainingCenterDatabase>",
+  ].join("\n");
+}
 
 /** Map validated app input to the upstream intervals.icu Activity fields. */
 export function toUpstreamManualActivityPayload(

@@ -85,6 +85,9 @@ const appliedSchema = z
     description: z.string().optional(),
     gearId: z.string().optional(),
     gearName: z.string().optional(),
+    commute: z.boolean().optional(),
+    trainer: z.boolean().optional(),
+    sportType: z.string().optional(),
   })
   .strict();
 

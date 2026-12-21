@@ -63,4 +63,15 @@ export type StravaActivityUpdate = {
   name?: string;
   description?: string;
   gearId?: string;
+  sportType?: string;
+  commute?: boolean;
+  trainer?: boolean;
+};
+
+/** Result of a Strava activity file upload check. */
+export type StravaUploadStatus = {
+  id: string | null;
+  status: string | null;
+  activityId: string | null;
+  error: string | null;
 };

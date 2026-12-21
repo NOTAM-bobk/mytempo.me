@@ -13,6 +13,7 @@ import {
   type StravaActivityUpdate,
   type StravaAthlete,
   type StravaTokens,
+  type StravaUploadStatus,
 } from "./types";
 
 export type StravaFailureKind =
@@ -293,7 +294,7 @@ export async function fetchStravaActivity(
   return activity;
 }
 
-/** Update an activity's name, description, or gear. */
+/** Update an activity's name, description, gear, sport type, or flags. */
 export async function updateStravaActivity(
   accessToken: string,
   activityId: string,
@@ -303,10 +304,13 @@ export async function updateStravaActivity(
   if (!/^\d{1,20}$/.test(activityId)) {
     throw new StravaRequestError("not_found", 404);
   }
-  const body: Record<string, string> = {};
+  const body: Record<string, string | boolean> = {};
   if (patch.name !== undefined) body.name = patch.name;
   if (patch.description !== undefined) body.description = patch.description;
   if (patch.gearId !== undefined) body.gear_id = patch.gearId;
+  if (patch.sportType !== undefined) body.sport_type = patch.sportType;
+  if (patch.commute !== undefined) body.commute = patch.commute;
+  if (patch.trainer !== undefined) body.trainer = patch.trainer;
   if (Object.keys(body).length === 0) {
     throw new StravaRequestError("invalid_response");
   }
@@ -319,4 +323,144 @@ export async function updateStravaActivity(
   const activity = toStravaActivity(raw);
   if (!activity) throw new StravaRequestError("invalid_response");
   return activity;
+}
+
+/** Strava upload format for a file name, or null when Strava rejects the type. */
+export function stravaUploadDataType(filename: string): string | null {
+  const lower = filename.trim().toLowerCase();
+  if (lower.endsWith(".fit.gz")) return "fit.gz";
+  if (lower.endsWith(".tcx.gz")) return "tcx.gz";
+  if (lower.endsWith(".gpx.gz")) return "gpx.gz";
+  if (lower.endsWith(".fit")) return "fit";
+  if (lower.endsWith(".tcx")) return "tcx";
+  if (lower.endsWith(".gpx")) return "gpx";
+  return null;
+}
+
+function toStravaUploadStatus(raw: unknown): StravaUploadStatus | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  const text = (value: unknown, max: number) =>
+    typeof value === "string" && value.trim().length > 0
+      ? value.trim().slice(0, max)
+      : null;
+  const idRaw = record.id ?? record.id_str;
+  const id =
+    typeof idRaw === "number" && Number.isFinite(idRaw)
+      ? String(idRaw)
+      : text(idRaw, 40);
+  const activityRaw = record.activity_id;
+  const activityId =
+    typeof activityRaw === "number" && Number.isSafeInteger(activityRaw) && activityRaw > 0
+      ? String(activityRaw)
+      : typeof activityRaw === "string" && /^\d{1,20}$/.test(activityRaw.trim())
+        ? activityRaw.trim()
+        : null;
+  return {
+    id,
+    status: text(record.status, 200),
+    activityId,
+    error: text(record.error, 300),
+  };
+}
+
+/** Upload a FIT, TCX, or GPX file to Strava. Processing finishes later. */
+export async function uploadStravaActivity(
+  accessToken: string,
+  input: {
+    file: Blob;
+    filename: string;
+    dataType: string;
+    name?: string;
+    description?: string;
+  },
+  options: StravaFetchOptions = {},
+): Promise<StravaUploadStatus> {
+  if (!["fit", "fit.gz", "tcx", "tcx.gz", "gpx", "gpx.gz"].includes(input.dataType)) {
+    throw new StravaRequestError("invalid_response");
+  }
+  const form = new FormData();
+  form.append("file", input.file, input.filename);
+  form.append("data_type", input.dataType);
+  if (input.name) form.append("name", input.name.slice(0, 80));
+  if (input.description) form.append("description", input.description.slice(0, 1000));
+
+  const outcome = await fetchWithTimeout(
+    options.fetchImpl ?? fetch,
+    `${STRAVA_API_BASE}/uploads`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json",
+      },
+      body: form,
+    },
+    { ...options, timeoutMs: options.timeoutMs ?? 30_000 },
+  );
+  if (outcome.status < 200 || outcome.status >= 300) {
+    throw errorForStatus(outcome.status);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(outcome.text) as unknown;
+  } catch {
+    throw new StravaRequestError("invalid_response", outcome.status);
+  }
+  const status = toStravaUploadStatus(parsed);
+  if (!status) throw new StravaRequestError("invalid_response", outcome.status);
+  if (status.error) {
+    throw new StravaRequestError("upstream", outcome.status);
+  }
+  return status;
+}
+
+/** Check one Strava upload. Called in a short loop after an upload. */
+export async function fetchStravaUploadStatus(
+  accessToken: string,
+  uploadId: string,
+  options: StravaFetchOptions = {},
+): Promise<StravaUploadStatus> {
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(uploadId)) {
+    throw new StravaRequestError("not_found", 404);
+  }
+  const raw = await stravaApiRequest(
+    "GET",
+    `/uploads/${uploadId}`,
+    accessToken,
+    options,
+  );
+  const status = toStravaUploadStatus(raw);
+  if (!status) throw new StravaRequestError("invalid_response");
+  return status;
+}
+
+/**
+ * Wait a short time for Strava to process an upload. Returns the new activity
+ * ID, or an error message when Strava rejects the file or takes too long.
+ */
+export async function waitForStravaUpload(
+  accessToken: string,
+  uploadId: string,
+  options: StravaFetchOptions & { attempts?: number; delayMs?: number } = {},
+): Promise<{ activityId: string | null; error: string | null }> {
+  const attempts = Math.min(Math.max(options.attempts ?? 10, 1), 20);
+  const delayMs = Math.min(Math.max(options.delayMs ?? 1_200, 0), 5_000);
+  let last: StravaUploadStatus | null = null;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    last = await fetchStravaUploadStatus(accessToken, uploadId, options);
+    if (last.activityId) return { activityId: last.activityId, error: null };
+    if (last.error) {
+      return { activityId: null, error: last.error.slice(0, 200) };
+    }
+    if (attempt < attempts - 1) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  return {
+    activityId: null,
+    error:
+      last?.error ??
+      "Strava is still processing this upload. It should appear in Strava soon.",
+  };
 }
