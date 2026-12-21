@@ -189,29 +189,158 @@
   opacity: 0.8;
 }
 
+/* Plain text navigation: no pill track, just words and dropdowns. */
 .lp-nav {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: clamp(20px, 2.4vw, 32px);
   justify-self: center;
-  padding: 3px;
-  border: 1px solid var(--lp-hairline);
-  border-radius: 999px;
-  background: var(--lp-card);
 }
 
 .lp-nav-link {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 28px;
-  padding: 0 14px;
-  border-radius: 999px;
+  gap: 4px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--lp-muted);
-  font-size: 13px;
+  font: inherit;
+  font-size: 14px;
   font-weight: 500;
   line-height: 20px;
   letter-spacing: 0.1px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+/* Hairline underline that grows from the left on hover. */
+.lp-nav-link::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  left: 0;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.lp-nav-link:hover,
+.lp-dropdown[data-open] .lp-nav-link {
+  color: var(--lp-ink);
+}
+
+.lp-nav-link:hover::after,
+.lp-dropdown[data-open] .lp-nav-link::after {
+  transform: scaleX(1);
+}
+
+.lp-nav-trigger::after {
+  right: 18px;
+}
+
+.lp-nav-chevron {
+  width: 14px;
+  height: 14px;
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.lp-dropdown[data-open] .lp-nav-chevron {
+  transform: rotate(180deg);
+}
+
+/* ---------- Header dropdowns ---------- */
+
+.lp-dropdown {
+  position: relative;
+}
+
+.lp-dropdown-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  z-index: 60;
+  min-width: 232px;
+  padding: 8px;
+  border: 1px solid var(--lp-hairline);
+  border-radius: 14px;
+  background: var(--lp-canvas);
+  box-shadow: 0 18px 40px -20px rgba(20, 20, 19, 0.28);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -6px) scale(0.97);
+  transform-origin: top center;
+  transition:
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s linear 220ms;
+}
+
+/* Invisible bridge so the pointer can travel from trigger to panel. */
+.lp-dropdown-panel::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 12px;
+}
+
+.lp-dropdown-wide {
+  min-width: 288px;
+}
+
+.lp-dropdown[data-open] .lp-dropdown-panel {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0) scale(1);
+  transition:
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s;
+}
+
+.lp-dropdown-panel ul {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Items cascade in one after another when the panel opens. */
+.lp-dropdown-panel li {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 160ms ease,
+    transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.lp-dropdown[data-open] .lp-dropdown-panel li {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--lp-i, 0) * 22ms + 40ms);
+}
+
+.lp-dropdown-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  color: var(--lp-charcoal);
+  font-size: 14px;
+  line-height: 20px;
   text-decoration: none;
   white-space: nowrap;
   transition:
@@ -219,9 +348,17 @@
     color 150ms ease;
 }
 
-.lp-nav-link:hover {
-  background: var(--lp-strong);
+.lp-dropdown-link:hover,
+.lp-dropdown-link:focus-visible {
+  background: var(--lp-card);
   color: var(--lp-ink);
+}
+
+.lp-dropdown-ext {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--lp-subtle);
 }
 
 .lp-header-cta {
@@ -343,6 +480,63 @@
 
 .lp-mobile-panel .lp-mobile-link:hover {
   background: var(--lp-card);
+}
+
+.lp-mobile-menu[open] .lp-mobile-panel {
+  animation: lp-pop 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform-origin: top right;
+}
+
+.lp-mobile-group > summary {
+  justify-content: space-between;
+  cursor: pointer;
+  list-style: none;
+}
+
+.lp-mobile-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.lp-mobile-group > summary svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--lp-muted);
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.lp-mobile-group[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.lp-mobile-sub {
+  display: grid;
+  padding: 0 0 6px 14px;
+}
+
+.lp-mobile-group[open] .lp-mobile-sub {
+  animation: lp-drop 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.lp-mobile-sublink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--lp-muted);
+  font-size: 15px;
+  line-height: 20px;
+  text-decoration: none;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.lp-mobile-sublink:hover {
+  background: var(--lp-card);
+  color: var(--lp-ink);
 }
 
 .lp-mobile-panel .lp-mobile-cta {
@@ -763,10 +957,29 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  margin: 0;
   color: var(--lp-muted);
   font-size: 13px;
   line-height: 20px;
   letter-spacing: 0.13px;
+}
+
+/* Small icon tile that names each feature's category. */
+.lp-meta-icon {
+  display: grid;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid var(--lp-hairline);
+  border-radius: 7px;
+  background: var(--lp-card);
+  color: var(--lp-ink);
+}
+
+.lp-meta-icon svg {
+  width: 14px;
+  height: 14px;
 }
 
 
@@ -834,6 +1047,39 @@
   line-height: 23px;
   letter-spacing: -0.01em;
   text-wrap: balance;
+}
+
+/* Desktop: tiles share row tracks, so screenshots, titles, copy and spec
+   tables line up across columns whatever the text length. */
+@media (min-width: 1024px) {
+  .lp-tiles {
+    grid-template-rows: auto auto auto 1fr auto;
+    row-gap: 0;
+  }
+
+  .lp-tile {
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+    align-content: start;
+  }
+
+  .lp-tile .lp-spec-rows {
+    align-self: end;
+    margin-top: 20px;
+  }
+
+  .lp-ruled-grid {
+    grid-template-rows: auto auto 1fr;
+    row-gap: 0;
+  }
+
+  .lp-ruled-col {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    align-content: start;
+  }
 }
 
 /* ---------- Connect ---------- */
@@ -1157,7 +1403,7 @@ a.lp-spec-link:hover .lp-spec-link-label {
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
-  gap: 8px;
+  gap: 4px 24px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1171,27 +1417,21 @@ a.lp-spec-link:hover .lp-spec-link-label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 5px 13px;
-  border: 1px solid #4a4a46;
-  border-radius: 999px;
-  background: #1d1d1c;
+  min-height: 28px;
+  padding: 0;
   color: #d9d7cf;
   font-size: 13px;
   line-height: 20px;
   letter-spacing: 0.1px;
   text-decoration: none;
   white-space: nowrap;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
+  transition: color 150ms ease;
 }
 
 .lp-legal-link:hover {
-  border-color: var(--lp-muted);
-  background: var(--lp-charcoal);
   color: var(--lp-canvas);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .lp-legal-icon {
@@ -1223,6 +1463,20 @@ a.lp-spec-link:hover .lp-spec-link-label {
 @keyframes lp-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes lp-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+@keyframes lp-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
   }
 }
 
@@ -1450,7 +1704,7 @@ a.lp-spec-link:hover .lp-spec-link-label {
   }
 
   .lp-legal-links {
-    gap: 7px;
+    gap: 4px 20px;
   }
 }
 
@@ -1505,8 +1759,7 @@ a.lp-spec-link:hover .lp-spec-link-label {
   }
 
   .lp-nav-link {
-    height: auto;
-    min-height: 40px;
+    height: 40px;
   }
 
   .lp-menu-toggle {
@@ -1515,8 +1768,7 @@ a.lp-spec-link:hover .lp-spec-link-label {
   }
 
   .lp-legal-link {
-    min-height: 44px;
-    padding-block: 10px;
+    min-height: 40px;
   }
 
   .lp-footer-links a {
@@ -1537,8 +1789,19 @@ a.lp-spec-link:hover .lp-spec-link-label {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lp-spin {
+  .lp-spin,
+  .lp-mobile-menu[open] .lp-mobile-panel,
+  .lp-mobile-group[open] .lp-mobile-sub {
     animation: none;
+  }
+
+  .lp-nav-link::after,
+  .lp-nav-chevron,
+  .lp-dropdown-panel,
+  .lp-dropdown-panel li,
+  .lp-dropdown-link,
+  .lp-mobile-group > summary svg {
+    transition: none;
   }
 
   .lp-btn,

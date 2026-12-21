@@ -1,7 +1,19 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
-import { ArrowRight, ChevronDown, ExternalLink } from "lucide-react";
+import {
+  Activity,
+  ArrowRight,
+  CalendarDays,
+  ChevronDown,
+  ExternalLink,
+  HeartPulse,
+  MessagesSquare,
+  Sparkles,
+  TrendingUp,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 import {
   AvailableSources,
   ComingSoonSources,
@@ -9,6 +21,11 @@ import {
 import { ConnectForm } from "@/components/connect/connect-form";
 import { DemoButton } from "@/components/marketing/demo-button";
 import { Dots } from "@/components/marketing/dots";
+import {
+  INSIDE_LINKS,
+  LEGAL_LINKS,
+  type LandingLink,
+} from "@/components/marketing/landing-links";
 import { LandingNav } from "@/components/marketing/landing-nav";
 import { HeroShots, TileShot } from "@/components/marketing/training-art";
 import { cn } from "@/lib/utils";
@@ -34,6 +51,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 type FeaturedFeature = {
   id: string;
+  icon: LucideIcon;
   category: string;
   title: string;
   body: string;
@@ -44,6 +62,7 @@ type FeaturedFeature = {
 const FEATURED: readonly FeaturedFeature[] = [
   {
     id: "calendar",
+    icon: CalendarDays,
     category: "Plan",
     title: "Calendar and planning",
     body: "Week, month, and agenda views hold planned workouts, races, notes, and finished sessions on one timeline. Drag a session to a new day when the week changes, or edit it from the calendar or any day sheet.",
@@ -59,6 +78,7 @@ const FEATURED: readonly FeaturedFeature[] = [
   },
   {
     id: "fitness",
+    icon: TrendingUp,
     category: "Understand",
     title: "Fitness, fatigue, and form",
     body: "A performance management chart tracks fitness (CTL), fatigue (ATL), and form (TSB) across any range from six weeks to all time. Plain-language form cards, ramp rate, and time in zones show what the load is doing.",
@@ -74,6 +94,7 @@ const FEATURED: readonly FeaturedFeature[] = [
   },
   {
     id: "recovery",
+    icon: HeartPulse,
     category: "Recover",
     title: "Recovery in context",
     body: "Add Garmin to see daily HRV, resting heart rate, sleep, weight, and readiness beside your training. Seven-day rolling averages help you compare how you recover with what the week asked for.",
@@ -91,6 +112,7 @@ const FEATURED: readonly FeaturedFeature[] = [
 
 type RuledFeature = {
   id: string;
+  icon: LucideIcon;
   category: string;
   title: string;
   body: string;
@@ -99,24 +121,28 @@ type RuledFeature = {
 const RULED: readonly RuledFeature[] = [
   {
     id: "activities",
+    icon: Activity,
     category: "Review",
     title: "Every session, in detail",
     body: "Search and filter your activity list, then open any session for synced power, heart-rate, pace, cadence, and elevation charts beside a route map, lap table, zones, and splits. Upload FIT, TCX, GPX, or ZIP files and add manual sessions.",
   },
   {
     id: "ai",
+    icon: Sparkles,
     category: "Ask",
     title: "An assistant that knows your week",
     body: "Connect your own AI provider and ask about recent activities, wellness, and planned events. Answers stream live and you can stop them at any time. Optional Garmin MCP tools can prepare workouts; nothing is sent to Garmin until you confirm it.",
   },
   {
     id: "messages",
+    icon: MessagesSquare,
     category: "Share",
     title: "Chat with your crew",
     body: "Chat with your crew in Mytempo Group, hosted by mytempo.me, or open your intervals.icu chats. Create a group, add athletes by follow or athlete ID, start chats, reply, and keep unread counts in step.",
   },
   {
     id: "tools",
+    icon: Wrench,
     category: "Test",
     title: "Tools for the next block",
     body: "Inspect training zones by sport, compare power and pace curves with the previous period, and predict 5K through marathon times with a Riegel race predictor built from recent best efforts.",
@@ -157,19 +183,14 @@ const PRIVACY_POINTS = [
 
 type FooterLink = { href: string; label: string };
 
-const FOOTER_SECTIONS: readonly { title: string; links: readonly FooterLink[] }[] =
+const FOOTER_SECTIONS: readonly {
+  title: string;
+  links: readonly FooterLink[];
+}[] =
   [
     {
       title: "Inside the app",
-      links: [
-        { href: "#calendar", label: "Calendar and planning" },
-        { href: "#activities", label: "Activities" },
-        { href: "#fitness", label: "Fitness, fatigue, and form" },
-        { href: "#recovery", label: "Recovery in context" },
-        { href: "#ai", label: "AI assistant" },
-        { href: "#messages", label: "Messages" },
-        { href: "#tools", label: "Tools" },
-      ],
+      links: INSIDE_LINKS,
     },
     {
       title: "Get started",
@@ -181,41 +202,6 @@ const FOOTER_SECTIONS: readonly { title: string; links: readonly FooterLink[] }[
     },
   ];
 
-type LegalLink = { href: string; label: string; external?: boolean };
-
-// Every link resolves to a real policy page or a titled section on one.
-const LEGAL_LINKS: readonly LegalLink[] = [
-  { href: "/privacy", label: "Privacy policy" },
-  { href: "/cookies", label: "Cookie policy" },
-  { href: "/terms", label: "Terms of use" },
-  { href: "/security", label: "Security" },
-  {
-    href: "/privacy#what-mytempo-me-does-not-do",
-    label: "What mytempo.me does not do",
-  },
-  {
-    href: "/privacy#garmin-and-other-providers",
-    label: "Garmin and other providers",
-  },
-  {
-    href: "/privacy#ai-assistant-optional",
-    label: "AI assistant and your data",
-  },
-  {
-    href: "/terms#no-medical-or-coaching-advice",
-    label: "No medical or coaching advice",
-  },
-  { href: "/cookies#managing-cookies", label: "Managing cookies" },
-  {
-    href: "/security#keys-stay-on-the-server",
-    label: "How keys are stored",
-  },
-  {
-    href: "https://www.openstreetmap.org/copyright",
-    label: "OpenStreetMap attribution",
-    external: true,
-  },
-];
 
 function FooterLinkItem({ href, label }: FooterLink) {
   if (href.startsWith("#")) {
@@ -224,7 +210,7 @@ function FooterLinkItem({ href, label }: FooterLink) {
   return <Link href={href}>{label}</Link>;
 }
 
-function FooterLegalItem({ href, label, external }: LegalLink) {
+function FooterLegalItem({ href, label, external }: LandingLink) {
   if (external) {
     return (
       <a
@@ -250,10 +236,18 @@ function FooterLegalItem({ href, label, external }: LegalLink) {
   );
 }
 
-function Eyebrow({ children }: { children: ReactNode }) {
+function Eyebrow({
+  icon: Icon,
+  children,
+}: {
+  icon: LucideIcon;
+  children: ReactNode;
+}) {
   return (
     <p className="lp-meta">
-      <Dots />
+      <span className="lp-meta-icon" aria-hidden="true">
+        <Icon strokeWidth={1.75} />
+      </span>
       <span>{children}</span>
     </p>
   );
@@ -346,9 +340,9 @@ export function LandingPage() {
             </div>
 
             <div className="lp-tiles">
-              {FEATURED.map(({ id, category, title, body, specs, shot }) => (
+              {FEATURED.map(({ id, icon, category, title, body, specs, shot }) => (
                 <article key={id} id={id} className="lp-tile">
-                  <Eyebrow>{category}</Eyebrow>
+                  <Eyebrow icon={icon}>{category}</Eyebrow>
                   <TileShot {...shot} />
                   <h3 className="lp-heading-sm">{title}</h3>
                   <p className="lp-body-sm">{body}</p>
@@ -365,9 +359,9 @@ export function LandingPage() {
             </div>
 
             <div className="lp-ruled-grid">
-              {RULED.map(({ id, category, title, body }) => (
+              {RULED.map(({ id, icon, category, title, body }) => (
                 <article key={id} id={id} className="lp-ruled-col">
-                  <Eyebrow>{category}</Eyebrow>
+                  <Eyebrow icon={icon}>{category}</Eyebrow>
                   <h3>{title}</h3>
                   <p className="lp-body-sm">{body}</p>
                 </article>
