@@ -16,7 +16,11 @@ type RouteStart = { path: string };
  */
 export function TopProgressBar() {
   const pathname = usePathname();
-  const fetchingCount = useIsFetching();
+  // Only first loads and error retries move the bar. Background refreshes of
+  // cached data (polling, invalidation) stay quiet.
+  const fetchingCount = useIsFetching({
+    predicate: (query) => query.state.data === undefined,
+  });
   const mutatingCount = useIsMutating();
   const [routeStart, setRouteStart] = useState<RouteStart | null>(null);
   const [display, setDisplay] = useState({ visible: false, progress: 0 });

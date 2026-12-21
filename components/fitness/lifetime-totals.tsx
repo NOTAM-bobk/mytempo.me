@@ -13,6 +13,7 @@ import {
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { SectionError } from "@/components/fitness/section-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatHelp } from "@/components/ui/stat-help";
 import { formatDayShort, formatMonthYear } from "@/lib/calendar-format";
 import {
   formatLifetimeCount,
@@ -29,6 +30,7 @@ type LifetimeTile = {
   value: string;
   hint: string;
   icon: LucideIcon;
+  help?: string;
 };
 
 function buildTiles(
@@ -113,6 +115,7 @@ function buildTiles(
       value: formatLifetimeCount(totals.trainingLoad),
       hint: "Sum of session load",
       icon: Flame,
+      help: "Training load adds up the load score of every session from intervals.icu. Higher load means more training stress.",
     });
   }
 
@@ -222,6 +225,9 @@ export function LifetimeTotals({
                       strokeWidth={1.75}
                     />
                     <span className="truncate">{tile.label}</span>
+                    {tile.help ? (
+                      <StatHelp label={tile.label}>{tile.help}</StatHelp>
+                    ) : null}
                   </dt>
                   <dd className="display-number mt-2 break-words text-[clamp(1.05rem,4.2vw,1.5rem)] leading-none text-on-surface">
                     {tile.value}
