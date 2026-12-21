@@ -5,6 +5,14 @@ import { DEFAULT_CHAT_MASCOT_POSE, MASCOT_POSES } from "@/lib/mascot";
 export const UNIT_SYSTEMS = ["metric", "imperial"] as const;
 export const THEMES = ["system", "light", "dark"] as const;
 export const ACCENTS = ["papaya", "teal", "blue", "violet", "rose"] as const;
+export const BACKGROUNDS = [
+  "default",
+  "sand",
+  "sage",
+  "sky",
+  "lavender",
+  "rose",
+] as const;
 export const CALENDAR_VIEWS = ["week", "month", "agenda"] as const;
 export const NAV_ITEM_IDS = [
   "calendar",
@@ -15,6 +23,7 @@ export const NAV_ITEM_IDS = [
   "progress",
   "messages",
   "ai",
+  "brain",
   "automation",
   "planning",
 ] as const;
@@ -23,6 +32,7 @@ export const preferencesSchema = z.object({
   units: z.enum(UNIT_SYSTEMS).nullable(),
   theme: z.enum(THEMES),
   accent: z.enum(ACCENTS).default("papaya"),
+  background: z.enum(BACKGROUNDS).default("default"),
   firstDayOfWeek: z.union([z.literal(0), z.literal(1)]),
   defaultCalendarView: z.enum(CALENDAR_VIEWS).default("month"),
   sidebarCollapsed: z.boolean().default(false),
@@ -53,6 +63,7 @@ export const preferencesSchema = z.object({
 export type Preferences = z.infer<typeof preferencesSchema>;
 export type ThemePreference = Preferences["theme"];
 export type AccentPreference = Preferences["accent"];
+export type BackgroundPreference = Preferences["background"];
 export type CalendarView = Preferences["defaultCalendarView"];
 export type NavItemId = (typeof NAV_ITEM_IDS)[number];
 
@@ -65,6 +76,7 @@ export const preferencesPatchSchema = z
     units: z.enum(UNIT_SYSTEMS).nullable().optional(),
     theme: z.enum(THEMES).optional(),
     accent: z.enum(ACCENTS).optional(),
+    background: z.enum(BACKGROUNDS).optional(),
     firstDayOfWeek: z.union([z.literal(0), z.literal(1)]).optional(),
     defaultCalendarView: z.enum(CALENDAR_VIEWS).optional(),
     sidebarCollapsed: z.boolean().optional(),
@@ -102,6 +114,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   units: null,
   theme: "system",
   accent: "papaya",
+  background: "default",
   firstDayOfWeek: 1,
   defaultCalendarView: "month",
   sidebarCollapsed: false,
@@ -138,6 +151,20 @@ export const ACCENT_OPTIONS: readonly {
   { value: "rose", label: "Rose", swatch: "#c23a70" },
 ];
 
+/** Swatch colours shown in the background picker. */
+export const BACKGROUND_OPTIONS: readonly {
+  value: BackgroundPreference;
+  label: string;
+  swatch: string;
+}[] = [
+  { value: "default", label: "Default", swatch: "#e2e5de" },
+  { value: "sand", label: "Sand", swatch: "#eee3cf" },
+  { value: "sage", label: "Sage", swatch: "#dfe9df" },
+  { value: "sky", label: "Sky", swatch: "#dfe9f4" },
+  { value: "lavender", label: "Lavender", swatch: "#e7e2f2" },
+  { value: "rose", label: "Rose", swatch: "#f3e2e5" },
+];
+
 export function parsePreferences(raw: string | null): Preferences {
   if (!raw) return { ...DEFAULT_PREFERENCES };
 
@@ -165,6 +192,7 @@ export function resolveTheme(
 export function getThemeInitScript(): string {
   const key = JSON.stringify(PREFERENCES_STORAGE_KEY);
   const accents = JSON.stringify(ACCENTS);
+  const backgrounds = JSON.stringify(BACKGROUNDS);
   return (
     "(function(){try{" +
     `var raw=window.localStorage.getItem(${key});` +
@@ -173,11 +201,14 @@ export function getThemeInitScript(): string {
     'var root=document.documentElement;root.setAttribute("data-theme",dark?"dark":"light");' +
     `var accents=${accents};var a=p&&p.accent;` +
     'root.setAttribute("data-accent",accents.includes(a)?a:"papaya");' +
+    `var backgrounds=${backgrounds};var b=p&&p.background;` +
+    'root.setAttribute("data-background",backgrounds.includes(b)?b:"default");' +
     "}catch(e){" +
     'var prefersDark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;' +
     'var fallback=document.documentElement;' +
     'fallback.setAttribute("data-theme",prefersDark?"dark":"light");' +
     'fallback.setAttribute("data-accent","papaya");' +
+    'fallback.setAttribute("data-background","default");' +
     "}})();"
   );
 }

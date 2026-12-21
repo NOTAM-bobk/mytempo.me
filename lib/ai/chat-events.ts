@@ -2,6 +2,7 @@ import {
   isWorkoutCreateTool,
   isWorkoutScheduleTool,
 } from "@/lib/garmin-mcp/tools";
+import type { BrainCategory } from "@/lib/brain";
 import type { PreferencesPatch } from "@/lib/prefs";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -13,6 +14,8 @@ export type ChatAction = {
   detail: string;
   /** Set when a confirmed settings change should be applied in the browser. */
   preferences?: PreferencesPatch;
+  /** Set when a confirmed Athlete Brain note should be saved in the browser. */
+  brain?: { title: string; detail: string; category: BrainCategory };
 };
 
 export type PendingAction = {
@@ -69,7 +72,9 @@ const NAV_ITEM_LABELS: Record<string, string> = {
   recovery: "Recovery",
   tools: "Tools",
   progress: "Progress",
+  messages: "Messages",
   ai: "AI",
+  brain: "Athlete Brain",
   automation: "Automation",
   planning: "Planning",
 };
@@ -88,6 +93,9 @@ export function describePreferencePatch(patch: PreferencesPatch): string {
         break;
       case "accent":
         parts.push(`accent color set to ${preferenceValue(value)}`);
+        break;
+      case "background":
+        parts.push(`background color set to ${preferenceValue(value)}`);
         break;
       case "units":
         parts.push(
@@ -234,6 +242,12 @@ export function describeToolCall(
   if (name === "mytempo_update_preferences") {
     const summary = describePreferencePatch(args as PreferencesPatch);
     return summary ? `Update settings: ${summary}`.slice(0, 180) : "Update settings";
+  }
+  if (name === "mytempo_save_brain_entry") {
+    const title = firstArgument(args, ["title"]);
+    return title
+      ? `Save to Athlete Brain: ${title}`.slice(0, 180)
+      : "Save to Athlete Brain";
   }
 
   const localLabel = describeLocalToolCall(name, args);

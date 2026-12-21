@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Bot,
+  Brain,
   CalendarDays,
   ChevronRight,
   ClipboardList,
@@ -120,6 +121,14 @@ const SHELL_NAV: readonly ShellNavItem[] = [
     href: "/ai",
     label: "AI",
     icon: Bot,
+  },
+  {
+    id: "brain",
+    href: "/brain",
+    label: "Athlete Brain",
+    shortLabel: "Brain",
+    icon: Brain,
+    description: "Facts and notes the site, AI, and you keep about you",
   },
   {
     id: "automation",

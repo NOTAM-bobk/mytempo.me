@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { MessagesView } from "@/components/messages/messages-view";
 import type { MessageSource } from "@/lib/messages/types";
+import { providersFromSession } from "@/lib/providers";
 import { requireSession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
@@ -12,10 +13,16 @@ export default async function MessagesPage({
 }: {
   searchParams: Promise<{ source?: string | string[] }>;
 }) {
-  await requireSession();
+  const session = await requireSession();
+  const intervalsConnected = providersFromSession(session).intervals;
   const params = await searchParams;
   const raw = Array.isArray(params.source) ? params.source[0] : params.source;
   const initialSource: MessageSource | null =
     raw === "mytempo" || raw === "intervals" ? raw : null;
-  return <MessagesView initialSource={initialSource} />;
+  return (
+    <MessagesView
+      initialSource={initialSource}
+      intervalsConnected={intervalsConnected}
+    />
+  );
 }

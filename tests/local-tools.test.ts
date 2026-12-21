@@ -207,6 +207,7 @@ describe("built-in AI tools", () => {
       "mytempo_get_calendar_events",
       "mytempo_get_activities",
       "mytempo_update_preferences",
+      "mytempo_save_brain_entry",
       ...LOCAL_AI_TOOLS.map((tool) => tool.name),
     ]);
     expect(first.messages[0]?.content).toContain("get_recent_activities");

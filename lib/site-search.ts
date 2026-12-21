@@ -29,6 +29,7 @@ export type SiteSearchResult =
   | CalendarSearchResult;
 
 const PAGE_KEYWORDS: Record<string, string> = {
+  brain: "athlete brain notes memory facts profile goals health ai remember",
   calendar: "week month agenda schedule events notes plan training upload",
   activities: "workouts sessions history runs rides upload fit tcx gpx manual",
   fitness: "wellness ctl atl tsb load fatigue form volume trends charts",

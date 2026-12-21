@@ -57,22 +57,36 @@ const SOURCE_OPTIONS = [
 ] as const;
 
 /**
- * Messaging entry. `/messages` shows the two source options; `?source=` opens
- * that inbox directly. The source lives in the URL so refresh and back work.
+ * Messaging entry. `/messages` shows the source options; `?source=` opens
+ * that inbox directly. intervals.icu appears only when that account is
+ * connected. The source lives in the URL so refresh and back work.
  */
 export function MessagesView({
   initialSource,
+  intervalsConnected,
 }: {
   initialSource: MessageSource | null;
+  intervalsConnected: boolean;
 }) {
   const router = useRouter();
-  const [previousInitial, setPreviousInitial] = useState(initialSource);
-  const [source, setSource] = useState<MessageSource | null>(initialSource);
+  const sourceOptions = intervalsConnected
+    ? SOURCE_OPTIONS
+    : SOURCE_OPTIONS.filter((option) => option.id !== "intervals");
+  const allowedInitial =
+    initialSource === "intervals" && !intervalsConnected
+      ? null
+      : initialSource;
+  const [previousInitial, setPreviousInitial] = useState(allowedInitial);
+  const [source, setSource] = useState<MessageSource | null>(allowedInitial);
 
   // Follow URL changes from back/forward navigation without an effect.
   if (initialSource !== previousInitial) {
     setPreviousInitial(initialSource);
-    setSource(initialSource);
+    setSource(
+      initialSource === "intervals" && !intervalsConnected
+        ? null
+        : initialSource,
+    );
   }
 
   function goTo(next: MessageSource | null) {
@@ -88,6 +102,7 @@ export function MessagesView({
       <MyTempoInbox
         onBack={() => goTo(null)}
         onSwitch={(next) => goTo(next)}
+        intervalsConnected={intervalsConnected}
       />
     );
   }
@@ -117,8 +132,9 @@ export function MessagesView({
             Pick where you chat
           </h1>
           <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted sm:text-[0.95rem]">
-            Read messages, reply, and start new chats. Choose Mytempo Group or
-            your intervals.icu chats.
+            {intervalsConnected
+              ? "Read messages, reply, and start new chats. Choose Mytempo Group or your intervals.icu chats."
+              : "Read messages, reply, and start new chats with Mytempo Group. Connect intervals.icu in Settings to open your intervals.icu chats here too."}
           </p>
         </div>
 
@@ -127,12 +143,18 @@ export function MessagesView({
           role="note"
           className="mx-auto mt-4 w-full max-w-xl text-left text-xs"
         >
-          Demo mode is read-only. Both options show sample chats. Sending is off
-          until you connect intervals.icu.
+          Demo mode is read-only. Sample chats are shown and sending is off.
         </InlineAlert>
 
-        <div className="mt-5 grid gap-3.5 sm:grid-cols-2 sm:gap-4">
-          {SOURCE_OPTIONS.map((option) => {
+        <div
+          className={cn(
+            "mt-5 grid gap-3.5 sm:gap-4",
+            intervalsConnected
+              ? "sm:grid-cols-2"
+              : "mx-auto w-full max-w-md grid-cols-1",
+          )}
+        >
+          {sourceOptions.map((option) => {
             const Icon = option.icon;
             return (
               <button
@@ -223,8 +245,9 @@ export function MessagesView({
         </div>
 
         <p className="mt-4 text-center text-xs leading-relaxed text-muted">
-          Mytempo Group uses a small chat database on the server. intervals.icu
-          chats stay in your intervals.icu account.
+          {intervalsConnected
+            ? "Mytempo Group uses a small chat database on the server. intervals.icu chats stay in your intervals.icu account."
+            : "Mytempo Group uses a small chat database on the server."}
         </p>
       </div>
     </div>

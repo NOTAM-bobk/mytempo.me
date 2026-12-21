@@ -56,10 +56,12 @@ function SetupState({
   onSwitch,
   onRefresh,
   refreshing,
+  intervalsConnected,
 }: {
   onSwitch: (source: MessageSource) => void;
   onRefresh: () => void;
   refreshing: boolean;
+  intervalsConnected: boolean;
 }) {
   const steps = [
     <>Create a Supabase project, or open one you already use for chat.</>,
@@ -112,13 +114,16 @@ function SetupState({
           ))}
         </ol>
         <InlineAlert tone="info" className="mt-4 w-full text-left text-xs">
-          The intervals.icu chat tab works now with your connected account.
-          Mytempo Group turns on after these steps.
+          {intervalsConnected
+            ? "The intervals.icu chat tab works now with your connected account. Mytempo Group turns on after these steps."
+            : "Mytempo Group turns on after these steps."}
         </InlineAlert>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <Button onClick={() => onSwitch("intervals")}>
-            Open intervals.icu chat
-          </Button>
+          {intervalsConnected ? (
+            <Button onClick={() => onSwitch("intervals")}>
+              Open intervals.icu chat
+            </Button>
+          ) : null}
           <Button variant="outline" onClick={onRefresh} disabled={refreshing}>
             <RefreshCw
               aria-hidden="true"
@@ -167,9 +172,11 @@ function ListSkeleton() {
 export function MyTempoInbox({
   onBack,
   onSwitch,
+  intervalsConnected = true,
 }: {
   onBack: () => void;
   onSwitch: (source: MessageSource) => void;
+  intervalsConnected?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
@@ -431,6 +438,7 @@ export function MyTempoInbox({
         }
         source="mytempo"
         onSwitch={onSwitch}
+        showIntervalsSwitch={intervalsConnected}
         refreshing={refreshing}
         onRefresh={() => void handleRefresh()}
         onNewChat={() => setDialog("new-group")}
@@ -462,9 +470,11 @@ export function MyTempoInbox({
               >
                 {overviewQuery.isFetching ? "Trying again..." : "Try again"}
               </Button>
-              <Button variant="outline" onClick={() => onSwitch("intervals")}>
-                Open intervals.icu
-              </Button>
+              {intervalsConnected ? (
+                <Button variant="outline" onClick={() => onSwitch("intervals")}>
+                  Open intervals.icu
+                </Button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -473,6 +483,7 @@ export function MyTempoInbox({
           onSwitch={onSwitch}
           onRefresh={() => void handleRefresh()}
           refreshing={refreshing}
+          intervalsConnected={intervalsConnected}
         />
       ) : overview ? (
         <div className="relative mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5">

@@ -62,6 +62,12 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     href: "/ai",
   },
   {
+    id: "brain",
+    label: "Athlete Brain",
+    description: "Facts and notes about you from activities, AI, and you.",
+    href: "/brain",
+  },
+  {
     id: "automation",
     label: "Automation",
     description: "Automation rules and scheduled workflows.",
@@ -115,6 +121,7 @@ export function getNavUnavailableReason(
         ? null
         : "Unavailable until intervals.icu is connected.";
     case "ai":
+    case "brain":
     case "automation":
     case "planning":
       return null;

@@ -87,6 +87,7 @@ function AgendaDay({
   return (
     <li
       ref={setNodeRef}
+      data-agenda-day={day}
       className={cn(
         "relative px-4 py-4 transition-colors sm:px-5",
         isToday &&
@@ -268,17 +269,33 @@ export function AgendaView({
   }
   const scrollRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef(new Map<DateKey, HTMLElement>());
+  // Open the agenda on today when this month lists it, otherwise on the week
+  // that holds the anchor date. This avoids landing on a day below the fold.
+  const todayInAgenda = orderedGroups.some((group) =>
+    group.days.includes(todayKey),
+  );
   useEffect(() => {
     const container = scrollRef.current;
-    if (!container || !focusWeekStart) return;
+    if (!container) return;
     const frame = window.requestAnimationFrame(() => {
-      const section = sectionRefs.current.get(focusWeekStart);
-      if (section && container.isConnected) {
-        container.scrollTop = Math.max(0, section.offsetTop);
-      }
+      if (!container.isConnected) return;
+      const todayRow = todayInAgenda
+        ? container.querySelector<HTMLElement>(
+            `[data-agenda-day="${todayKey}"]`,
+          )
+        : null;
+      const section = sectionRefs.current.get(focusWeekStart ?? "");
+      const target = todayRow ?? section;
+      if (!target) return;
+      const top =
+        target.getBoundingClientRect().top -
+        container.getBoundingClientRect().top +
+        container.scrollTop;
+      const padding = todayRow ? 8 : 0;
+      container.scrollTop = Math.max(0, top - padding);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [focusWeekStart, anchorKey]);
+  }, [focusWeekStart, anchorKey, todayKey, todayInAgenda]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

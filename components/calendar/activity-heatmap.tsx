@@ -13,13 +13,18 @@ import {
   History,
   LoaderCircle,
   MapPin,
+  Play,
   RefreshCw,
+  Square,
 } from "lucide-react";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { Button } from "@/components/ui/button";
 import { SPORT_COLORS, SportTile } from "@/components/ui/sport-mark";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useHeatmapRoutes } from "@/hooks/use-activity-heatmap";
+import {
+  MAX_CONCURRENT_HEATMAP_STREAMS,
+  useHeatmapRoutes,
+} from "@/hooks/use-activity-heatmap";
 import { useTodayKey } from "@/hooks/use-today-key";
 import {
   formatActivityDate,
@@ -777,7 +782,34 @@ export function ActivityHeatmap({
   downloadFilename?: string;
 }) {
   const todayKey = useTodayKey();
-  const { routes, pending, total } = useHeatmapRoutes(activities);
+  const [batchLimit, setBatchLimit] = useState(MAX_CONCURRENT_HEATMAP_STREAMS);
+  const [stopped, setStopped] = useState(false);
+  // With all activities selected, routes load in small batches. Stop holds
+  // back new batches while the current requests finish; Continue resumes.
+  const loadedActivities = allLoaded
+    ? activities.slice(0, batchLimit)
+    : activities;
+  const {
+    routes,
+    pending,
+    total: loadedTotal,
+  } = useHeatmapRoutes(loadedActivities);
+  const progressTotal = allLoaded ? activities.length : loadedTotal;
+  const shownCount = loadedActivities.length;
+  const moreToLoad = allLoaded && shownCount < activities.length;
+
+  // Once a batch settles, schedule the next one. The timer keeps the state
+  // update out of the effect body and cancels when loading stops.
+  useEffect(() => {
+    if (!allLoaded || stopped || pending > 0 || !moreToLoad) return;
+    const timer = window.setTimeout(() => {
+      setBatchLimit((current) =>
+        Math.min(current + MAX_CONCURRENT_HEATMAP_STREAMS, activities.length),
+      );
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [activities.length, allLoaded, batchLimit, moreToLoad, pending, stopped]);
+
   const exportRef = useRef<(() => Promise<void>) | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -844,11 +876,29 @@ export function ActivityHeatmap({
     </Button>
   ) : null;
 
+  const stopButton =
+    allLoaded && !stopped && (pending > 0 || moreToLoad || loadingAll) ? (
+      <Button variant="outline" size="sm" onClick={() => setStopped(true)}>
+        <Square aria-hidden="true" className="size-3.5" />
+        Stop
+      </Button>
+    ) : null;
+
+  const continueButton =
+    allLoaded && stopped && moreToLoad ? (
+      <Button variant="outline" size="sm" onClick={() => setStopped(false)}>
+        <Play aria-hidden="true" className="size-3.5" />
+        Continue loading
+      </Button>
+    ) : null;
+
   const rangeControls = (
     <>
       {showPeriodButton}
       {loadOlderButton}
       {loadAllButton}
+      {stopButton}
+      {continueButton}
     </>
   );
 
@@ -944,9 +994,11 @@ export function ActivityHeatmap({
     (sum, route) => sum + (route.activity.distanceMeters ?? 0),
     0,
   );
-  const loadedCount = Math.max(0, total - pending);
+  const loadedCount = Math.max(0, loadedTotal - pending);
   const progressPercent =
-    total > 0 ? Math.round((loadedCount / total) * 100) : 0;
+    progressTotal > 0
+      ? Math.round((loadedCount / progressTotal) * 100)
+      : 0;
   const visibleRoutes = showAllList
     ? routes
     : routes.slice(0, ROUTES_PREVIEW_LIMIT);
@@ -992,14 +1044,14 @@ export function ActivityHeatmap({
               <div className="flex items-baseline justify-between gap-3 text-[0.68rem] text-muted">
                 <span>Loading routes...</span>
                 <span className="tnum">
-                  {loadedCount} of {total}
+                  {loadedCount} of {progressTotal}
                 </span>
               </div>
               <div
                 role="progressbar"
                 aria-label="Loading routes"
                 aria-valuemin={0}
-                aria-valuemax={total}
+                aria-valuemax={progressTotal}
                 aria-valuenow={loadedCount}
                 className="mt-1 h-1 overflow-hidden rounded-full bg-surface-muted"
               >
@@ -1049,10 +1101,18 @@ export function ActivityHeatmap({
       </div>
 
       {allLoaded && pending === 0 ? (
-        <p className="text-xs text-muted">
-          All activities are loaded on the map. Use Show period to return to
-          the current period only.
-        </p>
+        stopped && moreToLoad ? (
+          <p className="text-xs text-muted">
+            Loading stopped. {loadedCount} of {progressTotal} activities are on
+            the map. Use Continue loading to add more, or Show period to return
+            to the current period only.
+          </p>
+        ) : !moreToLoad ? (
+          <p className="text-xs text-muted">
+            All activities are loaded on the map. Use Show period to return to
+            the current period only.
+          </p>
+        ) : null
       ) : null}
 
       <section

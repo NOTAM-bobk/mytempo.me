@@ -104,6 +104,28 @@
   --zone-7: #a8324a;
 }
 
+/* Background tints change only the page backdrop. Cards, text, and data
+   colours keep their contrast in light and dark themes. */
+:root[data-background="sand"] {
+  --background: light-dark(#eee3cf, #14110b);
+}
+
+:root[data-background="sage"] {
+  --background: light-dark(#dfe9df, #0a1410);
+}
+
+:root[data-background="sky"] {
+  --background: light-dark(#dfe9f4, #08121a);
+}
+
+:root[data-background="lavender"] {
+  --background: light-dark(#e7e2f2, #100d18);
+}
+
+:root[data-background="rose"] {
+  --background: light-dark(#f3e2e5, #160d10);
+}
+
 /* Accent themes change the primary family and the brand mark. Neutrals,
    sport colours, and data colours stay the same. */
 :root[data-accent="teal"] {
