@@ -1,4 +1,6 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useEffect, useRef, type CSSProperties } from "react";
 import Link from "next/link";
 import { getDayItems, type DayItem } from "@/components/calendar/calendar-items";
 import { DayMetricsCell } from "@/components/calendar/day-metrics";
@@ -277,6 +279,7 @@ function MonthDayCell({
   return (
     <section
       ref={setNodeRef}
+      data-calendar-day={day}
       aria-label={formatDayLong(day)}
       className={cn(
         "relative flex min-h-[6.75rem] min-w-0 flex-col rounded-lg border transition-colors sm:min-h-[12.5rem]",
@@ -418,6 +421,30 @@ export function MonthView({
   inverted?: boolean;
 }) {
   const days = getMonthGridDays(anchorKey, weekStartsOn);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Open the month with today in view, centered in the scroll area, so the
+  // current date never sits below the fold.
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (!container.isConnected) return;
+      const cell = container.querySelector<HTMLElement>(
+        `[data-calendar-day="${todayKey}"]`,
+      );
+      if (!cell) return;
+      const cellTop =
+        cell.getBoundingClientRect().top -
+        container.getBoundingClientRect().top +
+        container.scrollTop;
+      const centered =
+        cellTop - Math.max(0, (container.clientHeight - cell.offsetHeight) / 2);
+      container.scrollTop = Math.max(0, centered);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [anchorKey, todayKey, weekStartsOn]);
+
   const anchorMonth = anchorKey.slice(0, 7);
   const weekdayLabels = Array.from(
     { length: 7 },
@@ -462,7 +489,10 @@ export function MonthView({
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5 sm:px-2 sm:pb-2">
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5 sm:px-2 sm:pb-2"
+      >
         <div className="flex min-h-full flex-col gap-1 sm:gap-1.5">
           {weeks.map((week) => (
             <div key={week[0]} className="grid flex-1 grid-cols-7 gap-1 sm:gap-1.5">

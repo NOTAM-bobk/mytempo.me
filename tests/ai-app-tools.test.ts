@@ -83,7 +83,7 @@ describe("app tool definitions", () => {
       buildAppToolDefinitions({ hasIntervals: false }).map(
         (definition) => definition.function.name,
       ),
-    ).toEqual(["mytempo_update_preferences"]);
+    ).toEqual(["mytempo_update_preferences", "mytempo_save_brain_entry"]);
 
     const all = buildAppToolDefinitions({ hasIntervals: true });
     expect(all.map((definition) => definition.function.name)).toEqual([
@@ -955,6 +955,7 @@ describe("runAiChat with first-party app tools", () => {
     };
     expect(first.tools.map((entry) => entry.function.name)).toEqual([
       "mytempo_update_preferences",
+      "mytempo_save_brain_entry",
     ]);
     expect(first.messages[0]?.content).toContain(
       "intervals.icu is not connected.",

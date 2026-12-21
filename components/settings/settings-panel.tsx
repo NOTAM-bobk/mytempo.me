@@ -31,6 +31,7 @@ import { NotificationSettings } from "@/components/settings/notification-setting
 import { ProfileIconSettings } from "@/components/settings/profile-icon-settings";
 import { SettingRow } from "@/components/settings/setting-row";
 import { AccentPicker } from "@/components/ui/accent-picker";
+import { BackgroundPicker } from "@/components/ui/background-picker";
 import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import {
@@ -698,6 +699,20 @@ export function SettingsPanel({
                 labelledBy="accent-label"
                 value={preferences.accent}
                 onChange={(value) => setPreference({ accent: value })}
+              />
+            }
+          />
+
+          <SettingRow
+            labelId="background-label"
+            title="Background color"
+            description="Tint the page behind cards and charts."
+            control={
+              <BackgroundPicker
+                name="background"
+                labelledBy="background-label"
+                value={preferences.background}
+                onChange={(value) => setPreference({ background: value })}
               />
             }
           />

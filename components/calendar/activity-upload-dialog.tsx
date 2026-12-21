@@ -10,6 +10,7 @@ import {
 } from "react";
 import { LoaderCircle, Upload, X } from "lucide-react";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useImportedCalendar } from "@/hooks/use-imported-calendar";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import {
@@ -24,6 +25,11 @@ import {
   type ManualActivityFormValues,
 } from "@/lib/activity-upload";
 import {
+  buildImportedCalendar,
+  CalendarImportError,
+  MAX_IMPORT_BYTES,
+} from "@/lib/calendar-import";
+import {
   dateKeyFromLocalDate,
   isValidDateKey,
   MAX_DATE_KEY,
@@ -32,11 +38,12 @@ import {
 import { distanceUnitLabel } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
-type UploadMode = "file" | "manual";
+type UploadMode = "file" | "manual" | "calendar";
 
 const MODE_OPTIONS: readonly { value: UploadMode; label: string }[] = [
   { value: "file", label: "Upload file" },
   { value: "manual", label: "Manual entry" },
+  { value: "calendar", label: "Upload calendar" },
 ];
 
 const FIELD_TO_ERROR: Record<string, ManualActivityFormField> = {
@@ -136,7 +143,8 @@ async function uploadActivityFile(formData: FormData): Promise<void> {
 /**
  * Add an activity from the calendar: upload a FIT, TCX, GPX, or ZIP file, or
  * enter a manual session. Both paths save to intervals.icu through the app
- * proxy so the API key stays on the server.
+ * proxy so the API key stays on the server. A third mode imports an .ics
+ * calendar file from the device and saves its dates on this device.
  */
 export function ActivityUploadDialog({
   defaultDate,
@@ -151,6 +159,7 @@ export function ActivityUploadDialog({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const formId = useId();
   const unitSystem = useUnitSystem();
+  const { saveCalendar } = useImportedCalendar();
   const initialDate =
     defaultDate && isValidDateKey(defaultDate)
       ? defaultDate
@@ -166,6 +175,11 @@ export function ActivityUploadDialog({
   const [uploadNameError, setUploadNameError] = useState<string | undefined>();
   const [uploadDescription, setUploadDescription] = useState("");
   const [uploadDescriptionError, setUploadDescriptionError] = useState<
+    string | undefined
+  >();
+
+  const [calendarFile, setCalendarFile] = useState<File | null>(null);
+  const [calendarFileError, setCalendarFileError] = useState<
     string | undefined
   >();
 
@@ -192,6 +206,7 @@ export function ActivityUploadDialog({
     setFileError(undefined);
     setUploadNameError(undefined);
     setUploadDescriptionError(undefined);
+    setCalendarFileError(undefined);
     setErrors({});
   }
 
@@ -328,16 +343,57 @@ export function ActivityUploadDialog({
     }
   }
 
+  async function handleCalendarSubmit() {
+    clearErrors();
+    if (!calendarFile) {
+      setCalendarFileError("Choose an .ics calendar file from your device.");
+      return;
+    }
+    if (calendarFile.size > MAX_IMPORT_BYTES) {
+      setCalendarFileError(
+        "This file is larger than 1 MB. Choose a smaller .ics calendar file.",
+      );
+      return;
+    }
+    setIsBusy(true);
+    try {
+      const text = await calendarFile.text();
+      const next = buildImportedCalendar(calendarFile.name, text);
+      const saved = saveCalendar(next);
+      if (!saved.ok) {
+        setCalendarFileError(saved.error);
+        return;
+      }
+      onDone(
+        `Imported ${next.events.length} ${
+          next.events.length === 1 ? "date" : "dates"
+        } from ${next.fileName}.`,
+      );
+    } catch (error) {
+      setCalendarFileError(
+        error instanceof CalendarImportError
+          ? error.message
+          : "Could not read this file. Choose an .ics calendar file.",
+      );
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isBusy) return;
     if (mode === "file") await handleFileSubmit();
+    else if (mode === "calendar") await handleCalendarSubmit();
     else await handleManualSubmit();
   }
 
   const distanceUnit = distanceUnitLabel(unitSystem);
   const fileSummary = file
     ? `${file.name} · ${(file.size / 1024).toFixed(file.size < 10240 ? 1 : 0)} KB`
+    : null;
+  const calendarFileSummary = calendarFile
+    ? `${calendarFile.name} · ${(calendarFile.size / 1024).toFixed(calendarFile.size < 10240 ? 1 : 0)} KB`
     : null;
 
   return (
@@ -364,8 +420,8 @@ export function ActivityUploadDialog({
                 id={`${formId}-title`}
                 className="display-title mt-0.5 text-[clamp(1.4rem,5vw,1.75rem)] text-on-surface"
               >
-                Add activity
-              </h2>
+                                  {mode === "calendar" ? "Upload calendar" : "Add activity"}
+                </h2>
             </div>
             <button
               type="button"
@@ -485,6 +541,41 @@ export function ActivityUploadDialog({
                         uploadDescriptionError ? "border-error" : "border-outline",
                       )}
                     />
+                  </Field>
+                </div>
+              ) : mode === "calendar" ? (
+                <div className="grid gap-4">
+                  <Field
+                    label="Calendar file"
+                    htmlFor={`${formId}-calendar`}
+                    error={calendarFileError}
+                    hint="ICS calendar file, up to 1 MB. Its dates show on your calendar and stay on this device. This replaces any calendar you imported before."
+                  >
+                    <input
+                      id={`${formId}-calendar`}
+                      name="calendar"
+                      type="file"
+                      accept=".ics,text/calendar"
+                      disabled={isBusy}
+                      onChange={(event) => {
+                        setCalendarFile(event.target.files?.[0] ?? null);
+                        setCalendarFileError(undefined);
+                        setServerError(null);
+                      }}
+                      aria-invalid={calendarFileError ? true : undefined}
+                      className="block w-full cursor-pointer rounded-xl border border-outline bg-surface text-sm text-on-surface file:mr-3 file:cursor-pointer file:rounded-l-xl file:border-0 file:bg-surface-muted file:px-4 file:py-3 file:text-sm file:font-medium file:text-on-surface hover:file:bg-surface-strong disabled:opacity-60"
+                    />
+                    {calendarFileSummary ? (
+                      <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
+                        <Upload
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0"
+                        />
+                        <span className="min-w-0 truncate">
+                          {calendarFileSummary}
+                        </span>
+                      </p>
+                    ) : null}
                   </Field>
                 </div>
               ) : (
@@ -708,7 +799,11 @@ export function ActivityUploadDialog({
                     className="size-4 animate-spin"
                   />
                 ) : null}
-                {mode === "file" ? "Upload activity" : "Add activity"}
+                {mode === "file"
+                  ? "Upload activity"
+                  : mode === "calendar"
+                    ? "Upload calendar"
+                    : "Add activity"}
               </button>
             </div>
           </form>

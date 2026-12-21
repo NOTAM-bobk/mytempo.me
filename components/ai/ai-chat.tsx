@@ -22,6 +22,7 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { Mascot, MascotBadge } from "@/components/ui/mascot";
+import { useBrainNodes } from "@/hooks/use-athlete-brain";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError, apiJson } from "@/lib/api-client";
@@ -32,6 +33,7 @@ import type {
   PendingAction,
 } from "@/lib/ai/chat-events";
 import { readNdjsonStream } from "@/lib/ai/ndjson";
+import { toBrainChatEntry } from "@/lib/brain";
 import { DEFAULT_CHAT_MASCOT_POSE } from "@/lib/mascot";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
@@ -114,6 +116,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   const todayKey = useTodayKey();
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
+  const brain = useBrainNodes(providers.intervals);
   const chatPose = preferences.chatMascotPose ?? DEFAULT_CHAT_MASCOT_POSE;
 
   const [entries, setEntries] = useState<ChatEntry[]>([]);
@@ -265,6 +268,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
           weekStartsOn: preferences.firstDayOfWeek,
           units: unitSystem,
           preferences,
+          brain: brain.nodes.slice(0, 60).map(toBrainChatEntry),
         }),
       });
 
@@ -445,11 +449,15 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
           }),
         },
       );
-      // Settings changes are stored in this browser; apply confirmed patches
-      // right away so the app updates without a reload.
+      // Settings changes and Athlete Brain notes are stored in this browser;
+      // apply confirmed results right away so the app updates without a reload.
       for (const action of data.actions) {
-        if (action.ok && action.preferences) {
+        if (!action.ok) continue;
+        if (action.preferences) {
           setPreference(action.preferences);
+        }
+        if (action.brain) {
+          brain.addEntry({ ...action.brain, source: "ai" });
         }
       }
       updateEntry(entryId, (entry) => ({

@@ -196,6 +196,7 @@ export function MessagesTopBar({
   newChatLabel,
   newChatDisabled = false,
   newChatTitle,
+  showIntervalsSwitch = true,
 }: {
   onBack: () => void;
   backLabel: string;
@@ -209,9 +210,14 @@ export function MessagesTopBar({
   newChatLabel: string;
   newChatDisabled?: boolean;
   newChatTitle?: string;
+  /** Hide the intervals.icu tab when that account is not connected. */
+  showIntervalsSwitch?: boolean;
 }) {
   const leadingSlot = useTopBarLeadingSlot();
   const actionsSlot = useTopBarSlot();
+  const switchOptions = SOURCE_OPTIONS.filter(
+    (option) => option.value === source || showIntervalsSwitch,
+  );
 
   return (
     <>
@@ -248,12 +254,13 @@ export function MessagesTopBar({
       {actionsSlot
         ? createPortal(
             <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
+              {switchOptions.length > 1 ? (
               <div
                 role="group"
                 aria-label="Message source"
                 className="flex shrink-0 rounded-lg border border-outline bg-surface-muted p-0.5"
               >
-                {SOURCE_OPTIONS.map((option) => {
+                {switchOptions.map((option) => {
                   const active = option.value === source;
                   return (
                     <button
@@ -277,6 +284,7 @@ export function MessagesTopBar({
                   );
                 })}
               </div>
+              ) : null}
               <button
                 type="button"
                 onClick={onNewChat}

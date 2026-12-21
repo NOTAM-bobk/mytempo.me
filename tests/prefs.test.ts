@@ -18,6 +18,7 @@ describe("preferences", () => {
       units: null,
       theme: "system",
       accent: "papaya",
+      background: "default",
       firstDayOfWeek: 1,
       defaultCalendarView: "month",
       sidebarCollapsed: false,
@@ -47,6 +48,7 @@ describe("preferences", () => {
       units: "imperial",
       theme: "dark",
       accent: "teal",
+      background: "sage",
       firstDayOfWeek: 0,
       defaultCalendarView: "week",
       sidebarCollapsed: true,
@@ -74,6 +76,7 @@ describe("preferences", () => {
       units: "imperial",
       theme: "dark",
       accent: "teal",
+      background: "sage",
       firstDayOfWeek: 0,
       defaultCalendarView: "week",
       sidebarCollapsed: true,
@@ -110,6 +113,7 @@ describe("preferences", () => {
       units: null,
       theme: "dark",
       accent: "papaya",
+      background: "default",
       firstDayOfWeek: 0,
       defaultCalendarView: "month",
       sidebarCollapsed: false,
@@ -167,6 +171,7 @@ describe("preferences", () => {
       "progress",
       "messages",
       "ai",
+      "brain",
       "automation",
       "planning",
     ]);
@@ -188,6 +193,25 @@ describe("preferences", () => {
     expect(
       preferencesPatchSchema.safeParse({ theme: "neon" }).success,
     ).toBe(false);
+    expect(
+      preferencesPatchSchema.safeParse({ background: "sage" }).success,
+    ).toBe(true);
+    expect(
+      preferencesPatchSchema.safeParse({ background: "neon" }).success,
+    ).toBe(false);
+    expect(
+      getNavUnavailableReason(
+        "brain",
+        {
+          intervals: false,
+          garmin: false,
+          strava: false,
+          garminMcp: false,
+          ai: false,
+        },
+        DEFAULT_PREFERENCES,
+      ),
+    ).toBeNull();
   });
 
   it("reports hidden and unavailable navigation items", () => {
@@ -246,6 +270,8 @@ describe("preferences", () => {
     expect(script).toContain(JSON.stringify(PREFERENCES_STORAGE_KEY));
     expect(script).toContain("prefers-color-scheme: dark");
     expect(script).toContain("data-accent");
+    expect(script).toContain("data-background");
+    expect(script).toContain("lavender");
     expect(script).toContain("papaya");
     expect(script).not.toContain("apiKey");
     expect(script).not.toContain("<");

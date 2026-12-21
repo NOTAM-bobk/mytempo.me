@@ -15,6 +15,7 @@ import {
   MIN_DATE_KEY,
   type DateKey,
 } from "@/lib/date-keys";
+import { BRAIN_CATEGORIES, BRAIN_SOURCES } from "@/lib/brain";
 import { buildDemoChatReply } from "@/lib/demo/ai";
 import { jsonError } from "@/lib/http";
 import { preferencesSchema } from "@/lib/prefs";
@@ -31,6 +32,16 @@ import type { UnitSystem } from "@/lib/units";
 export const maxDuration = 60;
 
 const MAX_BODY_LENGTH = 65_536;
+
+const brainChatEntrySchema = z
+  .object({
+    id: z.string().trim().min(1).max(80),
+    title: z.string().trim().min(1).max(80),
+    detail: z.string().trim().max(600),
+    category: z.enum(BRAIN_CATEGORIES),
+    source: z.enum(BRAIN_SOURCES),
+  })
+  .strict();
 
 const chatRequestSchema = z
   .object({
@@ -61,6 +72,7 @@ const chatRequestSchema = z
     weekStartsOn: z.union([z.literal(0), z.literal(1)]).optional(),
     units: z.enum(["metric", "imperial"]).optional(),
     preferences: preferencesSchema.optional(),
+    brain: z.array(brainChatEntrySchema).max(80).optional(),
   })
   .strict();
 
@@ -185,6 +197,7 @@ export async function POST(request: NextRequest) {
     const result = buildDemoChatReply(parsed.data.messages, {
       today: demoToday,
       preferences: parsed.data.preferences,
+      brain: parsed.data.brain,
     });
     return ndjsonResponse(singleResultStream(result));
   }
@@ -215,6 +228,7 @@ export async function POST(request: NextRequest) {
             ...(parsed.data.preferences
               ? { preferences: parsed.data.preferences }
               : {}),
+            ...(parsed.data.brain ? { brain: parsed.data.brain } : {}),
             signal: request.signal,
           },
           { onEvent: send },

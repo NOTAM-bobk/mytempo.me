@@ -4,6 +4,7 @@ import {
 } from "@/lib/ai/app-tools";
 import type { ChatResult, PendingAction } from "@/lib/ai/chat-events";
 import type { AiTrainingPlan } from "@/lib/ai/plan";
+import type { BrainCategory, BrainChatEntry } from "@/lib/brain";
 import {
   applyRuleToResult,
   type AutomationActivity,
@@ -70,6 +71,7 @@ function timeOfDayLabel(startedAt: string | null | undefined): string {
 type DemoChatOptions = {
   today?: DateKey;
   preferences?: Preferences;
+  brain?: readonly BrainChatEntry[];
 };
 
 const DEMO_WEEKDAY_PATTERNS: Array<[RegExp, number]> = [
@@ -89,7 +91,9 @@ const DEMO_NAV_WORDS: Array<[RegExp, NavItemId]> = [
   [/\brecovery\b/, "recovery"],
   [/\btools\b/, "tools"],
   [/\bprogress\b/, "progress"],
+  [/\bmessages?\b/, "messages"],
   [/\bai\b|\bassistant\b/, "ai"],
+  [/\bbrain\b/, "brain"],
   [/\bautomation\b/, "automation"],
   [/\bplanning\b/, "planning"],
 ];
@@ -101,7 +105,9 @@ const DEMO_NAV_ORDER: readonly NavItemId[] = [
   "recovery",
   "tools",
   "progress",
+  "messages",
   "ai",
+  "brain",
   "automation",
   "planning",
 ];
@@ -262,12 +268,24 @@ function parseDemoSettingsPatch(
     else if (/\bsystem\b/.test(text)) patch.theme = "system";
   }
 
-  if (/\b(?:accent|color|colour)\b/.test(text)) {
+  if (/\b(?:accent|color|colour)\b/.test(text) && !/\bbackground\b/.test(text)) {
     for (const accent of ["papaya", "teal", "blue", "violet", "rose"] as const) {
       if (new RegExp(`\\b${accent}\\b`).test(text)) {
         patch.accent = accent;
         break;
       }
+    }
+  }
+
+  if (/\bbackground\b/.test(text)) {
+    for (const background of ["sand", "sage", "sky", "lavender", "rose"] as const) {
+      if (new RegExp(`\\b${background}\\b`).test(text)) {
+        patch.background = background;
+        break;
+      }
+    }
+    if (!patch.background && /\b(?:default|reset|plain)\b/.test(text)) {
+      patch.background = "default";
     }
   }
 
@@ -568,6 +586,60 @@ export function buildDemoChatReply(
           ? current.hiddenNavItems.join(", ")
           : "none"
       }.`,
+      actions: [],
+      pending: [],
+    };
+  }
+
+  const remember = /^\s*(?:please\s+)?remember(?:\s+that)?[\s:,-]+(.+)$/i.exec(
+    last.trim(),
+  );
+  if (remember?.[1]) {
+    const detail = remember[1].trim().replace(/\s+/g, " ").slice(0, 600);
+    const title = detail
+      .split(/\s+/)
+      .slice(0, 7)
+      .join(" ")
+      .replace(/[.,;:!?]+$/, "")
+      .slice(0, 80);
+    let category: BrainCategory = "profile";
+    if (/\b(?:injur|pain|sore|knee|back|ankle|hamstring|sleep|health|ill|sick)\b/.test(detail)) {
+      category = "health";
+    } else if (/\b(?:goal|race|target|marathon|aim|want to|plan to)\b/.test(detail)) {
+      category = "goals";
+    } else if (/\b(?:prefer|like|love|hate|favo(?:u)?rite|enjoy)\b/.test(detail)) {
+      category = "preferences";
+    } else if (/\b(?:train|run|bike|ride|swim|workout|session)\b/.test(detail)) {
+      category = "training";
+    }
+    const prepared = prepareAppWriteAction("mytempo_save_brain_entry", {
+      title,
+      detail,
+      category,
+    });
+    if (prepared.ok) {
+      return demoPendingReply(
+        prepared,
+        `I prepared a note for your Athlete Brain: "${title}". Confirm it below to save it in this browser.`,
+      );
+    }
+  }
+
+  if (
+    /\b(?:athlete\s+)?brain\b/.test(text) &&
+    /\b(?:what|show|list|see|view|know|remember|stored|saved)\b/.test(text)
+  ) {
+    const entries = options.brain ?? [];
+    return {
+      reply:
+        entries.length === 0
+          ? 'Your Athlete Brain has no notes yet. Say "remember that ..." or add notes on the Athlete Brain page.'
+          : `Your Athlete Brain has ${entries.length} ${
+              entries.length === 1 ? "note" : "notes"
+            }: ${entries
+              .slice(0, 6)
+              .map((entry) => `${entry.title} (${entry.detail})`)
+              .join("; ")}${entries.length > 6 ? `; and ${entries.length - 6} more` : ""}. Open Athlete Brain to see them all.`,
       actions: [],
       pending: [],
     };

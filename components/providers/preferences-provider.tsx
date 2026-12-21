@@ -15,6 +15,7 @@ import {
   parsePreferences,
   resolveTheme,
   type AccentPreference,
+  type BackgroundPreference,
   type Preferences,
   type ThemePreference,
 } from "@/lib/prefs";
@@ -96,6 +97,7 @@ function writePreferences(next: Preferences): void {
 function applyAppearance(
   theme: ThemePreference,
   accent: AccentPreference,
+  background: BackgroundPreference,
 ): void {
   const prefersDark = window.matchMedia(
     "(prefers-color-scheme: dark)",
@@ -103,6 +105,7 @@ function applyAppearance(
   const root = document.documentElement;
   root.setAttribute("data-theme", resolveTheme(theme, prefersDark));
   root.setAttribute("data-accent", accent);
+  root.setAttribute("data-background", background);
 }
 
 export function PreferencesProvider({
@@ -126,15 +129,20 @@ export function PreferencesProvider({
   }, [preferences.offlineSnapshot]);
 
   useEffect(() => {
-    applyAppearance(preferences.theme, preferences.accent);
+    applyAppearance(
+      preferences.theme,
+      preferences.accent,
+      preferences.background,
+    );
 
     if (preferences.theme !== "system") return;
 
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => applyAppearance("system", preferences.accent);
+    const onChange = () =>
+      applyAppearance("system", preferences.accent, preferences.background);
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
-  }, [preferences.theme, preferences.accent]);
+  }, [preferences.theme, preferences.accent, preferences.background]);
 
   const value = useMemo(
     () => ({ preferences, setPreference }),

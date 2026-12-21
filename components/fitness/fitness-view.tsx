@@ -12,6 +12,7 @@ import { ActivityZones } from "@/components/activities/activity-zones";
 import CountUp from "@/components/reactbits/count-up";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { LifetimeTotals } from "@/components/fitness/lifetime-totals";
+import { PersonalRecordsSection } from "@/components/fitness/personal-records";
 import { PmcChart } from "@/components/fitness/pmc-chart";
 import { WorkloadRatioChart } from "@/components/fitness/workload-ratio-chart";
 import { ProgressionSection } from "@/components/fitness/progression-section";
@@ -77,6 +78,7 @@ import {
   buildTrainingSnapshot,
   getTrainingFetchRange,
 } from "@/lib/insights";
+import { buildPersonalRecords } from "@/lib/fitness-prs";
 import { buildLifetimeTotals } from "@/lib/lifetime";
 import { SPORT_GROUPS } from "@/lib/sports";
 import type { UnitSystem } from "@/lib/units";
@@ -383,6 +385,10 @@ export function FitnessView() {
       preferences.firstDayOfWeek,
       today,
     ],
+  );
+  const personalRecords = useMemo(
+    () => buildPersonalRecords(lifetimeActivitiesQuery.data ?? []),
+    [lifetimeActivitiesQuery.data],
   );
   const tips = useMemo(
     () => (snapshot ? buildAdaptiveTips(snapshot) : []),
@@ -943,6 +949,11 @@ export function FitnessView() {
           />
         )}
       </section>
+
+      <PersonalRecordsSection
+        sports={personalRecords}
+        unitSystem={unitSystem}
+      />
     </div>
   );
 }

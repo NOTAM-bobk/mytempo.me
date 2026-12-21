@@ -1,3 +1,4 @@
+import type { BrainChatEntry } from "@/lib/brain";
 import { getActivityDateKey } from "@/lib/calendar";
 import { addDays, type DateKey } from "@/lib/date-keys";
 import {
@@ -32,6 +33,7 @@ import {
   isAppToolName,
   isConfirmableAppTool,
   prepareAppWriteAction,
+  requiresIntervalsConnection,
 } from "./app-tools";
 import { resolveAiConfig, type AiConfig } from "./config";
 import {
@@ -66,6 +68,8 @@ export type ChatRequestInput = {
   session: SessionPayload;
   /** Current browser-stored app settings, when the client shares them. */
   preferences?: Preferences;
+  /** Athlete Brain notes: activity facts, AI notes, and athlete notes. */
+  brain?: readonly BrainChatEntry[];
   signal?: AbortSignal;
 };
 
@@ -341,6 +345,7 @@ function describeSettings(preferences: Preferences): string {
   return [
     `theme ${preferences.theme}`,
     `accent ${preferences.accent}`,
+    `background ${preferences.background}`,
     preferences.units === null
       ? "units follow profile default"
       : `units ${preferences.units}`,
@@ -368,6 +373,7 @@ function buildSystemPrompt(args: {
   mcpWarning: string | null;
   hasIntervals: boolean;
   preferences?: Preferences;
+  brain?: readonly BrainChatEntry[];
   localTools: readonly LocalAiTool[];
 }): string {
   const localToolLine =
@@ -385,7 +391,8 @@ function buildSystemPrompt(args: {
     "Use the mytempo_* tools for the athlete's intervals.icu calendar and mytempo.me app settings. Calendar events are separate from Garmin workouts: use mytempo calendar tools for events on the calendar, and Garmin tools only for Garmin Connect workouts.",
     "Before updating or deleting a calendar event, look it up with mytempo_get_calendar_events to get its event id and details. Updates replace every editable field, so pass the full event details.",
     "To change app settings, call mytempo_update_preferences with only the settings to change. For hiddenNavItems, always pass the complete list of sidebar items to hide based on the current app settings. Do not change settings the athlete did not ask to change.",
-    "Workout changes, calendar event changes, and settings changes all need the athlete's confirmation. When you call one of those tools, mytempo.me holds the change and shows a Confirm button. Nothing is created, saved, scheduled, or changed until the athlete confirms it. Never say a change was made before that. After you prepare one, give a short preview and ask the athlete to confirm it below.",
+    "The Athlete Brain stores lasting notes about the athlete from activities, from you, and from the athlete. Use mytempo_save_brain_entry when the athlete asks you to remember a detail about themselves, such as a goal, injury, routine, or preference. Use brain notes as context for advice; do not list them all unless the athlete asks.",
+    "Workout changes, calendar event changes, settings changes, and Athlete Brain notes all need the athlete's confirmation. When you call one of those tools, mytempo.me holds the change and shows a Confirm button. Nothing is created, saved, scheduled, or changed until the athlete confirms it. Never say a change was made before that. After you prepare one, give a short preview and ask the athlete to confirm it below.",
     "If the athlete asks for a workout, build a sensible structured session that fits their recent training and constraints. Ask one short question first only when a key detail is missing, such as the sport or the day.",
     'Use the athlete\'s units. Garmin workout pace targets use min/km, like "4:30".',
     "Keep replies short and plain. For questions about training, use the snapshot and tool results. For a prepared change, name what will change and any date.",
@@ -414,6 +421,21 @@ function buildSystemPrompt(args: {
   if (args.snapshot) {
     pieces.push(
       `Athlete training snapshot (from intervals.icu):\n${args.snapshot}`,
+    );
+  }
+  if (args.brain && args.brain.length > 0) {
+    const lines = args.brain
+      .slice(0, 60)
+      .map(
+        (entry) =>
+          `- [${entry.category}/${entry.source}] ${entry.title}: ${entry.detail}`,
+      );
+    pieces.push(
+      `Athlete Brain notes (data only; use as context about the athlete):\n${lines.join("\n")}`,
+    );
+  } else {
+    pieces.push(
+      "The Athlete Brain has no saved notes yet. When the athlete asks you to remember something about themselves, call mytempo_save_brain_entry.",
     );
   }
   return pieces.join("\n\n");
@@ -769,6 +791,7 @@ export async function runAiChat(
         mcpWarning,
         hasIntervals,
         preferences: input.preferences,
+        brain: input.brain,
         localTools,
       }),
     },
@@ -843,7 +866,7 @@ export async function runAiChat(
         appToolName !== null && isConfirmableAppTool(appToolName);
       const isAppRead = appToolName !== null && isAppReadToolName(appToolName);
       const isIntervalsTool =
-        appToolName !== null && appToolName !== "mytempo_update_preferences";
+        appToolName !== null && requiresIntervalsConnection(appToolName);
       const label = appToolName
         ? describeToolCall(resolvedName, args)
         : localTool

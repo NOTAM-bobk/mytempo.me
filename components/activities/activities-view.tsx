@@ -323,24 +323,12 @@ export function ActivitiesView({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <header className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
-            Activities
-          </h1>
-          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-            Every session, with the details behind it.
-          </p>
-        </div>
-        <MascotBadge pose="run" size={52} className="hidden sm:inline-grid" />
-      </header>
-
       <section
         aria-label="Activity filters"
         className="rounded-xl border border-outline bg-surface p-3 shadow-panel sm:p-4"
       >
         <div className="flex flex-col gap-3">
-          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_13rem]">
+          <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_13rem_auto]">
             <div className="relative min-w-0">
               <Search
                 aria-hidden="true"
@@ -389,6 +377,12 @@ export function ActivitiesView({
                 className="pointer-events-none absolute right-2.5 size-4 text-muted"
               />
             </label>
+
+            <MascotBadge
+              pose="run"
+              size={40}
+              className="hidden sm:inline-grid"
+            />
           </div>
 
           <div>

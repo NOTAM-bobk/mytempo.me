@@ -122,6 +122,10 @@ import type { CalendarView as CalendarViewMode } from "@/lib/prefs";
 import { orderSportGroups, type SportGroupId } from "@/lib/sports";
 import { cn } from "@/lib/utils";
 
+// Opening the site shows the current date. Reset the saved anchor to today once
+// per page load, while keeping the saved view and screen mode.
+let resetAnchorOnLoad = false;
+
 const VIEW_OPTIONS: readonly SegmentedOption<CalendarViewMode>[] = [
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
@@ -257,6 +261,18 @@ export function CalendarView({
   const { state: savedCalendarState, setState: setCalendarState } =
     useCalendarState();
   const { calendar: importedCalendar } = useImportedCalendar();
+
+  useEffect(() => {
+    if (resetAnchorOnLoad || !todayKey) return;
+    resetAnchorOnLoad = true;
+    if (
+      savedCalendarState.anchor !== null &&
+      savedCalendarState.anchor !== todayKey
+    ) {
+      setCalendarState({ anchor: todayKey });
+    }
+  }, [savedCalendarState.anchor, setCalendarState, todayKey]);
+
   const view = savedCalendarState.view ?? preferences.defaultCalendarView;
   const anchorKey = savedCalendarState.anchor ?? todayKey;
   const screenMode = savedCalendarState.screenMode;
@@ -1047,6 +1063,7 @@ export function CalendarView({
                 <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
                   {showActivities ? (
                     <ActivityHeatmap
+                      key={mapAll ? "all" : "period"}
                       activities={mapActivities}
                       totalCandidates={mapCandidateCount}
                       unitSystem={unitSystem}
