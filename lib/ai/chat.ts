@@ -41,6 +41,7 @@ import {
   cleanActionDetail,
   describeToolCall,
   type ChatAction,
+  type ChatAttachment,
   type ChatMessage,
   type ChatResult,
   type ChatStreamEvent,
@@ -56,6 +57,7 @@ import { hasWebSearchConfig, webSearchTool } from "./web-search";
 
 export type {
   ChatAction,
+  ChatAttachment,
   ChatMessage,
   ChatResult,
   ChatStreamEvent,
@@ -86,9 +88,13 @@ type OpenAiToolCall = {
   function: { name: string; arguments: string };
 };
 
+export type OpenAiContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
 type OpenAiMessage =
   | { role: "system"; content: string }
-  | { role: "user"; content: string }
+  | { role: "user"; content: string | OpenAiContentPart[] }
   | { role: "assistant"; content: string | null; tool_calls?: OpenAiToolCall[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
@@ -117,6 +123,76 @@ type ModelOptions = {
   stream?: boolean;
   onDelta?: (text: string) => void;
 };
+
+/**
+ * Build the model-facing content for one user message. Text files become text
+ * sections; images become multimodal image_url parts. When there are no
+ * images the content stays a plain string for maximum provider support.
+ */
+export function buildUserMessageContent(
+  content: string,
+  attachments?: readonly ChatAttachment[],
+): string | OpenAiContentPart[] {
+  const files: string[] = [];
+  const images: string[] = [];
+  for (const attachment of attachments ?? []) {
+    if (attachment.kind === "image") images.push(attachment.dataUrl);
+    else files.push(`Attached file "${attachment.name}":\n${attachment.text}`);
+  }
+  const sections: string[] = [];
+  if (content.trim().length > 0) sections.push(content.trim());
+  sections.push(...files);
+  if (images.length === 0) return sections.join("\n\n");
+  sections.push(
+    `The athlete attached ${
+      images.length === 1 ? "an image" : `${images.length} images`
+    }. Use ${
+      images.length === 1 ? "it" : "them"
+    } to answer or describe what you see.`,
+  );
+  return [
+    { type: "text", text: sections.join("\n\n") },
+    ...images.map(
+      (url): OpenAiContentPart => ({ type: "image_url", image_url: { url } }),
+    ),
+  ];
+}
+
+function hasImageParts(messages: readonly OpenAiMessage[]): boolean {
+  return messages.some(
+    (message) =>
+      message.role === "user" &&
+      Array.isArray(message.content) &&
+      message.content.some((part) => part.type === "image_url"),
+  );
+}
+
+/** Replace multimodal user content with text when a provider rejects images. */
+function stripImageParts(messages: OpenAiMessage[]): void {
+  for (let index = 0; index < messages.length; index += 1) {
+    const message = messages[index]!;
+    if (message.role !== "user" || !Array.isArray(message.content)) continue;
+    const text = message.content
+      .filter(
+        (part): part is Extract<OpenAiContentPart, { type: "text" }> =>
+          part.type === "text",
+      )
+      .map((part) => part.text)
+      .join("\n\n");
+    messages[index] = {
+      role: "user",
+      content: `${text}\n\n[Attached images were omitted because this model could not read them.]`.trim(),
+    };
+  }
+}
+
+function isImageRejection(error: unknown): boolean {
+  return (
+    error instanceof AiRequestError &&
+    error.kind === "upstream" &&
+    [400, 415, 422].includes(error.status ?? 0)
+  );
+}
 
 const MAX_TOOL_RESULT_CHARS = 5_000;
 const MAX_MODEL_CALLS = 6;
@@ -764,6 +840,37 @@ async function callModel(
   throw lastError ?? new AiRequestError("not_found");
 }
 
+/**
+ * Call the model once. When the provider rejects image parts, strip them and
+ * retry one time so text-only models keep working with image attachments.
+ */
+async function callModelWithImageFallback(
+  config: AiConfig,
+  modelMessages: OpenAiMessage[],
+  options: ModelOptions,
+  emit?: (event: ChatStreamEvent) => void,
+): Promise<{ content: string | null; toolCalls: OpenAiToolCall[] }> {
+  let imagesDropped = false;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await callModel(config, modelMessages, options);
+    } catch (error) {
+      if (
+        attempt === 0 &&
+        !imagesDropped &&
+        hasImageParts(modelMessages) &&
+        isImageRejection(error)
+      ) {
+        imagesDropped = true;
+        stripImageParts(modelMessages);
+        emit?.({ type: "status", label: "Retrying without images" });
+        continue;
+      }
+      throw error;
+    }
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Chat loop                                                                  */
 /* -------------------------------------------------------------------------- */
@@ -840,10 +947,16 @@ export async function runAiChat(
       }),
     },
     ...input.messages.map(
-      (message): OpenAiMessage => ({
-        role: message.role,
-        content: message.content,
-      }),
+      (message): OpenAiMessage =>
+        message.role === "user"
+          ? {
+              role: "user",
+              content: buildUserMessageContent(
+                message.content,
+                message.attachments,
+              ),
+            }
+          : { role: "assistant", content: message.content },
     ),
   ];
 
@@ -857,14 +970,19 @@ export async function runAiChat(
       type: "status",
       label: round === 0 ? "Thinking" : "Reviewing results",
     });
-    const result = await callModel(config, modelMessages, {
-      tools: definitions.length > 0 ? definitions : undefined,
-      signal: input.signal,
-      stream: streaming,
-      onDelta: emit
-        ? (text) => emit({ type: "delta", text })
-        : undefined,
-    });
+    const result = await callModelWithImageFallback(
+      config,
+      modelMessages,
+      {
+        tools: definitions.length > 0 ? definitions : undefined,
+        signal: input.signal,
+        stream: streaming,
+        onDelta: emit
+          ? (text) => emit({ type: "delta", text })
+          : undefined,
+      },
+      emit,
+    );
 
     if (result.toolCalls.length === 0) {
       reply = result.content?.trim() || null;

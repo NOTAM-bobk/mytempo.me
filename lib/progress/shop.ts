@@ -135,9 +135,33 @@ export const AVATAR_BADGES = [
   },
 ] as const;
 
+/**
+ * Ring styles for equipped badges. Each price step adds polish to the ring
+ * that wraps the avatar: solid, soft glow, gradient, animated prism, and a
+ * spinning legend ring with an aura.
+ */
+export const BADGE_RING_TIERS = [
+  { id: "solid", name: "Solid ring", minCostXp: 0 },
+  { id: "glow", name: "Glow ring", minCostXp: 600 },
+  { id: "gradient", name: "Gradient ring", minCostXp: 1100 },
+  { id: "prism", name: "Prism ring", minCostXp: 1800 },
+  { id: "legend", name: "Legend ring", minCostXp: 2800 },
+] as const;
+
 export type AvatarBadge = (typeof AVATAR_BADGES)[number];
 export type AvatarBadgeId = AvatarBadge["id"];
 export type AvatarBadgeIcon = AvatarBadge["icon"];
+export type BadgeRingTier = (typeof BADGE_RING_TIERS)[number];
+export type BadgeRingTierId = BadgeRingTier["id"];
+
+/** Ring tier for a badge cost. Higher costs never get a lower tier. */
+export function getBadgeRingTier(costXp: number): BadgeRingTier {
+  let tier: BadgeRingTier = BADGE_RING_TIERS[0];
+  for (const candidate of BADGE_RING_TIERS) {
+    if (costXp >= candidate.minCostXp) tier = candidate;
+  }
+  return tier;
+}
 
 export type BadgeShopState = {
   /** XP already spent on avatar badges. Never negative. */

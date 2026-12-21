@@ -82,9 +82,6 @@ export function CalendarSearchDialog({
               >
                 Search
               </h2>
-              <p className="mt-0.5 text-xs text-muted">
-                Pages, tools, activities, and events
-              </p>
             </div>
             <button
               type="button"

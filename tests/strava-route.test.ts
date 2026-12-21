@@ -88,6 +88,15 @@ const ALL_OFF: AutomationActions = {
   markTrainer: false,
   changeType: false,
   sportType: "",
+  addPlanned: false,
+  planName: "",
+  planSport: "Run",
+  planDescription: "",
+  planDurationMinutes: 45,
+  planDistanceKm: 0,
+  planLoad: 0,
+  planTime: "07:00",
+  planDayOffset: 0,
 };
 
 function activityRule(overrides: Partial<AutomationRule> = {}): AutomationRule {

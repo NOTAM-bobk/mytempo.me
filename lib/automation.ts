@@ -78,9 +78,79 @@ export const automationActionsSchema = z
     markTrainer: z.boolean().default(false),
     changeType: z.boolean().default(false),
     sportType: z.string().trim().max(40).default(""),
+    // Planned-activity actions run on a repeat schedule without AI. Fields
+    // have defaults so rules saved before this action load unchanged.
+    addPlanned: z.boolean().default(false),
+    planName: z
+      .string()
+      .trim()
+      .max(120, "Keep the activity name to 120 characters or fewer.")
+      .default(""),
+    planSport: z.string().trim().max(40).default("Run"),
+    planDescription: z
+      .string()
+      .trim()
+      .max(600, "Keep the description to 600 characters or fewer.")
+      .default(""),
+    planDurationMinutes: z
+      .number()
+      .int()
+      .min(0, "Enter minutes from 0 to 1,440.")
+      .max(1440, "Enter minutes from 0 to 1,440.")
+      .default(45),
+    planDistanceKm: z
+      .number()
+      .min(0, "Enter a distance from 0 to 1,000 km.")
+      .max(1000, "Enter a distance from 0 to 1,000 km.")
+      .default(0),
+    planLoad: z
+      .number()
+      .int()
+      .min(0, "Enter a load from 0 to 10,000.")
+      .max(10000, "Enter a load from 0 to 10,000.")
+      .default(0),
+    planTime: z
+      .string()
+      .regex(TIME_PATTERN, "Use a time like 07:00.")
+      .default("07:00"),
+    planDayOffset: z
+      .number()
+      .int()
+      .min(0, "Plan 0 to 7 days ahead.")
+      .max(7, "Plan 0 to 7 days ahead.")
+      .default(0),
   })
   .strict();
 export type AutomationActions = z.infer<typeof automationActionsSchema>;
+
+export function defaultAutomationActions(
+  overrides: Partial<AutomationActions> = {},
+): AutomationActions {
+  return {
+    autoName: false,
+    autoDescription: false,
+    addTag: false,
+    tag: "",
+    recap: false,
+    autoShoe: false,
+    shoeId: "",
+    shoeName: "",
+    markCommute: false,
+    markTrainer: false,
+    changeType: false,
+    sportType: "",
+    addPlanned: false,
+    planName: "",
+    planSport: "Run",
+    planDescription: "",
+    planDurationMinutes: 45,
+    planDistanceKm: 0,
+    planLoad: 0,
+    planTime: "07:00",
+    planDayOffset: 0,
+    ...overrides,
+  } as AutomationActions;
+}
 
 /** Activity types a rule can set. Strava and intervals.icu accept these names. */
 export const AUTOMATION_ACTIVITY_TYPES = [
@@ -201,15 +271,39 @@ export const automationRuleSchema = z
           message: "Describe what the AI should do.",
         });
       }
+      if (rule.actions.addPlanned) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["actions", "addPlanned"],
+          message: "Planned activities run on a repeat schedule.",
+        });
+      }
     } else {
-      if (!rule.actions.recap) {
+      if (!rule.actions.recap && !rule.actions.addPlanned) {
         ctx.addIssue({
           code: "custom",
           path: ["actions", "recap"],
-          message: "Turn on the AI recap for repeat rules.",
+          message:
+            "Turn on the AI recap or add a planned activity for repeat rules.",
         });
       }
-      if (rule.instruction.length === 0) {
+      if (rule.actions.addPlanned) {
+        if (rule.actions.planName.trim().length === 0) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["actions", "planName"],
+            message: "Add a name for the planned activity.",
+          });
+        }
+        if (!isAutomationActivityType(rule.actions.planSport)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["actions", "planSport"],
+            message: "Choose the sport for the planned activity.",
+          });
+        }
+      }
+      if (rule.actions.recap && rule.instruction.length === 0) {
         ctx.addIssue({
           code: "custom",
           path: ["instruction"],
@@ -232,20 +326,7 @@ export function createBlankRule(id: string): AutomationRule {
     name: "",
     trigger: { type: "activity" },
     sports: [],
-    actions: {
-      autoName: true,
-      autoDescription: false,
-      addTag: false,
-      tag: "",
-      recap: false,
-      autoShoe: false,
-      shoeId: "",
-      shoeName: "",
-      markCommute: false,
-      markTrainer: false,
-      changeType: false,
-      sportType: "",
-    },
+    actions: defaultAutomationActions({ autoName: true }),
     instruction: "",
     enabled: true,
   };
@@ -256,7 +337,9 @@ export type AutomationTemplate = {
   title: string;
   description: string;
   example: string;
-  rule: AutomationRuleDraft;
+  rule: Omit<AutomationRuleDraft, "actions"> & {
+    actions: Partial<AutomationActions>;
+  };
 };
 
 export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
@@ -524,6 +607,97 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
       instruction: "",
     },
   },
+  {
+    id: "plan-tempo-run",
+    title: "Plan a weekly tempo run",
+    description:
+      "Every Sunday evening, add a Tuesday morning tempo run to your calendar. No AI key needed.",
+    example: "Tempo run · Run · 50 min · Tuesday at 07:00",
+    rule: {
+      name: "Plan a weekly tempo run",
+      trigger: {
+        type: "repeat",
+        frequency: "weekly",
+        weekday: 0,
+        dayOfMonth: 1,
+        time: "18:00",
+      },
+      sports: [],
+      actions: defaultAutomationActions({
+        addPlanned: true,
+        planName: "Tempo run",
+        planSport: "Run",
+        planDescription:
+          "Warm up 15 min easy, then 25 min at tempo effort, cool down 10 min.",
+        planDurationMinutes: 50,
+        planLoad: 70,
+        planTime: "07:00",
+        planDayOffset: 2,
+      }),
+      instruction: "",
+    },
+  },
+  {
+    id: "plan-long-ride",
+    title: "Plan a weekly long ride",
+    description:
+      "Every Saturday evening, add a Sunday long ride to your calendar. No AI key needed.",
+    example: "Long ride · Ride · 120 min · 60 km · Sunday at 08:00",
+    rule: {
+      name: "Plan a weekly long ride",
+      trigger: {
+        type: "repeat",
+        frequency: "weekly",
+        weekday: 6,
+        dayOfMonth: 1,
+        time: "20:00",
+      },
+      sports: [],
+      actions: defaultAutomationActions({
+        addPlanned: true,
+        planName: "Long ride",
+        planSport: "Ride",
+        planDescription:
+          "Steady aerobic ride. Keep the effort conversational.",
+        planDurationMinutes: 120,
+        planDistanceKm: 60,
+        planLoad: 120,
+        planTime: "08:00",
+        planDayOffset: 1,
+      }),
+      instruction: "",
+    },
+  },
+  {
+    id: "plan-strength",
+    title: "Plan a strength session",
+    description:
+      "Every Monday morning, add an evening strength session for the same day. No AI key needed.",
+    example: "Strength session · Strength · 45 min · Monday at 18:00",
+    rule: {
+      name: "Plan a strength session",
+      trigger: {
+        type: "repeat",
+        frequency: "weekly",
+        weekday: 1,
+        dayOfMonth: 1,
+        time: "07:00",
+      },
+      sports: [],
+      actions: defaultAutomationActions({
+        addPlanned: true,
+        planName: "Strength session",
+        planSport: "WeightTraining",
+        planDescription:
+          "Full-body strength: 10 min warm-up, main lifts, then 5 min mobility.",
+        planDurationMinutes: 45,
+        planLoad: 40,
+        planTime: "18:00",
+        planDayOffset: 0,
+      }),
+      instruction: "",
+    },
+  },
 ];
 
 export function createRuleFromTemplate(
@@ -534,7 +708,7 @@ export function createRuleFromTemplate(
     ...template.rule,
     trigger: { ...template.rule.trigger },
     sports: [...template.rule.sports],
-    actions: { ...template.rule.actions },
+    actions: defaultAutomationActions(template.rule.actions),
     id,
     enabled: true,
   };
@@ -586,6 +760,14 @@ export function formatRuleActions(rule: {
   const lines: string[] = [];
   if (rule.trigger.type === "repeat") {
     if (rule.actions.recap) lines.push("Write an AI recap");
+    if (rule.actions.addPlanned) {
+      const sport = activityTypeLabel(rule.actions.planSport);
+      lines.push(
+        rule.actions.planName
+          ? `Add planned ${sport}: ${rule.actions.planName}`
+          : `Add a planned ${sport}`,
+      );
+    }
     return lines;
   }
   if (rule.actions.autoName) lines.push("Rename with AI");

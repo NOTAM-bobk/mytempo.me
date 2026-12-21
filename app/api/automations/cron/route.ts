@@ -62,6 +62,7 @@ async function runCron(request: NextRequest): Promise<NextResponse> {
   let processed = 0;
   let updated = 0;
   let recaps = 0;
+  let planned = 0;
   let stoppedEarly = false;
   const errors: string[] = [];
 
@@ -93,6 +94,7 @@ async function runCron(request: NextRequest): Promise<NextResponse> {
         (item) => item.status === "updated",
       ).length;
       recaps += outcome.generatedRecaps;
+      planned += outcome.createdPlanned.length;
       errors.push(...outcome.errors.slice(0, 3));
       await persistRunOutcome(account, outcome.session, {
         state: outcome.state,
@@ -113,6 +115,7 @@ async function runCron(request: NextRequest): Promise<NextResponse> {
     processed,
     updated,
     recaps,
+    planned,
     stoppedEarly,
     errors: errors.slice(0, 10),
   });

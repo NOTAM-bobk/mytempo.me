@@ -136,6 +136,116 @@ describe("POST /api/ai/chat", () => {
     expect(payload.error?.message).toBe("Too many messages at once.");
   });
 
+  it("answers with a demo note when the message has attachments", async () => {
+    const response = await POST(
+      makeRequest({
+        messages: [
+          {
+            role: "user",
+            content: "What does this plan say?",
+            attachments: [
+              {
+                kind: "file",
+                name: "plan.txt",
+                mimeType: "text/plain",
+                text: "Mon: 5 km easy",
+              },
+            ],
+          },
+        ],
+        today: TODAY,
+      }),
+    );
+    expect(response.status).toBe(200);
+    const events = await readEvents(response);
+    const event = events[0]!;
+    expect(event.type).toBe("done");
+    if (event.type !== "done") return;
+    expect(event.result.reply).toContain("demo session cannot read images or files");
+    expect(event.result.reply).toContain("plan.txt");
+  });
+
+  it("accepts an image-only message and rejects invalid attachments", async () => {
+    const image = {
+      kind: "image",
+      name: "run.png",
+      mimeType: "image/png",
+      dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+    };
+    const accepted = await POST(
+      makeRequest({
+        messages: [{ role: "user", content: "", attachments: [image] }],
+        today: TODAY,
+      }),
+    );
+    expect(accepted.status).toBe(200);
+    const events = await readEvents(accepted);
+    const event = events[0]!;
+    expect(event.type).toBe("done");
+    if (event.type === "done") {
+      expect(event.result.reply).toContain('1 image ("run.png")');
+    }
+
+    const file = {
+      kind: "file",
+      name: "notes.txt",
+      mimeType: "text/plain",
+      text: "hello",
+    };
+    const cases: Array<{ body: unknown; message: string }> = [
+      {
+        body: { messages: [{ role: "user", content: "  " }], today: TODAY },
+        message: "Write a message or add an attachment first.",
+      },
+      {
+        body: {
+          messages: [
+            {
+              role: "user",
+              content: "Too many files",
+              attachments: Array.from({ length: 5 }, () => file),
+            },
+          ],
+          today: TODAY,
+        },
+        message: "Attach up to 4 images or files at a time.",
+      },
+      {
+        body: {
+          messages: [
+            { role: "assistant", content: "Hi", attachments: [file] },
+          ],
+          today: TODAY,
+        },
+        message: "Attachments are only supported on user messages.",
+      },
+      {
+        body: {
+          messages: [
+            {
+              role: "user",
+              content: "Bad image",
+              attachments: [
+                { ...image, dataUrl: "data:image/png;base64,!!!!" },
+              ],
+            },
+          ],
+          today: TODAY,
+        },
+        message: "That image could not be read.",
+      },
+    ];
+    for (const testCase of cases) {
+      const rejected = await POST(makeRequest(testCase.body));
+      expect(rejected.status).toBe(400);
+      const payload = (await rejected.json()) as {
+        error?: { code?: string; message?: string };
+      };
+      expect(payload.error?.code).toBe("validation_error");
+      expect(payload.error?.message).toBe(testCase.message);
+    }
+  });
+
   it("rejects cross-site requests before streaming", async () => {
     const request = new NextRequest(`${ORIGIN}/api/ai/chat`, {
       method: "POST",

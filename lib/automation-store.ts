@@ -2,6 +2,7 @@ import {
   automationRuleSchema,
   type AutomationRule,
 } from "@/lib/automation";
+import type { PlannedActivityRecord } from "@/lib/automation-planned";
 import type { UnitSystem } from "@/lib/units";
 import type {
   StravaAutomationActivityResult,
@@ -162,14 +163,19 @@ export type AutomationServerState = {
   ruleActivatedAt: Record<string, number>;
   /** Unix milliseconds of the last scheduled recap slot per repeat rule. */
   recapBaselines: Record<string, number>;
+  /** Unix milliseconds of the last planned-activity slot per repeat rule. */
+  plannedBaselines: Record<string, number>;
   lastRunAt: string | null;
   lastResults: AutomationActivityResult[];
   recaps: AutomationRecap[];
+  /** Planned workouts added by repeat rules, newest first. */
+  plannedActivities: PlannedActivityRecord[];
 };
 
 const MAX_PROCESSED_IDS = 300;
 const MAX_STORED_RESULTS = 30;
 const MAX_STORED_RECAPS = 20;
+const MAX_STORED_PLANNED = 20;
 
 export function emptyAutomationState(): AutomationServerState {
   return {
@@ -179,9 +185,11 @@ export function emptyAutomationState(): AutomationServerState {
     intervalsProcessedIds: [],
     ruleActivatedAt: {},
     recapBaselines: {},
+    plannedBaselines: {},
     lastRunAt: null,
     lastResults: [],
     recaps: [],
+    plannedActivities: [],
   };
 }
 
@@ -273,6 +281,38 @@ function parseRecaps(value: unknown): AutomationRecap[] {
   return recaps;
 }
 
+function parsePlannedActivities(value: unknown): PlannedActivityRecord[] {
+  if (!Array.isArray(value)) return [];
+  const records: PlannedActivityRecord[] = [];
+  for (const item of value.slice(0, MAX_STORED_PLANNED)) {
+    if (!isRecord(item)) continue;
+    if (
+      typeof item.id !== "string" ||
+      typeof item.ruleId !== "string" ||
+      typeof item.ruleName !== "string" ||
+      typeof item.name !== "string" ||
+      typeof item.sport !== "string" ||
+      typeof item.day !== "string" ||
+      typeof item.startDateLocal !== "string" ||
+      typeof item.createdAt !== "string"
+    ) {
+      continue;
+    }
+    records.push({
+      id: item.id.slice(0, 120),
+      ruleId: item.ruleId.slice(0, 64),
+      ruleName: item.ruleName.slice(0, 80),
+      name: item.name.slice(0, 160),
+      sport: item.sport.slice(0, 40),
+      day: item.day.slice(0, 10),
+      startDateLocal: item.startDateLocal.slice(0, 30),
+      createdAt: item.createdAt.slice(0, 40),
+      source: item.source === "browser" ? "browser" : "server",
+    });
+  }
+  return records;
+}
+
 export function parseAutomationState(value: unknown): AutomationServerState {
   const base = emptyAutomationState();
   if (!isRecord(value)) return base;
@@ -292,9 +332,11 @@ export function parseAutomationState(value: unknown): AutomationServerState {
     ),
     ruleActivatedAt: numberRecord(value.ruleActivatedAt),
     recapBaselines: numberRecord(value.recapBaselines),
+    plannedBaselines: numberRecord(value.plannedBaselines),
     lastRunAt: typeof value.lastRunAt === "string" ? value.lastRunAt : null,
     lastResults: parseResults(value.lastResults),
     recaps: parseRecaps(value.recaps),
+    plannedActivities: parsePlannedActivities(value.plannedActivities),
   };
 }
 

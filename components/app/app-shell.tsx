@@ -24,6 +24,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
 import { NotificationWatcher } from "@/components/app/notification-watcher";
+import { PlannedAutomationWatcher } from "@/components/automation/planned-automation-watcher";
 import { StravaAutomationWatcher } from "@/components/automation/strava-automation-watcher";
 import { TopBarBreadcrumb } from "@/components/app/top-bar-breadcrumb";
 import { TopProgressBar } from "@/components/app/top-progress-bar";
@@ -149,10 +150,12 @@ export function AppShell({
   children,
   providers,
   stravaSession = null,
+  demo = false,
 }: {
   children: React.ReactNode;
   providers: ProviderStatus;
   stravaSession?: { athleteId: string; connectedAt: number } | null;
+  demo?: boolean;
 }) {
   const pathname = usePathname();
   const { preferences, setPreference } = usePreferences();
@@ -276,6 +279,9 @@ export function AppShell({
       <NotificationWatcher
         enabled={providers.intervals || providers.garmin}
       />
+      {providers.intervals && !demo ? (
+        <PlannedAutomationWatcher intervalsConnected />
+      ) : null}
       {providers.strava && stravaSession ? (
         <StravaAutomationWatcher
           athleteId={stravaSession.athleteId}

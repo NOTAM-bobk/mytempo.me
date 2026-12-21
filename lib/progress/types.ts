@@ -148,7 +148,8 @@ export type AchievementCategory =
   | "discipline"
   | "recovery"
   | "execution"
-  | "taper";
+  | "taper"
+  | "endurance";
 
 export type Achievement = {
   id: string;

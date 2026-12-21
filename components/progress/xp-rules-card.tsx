@@ -53,7 +53,7 @@ const XP_SOURCES: readonly {
   },
   {
     title: "Badge unlocked",
-    amount: "75–200 XP",
+    amount: "75–250 XP",
     detail: "Set by each achievement Badge.",
   },
 ];

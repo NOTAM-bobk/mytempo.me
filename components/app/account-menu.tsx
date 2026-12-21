@@ -18,6 +18,7 @@ import {
 } from "@/hooks/use-progress-state";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import type { ThemePreference } from "@/lib/prefs";
+import { getBadgeRingTier } from "@/lib/progress/shop";
 import type { ProviderStatus } from "@/lib/providers";
 import type { UnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
@@ -214,7 +215,7 @@ export function AccountMenu({
                         className="size-1.5 rounded-full"
                         style={{ backgroundColor: badge.color }}
                       />
-                      {badge.name}
+                      {badge.name} · {getBadgeRingTier(badge.costXp).name}
                     </p>
                   ) : null}
                 </>

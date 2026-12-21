@@ -31,6 +31,7 @@ import {
   AVATAR_BADGES,
   getAvatarBadge,
   getAvailableXp,
+  getBadgeRingTier,
   type AvatarBadgeIcon,
   type AvatarBadgeId,
 } from "@/lib/progress/shop";
@@ -377,8 +378,9 @@ export function BadgeShopPanel({
               Avatar badges
             </h4>
             <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted">
-              Cosmetic badges for your avatar. Equip any badge you own to show
-              it in the top bar and account menu.
+              Cosmetic rings for your avatar. Each price step adds polish:
+              solid, glow, gradient, prism, and legend rings. Equip any badge
+              you own to show it in the top bar and account menu.
             </p>
           </div>
           {equipped ? (
@@ -399,6 +401,7 @@ export function BadgeShopPanel({
             const isEquipped = equippedBadgeId === badge.id;
             const shortfall = Math.max(0, badge.costXp - availableXp);
             const affordable = shortfall === 0;
+            const ringTier = getBadgeRingTier(badge.costXp);
 
             return (
               <li
@@ -431,6 +434,9 @@ export function BadgeShopPanel({
                     </div>
                     <p className="mt-0.5 text-xs leading-relaxed text-muted">
                       {badge.description}
+                    </p>
+                    <p className="mt-1.5 text-[0.68rem] font-medium uppercase tracking-[0.1em] text-faint">
+                      {ringTier.name}
                     </p>
                   </div>
                 </div>

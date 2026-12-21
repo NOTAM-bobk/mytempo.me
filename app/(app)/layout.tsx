@@ -27,6 +27,7 @@ export default async function AppLayout({
       <AppShell
         providers={providersFromSession(session)}
         stravaSession={stravaSession}
+        demo={Boolean(session.demo)}
       >
         {children}
       </AppShell>

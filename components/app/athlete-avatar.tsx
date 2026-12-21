@@ -1,30 +1,9 @@
 "use client";
 
-import {
-  Bike,
-  Compass,
-  Crown,
-  Flame,
-  Footprints,
-  Gem,
-  HeartPulse,
-  Leaf,
-  Mountain,
-  Rocket,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  Trophy,
-  UserRound,
-  Waves,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+import type { CSSProperties } from "react";
+import { UserRound } from "lucide-react";
 import { useProfileAvatar } from "@/components/providers/profile-avatar-provider";
-import {
-  getAvatarBadge,
-  type AvatarBadgeIcon,
-} from "@/lib/progress/shop";
+import { getAvatarBadge, getBadgeRingTier } from "@/lib/progress/shop";
 import { cn, getInitials } from "@/lib/utils";
 
 const sizeClasses = {
@@ -34,31 +13,13 @@ const sizeClasses = {
   xl: "size-16 text-base",
 } as const;
 
-const badgeSizeClasses = {
-  sm: "size-3.5",
-  md: "size-4",
-  lg: "size-5",
-  xl: "size-6",
+/** Ring thickness in pixels, scaled to the avatar size. */
+const ringWidths = {
+  sm: 2,
+  md: 2,
+  lg: 3,
+  xl: 3,
 } as const;
-
-const BADGE_ICONS: Record<AvatarBadgeIcon, LucideIcon> = {
-  sprout: Leaf,
-  flame: Flame,
-  star: Star,
-  zap: Zap,
-  mountain: Mountain,
-  footprints: Footprints,
-  heart: HeartPulse,
-  bike: Bike,
-  shield: ShieldCheck,
-  waves: Waves,
-  rocket: Rocket,
-  crown: Crown,
-  compass: Compass,
-  sparkles: Sparkles,
-  gem: Gem,
-  trophy: Trophy,
-};
 
 export function AthleteAvatar({
   name,
@@ -74,49 +35,48 @@ export function AthleteAvatar({
 }) {
   const { avatarUrl } = useProfileAvatar();
   const badge = getAvatarBadge(badgeId);
-  const BadgeIcon = badge ? BADGE_ICONS[badge.icon] : null;
+  const ringTier = badge ? getBadgeRingTier(badge.costXp) : null;
 
   return (
     <span
       aria-hidden="true"
       data-avatar-badge={badge?.id}
+      data-ring-tier={ringTier?.id}
       data-custom-avatar={avatarUrl ? "true" : undefined}
       className={cn(
-        "relative grid shrink-0 place-items-center rounded-full bg-surface-container font-medium text-on-surface ring-1 ring-outline",
+        "relative grid shrink-0 place-items-center rounded-full",
         sizeClasses[size],
         className,
       )}
     >
-      {avatarUrl ? (
-        // The icon is a device-local data URL, so it needs no image loader.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={avatarUrl}
-          alt=""
-          draggable={false}
-          className="size-full rounded-full object-cover"
-        />
-      ) : name ? (
-        getInitials(name)
-      ) : (
-        <UserRound className="size-[45%]" strokeWidth={1.75} />
-      )}
-      {badge && BadgeIcon ? (
+      {badge && ringTier ? (
         <span
-          title={badge.name}
-          style={{ backgroundColor: badge.color }}
-          className={cn(
-            "absolute -bottom-1 -right-1 grid place-items-center rounded-full text-white shadow-sm ring-2 ring-surface",
-            badgeSizeClasses[size],
-          )}
-        >
-          <BadgeIcon
-            className="size-[64%] shrink-0"
-            strokeWidth={2.4}
-            aria-hidden="true"
-          />
-        </span>
+          className="avatar-ring"
+          data-tier={ringTier.id}
+          style={
+            {
+              "--avatar-ring-color": badge.color,
+              "--avatar-ring-width": `${ringWidths[size]}px`,
+            } as CSSProperties
+          }
+        />
       ) : null}
+      <span className="relative grid size-full place-items-center overflow-hidden rounded-full bg-surface-container font-medium text-on-surface ring-1 ring-outline">
+        {avatarUrl ? (
+          // The icon is a device-local data URL, so it needs no image loader.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={avatarUrl}
+            alt=""
+            draggable={false}
+            className="size-full object-cover"
+          />
+        ) : name ? (
+          getInitials(name)
+        ) : (
+          <UserRound className="size-[45%]" strokeWidth={1.75} />
+        )}
+      </span>
     </span>
   );
 }

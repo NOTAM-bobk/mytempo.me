@@ -2,7 +2,11 @@ import {
   prepareAppWriteAction,
   type PreparedAppAction,
 } from "@/lib/ai/app-tools";
-import type { ChatResult, PendingAction } from "@/lib/ai/chat-events";
+import type {
+  ChatMessage,
+  ChatResult,
+  PendingAction,
+} from "@/lib/ai/chat-events";
 import type { AiTrainingPlan } from "@/lib/ai/plan";
 import type { BrainCategory, BrainChatEntry } from "@/lib/brain";
 import {
@@ -42,8 +46,6 @@ import {
   formatPace,
   type UnitSystem,
 } from "@/lib/units";
-
-type ChatMessage = { role: "user" | "assistant"; content: string };
 
 const SPORT_PLURALS: Record<SportGroupId, [string, string]> = {
   run: ["run", "runs"],
@@ -499,9 +501,27 @@ export function buildDemoChatReply(
   messages: ChatMessage[],
   options: DemoChatOptions = {},
 ): ChatResult {
-  const last =
-    [...messages].reverse().find((message) => message.role === "user")
-      ?.content ?? "";
+  const lastMessage = [...messages]
+    .reverse()
+    .find((message) => message.role === "user");
+  const last = lastMessage?.content ?? "";
+  const attachments = lastMessage?.attachments ?? [];
+  if (attachments.length > 0) {
+    const images = attachments.filter((item) => item.kind === "image").length;
+    const files = attachments.length - images;
+    const parts = [
+      images > 0 ? `${images} image${images === 1 ? "" : "s"}` : null,
+      files > 0 ? `${files} file${files === 1 ? "" : "s"}` : null,
+    ].filter(Boolean);
+    const names = attachments.map((item) => `"${item.name}"`).join(", ");
+    return {
+      reply: `I received your ${parts.join(
+        " and ",
+      )} (${names}), but the demo session cannot read images or files. Connect your own account and AI key to ask about attachments.`,
+      actions: [],
+      pending: [],
+    };
+  }
   const text = last.toLowerCase();
   const today =
     options.today && isValidDateKey(options.today)

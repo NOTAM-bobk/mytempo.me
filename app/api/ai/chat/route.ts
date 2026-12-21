@@ -6,6 +6,11 @@ import {
   type ChatResult,
   type ChatStreamEvent,
 } from "@/lib/ai/chat";
+import {
+  CHAT_ATTACHMENT_IMAGE_DATA_URL_MAX_CHARS,
+  CHAT_ATTACHMENT_TEXT_MAX_CHARS,
+  MAX_CHAT_ATTACHMENTS,
+} from "@/lib/ai/attachments";
 import { resolveAiConfig } from "@/lib/ai/config";
 import { aiChatFailure } from "@/lib/ai/errors";
 import { encodeNdjsonEvent } from "@/lib/ai/ndjson";
@@ -31,7 +36,7 @@ import type { UnitSystem } from "@/lib/units";
 
 export const maxDuration = 60;
 
-const MAX_BODY_LENGTH = 65_536;
+const MAX_BODY_LENGTH = 7_000_000;
 
 const brainChatEntrySchema = z
   .object({
@@ -43,21 +48,83 @@ const brainChatEntrySchema = z
   })
   .strict();
 
+const chatAttachmentSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("image"),
+      name: z.string().trim().min(1).max(120),
+      mimeType: z.enum(["image/png", "image/jpeg", "image/webp", "image/gif"]),
+      dataUrl: z
+        .string()
+        .max(CHAT_ATTACHMENT_IMAGE_DATA_URL_MAX_CHARS)
+        .regex(
+          /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/,
+          "That image could not be read.",
+        ),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("file"),
+      name: z.string().trim().min(1).max(120),
+      mimeType: z.string().trim().max(120),
+      text: z.string().min(1).max(CHAT_ATTACHMENT_TEXT_MAX_CHARS),
+    })
+    .strict(),
+]);
+
+const chatMessageSchema = z
+  .object({
+    role: z.enum(["user", "assistant"]),
+    content: z
+      .string()
+      .trim()
+      .max(4_000, "Keep each message to 4,000 characters or fewer."),
+    attachments: z
+      .array(chatAttachmentSchema)
+      .max(
+        MAX_CHAT_ATTACHMENTS,
+        `Attach up to ${MAX_CHAT_ATTACHMENTS} images or files at a time.`,
+      )
+      .optional(),
+  })
+  .strict()
+  .superRefine((message, context) => {
+    if (message.role === "assistant" && message.content.length === 0) {
+      context.addIssue({
+        code: "custom",
+        path: ["content"],
+        message: "Write a message first.",
+      });
+      return;
+    }
+    if (
+      message.role === "user" &&
+      message.content.length === 0 &&
+      (message.attachments?.length ?? 0) === 0
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["content"],
+        message: "Write a message or add an attachment first.",
+      });
+    }
+    if (
+      message.role === "assistant" &&
+      (message.attachments?.length ?? 0) > 0
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["attachments"],
+        message: "Attachments are only supported on user messages.",
+      });
+    }
+  });
+
 const chatRequestSchema = z
   .object({
     messages: z
-      .array(
-        z
-          .object({
-            role: z.enum(["user", "assistant"]),
-            content: z
-              .string()
-              .trim()
-              .min(1, "Write a message first.")
-              .max(4_000, "Keep each message to 4,000 characters or fewer."),
-          })
-          .strict(),
-      )
+      .array(chatMessageSchema)
       .min(1, "Send a message first.")
       .max(20, "This chat is too long. Start a new chat."),
     today: z

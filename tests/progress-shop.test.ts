@@ -14,11 +14,13 @@ import {
 import { detectSilentPrs } from "@/lib/progress/silentPrs";
 import {
   AVATAR_BADGES,
+  BADGE_RING_TIERS,
   checkBadgePurchase,
   defaultBadgeShopState,
   equipBadge,
   getAvatarBadge,
   getAvailableXp,
+  getBadgeRingTier,
   isAvatarBadgeId,
   normalizeOwnedBadgeIds,
   purchaseBadge,
@@ -52,6 +54,30 @@ describe("avatar badge catalog", () => {
     expect(getAvatarBadge("flame")?.name).toBe("Campfire");
     expect(getAvatarBadge("not-a-badge")).toBeNull();
     expect(getAvatarBadge(null)).toBeNull();
+  });
+
+  it("assigns a ring tier that rises with badge cost", () => {
+    const thresholds = BADGE_RING_TIERS.map((tier) => tier.minCostXp);
+    expect(thresholds[0]).toBe(0);
+    for (let index = 1; index < thresholds.length; index += 1) {
+      expect(thresholds[index]!).toBeGreaterThan(thresholds[index - 1]!);
+    }
+    let previousIndex = 0;
+    for (const badge of AVATAR_BADGES) {
+      const tier = getBadgeRingTier(badge.costXp);
+      const index = BADGE_RING_TIERS.findIndex((item) => item.id === tier.id);
+      expect(index).toBeGreaterThanOrEqual(previousIndex);
+      previousIndex = index;
+    }
+    const tiersUsed = new Set(
+      AVATAR_BADGES.map((badge) => getBadgeRingTier(badge.costXp).id),
+    );
+    expect(tiersUsed.size).toBe(BADGE_RING_TIERS.length);
+    expect(getBadgeRingTier(getAvatarBadge("sprout")!.costXp).id).toBe("solid");
+    expect(getBadgeRingTier(getAvatarBadge("mountain")!.costXp).id).toBe("glow");
+    expect(getBadgeRingTier(getAvatarBadge("shield")!.costXp).id).toBe("gradient");
+    expect(getBadgeRingTier(getAvatarBadge("compass")!.costXp).id).toBe("prism");
+    expect(getBadgeRingTier(getAvatarBadge("trophy")!.costXp).id).toBe("legend");
   });
 
   it("normalizes owned badge ids and keeps only known badges", () => {

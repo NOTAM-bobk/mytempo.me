@@ -7,6 +7,15 @@ import {
   type AutomationRule,
 } from "@/lib/automation";
 import {
+  PLANNED_CATCH_UP_MS,
+  buildPlannedEvent,
+  isMatchingPlannedEvent,
+  isPlannedRule,
+  plannedActivityDay,
+  type PlannedActivityRecord,
+  type PlannedRule,
+} from "@/lib/automation-planned";
+import {
   dateKeyFromLocalDate,
   dateKeyFromDateTime,
   type DateKey,
@@ -16,7 +25,9 @@ import {
   intervalsGet,
   intervalsWrite,
 } from "@/lib/intervals/server";
+import { toPublicEvent, toPublicEvents } from "@/lib/intervals/sanitize";
 import type { SessionPayload } from "@/lib/session";
+import { toUpstreamEventPayload } from "@/lib/planning";
 import { getSportGroup } from "@/lib/sports";
 import {
   appendHashtags,
@@ -69,6 +80,7 @@ import type {
 const MAX_PROCESSED_IDS = 300;
 const MAX_STORED_RESULTS = 30;
 const MAX_STORED_RECAPS = 20;
+const MAX_STORED_PLANNED = 20;
 const MAX_RECAP_ACTIVITIES = 25;
 const RECAP_CATCH_UP_MS = 14 * 86_400_000;
 const INTERVALS_ACTIVITY_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -1064,6 +1076,148 @@ function ruleHasRecapActions(rule: AutomationRule): boolean {
   return rule.actions.recap === true;
 }
 
+/* -------------------------------------------------------------------------- */
+/* Planned-activity repeat rules                                              */
+/* -------------------------------------------------------------------------- */
+
+function plannedFailureMessage(error: unknown): string {
+  if (error instanceof IntervalsRequestError) {
+    switch (error.kind) {
+      case "rate_limited":
+        return "intervals.icu is getting too many requests. It will retry later.";
+      case "network":
+        return "Could not reach intervals.icu. It will retry later.";
+      default:
+        return "intervals.icu returned an error. It will retry later.";
+    }
+  }
+  return "Could not add the planned activity. It will retry later.";
+}
+
+/**
+ * Add planned workouts for repeat rules whose weekly or monthly slot passed
+ * since the last run. Existing events with the same name on the target day
+ * are left alone, so the browser runner and the server never duplicate a
+ * workout. A newly saved rule waits for its next slot.
+ */
+export async function runDuePlannedActivities(input: {
+  session: SessionPayload;
+  rules: AutomationRule[];
+  state: AutomationServerState;
+  nowMs?: number;
+  signal?: AbortSignal;
+}): Promise<{
+  state: AutomationServerState;
+  created: PlannedActivityRecord[];
+  errors: string[];
+  /** True when intervals.icu rejected the stored key. */
+  providerRejected: boolean;
+}> {
+  const nowMs = input.nowMs ?? Date.now();
+  const plannedRules = input.rules.filter(
+    (rule): rule is PlannedRule => rule.enabled && isPlannedRule(rule),
+  );
+  if (plannedRules.length === 0 || !hasIntervalsAccount(input.session)) {
+    return {
+      state: input.state,
+      created: [],
+      errors: [],
+      providerRejected: false,
+    };
+  }
+
+  const session = input.session;
+  let state = input.state;
+  const created: PlannedActivityRecord[] = [];
+  const errors: string[] = [];
+  const baselines: Record<string, number> = { ...state.plannedBaselines };
+  const athleteBase = `/athlete/${encodeURIComponent(session.athleteId)}/events`;
+  let providerRejected = false;
+
+  for (const rule of plannedRules) {
+    const baseline = baselines[rule.id];
+    if (baseline === undefined) {
+      baselines[rule.id] = nowMs;
+      continue;
+    }
+    const dueAt = latestRepeatTime(rule.trigger, nowMs);
+    if (dueAt <= baseline) continue;
+    if (nowMs - dueAt > PLANNED_CATCH_UP_MS) {
+      // Do not backfill a stale slot after a long gap. Wait for the next one.
+      baselines[rule.id] = nowMs;
+      continue;
+    }
+
+    const day = plannedActivityDay(rule, dueAt);
+    const built = buildPlannedEvent(rule, day);
+    if (!built.ok) {
+      errors.push(`${rule.name}: ${built.error}`);
+      baselines[rule.id] = nowMs;
+      continue;
+    }
+
+    try {
+      const rawEvents = await intervalsGet(athleteBase, session.apiKey, {
+        query: { oldest: day, newest: day },
+        signal: input.signal,
+      });
+      const existing = toPublicEvents(rawEvents);
+      if (!existing) throw new IntervalsRequestError("invalid_response");
+      if (existing.some((event) => isMatchingPlannedEvent(event, built.input))) {
+        baselines[rule.id] = nowMs;
+        continue;
+      }
+
+      const rawCreated = await intervalsWrite(
+        "POST",
+        athleteBase,
+        session.apiKey,
+        {
+          query: { upsertOnUid: "false" },
+          body: toUpstreamEventPayload(built.input, "create"),
+          signal: input.signal,
+        },
+      );
+      const event = toPublicEvent(rawCreated);
+      if (!event) throw new IntervalsRequestError("invalid_response");
+
+      const record: PlannedActivityRecord = {
+        id: `${rule.id}-${dueAt}`,
+        ruleId: rule.id,
+        ruleName: rule.name,
+        name: built.input.name,
+        sport: built.input.type ?? rule.actions.planSport,
+        day,
+        startDateLocal: built.input.startDateLocal,
+        createdAt: new Date(nowMs).toISOString(),
+        source: "server",
+      };
+      created.push(record);
+      state = {
+        ...state,
+        plannedActivities: [
+          record,
+          ...state.plannedActivities.filter((item) => item.id !== record.id),
+        ].slice(0, MAX_STORED_PLANNED),
+        lastRunAt: record.createdAt,
+      };
+      baselines[rule.id] = nowMs;
+    } catch (error) {
+      if (
+        error instanceof IntervalsRequestError &&
+        (error.kind === "unauthorized" || error.kind === "forbidden")
+      ) {
+        providerRejected = true;
+        break;
+      }
+      errors.push(`${rule.name}: ${plannedFailureMessage(error)}`);
+    }
+  }
+
+  state = { ...state, plannedBaselines: baselines };
+  return { state, created, errors, providerRejected };
+}
+
 /**
  * Run every background job for one stored account: Strava catch-up, intervals
  * catch-up, then due recaps. Provider errors are collected, not thrown, so one
@@ -1081,6 +1235,7 @@ export async function runScheduledAutomations(input: {
   session: SessionPayload;
   results: AutomationActivityResult[];
   generatedRecaps: number;
+  createdPlanned: PlannedActivityRecord[];
   errors: string[];
   /** Providers whose stored key was rejected and must be removed. */
   dropProviders: ("strava" | "intervals")[];
@@ -1092,6 +1247,7 @@ export async function runScheduledAutomations(input: {
   const errors: string[] = [];
   const dropProviders: ("strava" | "intervals")[] = [];
   let generatedRecaps = 0;
+  let createdPlanned: PlannedActivityRecord[] = [];
 
   try {
     const stravaOutcome = await runStravaCatchUp({
@@ -1152,5 +1308,31 @@ export async function runScheduledAutomations(input: {
     }
   }
 
-  return { state, session, results, generatedRecaps, errors, dropProviders };
+  if (!dropProviders.includes("intervals")) {
+    try {
+      const planned = await runDuePlannedActivities({
+        session,
+        rules: input.rules,
+        state,
+        nowMs,
+        signal: input.signal,
+      });
+      state = planned.state;
+      createdPlanned = planned.created;
+      errors.push(...planned.errors);
+      if (planned.providerRejected) dropProviders.push("intervals");
+    } catch (error) {
+      errors.push(`Planned activities: ${intervalsFailureMessage(error)}`);
+    }
+  }
+
+  return {
+    state,
+    session,
+    results,
+    generatedRecaps,
+    createdPlanned,
+    errors,
+    dropProviders,
+  };
 }

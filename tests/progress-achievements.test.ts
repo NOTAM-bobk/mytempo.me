@@ -33,7 +33,7 @@ function badge(list: readonly Achievement[], id: string): Achievement {
 }
 
 describe("evaluateAchievements", () => {
-  it("returns six locked badges with stable ids and XP rewards", () => {
+  it("returns locked badges with stable ids and XP rewards", () => {
     const result = evaluate([]);
     expect(result.map((item) => item.id)).toEqual([
       "actually-rested",
@@ -42,9 +42,15 @@ describe("evaluateAchievements", () => {
       "recovery-streak",
       "taper-master",
       "consistency-anchor",
+      "smart-swap",
+      "two-week-rhythm",
+      "three-sport-week",
+      "early-bird",
+      "long-haul",
+      "perfect-week",
     ]);
     expect(result.map((item) => item.xpReward)).toEqual([
-      75, 100, 100, 150, 150, 200,
+      75, 100, 100, 150, 150, 200, 100, 125, 150, 100, 200, 250,
     ]);
     expect(result.every((item) => item.unlockedAtIso === undefined)).toBe(true);
     expect(result.every((item) => item.progress === 0)).toBe(true);
@@ -237,6 +243,220 @@ describe("evaluateAchievements", () => {
       "consistency-anchor",
     );
     expect(incomplete.unlockedAtIso).toBeUndefined();
+  });
+
+  it("unlocks Smart Swap for a recovery swap", () => {
+    const swap = makePlannedResult("2026-12-08", {
+      outcome: "swapped",
+      lowReadiness: true,
+    });
+    const week = makeWeekAnalysis(
+      "2026-12-07",
+      { planned: [swap] },
+      { mode: "planned", hasPlannedSessions: true, overallScore: 80 },
+    );
+    const unlocked = badge(evaluate([week]), "smart-swap");
+    expect(unlocked.unlockedAtIso).toBe("2026-12-08T12:00:00");
+    expect(unlocked.progress).toBe(1);
+    expect(badge(evaluate([]), "smart-swap").progressLabel).toBe("0 of 1 swap");
+  });
+
+  it("tracks Two-Week Rhythm across two 70%+ weeks", () => {
+    const week = (weekStart: string, score: number, isComplete = true) =>
+      makeWeekAnalysis(
+        weekStart,
+        { isComplete },
+        { mode: "planned", hasPlannedSessions: true, overallScore: score },
+      );
+    const one = badge(evaluate([week("2026-12-07", 75)]), "two-week-rhythm");
+    expect(one.unlockedAtIso).toBeUndefined();
+    expect(one.progress).toBe(0.5);
+    expect(one.progressLabel).toBe("1 of 2 weeks");
+
+    const two = badge(
+      evaluate([week("2026-11-30", 85), week("2026-12-07", 70)]),
+      "two-week-rhythm",
+    );
+    expect(two.unlockedAtIso).toBe("2026-12-13T12:00:00");
+    expect(two.progress).toBe(1);
+
+    const broken = badge(
+      evaluate([
+        week("2026-11-23", 90),
+        week("2026-11-30", 60),
+        week("2026-12-07", 90),
+      ]),
+      "two-week-rhythm",
+    );
+    expect(broken.unlockedAtIso).toBeUndefined();
+    expect(broken.progress).toBe(0.5);
+
+    const incomplete = badge(
+      evaluate([
+        week("2026-11-30", 90),
+        week("2026-12-07", 90, false),
+      ]),
+      "two-week-rhythm",
+    );
+    expect(incomplete.unlockedAtIso).toBeUndefined();
+  });
+
+  it("unlocks Three-Sport Week when a swim, ride, and run share a week", () => {
+    const run = makeActivity({
+      id: "run-1",
+      type: "Run",
+      startDateLocal: "2026-12-07T07:05:00",
+    });
+    const ride = makeActivity({
+      id: "ride-1",
+      type: "VirtualRide",
+      startDateLocal: "2026-12-09T07:05:00",
+    });
+    const swim = makeActivity({
+      id: "swim-1",
+      type: "Swim",
+      startDateLocal: "2026-12-11T07:05:00",
+    });
+    const unlocked = badge(
+      evaluate([], { activities: [run, ride, swim] }),
+      "three-sport-week",
+    );
+    expect(unlocked.unlockedAtIso).toBe("2026-12-11T12:00:00");
+    expect(unlocked.progress).toBe(1);
+
+    const partial = badge(
+      evaluate([], { activities: [run, ride] }),
+      "three-sport-week",
+    );
+    expect(partial.unlockedAtIso).toBeUndefined();
+    expect(partial.progressLabel).toBe("2 of 3 sports in a week");
+
+    const splitWeeks = makeActivity({
+      id: "swim-2",
+      type: "Swim",
+      startDateLocal: "2026-12-15T07:05:00",
+    });
+    expect(
+      badge(evaluate([], { activities: [run, ride, splitWeeks] }), "three-sport-week")
+        .unlockedAtIso,
+    ).toBeUndefined();
+  });
+
+  it("unlocks Early Bird only for a 20+ minute session before 07:00", () => {
+    const early = makeActivity({
+      id: "early-1",
+      startDateLocal: "2026-12-10T06:30:00",
+      movingTimeSeconds: 30 * 60,
+    });
+    expect(
+      badge(evaluate([], { activities: [early] }), "early-bird").unlockedAtIso,
+    ).toBe("2026-12-10T12:00:00");
+
+    const atSeven = makeActivity({
+      id: "seven",
+      startDateLocal: "2026-12-10T07:00:00",
+      movingTimeSeconds: 40 * 60,
+    });
+    expect(
+      badge(evaluate([], { activities: [atSeven] }), "early-bird").unlockedAtIso,
+    ).toBeUndefined();
+
+    const tooShort = makeActivity({
+      id: "short",
+      startDateLocal: "2026-12-10T06:00:00",
+      movingTimeSeconds: 10 * 60,
+    });
+    expect(
+      badge(evaluate([], { activities: [tooShort] }), "early-bird").unlockedAtIso,
+    ).toBeUndefined();
+  });
+
+  it("tracks Long Haul by the longest endurance session", () => {
+    const ninety = makeActivity({
+      id: "long-1",
+      type: "Run",
+      startDateLocal: "2026-12-08T08:00:00",
+      movingTimeSeconds: 90 * 60,
+    });
+    const partial = badge(
+      evaluate([], { activities: [ninety] }),
+      "long-haul",
+    );
+    expect(partial.unlockedAtIso).toBeUndefined();
+    expect(partial.progress).toBe(0.75);
+    expect(partial.progressLabel).toBe("90 of 120 min");
+
+    const twoHours = makeActivity({
+      id: "long-2",
+      type: "Ride",
+      startDateLocal: "2026-12-12T08:00:00",
+      movingTimeSeconds: 120 * 60,
+    });
+    const unlocked = badge(
+      evaluate([], { activities: [ninety, twoHours] }),
+      "long-haul",
+    );
+    expect(unlocked.unlockedAtIso).toBe("2026-12-12T12:00:00");
+    expect(unlocked.progress).toBe(1);
+
+    const strength = makeActivity({
+      id: "gym",
+      type: "WeightTraining",
+      startDateLocal: "2026-12-12T08:00:00",
+      movingTimeSeconds: 150 * 60,
+    });
+    expect(
+      badge(evaluate([], { activities: [strength] }), "long-haul").unlockedAtIso,
+    ).toBeUndefined();
+  });
+
+  it("unlocks Perfect Week for a 3+ session planned week scored at 100%", () => {
+    const planned = [
+      makePlannedResult("2026-12-07"),
+      makePlannedResult("2026-12-09"),
+      makePlannedResult("2026-12-11"),
+    ];
+    const perfect = makeWeekAnalysis(
+      "2026-12-07",
+      { planned },
+      {
+        mode: "planned",
+        hasPlannedSessions: true,
+        overallScore: 100,
+        sessionCompletion: 100,
+      },
+    );
+    const unlocked = badge(evaluate([perfect]), "perfect-week");
+    expect(unlocked.unlockedAtIso).toBe("2026-12-13T12:00:00");
+    expect(unlocked.progress).toBe(1);
+
+    const near = makeWeekAnalysis(
+      "2026-12-07",
+      { planned },
+      {
+        mode: "planned",
+        hasPlannedSessions: true,
+        overallScore: 85,
+        sessionCompletion: 100,
+      },
+    );
+    const nearBadge = badge(evaluate([near]), "perfect-week");
+    expect(nearBadge.unlockedAtIso).toBeUndefined();
+    expect(nearBadge.progress).toBe(0.85);
+
+    const twoSessions = makeWeekAnalysis(
+      "2026-12-07",
+      { planned: planned.slice(0, 2) },
+      {
+        mode: "planned",
+        hasPlannedSessions: true,
+        overallScore: 100,
+        sessionCompletion: 100,
+      },
+    );
+    const smallWeek = badge(evaluate([twoSessions]), "perfect-week");
+    expect(smallWeek.unlockedAtIso).toBeUndefined();
+    expect(smallWeek.progress).toBe(0);
   });
 
   it("unlocks Taper Master only for a controlled taper week before a race", () => {

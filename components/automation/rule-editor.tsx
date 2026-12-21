@@ -10,6 +10,7 @@ import {
   AUTOMATION_SPORTS,
   PROMPT_SUGGESTIONS,
   WEEKDAY_NAMES,
+  defaultAutomationActions,
   type AutomationRule,
   type AutomationSport,
   type AutomationTrigger,
@@ -20,6 +21,16 @@ import { cn } from "@/lib/utils";
 
 const labelClassName = "block text-sm font-medium text-on-surface";
 const hintClassName = "mt-1.5 text-xs text-muted";
+
+const PLAN_DAY_OFFSET_OPTIONS = Array.from({ length: 8 }, (_, offset) => ({
+  value: offset,
+  label:
+    offset === 0
+      ? "On the same day"
+      : offset === 1
+        ? "1 day later"
+        : `${offset} days later`,
+}));
 
 const EMPTY_GEAR: RuleEditorGearState = {
   connected: false,
@@ -44,6 +55,7 @@ export function RuleEditor({
   onClose,
   onSave,
   stravaGear = EMPTY_GEAR,
+  intervalsConnected = false,
 }: {
   editing: AutomationRule;
   isExisting: boolean;
@@ -52,6 +64,7 @@ export function RuleEditor({
   onClose: () => void;
   onSave: (event: FormEvent<HTMLFormElement>) => void;
   stravaGear?: RuleEditorGearState;
+  intervalsConnected?: boolean;
 }) {
   const [manualGear, setManualGear] = useState(false);
   const gearOptions = [...stravaGear.shoes, ...stravaGear.bikes];
@@ -60,11 +73,12 @@ export function RuleEditor({
   const selectedGear = gearOptions.find(
     (gear) => gear.id === editing.actions.shoeId,
   );
-  const needsInstruction =
-    editing.trigger.type === "repeat" ||
-    editing.actions.autoName ||
-    editing.actions.autoDescription ||
-    editing.actions.addTag;
+  const isRepeat = editing.trigger.type === "repeat";
+  const needsInstruction = isRepeat
+    ? editing.actions.recap
+    : editing.actions.autoName ||
+      editing.actions.autoDescription ||
+      editing.actions.addTag;
   function setTriggerType(type: AutomationTrigger["type"]) {
     if (editing.trigger.type === type) return;
     if (type === "repeat") {
@@ -78,40 +92,14 @@ export function RuleEditor({
           time: "07:00",
         },
         sports: [],
-        actions: {
-          autoName: false,
-          autoDescription: false,
-          addTag: false,
-          tag: "",
-          recap: true,
-          autoShoe: false,
-          shoeId: "",
-          shoeName: "",
-          markCommute: false,
-          markTrainer: false,
-          changeType: false,
-          sportType: "",
-        },
+        actions: defaultAutomationActions({ recap: true }),
       });
       return;
     }
     onChange({
       ...editing,
       trigger: { type: "activity" },
-      actions: {
-        autoName: true,
-        autoDescription: false,
-        addTag: false,
-        tag: "",
-        recap: false,
-        autoShoe: false,
-        shoeId: "",
-        shoeName: "",
-        markCommute: false,
-        markTrainer: false,
-        changeType: false,
-        sportType: "",
-      },
+      actions: defaultAutomationActions({ autoName: true }),
     });
   }
 
@@ -223,7 +211,7 @@ export function RuleEditor({
                   Repeat on a schedule
                 </span>
                 <span className="mt-0.5 block text-xs leading-relaxed text-muted">
-                  Recap every week or every month at a set time.
+                  Write a recap or add planned workouts every week or month.
                 </span>
               </span>
             </label>
@@ -623,30 +611,302 @@ export function RuleEditor({
               ) : null}
             </div>
           ) : (
-            <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-lg border border-outline px-3.5 py-2.5 transition-colors hover:bg-surface-muted/50">
-              <input
-                type="checkbox"
-                checked={editing.actions.recap}
-                onChange={(event) =>
-                  onChange({
-                    ...editing,
-                    actions: {
-                      ...editing.actions,
-                      recap: event.target.checked,
-                    },
-                  })
-                }
-                className="mt-0.5 accent-[var(--primary)]"
-              />
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-on-surface">
-                  Write an AI recap
+            <>
+              <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-lg border border-outline px-3.5 py-2.5 transition-colors hover:bg-surface-muted/50">
+                <input
+                  type="checkbox"
+                  checked={editing.actions.recap}
+                  onChange={(event) =>
+                    onChange({
+                      ...editing,
+                      actions: {
+                        ...editing.actions,
+                        recap: event.target.checked,
+                      },
+                    })
+                  }
+                  className="mt-0.5 accent-[var(--primary)]"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-on-surface">
+                    Write an AI recap
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    AI summarizes the matching activities for the period.
+                  </span>
                 </span>
-                <span className="mt-0.5 block text-xs text-muted">
-                  AI summarizes the matching activities for the period.
+              </label>
+              <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-lg border border-outline px-3.5 py-2.5 transition-colors hover:bg-surface-muted/50">
+                <input
+                  type="checkbox"
+                  checked={editing.actions.addPlanned}
+                  onChange={(event) =>
+                    onChange({
+                      ...editing,
+                      actions: {
+                        ...editing.actions,
+                        addPlanned: event.target.checked,
+                      },
+                    })
+                  }
+                  className="mt-0.5 accent-[var(--primary)]"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-on-surface">
+                    Add a planned activity
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    Add a workout to your intervals.icu calendar each time the
+                    schedule fires. No AI key needed.
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+              {editing.actions.addPlanned ? (
+                <div className="mt-2 space-y-3 rounded-lg border border-outline bg-surface-muted/40 p-3.5">
+                  {!intervalsConnected ? (
+                    <p className="text-xs leading-relaxed text-muted">
+                      Connect intervals.icu to add planned workouts. The rule
+                      stays saved and starts at its next scheduled time after
+                      you connect.
+                    </p>
+                  ) : null}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="rule-plan-name"
+                        className="text-xs font-medium text-muted"
+                      >
+                        Activity name
+                      </label>
+                      <input
+                        id="rule-plan-name"
+                        type="text"
+                        value={editing.actions.planName}
+                        onChange={(event) =>
+                          onChange({
+                            ...editing,
+                            actions: {
+                              ...editing.actions,
+                              planName: event.target.value,
+                            },
+                          })
+                        }
+                        maxLength={120}
+                        placeholder="Tempo run"
+                        className={inputClassName(false, "mt-1.5")}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="rule-plan-sport"
+                        className="text-xs font-medium text-muted"
+                      >
+                        Sport
+                      </label>
+                      <select
+                        id="rule-plan-sport"
+                        value={editing.actions.planSport}
+                        onChange={(event) =>
+                          onChange({
+                            ...editing,
+                            actions: {
+                              ...editing.actions,
+                              planSport: event.target.value,
+                            },
+                          })
+                        }
+                        className={inputClassName(false, "mt-1.5")}
+                      >
+                        {AUTOMATION_ACTIVITY_TYPES.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="rule-plan-description"
+                      className="text-xs font-medium text-muted"
+                    >
+                      Description (optional)
+                    </label>
+                    <textarea
+                      id="rule-plan-description"
+                      rows={2}
+                      value={editing.actions.planDescription}
+                      onChange={(event) =>
+                        onChange({
+                          ...editing,
+                          actions: {
+                            ...editing.actions,
+                            planDescription: event.target.value,
+                          },
+                        })
+                      }
+                      maxLength={600}
+                      placeholder="What to do in the session."
+                      className={cn(
+                        inputClassName(false),
+                        "mt-1.5 h-auto resize-y py-2.5 leading-relaxed",
+                      )}
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                      <label
+                        htmlFor="rule-plan-day"
+                        className="text-xs font-medium text-muted"
+                      >
+                        Day
+                      </label>
+                      <select
+                        id="rule-plan-day"
+                        value={editing.actions.planDayOffset}
+                        onChange={(event) =>
+                          onChange({
+                            ...editing,
+                            actions: {
+                              ...editing.actions,
+                              planDayOffset: Number(event.target.value),
+                            },
+                          })
+                        }
+                        className={inputClassName(false, "mt-1.5")}
+                      >
+                        {PLAN_DAY_OFFSET_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="rule-plan-time"
+                        className="text-xs font-medium text-muted"
+                      >
+                        Start time
+                      </label>
+                      <input
+                        id="rule-plan-time"
+                        type="time"
+                        value={editing.actions.planTime}
+                        onChange={(event) =>
+                          onChange({
+                            ...editing,
+                            actions: {
+                              ...editing.actions,
+                              planTime: event.target.value || "07:00",
+                            },
+                          })
+                        }
+                        className={inputClassName(false, "mt-1.5")}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="rule-plan-duration"
+                        className="text-xs font-medium text-muted"
+                      >
+                        Duration (minutes)
+                      </label>
+                      <input
+                        id="rule-plan-duration"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={1440}
+                        step={5}
+                        value={editing.actions.planDurationMinutes}
+                        onChange={(event) =>
+                          onChange({
+                            ...editing,
+                            actions: {
+                              ...editing.actions,
+                              planDurationMinutes: Number(
+                                event.target.value || 0,
+                              ),
+                            },
+                          })
+                        }
+                        className={inputClassName(false, "mt-1.5")}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="rule-plan-distance"
+                        className="text-xs font-medium text-muted"
+                      >
+                        Distance (km, optional)
+                      </label>
+                      <input
+                        id="rule-plan-distance"
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        max={1000}
+                        step="0.1"
+                        value={
+                          editing.actions.planDistanceKm > 0
+                            ? editing.actions.planDistanceKm
+                            : ""
+                        }
+                        onChange={(event) =>
+                          onChange({
+                            ...editing,
+                            actions: {
+                              ...editing.actions,
+                              planDistanceKm: Number(event.target.value || 0),
+                            },
+                          })
+                        }
+                        placeholder="0"
+                        className={inputClassName(false, "mt-1.5")}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="rule-plan-load"
+                        className="text-xs font-medium text-muted"
+                      >
+                        Training load (optional)
+                      </label>
+                      <input
+                        id="rule-plan-load"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={10000}
+                        step={5}
+                        value={
+                          editing.actions.planLoad > 0
+                            ? editing.actions.planLoad
+                            : ""
+                        }
+                        onChange={(event) =>
+                          onChange({
+                            ...editing,
+                            actions: {
+                              ...editing.actions,
+                              planLoad: Number(event.target.value || 0),
+                            },
+                          })
+                        }
+                        placeholder="0"
+                        className={inputClassName(false, "mt-1.5")}
+                      />
+                    </div>
+                  </div>
+                  <p className={hintClassName}>
+                    Leave duration, distance, or load at 0 for no target. If
+                    the calendar already has a workout with this name on that
+                    day, the rule skips it.
+                  </p>
+                </div>
+              ) : null}
+            </>
           )}
         </fieldset>
 

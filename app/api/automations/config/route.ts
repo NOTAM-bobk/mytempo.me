@@ -160,14 +160,21 @@ export async function POST(request: NextRequest) {
 
     const ruleActivatedAt: Record<string, number> = {};
     const recapBaselines: Record<string, number> = {};
+    const plannedBaselines: Record<string, number> = {};
     for (const rule of rules) {
       if (rule.trigger.type === "activity") {
         if (!rule.enabled) continue;
         ruleActivatedAt[rule.id] =
           baseState.ruleActivatedAt[rule.id] ?? nowSeconds;
-      } else if (rule.actions.recap) {
-        recapBaselines[rule.id] =
-          baseState.recapBaselines[rule.id] ?? nowMs;
+      } else {
+        if (rule.actions.recap) {
+          recapBaselines[rule.id] =
+            baseState.recapBaselines[rule.id] ?? nowMs;
+        }
+        if (rule.actions.addPlanned) {
+          plannedBaselines[rule.id] =
+            baseState.plannedBaselines[rule.id] ?? nowMs;
+        }
       }
     }
 
@@ -175,6 +182,7 @@ export async function POST(request: NextRequest) {
       ...baseState,
       ruleActivatedAt,
       recapBaselines,
+      plannedBaselines,
     };
     const sessionToken = await issueStoredSessionToken(session);
     const saved = await saveAutomationAccount({

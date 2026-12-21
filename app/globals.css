@@ -374,6 +374,76 @@
     letter-spacing: -0.028em;
   }
 
+  /* Equipped avatar badge rings. Higher-cost badges get richer rings. */
+  .avatar-ring {
+    --avatar-ring-spread: var(--avatar-ring-width, 2px);
+    position: absolute;
+    inset: calc(-1 * var(--avatar-ring-spread));
+    border-radius: 999px;
+    background: var(--avatar-ring-color);
+    pointer-events: none;
+  }
+
+  .avatar-ring[data-tier="glow"] {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--avatar-ring-color) 55%, transparent),
+      0 0 8px 1px color-mix(in oklab, var(--avatar-ring-color) 50%, transparent);
+  }
+
+  .avatar-ring[data-tier="gradient"] {
+    background: conic-gradient(
+      from 35deg,
+      color-mix(in oklab, var(--avatar-ring-color) 55%, white),
+      var(--avatar-ring-color) 36%,
+      color-mix(in oklab, var(--avatar-ring-color) 78%, black) 68%,
+      color-mix(in oklab, var(--avatar-ring-color) 55%, white)
+    );
+    box-shadow: 0 0 10px 0
+      color-mix(in oklab, var(--avatar-ring-color) 35%, transparent);
+  }
+
+  .avatar-ring[data-tier="prism"] {
+    --avatar-ring-spread: calc(var(--avatar-ring-width, 2px) + 0.5px);
+    background: conic-gradient(
+      from 0deg,
+      var(--avatar-ring-color),
+      color-mix(in oklab, var(--avatar-ring-color) 42%, white),
+      color-mix(in oklab, var(--avatar-ring-color) 65%, var(--secondary)),
+      color-mix(in oklab, var(--avatar-ring-color) 42%, white),
+      var(--avatar-ring-color)
+    );
+    box-shadow: 0 0 12px 1px
+      color-mix(in oklab, var(--avatar-ring-color) 45%, transparent);
+    animation: avatar-ring-spin 7s linear infinite;
+  }
+
+  .avatar-ring[data-tier="legend"] {
+    --avatar-ring-spread: calc(var(--avatar-ring-width, 2px) + 1px);
+    background: conic-gradient(
+      from 0deg,
+      #fff3c4,
+      var(--avatar-ring-color) 20%,
+      #ffe08a 40%,
+      #fff7d6 55%,
+      var(--avatar-ring-color) 74%,
+      #ffd36e 88%,
+      #fff3c4
+    );
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--avatar-ring-color) 55%, transparent),
+      0 0 14px 2px color-mix(in oklab, #ffd36e 55%, transparent);
+    animation: avatar-ring-spin 5s linear infinite;
+  }
+
+  .avatar-ring[data-tier="legend"]::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    border: 1px solid color-mix(in oklab, #ffe08a 70%, transparent);
+    animation: avatar-ring-aura 2.8s ease-in-out infinite;
+  }
+
   .figure {
     font-family: var(--font-display);
     font-weight: 560;
@@ -891,6 +961,24 @@
   }
 }
 
+@keyframes avatar-ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes avatar-ring-aura {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(1.04);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -906,7 +994,9 @@
   .stagger > *,
   .menu-enter,
   .backdrop-enter,
-  .toast-enter {
+  .toast-enter,
+  .avatar-ring,
+  .avatar-ring::after {
     animation: none;
   }
 

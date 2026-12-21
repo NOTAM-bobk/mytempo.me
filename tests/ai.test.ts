@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runAiChat, type ChatMessage } from "@/lib/ai/chat";
+import {
+  buildUserMessageContent,
+  runAiChat,
+  type ChatMessage,
+} from "@/lib/ai/chat";
 import {
   DEFAULT_AI_BASE_URL,
   DEFAULT_AI_MODEL,
@@ -610,6 +614,116 @@ describe("AI chat loop", () => {
     expect(second.messages.find((message) => message.role === "tool")?.content).toBe(
       "Garmin Connect rejected the request.",
     );
+  });
+
+  it("sends images as multimodal parts and falls back to text when rejected", async () => {
+    const dataUrl = "data:image/png;base64,iVBORw0KGgo=";
+    const requests: Array<{
+      messages?: Array<{ role: string; content: unknown }>;
+    }> = [];
+    let modelCalls = 0;
+    const fetchImpl = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      if (!String(input).startsWith("https://api.openai.test")) {
+        return json({ error: "unexpected" }, 500);
+      }
+      requests.push(
+        JSON.parse(String(init?.body ?? "{}")) as {
+          messages?: Array<{ role: string; content: unknown }>;
+        },
+      );
+      modelCalls += 1;
+      if (modelCalls === 1) {
+        return json({ error: { message: "image input is not supported" } }, 400);
+      }
+      return json({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: "I can help with that run.",
+            },
+          },
+        ],
+      });
+    }) as typeof fetch;
+    vi.stubGlobal("fetch", fetchImpl);
+
+    const result = await runAiChat({
+      messages: [
+        {
+          role: "user",
+          content: "What is in this picture?",
+          attachments: [
+            { kind: "image", name: "run.png", mimeType: "image/png", dataUrl },
+          ],
+        },
+      ],
+      today: TODAY,
+      weekStartsOn: 1,
+      units: "metric",
+      session: makeSession({
+        aiApiKey: "sk-test-123456",
+        aiBaseUrl: "https://api.openai.test/v1",
+      }),
+    });
+
+    expect(result.reply).toBe("I can help with that run.");
+    expect(requests).toHaveLength(2);
+    const firstUser = requests[0]?.messages?.filter(
+      (message) => message.role === "user",
+    ).pop();
+    expect(Array.isArray(firstUser?.content)).toBe(true);
+    expect(firstUser?.content).toEqual([
+      {
+        type: "text",
+        text: expect.stringContaining("What is in this picture?"),
+      },
+      { type: "image_url", image_url: { url: dataUrl } },
+    ]);
+    const firstParts = firstUser?.content as Array<{ type: string; text?: string }>;
+    expect(firstParts[0]?.text).toContain("The athlete attached an image.");
+
+    const secondUser = requests[1]?.messages?.filter(
+      (message) => message.role === "user",
+    ).pop();
+    expect(typeof secondUser?.content).toBe("string");
+    expect(secondUser?.content).toContain(
+      "Attached images were omitted because this model could not read them.",
+    );
+  });
+
+  it("builds text for text files and multimodal parts for images", () => {
+    const textOnly = buildUserMessageContent("Check this", [
+      {
+        kind: "file",
+        name: "notes.txt",
+        mimeType: "text/plain",
+        text: "Mon: 5 km easy",
+      },
+    ]);
+    expect(textOnly).toBe(
+      'Check this\n\nAttached file "notes.txt":\nMon: 5 km easy',
+    );
+
+    const dataUrl = "data:image/jpeg;base64,AAAA";
+    const multimodal = buildUserMessageContent("", [
+      {
+        kind: "image",
+        name: "photo.jpg",
+        mimeType: "image/jpeg",
+        dataUrl,
+      },
+    ]);
+    expect(multimodal).toEqual([
+      {
+        type: "text",
+        text: "The athlete attached an image. Use it to answer or describe what you see.",
+      },
+      { type: "image_url", image_url: { url: dataUrl } },
+    ]);
   });
 
   it("surfaces provider errors with friendly messages", async () => {

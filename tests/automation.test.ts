@@ -91,8 +91,77 @@ describe("automation rule schema", () => {
     );
     expect(repeatNoRecap.success).toBe(false);
     expect(repeatNoRecap.error?.issues[0]?.message).toBe(
-      "Turn on the AI recap for repeat rules.",
+      "Turn on the AI recap or add a planned activity for repeat rules.",
     );
+  });
+
+  it("accepts a planned-activity repeat rule with no AI instruction", () => {
+    const planRule = createRuleFromTemplate(
+      AUTOMATION_TEMPLATES.find((template) => template.id === "plan-tempo-run")!,
+      "rule-plan",
+    );
+    expect(planRule.actions.addPlanned).toBe(true);
+    expect(planRule.actions.recap).toBe(false);
+    expect(planRule.instruction).toBe("");
+    expect(automationRuleSchema.safeParse(planRule).success).toBe(true);
+    expect(formatRuleActions(planRule)).toEqual(["Add planned Run: Tempo run"]);
+  });
+
+  it("validates planned-activity fields and trigger", () => {
+    const planRule = createRuleFromTemplate(
+      AUTOMATION_TEMPLATES.find((template) => template.id === "plan-strength")!,
+      "rule-plan",
+    );
+    const missingName = automationRuleSchema.safeParse({
+      ...planRule,
+      actions: { ...planRule.actions, planName: "   " },
+    });
+    expect(missingName.success).toBe(false);
+    expect(missingName.error?.issues[0]?.message).toBe(
+      "Add a name for the planned activity.",
+    );
+
+    const badSport = automationRuleSchema.safeParse({
+      ...planRule,
+      actions: { ...planRule.actions, planSport: "NotASport" },
+    });
+    expect(badSport.success).toBe(false);
+    expect(badSport.error?.issues[0]?.message).toBe(
+      "Choose the sport for the planned activity.",
+    );
+
+    const activityTrigger = automationRuleSchema.safeParse({
+      ...validRule(),
+      actions: { ...validRule().actions, addPlanned: true, planName: "Tempo run" },
+    });
+    expect(activityTrigger.success).toBe(false);
+    expect(
+      activityTrigger.error?.issues.map((issue) => issue.message),
+    ).toContain("Planned activities run on a repeat schedule.");
+  });
+
+  it("defaults planned-activity fields for rules saved before they existed", () => {
+    const legacy = validRule();
+    const parsed = automationRuleSchema.safeParse({
+      ...legacy,
+      actions: {
+        autoName: true,
+        autoDescription: false,
+        addTag: false,
+        tag: "",
+        recap: false,
+      },
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.actions.addPlanned).toBe(false);
+    expect(parsed.data.actions.planName).toBe("");
+    expect(parsed.data.actions.planSport).toBe("Run");
+    expect(parsed.data.actions.planDurationMinutes).toBe(45);
+    expect(parsed.data.actions.planDistanceKm).toBe(0);
+    expect(parsed.data.actions.planLoad).toBe(0);
+    expect(parsed.data.actions.planTime).toBe("07:00");
+    expect(parsed.data.actions.planDayOffset).toBe(0);
   });
 
   it("accepts a shoe-only rule and validates the gear ID", () => {

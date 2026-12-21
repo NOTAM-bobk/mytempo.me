@@ -8,6 +8,7 @@ const CATEGORY_LABEL: Record<Achievement["category"], string> = {
   recovery: "Recovery",
   execution: "Execution",
   taper: "Taper",
+  endurance: "Endurance",
 };
 
 export function AchievementsPanel({
@@ -22,9 +23,9 @@ export function AchievementsPanel({
       <div>
         <h3 className="text-sm font-semibold text-on-surface">Badges</h3>
         <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-muted">
-          Six habits that protect recovery and keep easy days easy.{" "}
-          {earnedCount} of {achievements.length} earned. Badges unlock once and
-          stay on this device.
+          Habits that protect recovery, keep easy days easy, and celebrate
+          steady progress. {earnedCount} of {achievements.length} earned.
+          Badges unlock once and stay on this device.
         </p>
       </div>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">

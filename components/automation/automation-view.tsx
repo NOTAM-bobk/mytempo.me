@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  CalendarPlus,
   Check,
   CheckCircle2,
   CircleSlash,
@@ -31,6 +32,7 @@ import { inputClassName } from "@/components/ui/secret-input";
 import { useActivitiesRange } from "@/hooks/use-activities";
 import { useAutomationRules } from "@/hooks/use-automation";
 import { useAutomationServer } from "@/hooks/use-automation-server";
+import { usePlannedAutomationState } from "@/hooks/use-planned-automation";
 import {
   useStravaActivities,
   useStravaGear,
@@ -56,6 +58,7 @@ import {
   type AutomationTemplate,
 } from "@/lib/automation";
 import { ApiClientError, apiJson } from "@/lib/api-client";
+import { ensurePlannedBaselines } from "@/lib/automation-client";
 import { getActivityDateKey, type DateRange } from "@/lib/calendar";
 import { addDays } from "@/lib/date-keys";
 import type { ActivitySummary } from "@/lib/intervals/types";
@@ -204,6 +207,7 @@ export function AutomationView({
   const stravaState = useStravaAutomationState(
     stravaConnected ? stravaAthleteId : null,
   );
+  const plannedState = usePlannedAutomationState();
   const server = useAutomationServer({
     rules,
     units: unitSystem,
@@ -363,23 +367,39 @@ export function AutomationView({
       return;
     }
     const saved = parsed.data as AutomationRule;
+    if (
+      providers.intervals &&
+      saved.trigger.type === "repeat" &&
+      saved.actions.addPlanned
+    ) {
+      // A new planned rule waits for its next slot instead of backfilling.
+      ensurePlannedBaselines([saved.id]);
+    }
     if (stravaConnected && stravaAthleteId) {
       // Activities that existed before this rule was saved are never changed.
       ensureStravaCheckBaseline(stravaAthleteId, stravaConnectedAt);
       if (saved.trigger.type === "activity") {
         ensureStravaRuleActivations(stravaAthleteId, [saved.id]);
-      } else {
+      } else if (saved.actions.recap) {
         ensureRecapBaselines(stravaAthleteId, [saved.id]);
       }
     }
     saveRule(saved);
     setEditing(null);
     setEditorError(null);
-    announce(
-      stravaConnected || providers.intervals
-        ? `Saved rule “${saved.name}”. It will run on new matching activities.`
-        : `Saved rule “${saved.name}”.`,
-    );
+    if (saved.trigger.type === "repeat") {
+      announce(
+        saved.actions.addPlanned
+          ? `Saved rule “${saved.name}”. It will add planned activities at its next scheduled time.`
+          : `Saved rule “${saved.name}”. It will run at its next scheduled time.`,
+      );
+    } else {
+      announce(
+        stravaConnected || providers.intervals
+          ? `Saved rule “${saved.name}”. It will run on new matching activities.`
+          : `Saved rule “${saved.name}”.`,
+      );
+    }
   }
 
   function handleDelete(rule: AutomationRule) {
@@ -588,7 +608,6 @@ export function AutomationView({
   const effectiveLastRunAt = useServerResults
     ? (serverState?.lastRunAt ?? null)
     : (stravaState?.lastRunAt ?? null);
-  const lastRunLabel = formatRunTime(effectiveLastRunAt);
   const recapMap = new Map<
     string,
     {
@@ -610,6 +629,29 @@ export function AutomationView({
   const savedRecaps = [...recapMap.values()].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
+  const plannedMap = new Map<
+    string,
+    (typeof plannedState.plannedActivities)[number]
+  >();
+  for (const record of [
+    ...(serverState?.plannedActivities ?? []),
+    ...plannedState.plannedActivities,
+  ]) {
+    plannedMap.set(record.id, record);
+  }
+  const savedPlanned = [...plannedMap.values()].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
+  const latestRunAt = (() => {
+    const candidates = [effectiveLastRunAt, savedPlanned[0]?.createdAt].filter(
+      (value): value is string => Boolean(value),
+    );
+    if (candidates.length === 0) return null;
+    return candidates.sort(
+      (a, b) => (Date.parse(b) || 0) - (Date.parse(a) || 0),
+    )[0]!;
+  })();
+  const latestRunLabel = formatRunTime(latestRunAt);
   const stravaUpdatedCount = lastResults.filter(
     (result) => result.status === "updated",
   ).length;
@@ -760,15 +802,17 @@ export function AutomationView({
               </h2>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
                 {serverActive
-                  ? "Rules run in the background when a matching activity arrives on Strava or intervals.icu, even when this page is closed. Rules only change activities that arrive after a rule is active."
-                  : stravaConnected
-                    ? "New activities are checked when you open the app, select Check now, or upload an activity. Rules only change activities that arrive after a rule is active."
-                    : "Rules run right after you upload an activity to intervals.icu. Rules only change activities that arrive after a rule is active."}
+                  ? "Rules run in the background when a matching activity arrives or a repeat schedule fires, even when this page is closed. Rules only change activities that arrive after a rule is active."
+                  : providers.intervals
+                    ? "Rules run while the app is open. Repeat rules add planned workouts to your intervals.icu calendar at their scheduled time, and activity rules run when a matching activity arrives."
+                    : stravaConnected
+                      ? "New activities are checked when you open the app, select Check now, or upload an activity. Rules only change activities that arrive after a rule is active."
+                      : "Rules run right after you upload an activity to intervals.icu. Rules only change activities that arrive after a rule is active."}
               </p>
             </div>
             <div className="flex flex-col items-start gap-1 sm:items-end">
               <span className="text-xs font-medium text-muted">
-                {lastRunLabel ? `Last run: ${lastRunLabel}` : "Not run yet"}
+                {latestRunLabel ? `Last run: ${latestRunLabel}` : "Not run yet"}
               </span>
               {serverActive ? (
                 <span className="text-xs font-medium text-secondary">
@@ -944,6 +988,59 @@ export function AutomationView({
         </section>
       ) : null}
 
+      {savedPlanned.length > 0 ? (
+        <section
+          aria-labelledby="automation-planned-heading"
+          className="space-y-3"
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <h2
+              id="automation-planned-heading"
+              className="display-title text-[1.35rem] text-on-surface"
+            >
+              Planned activities added
+            </h2>
+            <span className="text-xs font-medium text-muted">
+              {serverActive ? "This account and this device" : "On this device"}
+            </span>
+          </div>
+          <ul className="space-y-2">
+            {savedPlanned.map((record) => (
+              <li
+                key={record.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline bg-surface px-4 py-3 shadow-panel"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-container/40 text-primary">
+                    <CalendarPlus
+                      aria-hidden="true"
+                      className="size-4"
+                      strokeWidth={1.8}
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-on-surface">
+                      {record.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {activityTypeLabel(record.sport)} · {record.day}
+                      {record.startDateLocal.length >= 16
+                        ? ` at ${record.startDateLocal.slice(11, 16)}`
+                        : ""}
+                      {" · "}
+                      {record.ruleName}
+                    </p>
+                  </div>
+                </div>
+                <span className="tnum shrink-0 text-[0.7rem] text-muted">
+                  Added {formatRunTime(record.createdAt) ?? record.createdAt}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {editing ? (
         <RuleEditor
           key={editing.id}
@@ -951,6 +1048,7 @@ export function AutomationView({
           isExisting={rules.some((rule) => rule.id === editing.id)}
           error={editorError}
           stravaGear={ruleEditorGear}
+          intervalsConnected={providers.intervals}
           onChange={(next) => {
             setEditing(next);
             if (editorError) setEditorError(null);
@@ -986,7 +1084,7 @@ export function AutomationView({
               Start from an example below or create your own rule. Connect
               Strava or intervals.icu to let rules rename activities, write
               descriptions, add tags, mark commutes, change the activity type,
-              and assign shoes automatically.
+              assign shoes, and add planned workouts automatically.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Button size="sm" onClick={startCreate}>
@@ -1000,7 +1098,9 @@ export function AutomationView({
             {rules.map((rule) => {
               const isTesting = testState?.ruleId === rule.id;
               const isRepeat = rule.trigger.type === "repeat";
-              const ruleUsesAi = hasAiActions(rule.actions);
+              const ruleUsesAi =
+                hasAiActions(rule.actions) ||
+                (isRepeat && rule.actions.recap);
               const candidates = candidatesFor(rule);
               const selectedId = testState?.activityId || candidates[0]?.id || "";
               const selectedCandidate = candidates.find(
@@ -1134,6 +1234,11 @@ export function AutomationView({
                             <Tag aria-hidden="true" className="size-3 text-primary" />
                           ) : line.startsWith("Assign") ? (
                             <Footprints
+                              aria-hidden="true"
+                              className="size-3 text-primary"
+                            />
+                          ) : line.startsWith("Add planned") ? (
+                            <CalendarPlus
                               aria-hidden="true"
                               className="size-3 text-primary"
                             />

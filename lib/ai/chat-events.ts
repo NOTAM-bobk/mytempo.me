@@ -5,7 +5,34 @@ import {
 import type { BrainCategory } from "@/lib/brain";
 import type { PreferencesPatch } from "@/lib/prefs";
 
-export type ChatMessage = { role: "user" | "assistant"; content: string };
+export type ChatImageAttachment = {
+  kind: "image";
+  name: string;
+  mimeType: "image/png" | "image/jpeg" | "image/webp" | "image/gif";
+  dataUrl: string;
+};
+
+export type ChatFileAttachment = {
+  kind: "file";
+  name: string;
+  mimeType: string;
+  text: string;
+};
+
+export type ChatAttachment = ChatImageAttachment | ChatFileAttachment;
+
+/** Attachment name and kind kept in saved chat history. */
+export type ChatAttachmentSummary = {
+  kind: ChatAttachment["kind"];
+  name: string;
+};
+
+export type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+  /** Images and text files sent with a user message. */
+  attachments?: ChatAttachment[];
+};
 
 export type ChatAction = {
   tool: string;

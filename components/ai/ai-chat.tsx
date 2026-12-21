@@ -4,6 +4,8 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
+  type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
@@ -13,11 +15,16 @@ import {
   Check,
   CircleAlert,
   Copy,
+  FileText,
+  ImageIcon,
   LoaderCircle,
+  Mic,
+  Plus,
   RefreshCw,
   ShieldAlert,
   Square,
   SquarePen,
+  X,
 } from "lucide-react";
 import { Markdown } from "@/components/ai/markdown";
 import { MascotPosePicker } from "@/components/ai/mascot-pose-picker";
@@ -29,22 +36,45 @@ import { useBrainNodes } from "@/hooks/use-athlete-brain";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError, apiJson } from "@/lib/api-client";
+import {
+  CHAT_ATTACHMENT_ACCEPT,
+  MAX_CHAT_ATTACHMENTS,
+  createChatAttachment,
+} from "@/lib/ai/attachments";
 import type {
   ChatAction,
+  ChatAttachment,
+  ChatAttachmentSummary,
   ChatResult,
   ChatStreamEvent,
   PendingAction,
 } from "@/lib/ai/chat-events";
 import { readNdjsonStream } from "@/lib/ai/ndjson";
+import {
+  appendTranscript,
+  getSpeechRecognitionConstructor,
+  speechErrorMessage,
+  type SpeechRecognitionLike,
+} from "@/lib/ai/speech";
 import { toBrainChatEntry } from "@/lib/brain";
 import { DEFAULT_CHAT_MASCOT_POSE } from "@/lib/mascot";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
+type ChatEntryAttachment = {
+  kind: "image" | "file";
+  name: string;
+  mimeType?: string;
+  /** Present while the chat is in memory; saved history keeps only name and kind. */
+  dataUrl?: string;
+  text?: string;
+};
+
 type ChatEntry = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  attachments?: ChatEntryAttachment[];
   actions?: ChatAction[];
   pending?: PendingAction[];
   pendingCancelled?: boolean;
@@ -52,7 +82,11 @@ type ChatEntry = {
   stopped?: boolean;
 };
 
-type ChatHistoryMessage = { role: "user" | "assistant"; content: string };
+type ChatHistoryMessage = {
+  role: "user" | "assistant";
+  content: string;
+  attachments?: ChatAttachment[];
+};
 
 type FailedRequest = { history: ChatHistoryMessage[]; entryId: string };
 
@@ -116,6 +150,108 @@ const MAX_STORED_ENTRIES = 40;
 const MAX_HISTORY = 16;
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_COMPOSER_HEIGHT = 160;
+const MAX_HISTORY_ATTACHMENT_CHARS = 2_800_000;
+
+function toFullAttachment(
+  attachment: ChatEntryAttachment,
+): ChatAttachment | null {
+  if (attachment.kind === "image") {
+    const mimeType = attachment.mimeType;
+    if (
+      !attachment.dataUrl ||
+      (mimeType !== "image/png" &&
+        mimeType !== "image/jpeg" &&
+        mimeType !== "image/webp" &&
+        mimeType !== "image/gif")
+    ) {
+      return null;
+    }
+    return {
+      kind: "image",
+      name: attachment.name,
+      mimeType,
+      dataUrl: attachment.dataUrl,
+    };
+  }
+  if (typeof attachment.text !== "string" || !attachment.text) return null;
+  return {
+    kind: "file",
+    name: attachment.name,
+    mimeType: attachment.mimeType || "text/plain",
+    text: attachment.text,
+  };
+}
+
+/**
+ * Turn chat entries into API messages. Text files stay in history, while image
+ * payloads are kept for the newest messages first so the request stays small.
+ */
+function buildHistoryMessages(
+  source: readonly {
+    role: "user" | "assistant";
+    content: string;
+    attachments?: readonly ChatEntryAttachment[];
+  }[],
+): ChatHistoryMessage[] {
+  const messages: ChatHistoryMessage[] = [];
+  for (const entry of source) {
+    const files: ChatAttachment[] = [];
+    for (const attachment of entry.attachments ?? []) {
+      if (attachment.kind !== "file") continue;
+      const full = toFullAttachment(attachment);
+      if (full && full.kind === "file") files.push(full);
+    }
+    messages.push({
+      role: entry.role,
+      content: entry.content.slice(0, MAX_MESSAGE_CHARS),
+      ...(files.length > 0 ? { attachments: files } : {}),
+    });
+  }
+
+  let imageChars = 0;
+  for (let index = source.length - 1; index >= 0; index -= 1) {
+    const entry = source[index]!;
+    if (entry.role !== "user") continue;
+    const message = messages[index]!;
+    for (const attachment of entry.attachments ?? []) {
+      if (attachment.kind !== "image") continue;
+      const full = toFullAttachment(attachment);
+      if (!full || full.kind !== "image") continue;
+      if (imageChars + full.dataUrl.length > MAX_HISTORY_ATTACHMENT_CHARS) {
+        continue;
+      }
+      imageChars += full.dataUrl.length;
+      message.attachments = [...(message.attachments ?? []), full];
+    }
+  }
+
+  for (const message of messages) {
+    if (
+      message.role === "user" &&
+      message.content.trim().length === 0 &&
+      (message.attachments?.length ?? 0) === 0
+    ) {
+      message.content = "I shared an attachment earlier.";
+    }
+  }
+  return messages;
+}
+
+function historySources(
+  entries: readonly ChatEntry[],
+): { role: "user" | "assistant"; content: string; attachments?: ChatEntryAttachment[] }[] {
+  return entries
+    .filter(
+      (entry) =>
+        entry.content.trim().length > 0 ||
+        (entry.attachments?.length ?? 0) > 0,
+    )
+    .map((entry) => ({
+      role: entry.role,
+      content: entry.content,
+      ...(entry.attachments ? { attachments: entry.attachments } : {}),
+    }));
+}
 
 /** Suggest up to three useful follow-ups from the latest reply. */
 function buildFollowUps(entries: readonly ChatEntry[]): string[] {
@@ -181,6 +317,16 @@ function formatRetryWait(seconds: number): string {
   return `${seconds} s`;
 }
 
+// Voice input depends on the browser Web Speech API, which exists only on the
+// client. This external-store read stays hydration-safe without an effect.
+const subscribeSpeechSupport = () => () => {};
+function getSpeechSupportClientSnapshot(): boolean {
+  return getSpeechRecognitionConstructor(window) !== null;
+}
+function getSpeechSupportServerSnapshot(): boolean {
+  return false;
+}
+
 function resizeComposer(element: HTMLTextAreaElement | null): void {
   if (!element) return;
   element.style.height = "auto";
@@ -210,11 +356,25 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   const [confirmationError, setConfirmationError] =
     useState<ConfirmationError | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [attaching, setAttaching] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const speechSupported = useSyncExternalStore(
+    subscribeSpeechSupport,
+    getSpeechSupportClientSnapshot,
+    getSpeechSupportServerSnapshot,
+  );
 
   const idRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const voiceBaseRef = useRef("");
+  const voiceFinalRef = useRef("");
   const wasPendingRef = useRef(false);
   const savedOnceRef = useRef(false);
 
@@ -270,10 +430,21 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     return () => window.clearInterval(timer);
   }, [rateLimit]);
 
-  // Abort an in-flight answer when the chat unmounts.
+  // Abort an in-flight answer and any dictation when the chat unmounts.
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
+      const recognition = recognitionRef.current;
+      recognitionRef.current = null;
+      if (!recognition) return;
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      try {
+        recognition.abort();
+      } catch {
+        // Already stopped.
+      }
     };
   }, []);
 
@@ -292,14 +463,39 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
             if (record.role !== "user" && record.role !== "assistant") {
               continue;
             }
-            if (typeof record.content !== "string" || !record.content.trim()) {
+            const content =
+              typeof record.content === "string" ? record.content : "";
+            const restoredAttachments: ChatEntryAttachment[] = [];
+            if (Array.isArray(record.attachments)) {
+              for (const rawAttachment of record.attachments) {
+                if (!rawAttachment || typeof rawAttachment !== "object") {
+                  continue;
+                }
+                const item = rawAttachment as Record<string, unknown>;
+                if (
+                  (item.kind !== "image" && item.kind !== "file") ||
+                  typeof item.name !== "string" ||
+                  !item.name.trim()
+                ) {
+                  continue;
+                }
+                restoredAttachments.push({
+                  kind: item.kind,
+                  name: item.name.slice(0, 120),
+                });
+              }
+            }
+            if (!content.trim() && restoredAttachments.length === 0) {
               continue;
             }
             idRef.current += 1;
             restored.push({
               id: `chat-entry-${idRef.current}`,
               role: record.role,
-              content: record.content.slice(0, 12_000),
+              content: content.slice(0, 12_000),
+              ...(restoredAttachments.length > 0
+                ? { attachments: restoredAttachments }
+                : {}),
               ...(Array.isArray(record.actions)
                 ? { actions: record.actions as ChatAction[] }
                 : {}),
@@ -329,11 +525,25 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     }
     try {
       const stored = entries
-        .filter((entry) => entry.content.trim().length > 0)
+        .filter(
+          (entry) =>
+            entry.content.trim().length > 0 ||
+            (entry.attachments?.length ?? 0) > 0,
+        )
         .slice(-MAX_STORED_ENTRIES)
         .map((entry) => ({
           role: entry.role,
           content: entry.content,
+          ...(entry.attachments && entry.attachments.length > 0
+            ? {
+                attachments: entry.attachments.map(
+                  (attachment): ChatAttachmentSummary => ({
+                    kind: attachment.kind,
+                    name: attachment.name,
+                  }),
+                ),
+              }
+            : {}),
           ...(entry.actions && entry.actions.length > 0
             ? { actions: entry.actions }
             : {}),
@@ -375,7 +585,11 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   async function requestReply(
     history: ChatHistoryMessage[],
     replaceEntryId?: string,
-    restoreOnRateLimit?: { userEntryId: string; content: string },
+    restoreOnRateLimit?: {
+      userEntryId: string;
+      content: string;
+      attachments?: ChatAttachment[];
+    },
   ) {
     if (!todayKey || isPending || rateLimit) return;
     const controller = new AbortController();
@@ -411,6 +625,9 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
           messages: history.map((message) => ({
             role: message.role,
             content: message.content.slice(0, MAX_MESSAGE_CHARS),
+            ...(message.attachments && message.attachments.length > 0
+              ? { attachments: message.attachments }
+              : {}),
           })),
           today: todayKey,
           weekStartsOn: preferences.firstDayOfWeek,
@@ -500,12 +717,21 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
         // A rate-limited message did not go through. Take it out of the
         // thread and put it back in the composer, ready to send later.
         if (restoreOnRateLimit) {
-          const { userEntryId, content } = restoreOnRateLimit;
+          const {
+            userEntryId,
+            content,
+            attachments: restoredAttachments,
+          } = restoreOnRateLimit;
           setEntries((current) =>
             current.filter((entry) => entry.id !== userEntryId),
           );
           setInput((current) =>
             current.trim().length === 0 ? content : current,
+          );
+          setAttachments((current) =>
+            current.length === 0 && restoredAttachments?.length
+              ? restoredAttachments
+              : current,
           );
         }
       } else {
@@ -525,43 +751,200 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     }
   }
 
-  function handleSend(raw: string, clearInput: boolean) {
+  async function handleFilesSelected(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (files.length === 0) return;
+    setAttachmentError(null);
+    setAttaching(true);
+    const next = [...attachments];
+    let problem: string | null = null;
+    try {
+      for (const file of files) {
+        if (next.length >= MAX_CHAT_ATTACHMENTS) {
+          problem = `You can attach up to ${MAX_CHAT_ATTACHMENTS} images or files at a time.`;
+          break;
+        }
+        try {
+          const prepared = await createChatAttachment(file);
+          if (
+            next.some(
+              (item) =>
+                item.kind === prepared.kind && item.name === prepared.name,
+            )
+          ) {
+            problem = `${prepared.name} is already attached.`;
+            continue;
+          }
+          next.push(prepared);
+        } catch (caught) {
+          problem =
+            caught instanceof Error
+              ? caught.message
+              : `Could not attach ${file.name}.`;
+        }
+      }
+    } finally {
+      setAttachments(next);
+      if (problem) setAttachmentError(problem);
+      setAttaching(false);
+    }
+  }
+
+  function removeAttachment(index: number) {
+    setAttachments((current) => current.filter((_, i) => i !== index));
+    setAttachmentError(null);
+  }
+
+  function stopListening(abort = false) {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    setListening(false);
+    if (!recognition) return;
+    if (abort) {
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+    }
+    try {
+      if (abort) recognition.abort();
+      else recognition.stop();
+    } catch {
+      // Already stopped.
+    }
+  }
+
+  function toggleListening() {
+    if (isPending || rateLimit || attaching) return;
+    if (listening) {
+      stopListening();
+      return;
+    }
+    const Recognition = getSpeechRecognitionConstructor(window);
+    if (!Recognition) return;
+    const recognition = new Recognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang =
+      document.documentElement.lang || navigator.language || "en-US";
+    voiceBaseRef.current = input;
+    voiceFinalRef.current = "";
+    recognition.onresult = (event) => {
+      let finalAdd = "";
+      let interim = "";
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (!result) continue;
+        const transcript = result[0]?.transcript ?? "";
+        if (!transcript) continue;
+        if (result.isFinal) finalAdd += transcript;
+        else interim += transcript;
+      }
+      if (finalAdd.trim()) {
+        voiceFinalRef.current = appendTranscript(
+          voiceFinalRef.current,
+          finalAdd.trim(),
+        );
+      }
+      const dictation = appendTranscript(voiceFinalRef.current, interim.trim());
+      const combined = appendTranscript(voiceBaseRef.current, dictation).slice(
+        0,
+        MAX_MESSAGE_CHARS,
+      );
+      setInput(combined);
+    };
+    recognition.onerror = (event) => {
+      const message = speechErrorMessage(event.error);
+      if (message) setVoiceError(message);
+      setListening(false);
+      recognitionRef.current = null;
+    };
+    recognition.onend = () => {
+      setListening(false);
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+      }
+    };
+    recognitionRef.current = recognition;
+    setVoiceError(null);
+    try {
+      recognition.start();
+      setListening(true);
+    } catch {
+      recognitionRef.current = null;
+      setListening(false);
+      setVoiceError(
+        "Voice input could not start. Tap the microphone and try again.",
+      );
+    }
+  }
+
+  function handleSend(
+    raw: string,
+    clearInput: boolean,
+    outgoingAttachments: ChatAttachment[] = [],
+  ) {
     const content = raw.trim().slice(0, MAX_MESSAGE_CHARS);
-    if (!content || isPending || !todayKey || rateLimit) return;
-    const fullHistory: ChatHistoryMessage[] = [
-      ...entries
-        .filter((entry) => entry.content.trim().length > 0)
-        .map((entry) => ({
-          role: entry.role,
-          content: entry.content.slice(0, MAX_MESSAGE_CHARS),
-        })),
-      { role: "user", content },
-    ];
-    const history = fullHistory.slice(-MAX_HISTORY);
+    const outgoing = outgoingAttachments.slice(0, MAX_CHAT_ATTACHMENTS);
+    if (
+      (!content && outgoing.length === 0) ||
+      isPending ||
+      !todayKey ||
+      rateLimit
+    ) {
+      return;
+    }
+    stopListening(true);
+    const source = historySources([
+      ...entries,
+      {
+        id: "outgoing",
+        role: "user",
+        content,
+        ...(outgoing.length > 0 ? { attachments: outgoing } : {}),
+      },
+    ]).slice(-MAX_HISTORY);
+    const history = buildHistoryMessages(source);
     const userEntry: ChatEntry = {
       id: nextId(),
       role: "user",
       content,
+      ...(outgoing.length > 0
+        ? {
+            attachments: outgoing.map((item) => ({ ...item })),
+          }
+        : {}),
     };
     setEntries((current) => [...current, userEntry]);
-    if (clearInput) setInput("");
+    if (clearInput) {
+      setInput("");
+      setAttachments([]);
+      setAttachmentError(null);
+    }
+    setVoiceError(null);
     void requestReply(history, undefined, {
       userEntryId: userEntry.id,
       content,
+      attachments: outgoing,
     });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    handleSend(input, true);
+    handleSend(input, true, attachments);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== "Enter" || event.shiftKey) return;
     if (event.nativeEvent.isComposing) return;
     event.preventDefault();
-    if (input.trim().length > 0 && !isPending && !rateLimit && todayKey) {
-      handleSend(input, true);
+    if (
+      (input.trim().length > 0 || attachments.length > 0) &&
+      !isPending &&
+      !rateLimit &&
+      todayKey
+    ) {
+      handleSend(input, true, attachments);
     }
   }
 
@@ -571,9 +954,13 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
 
   function startNewChat() {
     if (isPending) return;
+    stopListening(true);
     setEntries([]);
     setInput("");
+    setAttachments([]);
+    setAttachmentError(null);
     setError(null);
+    setVoiceError(null);
     setFailedRequest(null);
     setConfirmationError(null);
     setConfirmingEntryId(null);
@@ -597,14 +984,9 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     if (isPending || !todayKey || rateLimit) return;
     const index = entries.findIndex((entry) => entry.id === entryId);
     if (index < 0) return;
-    const history: ChatHistoryMessage[] = entries
-      .slice(0, index)
-      .filter((entry) => entry.content.trim().length > 0)
-      .map((entry) => ({
-        role: entry.role,
-        content: entry.content.slice(0, MAX_MESSAGE_CHARS),
-      }))
-      .slice(-MAX_HISTORY);
+    const history = buildHistoryMessages(
+      historySources(entries.slice(0, index)).slice(-MAX_HISTORY),
+    );
     if (history.length === 0) return;
     void requestReply(history, entryId);
   }
@@ -739,15 +1121,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-background">
-      <header className="flex shrink-0 items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Mascot
-            pose={chatPose}
-            size={32}
-            className="rounded-xl shadow-panel ring-1 ring-outline"
-          />
-        </div>
-
+      <header className="flex shrink-0 items-center justify-end gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
         <div className="flex shrink-0 items-center gap-1.5">
           <MascotPosePicker
             value={chatPose}
@@ -815,9 +1189,58 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                   )}
                 >
                   {entry.role === "user" ? (
-                    <p className="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-on-primary shadow-panel">
-                      {entry.content}
-                    </p>
+                    <div className="flex max-w-[88%] flex-col items-end gap-1.5">
+                      {entry.attachments && entry.attachments.length > 0 ? (
+                        <ul
+                          aria-label="Attachments"
+                          className="flex flex-wrap justify-end gap-1.5"
+                        >
+                          {entry.attachments.map((attachment, index) => (
+                            <li
+                              key={`${entry.id}-attachment-${index}`}
+                              className="flex max-w-[14rem] items-center gap-2 rounded-2xl border border-outline bg-surface px-2 py-1.5 text-xs text-on-surface shadow-panel"
+                            >
+                              {attachment.kind === "image" ? (
+                                attachment.dataUrl ? (
+                                  // Device-local data URL preview, so no image loader is needed.
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={attachment.dataUrl}
+                                    alt={attachment.name}
+                                    draggable={false}
+                                    className="size-12 shrink-0 rounded-xl object-cover"
+                                  />
+                                ) : (
+                                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-muted text-muted">
+                                    <ImageIcon
+                                      aria-hidden="true"
+                                      className="size-4"
+                                      strokeWidth={1.8}
+                                    />
+                                  </span>
+                                )
+                              ) : (
+                                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-muted text-muted">
+                                  <FileText
+                                    aria-hidden="true"
+                                    className="size-4"
+                                    strokeWidth={1.8}
+                                  />
+                                </span>
+                              )}
+                              <span className="min-w-0 truncate font-medium">
+                                {attachment.name}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {entry.content ? (
+                        <p className="max-w-full whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-on-primary shadow-panel">
+                          {entry.content}
+                        </p>
+                      ) : null}
+                    </div>
                   ) : (
                     <div className="flex w-full min-w-0 items-start gap-3">
                       <Mascot
@@ -1072,59 +1495,208 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
               </div>
             </InlineAlert>
           ) : null}
+          {voiceError ? (
+            <InlineAlert tone="error" role="alert" className="mb-2.5">
+              {voiceError}
+            </InlineAlert>
+          ) : null}
 
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="flex items-end gap-2 rounded-[1.6rem] border border-outline bg-surface p-1.5 pl-4 shadow-panel transition-colors duration-150 focus-within:border-primary/60"
+            className="rounded-[1.6rem] border border-outline bg-surface p-1.5 shadow-panel transition-colors duration-150 focus-within:border-primary/60"
           >
-            <label htmlFor="ai-message" className="sr-only">
-              Message
-            </label>
-            <textarea
-              ref={textareaRef}
-              id="ai-message"
-              name="message"
-              rows={1}
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              onKeyDown={handleKeyDown}
-              maxLength={MAX_MESSAGE_CHARS}
-              disabled={isLocked}
-              placeholder={
-                rateLimit
-                  ? `Try again in ${formatRetryWait(rateLimitSeconds)}...`
-                  : "Ask about your training..."
-              }
-              className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-sm leading-relaxed text-on-surface outline-none placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-60"
-            />
-            {isPending ? (
+            {attachments.length > 0 || attachmentError ? (
+              <div className="px-2 pb-1 pt-1.5">
+                {attachments.length > 0 ? (
+                  <ul
+                    className="flex flex-wrap gap-2"
+                    aria-label="Attached files"
+                  >
+                    {attachments.map((attachment, index) => (
+                      <li
+                        key={`${attachment.kind}-${attachment.name}-${index}`}
+                        className="flex max-w-[15rem] items-center gap-2 rounded-full border border-outline bg-surface-muted/60 py-1 pl-1 pr-1.5"
+                      >
+                        {attachment.kind === "image" ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={attachment.dataUrl}
+                            alt=""
+                            draggable={false}
+                            className="size-8 shrink-0 rounded-full object-cover"
+                          />
+                        ) : (
+                          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface text-muted">
+                            <FileText
+                              aria-hidden="true"
+                              className="size-4"
+                              strokeWidth={1.8}
+                            />
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-medium text-on-surface">
+                            {attachment.name}
+                          </span>
+                          <span className="block text-[0.65rem] leading-tight text-muted">
+                            {attachment.kind === "image"
+                              ? "Image"
+                              : "Text file"}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeAttachment(index)}
+                          disabled={isLocked || attaching}
+                          aria-label={`Remove ${attachment.name}`}
+                          className="grid size-6 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-high hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                        >
+                          <X
+                            aria-hidden="true"
+                            className="size-3.5"
+                            strokeWidth={2}
+                          />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {attachmentError ? (
+                  <p
+                    role="alert"
+                    className="mt-1.5 px-1 text-xs font-medium text-error"
+                  >
+                    {attachmentError}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="flex items-end gap-1.5">
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept={CHAT_ATTACHMENT_ACCEPT}
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(event) => void handleFilesSelected(event)}
+              />
               <button
                 type="button"
-                onClick={stopGenerating}
-                aria-label="Stop generating"
-                className="grid size-11 shrink-0 place-items-center rounded-full border border-outline bg-surface text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={
+                  isLocked ||
+                  attaching ||
+                  attachments.length >= MAX_CHAT_ATTACHMENTS
+                }
+                aria-label="Add images or files"
+                title="Add images or files"
+                className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Square
-                  aria-hidden="true"
-                  className="size-3.5 fill-current"
-                  strokeWidth={1.9}
-                />
+                {attaching ? (
+                  <LoaderCircle
+                    aria-hidden="true"
+                    className="size-4.5 animate-spin motion-reduce:animate-none"
+                    strokeWidth={1.9}
+                  />
+                ) : (
+                  <Plus
+                    aria-hidden="true"
+                    className="size-5"
+                    strokeWidth={1.9}
+                  />
+                )}
               </button>
-            ) : (
-              <button
-                type="submit"
-                aria-label="Send message"
-                disabled={isLocked || !todayKey || input.trim().length === 0}
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35"
-              >
-                <ArrowUp
-                  aria-hidden="true"
-                  className="size-4.5"
-                  strokeWidth={2.25}
-                />
-              </button>
-            )}
+              <label htmlFor="ai-message" className="sr-only">
+                Message
+              </label>
+              <textarea
+                ref={textareaRef}
+                id="ai-message"
+                name="message"
+                rows={1}
+                value={input}
+                onChange={(event) => {
+                  setInput(event.target.value);
+                  if (voiceError) setVoiceError(null);
+                }}
+                onKeyDown={handleKeyDown}
+                maxLength={MAX_MESSAGE_CHARS}
+                disabled={isLocked}
+                placeholder={
+                  rateLimit
+                    ? `Try again in ${formatRetryWait(rateLimitSeconds)}...`
+                    : listening && input.length === 0
+                      ? "Listening..."
+                      : "Ask about your training..."
+                }
+                className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-sm leading-relaxed text-on-surface outline-none placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-60"
+              />
+              {speechSupported ? (
+                <button
+                  type="button"
+                  onClick={toggleListening}
+                  disabled={isLocked || attaching || !todayKey}
+                  aria-label={
+                    listening ? "Stop voice input" : "Start voice input"
+                  }
+                  aria-pressed={listening}
+                  title={listening ? "Stop voice input" : "Voice input"}
+                  className={cn(
+                    "grid size-11 shrink-0 place-items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40",
+                    listening
+                      ? "border-primary bg-primary-container text-primary"
+                      : "border-outline bg-surface text-on-surface hover:bg-surface-muted",
+                  )}
+                >
+                  <Mic
+                    aria-hidden="true"
+                    className="size-4.5"
+                    strokeWidth={1.9}
+                  />
+                </button>
+              ) : null}
+              {listening ? (
+                <span role="status" className="sr-only">
+                  Listening for voice input. Speak now.
+                </span>
+              ) : null}
+              {isPending ? (
+                <button
+                  type="button"
+                  onClick={stopGenerating}
+                  aria-label="Stop generating"
+                  className="grid size-11 shrink-0 place-items-center rounded-full border border-outline bg-surface text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <Square
+                    aria-hidden="true"
+                    className="size-3.5 fill-current"
+                    strokeWidth={1.9}
+                  />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  aria-label="Send message"
+                  disabled={
+                    isLocked ||
+                    attaching ||
+                    !todayKey ||
+                    (input.trim().length === 0 && attachments.length === 0)
+                  }
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <ArrowUp
+                    aria-hidden="true"
+                    className="size-4.5"
+                    strokeWidth={2.25}
+                  />
+                </button>
+              )}
+            </div>
           </form>
         </div>
       </div>
