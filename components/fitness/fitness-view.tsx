@@ -29,6 +29,7 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { buttonClassName } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatHelp } from "@/components/ui/stat-help";
 import {
   useActivityZones,
   useFitnessActivities,
@@ -109,6 +110,7 @@ function MetricCard({
   numeric,
   decimals = 1,
   hint,
+  help,
   status,
   statusClass,
 }: {
@@ -117,13 +119,17 @@ function MetricCard({
   numeric?: number;
   decimals?: number;
   hint: string;
+  help?: string;
   status?: string;
   statusClass?: string;
 }) {
   return (
     <div className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium text-muted">{label}</p>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <p className="text-xs font-medium text-muted">{label}</p>
+          {help ? <StatHelp label={label}>{help}</StatHelp> : null}
+        </div>
         {status ? (
           <span
             className={cn(
@@ -527,12 +533,14 @@ export function FitnessView() {
                       ? `CTL · ${formatDayShort(pmcSummary.date)}`
                       : "CTL"
                   }
+                  help="Fitness (CTL) is your rolling 42-day training load. More load raises it, and rest days lower it slowly."
                 />
                 <MetricCard
                   label="Fatigue"
                   value={formatOneDecimal(pmcSummary?.atl ?? null)}
                   numeric={pmcSummary?.atl ?? undefined}
                   hint="ATL"
+                  help="Fatigue (ATL) is your rolling 7-day training load. It moves faster than fitness and shows your recent stress."
                 />
                 <MetricCard
                   label="Form"
@@ -542,6 +550,7 @@ export function FitnessView() {
                       : "—"
                   }
                   hint="Fitness − fatigue"
+                  help="Form (TSB) is fitness minus fatigue. Positive values mean fresher legs. Negative values mean you still carry fatigue."
                   status={formState?.label}
                   statusClass={
                     formState ? FORM_TONE_CLASS[formState.tone] : undefined
@@ -556,6 +565,7 @@ export function FitnessView() {
                       : "—"
                   }
                   hint="CTL per week"
+                  help="Ramp rate is how much your fitness changes each week. A slow, steady rise is easier to hold. A fast rise raises injury risk."
                   status={rampState?.label}
                   statusClass={
                     rampState ? RAMP_TONE_CLASS[rampState.tone] : undefined

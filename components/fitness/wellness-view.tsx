@@ -1,6 +1,7 @@
 "use client";
 
 import { WellnessTrendChart } from "@/components/fitness/wellness-trend-chart";
+import { StatHelp } from "@/components/ui/stat-help";
 import type { DateRange } from "@/lib/calendar";
 import { formatDayShort } from "@/lib/calendar-format";
 import { dateKeyToUtcMs, MIN_DATE_KEY } from "@/lib/date-keys";
@@ -8,8 +9,20 @@ import type { UnitSystem } from "@/lib/units";
 import {
   formatWellnessValue,
   getWellnessMetric,
+  type WellnessMetricId,
   type WellnessMetricSeries,
 } from "@/lib/wellness";
+
+/** Plain-language help for wellness metrics that are less common. */
+const WELLNESS_HELP: Partial<Record<WellnessMetricId, string>> = {
+  hrv: "Heart rate variability is the change in time between heartbeats. Higher values often mean good recovery. Compare it with your own normal range.",
+  restingHeartRate:
+    "Resting heart rate is your pulse when fully at rest, usually measured on waking. A rise of several beats can be a sign of tiredness or illness.",
+  sleepScore:
+    "Sleep score is intervals.icu's rating of your sleep quality. It uses how long and how restfully you slept.",
+  readiness:
+    "Readiness estimates how ready you are to train today. Wearables base it on sleep, HRV, and resting heart rate.",
+};
 
 function summarizeTrend(
   series: WellnessMetricSeries,
@@ -80,8 +93,15 @@ export function WellnessSection({
               key={item.id}
               className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-colors duration-200 hover:bg-surface-muted/50"
             >
-              <dt className="truncate text-xs text-muted">
-                {getWellnessMetric(item.id).label}
+              <dt className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+                <span className="truncate">
+                  {getWellnessMetric(item.id).label}
+                </span>
+                {WELLNESS_HELP[item.id] ? (
+                  <StatHelp label={getWellnessMetric(item.id).label}>
+                    {WELLNESS_HELP[item.id]}
+                  </StatHelp>
+                ) : null}
               </dt>
               <dd className="display-number mt-1.5 break-words text-[1.5rem] leading-none text-on-surface">
                 {formatWellnessValue(item.id, latest.value, unitSystem)}
@@ -124,9 +144,14 @@ export function WellnessSection({
                 <div className="min-w-0">
                   <h3
                     id={`wellness-trend-${item.id}`}
-                    className="display-title text-[1.25rem] text-on-surface"
+                    className="display-title flex items-center gap-2 text-[1.25rem] text-on-surface"
                   >
                     {definition.label}
+                    {WELLNESS_HELP[item.id] ? (
+                      <StatHelp label={definition.label}>
+                        {WELLNESS_HELP[item.id]}
+                      </StatHelp>
+                    ) : null}
                   </h3>
                 </div>
                 <div className="text-right">

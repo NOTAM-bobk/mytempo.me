@@ -1,11 +1,29 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { StatHelp } from "@/components/ui/stat-help";
 import type {
   AdaptiveTip,
   FitnessInsight,
   InsightTone,
 } from "@/lib/insights";
 import { cn } from "@/lib/utils";
+
+/** Plain-language help for the less common training insights. */
+const INSIGHT_HELP: Record<string, string> = {
+  "fitness-trend":
+    "Fitness trend is the change in your fitness (CTL) over the last 28 days, shown per week. A slow, steady rise is easier to hold than a fast jump.",
+  "training-load":
+    "Training load adds up the load of your sessions in the last 7 days. It is compared with your own 4-week weekly average.",
+  "workload-ratio":
+    "Workload ratio divides the last 7 days of load by your 4-week weekly average. Near 1.0× keeps load steady. Above 1.3× is a sharp increase.",
+  "sleep-debt":
+    "Sleep debt is the total sleep you missed against an 8-hour target over the last 7 days.",
+  hrv: "Heart rate variability is the change in time between heartbeats. It is personal, so compare it with your own baseline, not with other people.",
+  "resting-hr":
+    "Resting heart rate is your pulse when fully at rest. A rise above your normal level can mean tiredness or illness.",
+  readiness:
+    "Readiness estimates how ready you are to train, based on sleep, HRV, and resting heart rate. Higher is better.",
+};
 
 const TONE_LABEL: Record<InsightTone, string> = {
   good: "On track",
@@ -126,9 +144,16 @@ export function FitnessInsights({
             className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong"
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-medium text-muted">
-                {insight.label}
-              </p>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <p className="text-xs font-medium text-muted">
+                  {insight.label}
+                </p>
+                {INSIGHT_HELP[insight.id] ? (
+                  <StatHelp label={insight.label}>
+                    {INSIGHT_HELP[insight.id]}
+                  </StatHelp>
+                ) : null}
+              </div>
               <ToneMark tone={insight.tone} />
             </div>
             <p className="display-number mt-2 break-words text-[1.35rem] leading-none text-on-surface">
