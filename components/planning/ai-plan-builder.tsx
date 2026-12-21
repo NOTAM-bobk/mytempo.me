@@ -10,6 +10,7 @@ import { usePlanCalendar } from "@/components/planning/use-plan-calendar";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { MascotBadge } from "@/components/ui/mascot";
 import { inputClassName } from "@/components/ui/secret-input";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
@@ -136,6 +137,11 @@ export function AiPlanBuilder({
                 week-by-week plan.
               </p>
             </div>
+            <MascotBadge
+              pose="plan"
+              size={52}
+              className="ml-auto hidden shrink-0 sm:inline-grid"
+            />
           </div>
 
           <PlanningStep step={1} title="Describe your plan">

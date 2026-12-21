@@ -15,6 +15,7 @@ import {
 import { PlanningStep } from "@/components/planning/planning-step";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { MascotBadge } from "@/components/ui/mascot";
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -331,6 +332,11 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
                 intervals.icu or Garmin Connect.
               </p>
             </div>
+            <MascotBadge
+              pose="plan"
+              size={52}
+              className="ml-auto hidden shrink-0 sm:inline-grid"
+            />
           </div>
 
           <div className="space-y-5 border-t border-outline px-5 py-5 sm:px-6 sm:py-6">

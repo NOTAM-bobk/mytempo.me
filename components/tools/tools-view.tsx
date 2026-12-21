@@ -79,23 +79,12 @@ export function ToolsView({
 
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
-            Tools
-          </h1>
-          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-            Calculators and charts for zones, pace, power, and race times.
-          </p>
-        </div>
-        <MascotBadge pose="search" size={52} className="hidden sm:inline-grid" />
-      </header>
-
-      <div
-        role="tablist"
-        aria-label="Training tool"
-        className="flex flex-wrap gap-x-1 border-b border-outline"
-      >
+      <div className="flex items-center justify-between gap-4">
+        <div
+          role="tablist"
+          aria-label="Training tool"
+          className="flex min-w-0 flex-1 flex-wrap gap-x-1 border-b border-outline"
+        >
         {TOOL_OPTIONS.map((option) => {
           const active = option.value === tool;
           return (
@@ -136,6 +125,12 @@ export function ToolsView({
             </button>
           );
         })}
+        </div>
+        <MascotBadge
+          pose="search"
+          size={52}
+          className="hidden shrink-0 sm:inline-grid"
+        />
       </div>
 
       <div
