@@ -83,7 +83,11 @@ describe("app tool definitions", () => {
       buildAppToolDefinitions({ hasIntervals: false }).map(
         (definition) => definition.function.name,
       ),
-    ).toEqual(["mytempo_update_preferences", "mytempo_save_brain_entry"]);
+    ).toEqual([
+      "mytempo_update_preferences",
+      "mytempo_save_brain_entry",
+      "mytempo_update_brain_entry",
+    ]);
 
     const all = buildAppToolDefinitions({ hasIntervals: true });
     expect(all.map((definition) => definition.function.name)).toEqual([
@@ -956,9 +960,144 @@ describe("runAiChat with first-party app tools", () => {
     expect(first.tools.map((entry) => entry.function.name)).toEqual([
       "mytempo_update_preferences",
       "mytempo_save_brain_entry",
+      "mytempo_update_brain_entry",
     ]);
     expect(first.messages[0]?.content).toContain(
       "intervals.icu is not connected.",
+    );
+  });
+
+  it("prepares Athlete Brain note edits and rejects activity facts or unknown ids", async () => {
+    const brain = [
+      {
+        id: "note:1",
+        title: "Marathon goal",
+        detail: "Sub-3:30 in May",
+        category: "goals" as const,
+        source: "you" as const,
+      },
+      {
+        id: "fact:volume",
+        title: "Training volume",
+        detail: "1,043 km across 78 activities.",
+        category: "training" as const,
+        source: "activity" as const,
+      },
+    ];
+    const { modelRequests } = stubChatNetwork({
+      modelReplies: [
+        toolCallReply("mytempo_update_brain_entry", {
+          id: "note:1",
+          title: "Marathon goal",
+          detail: "Sub-3:15 in May",
+          category: "goals",
+        }),
+        textReply("I prepared the note update. Confirm it below."),
+      ],
+    });
+    const result = await runAiChat({
+      messages: [{ role: "user", content: "Change my marathon goal to 3:15." }],
+      today: TODAY,
+      weekStartsOn: 1,
+      units: "metric",
+      session: chatSession({ apiKey: undefined, athleteId: undefined }),
+      brain,
+    });
+    expect(result.pending).toEqual([
+      {
+        id: "pending-0-0",
+        tool: "mytempo_update_brain_entry",
+        label: "Update Athlete Brain note: Marathon goal",
+        arguments: {
+          id: "note:1",
+          title: "Marathon goal",
+          detail: "Sub-3:15 in May",
+          category: "goals",
+        },
+      },
+    ]);
+    const first = modelRequests[0] as {
+      tools: { function: { name: string } }[];
+      messages: { content: string }[];
+    };
+    expect(first.tools.map((entry) => entry.function.name)).toEqual([
+      "mytempo_update_preferences",
+      "mytempo_save_brain_entry",
+      "mytempo_update_brain_entry",
+    ]);
+    expect(first.messages[0]?.content).toContain("[note:1]");
+    expect(first.messages[0]?.content).toContain("[fact:volume]");
+    expect(first.messages[0]?.content).toContain(
+      "mytempo_update_brain_entry",
+    );
+
+    const rejected = stubChatNetwork({
+      modelReplies: [
+        {
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [
+                  {
+                    id: "call_fact",
+                    type: "function",
+                    function: {
+                      name: "mytempo_update_brain_entry",
+                      arguments: JSON.stringify({
+                        id: "fact:volume",
+                        title: "Training volume",
+                        detail: "Changed",
+                      }),
+                    },
+                  },
+                  {
+                    id: "call_missing",
+                    type: "function",
+                    function: {
+                      name: "mytempo_update_brain_entry",
+                      arguments: JSON.stringify({
+                        id: "note:missing",
+                        title: "Missing",
+                        detail: "Changed",
+                      }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+        textReply("I could not edit those notes."),
+      ],
+    });
+    const blocked = await runAiChat({
+      messages: [
+        { role: "user", content: "Change my training volume note." },
+      ],
+      today: TODAY,
+      weekStartsOn: 1,
+      units: "metric",
+      session: chatSession({ apiKey: undefined, athleteId: undefined }),
+      brain,
+    });
+    expect(blocked.pending).toEqual([]);
+    expect(blocked.actions).toHaveLength(2);
+    expect(blocked.actions.every((action) => !action.ok)).toBe(true);
+    expect(blocked.actions[0]?.detail).toContain("cannot be edited");
+    expect(blocked.actions[1]?.detail).toContain(
+      "not found, or it is an activity fact",
+    );
+    const followUp = rejected.modelRequests[1] as {
+      messages: { role: string; content: string }[];
+    };
+    const toolMessages = followUp.messages.filter(
+      (message) => message.role === "tool",
+    );
+    expect(toolMessages).toHaveLength(2);
+    expect(toolMessages.every((message) => message.content.startsWith("Error:"))).toBe(
+      true,
     );
   });
 });

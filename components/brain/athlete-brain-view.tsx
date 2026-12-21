@@ -371,7 +371,8 @@ export function AthleteBrainView({
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
             Living notes about you: facts the site collects from your
             activities, what the AI learns, and details you add. The AI reads
-            this brain in chat. Everything stays on this device.
+            this brain in chat and can add or edit notes with your
+            confirmation. Everything stays on this device.
           </p>
           <p className="tnum mt-2 text-xs text-muted">
             <span className="font-semibold text-on-surface">{nodes.length}</span>{" "}

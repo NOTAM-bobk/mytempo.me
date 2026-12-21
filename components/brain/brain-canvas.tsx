@@ -5,6 +5,7 @@ import { Minus, Plus, RotateCcw } from "lucide-react";
 import {
   BRAIN_SOURCE_LABELS,
   clampBrainCoordinate,
+  relaxBrainBoxes,
   type BrainCategory,
   type BrainNode,
   type BrainPosition,
@@ -247,6 +248,9 @@ export function BrainCanvas({
     [dragOverride, nodes],
   );
 
+  const compact = size.width > 0 && size.width < 560;
+  const narrow = compact && size.width < 320;
+
   const view = useMemo(() => {
     if (size.width <= 0 || size.height <= 0) return null;
     const project = createProjector(size, yaw, pitch, zoom);
@@ -263,31 +267,36 @@ export function BrainCanvas({
       return {
         points: points.join(" "),
         front: front > 0.5,
-        opacity: 0.12 + front * 0.26,
+        opacity: 0.16 + front * 0.3,
       };
     });
 
-    const halfWidth = size.width < 480 ? 48 : 66;
-    const halfHeight = 22;
-    const placed = displayNodes
-      .map((node) => {
-        const projected = project(node.position);
-        const depthRatio = Math.max(
-          0,
-          Math.min(1, (projected.depth + 1.3) / 2.6),
-        );
-        return {
-          node,
-          x: Math.max(halfWidth, Math.min(size.width - halfWidth, projected.x)),
-          y: Math.max(
-            halfHeight,
-            Math.min(size.height - halfHeight, projected.y),
-          ),
-          depth: projected.depth,
-          depthRatio,
-        };
-      })
-      .sort((a, b) => a.depth - b.depth);
+    // Keep boxes inside the canvas, clear of the controls and the hint line,
+    // then push them apart so every note stays visible and clickable.
+    const halfWidth = narrow ? 40 : compact ? 46 : 62;
+    const halfHeight = compact ? 19 : 22;
+    const projectedNodes = displayNodes.map((node) => {
+      const point = project(node.position);
+      const depthRatio = Math.max(0, Math.min(1, (point.depth + 1.3) / 2.6));
+      return {
+        id: node.id,
+        node,
+        x: point.x,
+        y: point.y,
+        depth: point.depth,
+        depthRatio,
+      };
+    });
+    const placed = relaxBrainBoxes(
+      projectedNodes,
+      {
+        left: 0,
+        top: 56,
+        right: size.width,
+        bottom: size.height - 34,
+      },
+      { halfWidth, halfHeight, gap: 6 },
+    ).sort((a, b) => a.depth - b.depth);
     const placedById = new Map(placed.map((item) => [item.node.id, item]));
     const edges = links
       .map((link) => {
@@ -308,7 +317,7 @@ export function BrainCanvas({
       })
       .filter((edge): edge is NonNullable<typeof edge> => edge !== null);
     return { wire, placed, edges };
-  }, [displayNodes, links, pitch, selectedId, size, yaw, zoom]);
+  }, [compact, displayNodes, links, narrow, pitch, selectedId, size, yaw, zoom]);
 
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -403,7 +412,7 @@ export function BrainCanvas({
       onPointerMove={handlePointerMove}
       onPointerUp={(event) => endDrag(event, true)}
       onPointerCancel={(event) => endDrag(event, false)}
-      className="relative h-[clamp(24rem,58vh,36rem)] w-full touch-none select-none overflow-hidden rounded-2xl border border-outline bg-[radial-gradient(75%_85%_at_50%_45%,color-mix(in_oklab,var(--primary)_11%,var(--surface))_0%,var(--surface)_70%)]"
+      className="relative h-[clamp(27rem,62vh,38rem)] w-full touch-none select-none overflow-hidden rounded-2xl border border-outline bg-[radial-gradient(75%_85%_at_50%_45%,color-mix(in_oklab,var(--primary)_11%,var(--surface))_0%,var(--surface)_70%)]"
     >
       <div
         aria-hidden="true"
@@ -412,7 +421,7 @@ export function BrainCanvas({
 
       <div
         data-brain-control
-        className="absolute right-3 top-3 z-40 flex items-center gap-1 rounded-xl border border-outline bg-surface/90 p-1 shadow-panel backdrop-blur-sm"
+        className="absolute right-3 top-3 z-[60] flex items-center gap-1 rounded-xl border border-outline bg-surface/90 p-1 shadow-panel backdrop-blur-sm"
       >
         <button
           type="button"
@@ -496,6 +505,7 @@ export function BrainCanvas({
                 data-brain-node={node.id}
                 aria-pressed={selected}
                 aria-label={`${node.title}. ${BRAIN_SOURCE_LABELS[node.source]}. Drag to move, or open details.`}
+                title={`${node.title} — ${BRAIN_SOURCE_LABELS[node.source]}`}
                 onClick={(event) => {
                   if (suppressClickRef.current) {
                     event.preventDefault();
@@ -504,32 +514,54 @@ export function BrainCanvas({
                   onSelect(node.id);
                 }}
                 className={cn(
-                  "absolute left-0 top-0 w-[6.5rem] cursor-grab touch-none rounded-xl border bg-[color-mix(in_oklab,var(--surface)_90%,transparent)] px-2 py-1.5 text-left shadow-panel backdrop-blur-sm transition-[border-color,box-shadow,opacity] duration-150 active:cursor-grabbing sm:w-[8.25rem] sm:px-2.5",
+                  "absolute left-0 top-0 cursor-grab touch-none rounded-xl border text-left shadow-panel backdrop-blur-[2px] transition-[border-color,box-shadow,opacity] duration-150 active:cursor-grabbing",
+                  narrow
+                    ? "w-[4.5rem] px-1 py-1"
+                    : compact
+                      ? "w-[5.25rem] px-1.5 py-1"
+                      : "w-[7.25rem] px-2.5 py-1.5",
                   selected
-                    ? "border-primary ring-2 ring-primary/35"
-                    : "border-outline hover:border-outline-strong",
+                    ? "border-primary bg-surface ring-2 ring-primary/35"
+                    : "border-outline bg-[color-mix(in_oklab,var(--surface)_84%,transparent)] hover:border-outline-strong",
                 )}
                 style={{
-                  transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${(0.8 + depthRatio * 0.26).toFixed(3)})`,
-                  zIndex: 10 + Math.round(depthRatio * 40),
-                  opacity: (0.72 + depthRatio * 0.28).toFixed(2),
+                  transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${(0.86 + depthRatio * 0.2).toFixed(3)})`,
+                  zIndex: selected ? 55 : 10 + Math.round(depthRatio * 40),
+                  opacity: (0.8 + depthRatio * 0.2).toFixed(2),
                 }}
               >
-                <span className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className={cn(
+                    "flex min-w-0 gap-1.5",
+                    compact ? "items-start" : "items-center",
+                  )}
+                >
                   <span
                     aria-hidden="true"
-                    className="size-2 shrink-0 rounded-full"
+                    className={cn(
+                      "shrink-0 rounded-full",
+                      compact ? "mt-[3px] size-1.5" : "size-2",
+                    )}
                     style={{
                       backgroundColor: CATEGORY_COLOR[node.category],
                     }}
                   />
-                  <span className="min-w-0 truncate text-[11px] font-semibold leading-tight text-on-surface sm:text-xs">
+                  <span
+                    className={cn(
+                      "min-w-0 font-semibold leading-tight text-on-surface",
+                      compact
+                        ? "line-clamp-2 break-words text-[10px]"
+                        : "truncate text-xs",
+                    )}
+                  >
                     {node.title}
                   </span>
                 </span>
-                <span className="mt-0.5 block truncate pl-3.5 text-[10px] leading-tight text-muted">
-                  {BRAIN_SOURCE_LABELS[node.source]}
-                </span>
+                {compact ? null : (
+                  <span className="mt-0.5 block truncate pl-3.5 text-[10px] leading-tight text-muted">
+                    {BRAIN_SOURCE_LABELS[node.source]}
+                  </span>
+                )}
               </button>
             );
           })}

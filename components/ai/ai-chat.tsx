@@ -12,11 +12,14 @@ import {
   ArrowUp,
   Check,
   CircleAlert,
+  Copy,
   LoaderCircle,
+  RefreshCw,
   ShieldAlert,
   Square,
   SquarePen,
 } from "lucide-react";
+import { Markdown } from "@/components/ai/markdown";
 import { MascotPosePicker } from "@/components/ai/mascot-pose-picker";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -59,14 +62,86 @@ type RateLimitState = { until: number; message: string };
 
 const QUICK_PROMPTS = [
   "How has my training load looked this week?",
+  "Am I at risk of overtraining?",
+  "Analyze my last run",
   "Show my last 5 runs",
   "What races or workouts are coming up?",
   "How is my sleep and HRV this week?",
+  "What are my personal bests?",
+  "Add a tempo run to my calendar tomorrow",
 ] as const;
 
+const FOLLOW_UP_TOPICS: ReadonlyArray<{
+  pattern: RegExp;
+  prompts: readonly string[];
+}> = [
+  {
+    pattern: /sleep|hrv|resting heart|bedtime|recovery|sore/i,
+    prompts: [
+      "How can I improve my sleep for recovery?",
+      "Should I train easy today?",
+    ],
+  },
+  {
+    pattern: /load|acwr|overtrain|fatigue|tsb|monotony|strain|ramp/i,
+    prompts: [
+      "Should I take an easy day?",
+      "Plan my next week of training",
+    ],
+  },
+  {
+    pattern: /race|5k|10k|marathon|half|pace|personal best|split/i,
+    prompts: [
+      "What pace should I target for my next race?",
+      "Predict my race times from a recent run",
+    ],
+  },
+  {
+    pattern: /calendar|workout|planned|week|session|run/i,
+    prompts: [
+      "Add an easy run to my calendar tomorrow",
+      "How has my training load looked this week?",
+    ],
+  },
+];
+
+const DEFAULT_FOLLOW_UPS = [
+  "Analyze my training load",
+  "How is my sleep and HRV this week?",
+  "What should I focus on next week?",
+] as const;
+
+const CHAT_STORAGE_KEY = "mytempo-ai-chat-v1";
+const MAX_STORED_ENTRIES = 40;
 const MAX_HISTORY = 16;
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_COMPOSER_HEIGHT = 160;
+
+/** Suggest up to three useful follow-ups from the latest reply. */
+function buildFollowUps(entries: readonly ChatEntry[]): string[] {
+  const lastAssistant = [...entries]
+    .reverse()
+    .find((entry) => entry.role === "assistant");
+  if (!lastAssistant) return [];
+  const recentUser = new Set(
+    entries
+      .filter((entry) => entry.role === "user")
+      .slice(-6)
+      .map((entry) => entry.content.trim().toLowerCase()),
+  );
+  const topicPrompts = FOLLOW_UP_TOPICS.find((topic) =>
+    topic.pattern.test(lastAssistant.content),
+  )?.prompts;
+  const pool = [...(topicPrompts ?? []), ...DEFAULT_FOLLOW_UPS];
+  const picked: string[] = [];
+  for (const prompt of pool) {
+    if (recentUser.has(prompt.toLowerCase())) continue;
+    if (picked.includes(prompt)) continue;
+    picked.push(prompt);
+    if (picked.length >= 3) break;
+  }
+  return picked;
+}
 
 function apiErrorFromPayload(
   status: number,
@@ -134,12 +209,14 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   );
   const [confirmationError, setConfirmationError] =
     useState<ConfirmationError | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const idRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const wasPendingRef = useRef(false);
+  const savedOnceRef = useRef(false);
 
   const isLocked = isPending || rateLimit !== null;
 
@@ -199,6 +276,77 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
       abortRef.current?.abort();
     };
   }, []);
+
+  // Restore the saved conversation so a reload keeps the chat.
+  useEffect(() => {
+    let cancelled = false;
+    const restored: ChatEntry[] = [];
+    try {
+      const raw = window.localStorage.getItem(CHAT_STORAGE_KEY);
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (!item || typeof item !== "object") continue;
+            const record = item as Record<string, unknown>;
+            if (record.role !== "user" && record.role !== "assistant") {
+              continue;
+            }
+            if (typeof record.content !== "string" || !record.content.trim()) {
+              continue;
+            }
+            idRef.current += 1;
+            restored.push({
+              id: `chat-entry-${idRef.current}`,
+              role: record.role,
+              content: record.content.slice(0, 12_000),
+              ...(Array.isArray(record.actions)
+                ? { actions: record.actions as ChatAction[] }
+                : {}),
+            });
+          }
+        }
+      }
+    } catch {
+      // Private mode or full storage: keep the chat in memory only.
+    }
+    if (restored.length > 0) {
+      const slice = restored.slice(-MAX_STORED_ENTRIES);
+      queueMicrotask(() => {
+        if (!cancelled) setEntries(slice);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Save the conversation on every change after the first render.
+  useEffect(() => {
+    if (!savedOnceRef.current) {
+      savedOnceRef.current = true;
+      return;
+    }
+    try {
+      const stored = entries
+        .filter((entry) => entry.content.trim().length > 0)
+        .slice(-MAX_STORED_ENTRIES)
+        .map((entry) => ({
+          role: entry.role,
+          content: entry.content,
+          ...(entry.actions && entry.actions.length > 0
+            ? { actions: entry.actions }
+            : {}),
+        }));
+      if (stored.length === 0) {
+        window.localStorage.removeItem(CHAT_STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(stored));
+      }
+    } catch {
+      // Storage may be unavailable; the chat still works in memory.
+    }
+  }, [entries]);
 
   function nextId(): string {
     idRef.current += 1;
@@ -429,7 +577,36 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     setFailedRequest(null);
     setConfirmationError(null);
     setConfirmingEntryId(null);
+    setCopiedId(null);
     textareaRef.current?.focus({ preventScroll: true });
+  }
+
+  async function copyEntry(id: string, content: string) {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedId(id);
+      window.setTimeout(() => {
+        setCopiedId((current) => (current === id ? null : current));
+      }, 1600);
+    } catch {
+      // Clipboard access can be blocked by the browser.
+    }
+  }
+
+  function regenerate(entryId: string) {
+    if (isPending || !todayKey || rateLimit) return;
+    const index = entries.findIndex((entry) => entry.id === entryId);
+    if (index < 0) return;
+    const history: ChatHistoryMessage[] = entries
+      .slice(0, index)
+      .filter((entry) => entry.content.trim().length > 0)
+      .map((entry) => ({
+        role: entry.role,
+        content: entry.content.slice(0, MAX_MESSAGE_CHARS),
+      }))
+      .slice(-MAX_HISTORY);
+    if (history.length === 0) return;
+    void requestReply(history, entryId);
   }
 
   async function confirmPending(entryId: string, pending: PendingAction[]) {
@@ -451,20 +628,45 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
       );
       // Settings changes and Athlete Brain notes are stored in this browser;
       // apply confirmed results right away so the app updates without a reload.
+      const appliedActions: ChatAction[] = [];
       for (const action of data.actions) {
-        if (!action.ok) continue;
+        if (!action.ok) {
+          appliedActions.push(action);
+          continue;
+        }
         if (action.preferences) {
           setPreference(action.preferences);
         }
         if (action.brain) {
           brain.addEntry({ ...action.brain, source: "ai" });
         }
+        const edit = action.brainEdit;
+        if (edit) {
+          const exists = brain.state.entries.some(
+            (entry) => entry.id === edit.id,
+          );
+          if (!exists) {
+            appliedActions.push({
+              ...action,
+              ok: false,
+              detail:
+                "That note is no longer in your Athlete Brain. It may have been removed.",
+            });
+            continue;
+          }
+          brain.updateEntry(edit.id, {
+            title: edit.title,
+            detail: edit.detail,
+            ...(edit.category ? { category: edit.category } : {}),
+          });
+        }
+        appliedActions.push(action);
       }
       updateEntry(entryId, (entry) => ({
         ...entry,
         pending: undefined,
         pendingCancelled: false,
-        actions: [...(entry.actions ?? []), ...data.actions],
+        actions: [...(entry.actions ?? []), ...appliedActions],
       }));
     } catch (caught) {
       setConfirmationError({
@@ -501,7 +703,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
         <section className="relative flex w-full max-w-sm flex-col items-center text-center">
           <MascotBadge pose="think" size={80} />
           <h1 className="display-title mt-4 text-[1.6rem] text-on-surface">
-            AI coach
+            Set up AI
           </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-muted">
             Add an AI key in Settings to start chatting.
@@ -517,6 +719,24 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     );
   }
 
+  const lastEntry = entries[entries.length - 1];
+  const canRegenerateId =
+    lastEntry &&
+    lastEntry.role === "assistant" &&
+    !lastEntry.streaming &&
+    !lastEntry.pending &&
+    entries.length > 1
+      ? lastEntry.id
+      : null;
+  const followUps =
+    lastEntry &&
+    lastEntry.role === "assistant" &&
+    !lastEntry.streaming &&
+    !lastEntry.pending &&
+    !isPending
+      ? buildFollowUps(entries)
+      : [];
+
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-background">
       <header className="flex shrink-0 items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
@@ -526,9 +746,6 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
             size={32}
             className="rounded-xl shadow-panel ring-1 ring-outline"
           />
-          <h1 className="display-title truncate text-[1.15rem] text-on-surface">
-            AI coach
-          </h1>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -568,7 +785,12 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
               <h2 className="display-title mt-5 text-[1.65rem] leading-tight text-on-surface sm:text-[1.95rem]">
                 What should we look at?
               </h2>
-              <div className="mt-6 flex max-w-xl flex-wrap justify-center gap-2">
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
+                Ask about your training, recovery, races, or calendar. I can
+                analyze your data, give coaching advice, and prepare changes
+                for you to confirm.
+              </p>
+              <div className="mt-6 flex max-w-2xl flex-wrap justify-center gap-2">
                 {QUICK_PROMPTS.map((prompt) => (
                   <button
                     key={prompt}
@@ -605,15 +827,15 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                       />
                       <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-outline bg-surface-muted/40 px-4 py-3">
                         {entry.content ? (
-                          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-on-surface">
-                            {entry.content}
+                          <>
+                            <Markdown content={entry.content} />
                             {entry.streaming ? (
                               <span
                                 aria-hidden="true"
                                 className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-primary align-middle motion-reduce:animate-none"
                               />
                             ) : null}
-                          </p>
+                          </>
                         ) : null}
                         {entry.streaming && isPending ? (
                           <p
@@ -752,6 +974,64 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                           <p className="mt-2 text-xs text-muted">
                             Change discarded. Nothing was saved.
                           </p>
+                        ) : null}
+
+                        {!entry.streaming && entry.content ? (
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void copyEntry(entry.id, entry.content)}
+                              aria-label="Copy answer"
+                              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                            >
+                              {copiedId === entry.id ? (
+                                <Check
+                                  aria-hidden="true"
+                                  className="size-3.5 text-secondary"
+                                  strokeWidth={2}
+                                />
+                              ) : (
+                                <Copy
+                                  aria-hidden="true"
+                                  className="size-3.5"
+                                  strokeWidth={1.75}
+                                />
+                              )}
+                              {copiedId === entry.id ? "Copied" : "Copy"}
+                            </button>
+                            {canRegenerateId === entry.id ? (
+                              <button
+                                type="button"
+                                onClick={() => regenerate(entry.id)}
+                                disabled={isLocked || !todayKey}
+                                aria-label="Regenerate answer"
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                              >
+                                <RefreshCw
+                                  aria-hidden="true"
+                                  className="size-3.5"
+                                  strokeWidth={1.75}
+                                />
+                                Regenerate
+                              </button>
+                            ) : null}
+                          </div>
+                        ) : null}
+
+                        {canRegenerateId === entry.id && followUps.length > 0 ? (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {followUps.map((prompt) => (
+                              <button
+                                key={prompt}
+                                type="button"
+                                onClick={() => handleSend(prompt, false)}
+                                disabled={isLocked || !todayKey}
+                                className="rounded-full border border-outline bg-surface px-2.5 py-1.5 text-xs font-medium text-on-surface transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                              >
+                                {prompt}
+                              </button>
+                            ))}
+                          </div>
                         ) : null}
                       </div>
                     </div>

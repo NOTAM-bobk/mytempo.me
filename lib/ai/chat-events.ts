@@ -16,6 +16,13 @@ export type ChatAction = {
   preferences?: PreferencesPatch;
   /** Set when a confirmed Athlete Brain note should be saved in the browser. */
   brain?: { title: string; detail: string; category: BrainCategory };
+  /** Set when a confirmed Athlete Brain note edit should be applied in the browser. */
+  brainEdit?: {
+    id: string;
+    title: string;
+    detail: string;
+    category?: BrainCategory;
+  };
 };
 
 export type PendingAction = {
@@ -173,6 +180,8 @@ const LOCAL_TOOL_LABELS: Record<string, string> = {
   get_zones: "Get zones",
   predict_race_times: "Predict race times",
   calculate_splits: "Calculate splits",
+  analyze_training_load: "Analyze training load",
+  get_personal_bests: "Get personal bests",
 };
 
 function describeLocalToolCall(
@@ -190,7 +199,7 @@ function describeLocalToolCall(
     const sport = firstArgument(args, ["sport"]);
     return sport ? `${base} (${sport.toLowerCase()})` : base;
   }
-  if (name === "get_zones") {
+  if (name === "get_zones" || name === "get_personal_bests") {
     const sport = firstArgument(args, ["sport"]);
     return sport ? `${base} (${sport.toLowerCase()})` : base;
   }
@@ -248,6 +257,12 @@ export function describeToolCall(
     return title
       ? `Save to Athlete Brain: ${title}`.slice(0, 180)
       : "Save to Athlete Brain";
+  }
+  if (name === "mytempo_update_brain_entry") {
+    const title = firstArgument(args, ["title"]);
+    return title
+      ? `Update Athlete Brain note: ${title}`.slice(0, 180)
+      : "Update Athlete Brain note";
   }
 
   const localLabel = describeLocalToolCall(name, args);

@@ -16,6 +16,7 @@ import type { SessionPayload } from "@/lib/session";
 import type { UnitSystem } from "@/lib/units";
 import { resolveAiConfig, type AiConfig } from "./config";
 import { AiRequestError } from "./errors";
+import { aiModelCandidates, isAiModelUnavailable } from "./providers";
 
 const MODEL_TIMEOUT_MS = 45_000;
 const MAX_MODEL_RESPONSE_CHARS = 500_000;
@@ -512,23 +513,44 @@ export async function runAiPlan(input: RunAiPlanInput): Promise<AiTrainingPlan> 
       ? input.daysPerWeek
       : null;
 
-  const content = await requestPlanModel(
-    config,
-    [
-      {
-        role: "system",
-        content: buildSystemPrompt({
-          today: input.today,
-          units: input.units,
-          weekStartsOn: input.weekStartsOn,
-          raceDate,
-          daysPerWeek,
-        }),
-      },
-      { role: "user", content: buildUserPrompt(input.prompt, input.today) },
-    ],
-    input.signal,
-  );
+  const messages: OpenAiMessage[] = [
+    {
+      role: "system",
+      content: buildSystemPrompt({
+        today: input.today,
+        units: input.units,
+        weekStartsOn: input.weekStartsOn,
+        raceDate,
+        daysPerWeek,
+      }),
+    },
+    { role: "user", content: buildUserPrompt(input.prompt, input.today) },
+  ];
+
+  let content: string | null = null;
+  let lastError: unknown = null;
+  for (const model of aiModelCandidates(config)) {
+    try {
+      content = await requestPlanModel(
+        { ...config, model },
+        messages,
+        input.signal,
+      );
+      break;
+    } catch (error) {
+      lastError = error;
+      if (
+        error instanceof AiRequestError &&
+        isAiModelUnavailable(error.status ?? 0, error.detail)
+      ) {
+        continue;
+      }
+      throw error;
+    }
+  }
+  if (content === null) {
+    throw lastError ?? new AiRequestError("not_found");
+  }
 
   const plan = parseAiPlanContent(content, input.today);
   if (!plan) throw new AiRequestError("invalid_response");

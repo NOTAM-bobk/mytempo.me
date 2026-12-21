@@ -454,6 +454,7 @@ describe("AI chat loop", () => {
     expect(first.tools.map((entry) => entry.function.name)).toEqual([
       "mytempo_update_preferences",
       "mytempo_save_brain_entry",
+      "mytempo_update_brain_entry",
       "create_workout",
       "schedule_workout",
       "today",
@@ -470,6 +471,46 @@ describe("AI chat loop", () => {
     expect(toolMessage?.tool_call_id).toBe("call_1");
     expect(toolMessage?.content).toContain("Waiting for athlete confirmation");
     expect(toolMessage?.content).toContain("Nothing has been created");
+  });
+
+  it("falls back to the provider default when the model is missing", async () => {
+    const models: string[] = [];
+    const fallbackFetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      if (!String(input).includes("/chat/completions")) {
+        return json({ error: "unexpected" }, 500);
+      }
+      const body = JSON.parse(String(init?.body ?? "{}")) as { model?: string };
+      const model = body.model ?? "";
+      models.push(model);
+      if (model === "retired-model") {
+        return json(
+          { error: { message: "The model `retired-model` does not exist" } },
+          404,
+        );
+      }
+      return json({
+        choices: [{ message: { role: "assistant", content: "Fallback worked." } }],
+      });
+    }) as typeof fetch;
+    vi.stubGlobal("fetch", fallbackFetch);
+
+    const result = await runAiChat({
+      messages,
+      today: TODAY,
+      weekStartsOn: 1,
+      units: "metric",
+      session: makeSession({
+        aiApiKey: "sk-test-123456",
+        aiBaseUrl: "https://api.openai.com/v1",
+        aiModel: "retired-model",
+      }),
+    });
+
+    expect(result.reply).toBe("Fallback worked.");
+    expect(models).toEqual(["retired-model", "gpt-4.1-mini"]);
   });
 
   it("tells the model when Garmin MCP is not connected and allows questions", async () => {
@@ -500,6 +541,7 @@ describe("AI chat loop", () => {
     expect(first.tools?.map((entry) => entry.function.name)).toEqual([
       "mytempo_update_preferences",
       "mytempo_save_brain_entry",
+      "mytempo_update_brain_entry",
     ]);
     expect(first.messages[0]?.content).toContain("Garmin MCP is not connected.");
     expect(first.messages[0]?.content).toContain("intervals.icu is not connected.");

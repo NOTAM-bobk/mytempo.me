@@ -44,8 +44,8 @@ afterEach(() => {
 });
 
 describe("built-in AI tools", () => {
-  it("lists eight tools and needs an intervals.icu session", () => {
-    expect(LOCAL_AI_TOOLS).toHaveLength(8);
+  it("lists ten tools and needs an intervals.icu session", () => {
+    expect(LOCAL_AI_TOOLS).toHaveLength(10);
     expect(LOCAL_AI_TOOLS.map((tool) => tool.name)).toEqual([
       "get_training_overview",
       "get_recent_activities",
@@ -55,6 +55,8 @@ describe("built-in AI tools", () => {
       "get_zones",
       "predict_race_times",
       "calculate_splits",
+      "analyze_training_load",
+      "get_personal_bests",
     ]);
     expect(findLocalAiTool("get_wellness")?.name).toBe("get_wellness");
     expect(findLocalAiTool("create_workout")).toBeNull();
@@ -63,7 +65,7 @@ describe("built-in AI tools", () => {
     expect(localToolsForSession(makeSession({ demo: true, apiKey: "k", athleteId: "i" }))).toEqual([]);
     expect(
       localToolsForSession(makeSession({ apiKey: "k", athleteId: "i" })),
-    ).toHaveLength(8);
+    ).toHaveLength(10);
   });
 
   it("predicts race times with Riegel", async () => {
@@ -92,6 +94,81 @@ describe("built-in AI tools", () => {
     expect(text).toContain("Split 5: 1 km in 5:00, cumulative 25:00");
   });
 
+  it("analyzes training load and finds personal bests", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/wellness")) {
+          return json([
+            { id: "2026-12-18", ctl: 50, atl: 58, hrv: 60, restingHR: 48 },
+          ]);
+        }
+        if (url.includes("/activities")) {
+          return json([
+            {
+              id: "a1",
+              name: "Long Ride",
+              type: "Ride",
+              start_date_local: "2026-12-10T08:00:00",
+              distance: 40000,
+              moving_time: 4000,
+              average_speed: 10,
+              icu_training_load: 60,
+            },
+            {
+              id: "a2",
+              name: "Morning Run",
+              type: "Run",
+              start_date_local: "2026-12-18T07:00:00",
+              distance: 10000,
+              moving_time: 3000,
+              average_speed: 3.333,
+              icu_training_load: 70,
+            },
+            {
+              id: "a3",
+              name: "Easy Run",
+              type: "Run",
+              start_date_local: "2026-12-16T07:00:00",
+              distance: 5000,
+              moving_time: 1500,
+              average_speed: 3.333,
+              icu_training_load: 50,
+            },
+            {
+              id: "a4",
+              name: "Base Run",
+              type: "Run",
+              start_date_local: "2026-12-01T07:00:00",
+              distance: 8000,
+              moving_time: 2500,
+              average_speed: 3.2,
+              icu_training_load: 40,
+            },
+          ]);
+        }
+        return json({}, 500);
+      }),
+    );
+
+    const load = await findLocalAiTool("analyze_training_load")!.execute(
+      { days: 28 },
+      ctx,
+    );
+    expect(load).toContain("Acute load (last 7 days): 120");
+    expect(load).toContain("ACWR 2.18 is above 1.5");
+    expect(load).toContain("form (TSB) -8.0");
+
+    const bests = await findLocalAiTool("get_personal_bests")!.execute(
+      { days: 180 },
+      ctx,
+    );
+    expect(bests).toContain("Longest distance: 40 km");
+    expect(bests).toContain("Fastest average pace over 5 km: 5:00 /km");
+    expect(bests).toContain("Biggest training week: week of 2026-12-14");
+  });
+
   it("labels built-in tool calls", () => {
     expect(describeToolCall("get_training_overview", {})).toBe(
       "Get training overview",
@@ -103,6 +180,12 @@ describe("built-in AI tools", () => {
       describeToolCall("get_recent_activities", { sport: "Run" }),
     ).toBe("Get recent activities (run)");
     expect(describeToolCall("get_zones", {})).toBe("Get zones");
+    expect(describeToolCall("analyze_training_load", {})).toBe(
+      "Analyze training load",
+    );
+    expect(describeToolCall("get_personal_bests", { sport: "Run" })).toBe(
+      "Get personal bests (run)",
+    );
   });
 
   it("runs a built-in tool inside the chat loop without Garmin MCP", async () => {
@@ -208,6 +291,7 @@ describe("built-in AI tools", () => {
       "mytempo_get_activities",
       "mytempo_update_preferences",
       "mytempo_save_brain_entry",
+      "mytempo_update_brain_entry",
       ...LOCAL_AI_TOOLS.map((tool) => tool.name),
     ]);
     expect(first.messages[0]?.content).toContain("get_recent_activities");
