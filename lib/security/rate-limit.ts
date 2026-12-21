@@ -85,9 +85,30 @@ export const eventWriteRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
 /** AI chat requests are limited per session: 20 messages per minute. */
 export const aiRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
 
+/** AI chat sustained guard: 60 messages per session per hour. */
+export const aiChatHourlyLimiter = new SlidingWindowRateLimiter(
+  60,
+  60 * 60_000,
+);
+
+/** AI chat daily ceiling: 200 messages per session per day. */
+export const aiChatDailyLimiter = new SlidingWindowRateLimiter(
+  200,
+  24 * 60 * 60_000,
+);
+
+/** Sending or adding chat messages is limited per session: 20 writes per minute. */
+export const messageWriteLimiter = new SlidingWindowRateLimiter(20, 60_000);
+
 /** Garmin MCP workout writes are limited per session: 20 per minute. */
 export const workoutWriteRateLimiter = new SlidingWindowRateLimiter(
   20,
+  60_000,
+);
+
+/** Strava automation scans are limited per session: 10 per minute. */
+export const stravaAutomationRateLimiter = new SlidingWindowRateLimiter(
+  10,
   60_000,
 );
 

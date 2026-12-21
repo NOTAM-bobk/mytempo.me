@@ -1,8 +1,9 @@
 "use client";
 
-import type { CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -10,14 +11,78 @@ export type SidebarNavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
-  /** Tooltip text shown when the sidebar is collapsed. */
+  /** Extra text shown in the tooltip when the sidebar is collapsed. */
   description?: string;
-  /** CSS colour for the playful icon chip. Falls back to the primary colour. */
-  tone?: string;
 };
 
-function chipStyle(item: SidebarNavItem): CSSProperties {
-  return { "--chip": item.tone ?? "var(--primary)" } as CSSProperties;
+type TooltipState = {
+  label: string;
+  description?: string;
+  top: number;
+  left: number;
+};
+
+/**
+ * One floating tooltip for the collapsed sidebar. It uses fixed positioning
+ * and a body portal so the scrolling sidebar cannot clip it. The tooltip is
+ * visual only: collapsed links keep their own aria-label for screen readers.
+ */
+function useCollapsedTooltip(collapsed: boolean) {
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const [lastCollapsed, setLastCollapsed] = useState(collapsed);
+
+  // Drop any open tooltip when the sidebar opens or closes.
+  if (lastCollapsed !== collapsed) {
+    setLastCollapsed(collapsed);
+    setTooltip(null);
+  }
+
+  const showTooltip = useCallback(
+    (element: HTMLElement, label: string, description?: string) => {
+      if (!collapsed) return;
+      const rect = element.getBoundingClientRect();
+      setTooltip({
+        label,
+        description,
+        top: rect.top + rect.height / 2,
+        left: rect.right + 10,
+      });
+    },
+    [collapsed],
+  );
+
+  const hideTooltip = useCallback(() => setTooltip(null), []);
+
+  useEffect(() => {
+    if (!tooltip) return;
+    const hide = () => setTooltip(null);
+    window.addEventListener("scroll", hide, true);
+    window.addEventListener("resize", hide);
+    return () => {
+      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("resize", hide);
+    };
+  }, [tooltip]);
+
+  return { tooltip, showTooltip, hideTooltip };
+}
+
+function CollapsedTooltip({ tooltip }: { tooltip: TooltipState | null }) {
+  if (!tooltip) return null;
+  return createPortal(
+    <div
+      aria-hidden="true"
+      data-sidebar-tooltip=""
+      className="pointer-events-none fixed z-[60] hidden max-w-60 -translate-y-1/2 rounded-lg border border-outline bg-surface px-2.5 py-1.5 text-xs text-on-surface shadow-panel md:block"
+      style={{ top: tooltip.top, left: tooltip.left }}
+    >
+      <span className="block font-medium">{tooltip.label}</span>
+      {tooltip.description ? (
+        <span className="mt-0.5 block text-muted">{tooltip.description}</span>
+      ) : null}
+    </div>,
+    document.body,
+  );
 }
 
 export function isActivePath(pathname: string, href: string): boolean {
@@ -29,14 +94,13 @@ export function SidebarNav({
   items,
   collapsed = false,
   className,
-  onNavigate,
 }: {
   items: readonly SidebarNavItem[];
   collapsed?: boolean;
   className?: string;
-  onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const { tooltip, showTooltip, hideTooltip } = useCollapsedTooltip(collapsed);
 
   return (
     <nav aria-label="Primary" className={className}>
@@ -48,36 +112,53 @@ export function SidebarNav({
             <li key={item.href}>
               <Link
                 href={item.href}
-                onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 aria-label={collapsed ? item.label : undefined}
-                title={
-                  collapsed ? (item.description ?? item.label) : undefined
-                }
-                style={chipStyle(item)}
-                className={cn(
-                  "group flex items-center gap-3 rounded-xl font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                onPointerEnter={
                   collapsed
-                    ? "h-11 justify-center px-0"
-                    : "h-10 px-3 text-sm",
+                    ? (event) =>
+                        showTooltip(
+                          event.currentTarget,
+                          item.label,
+                          item.description,
+                        )
+                    : undefined
+                }
+                onPointerLeave={collapsed ? hideTooltip : undefined}
+                onFocus={
+                  collapsed
+                    ? (event) =>
+                        showTooltip(
+                          event.currentTarget,
+                          item.label,
+                          item.description,
+                        )
+                    : undefined
+                }
+                onBlur={collapsed ? hideTooltip : undefined}
+                onKeyDown={
+                  collapsed
+                    ? (event) => {
+                        if (event.key === "Escape") hideTooltip();
+                      }
+                    : undefined
+                }
+                className={cn(
+                  "group flex h-11 items-center gap-3 rounded-xl font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  collapsed ? "justify-center px-0" : "px-3 text-sm",
                   active
                     ? "bg-surface-muted text-on-surface"
                     : "text-muted hover:bg-surface-muted/60 hover:text-on-surface",
                 )}
               >
-                <span
+                <Icon
                   aria-hidden="true"
-                  data-active={active ? "true" : "false"}
                   className={cn(
-                    "nav-icon-chip",
-                    collapsed ? "size-7" : "size-8",
+                    "size-5 shrink-0",
+                    active && "text-primary",
                   )}
-                >
-                  <Icon
-                    className="size-[58%]"
-                    strokeWidth={active ? 2.1 : 1.9}
-                  />
-                </span>
+                  strokeWidth={active ? 2 : 1.75}
+                />
                 {collapsed ? null : (
                   <span className="min-w-0 truncate">{item.label}</span>
                 )}
@@ -86,6 +167,7 @@ export function SidebarNav({
           );
         })}
       </ul>
+      <CollapsedTooltip tooltip={tooltip} />
     </nav>
   );
 }
@@ -100,6 +182,8 @@ export function SidebarSoonNav({
   collapsed?: boolean;
   className?: string;
 }) {
+  const { tooltip, showTooltip, hideTooltip } = useCollapsedTooltip(collapsed);
+
   return (
     <nav aria-label="Coming soon" className={className}>
       <ul role="list" className="flex list-none flex-col gap-0.5">
@@ -110,24 +194,23 @@ export function SidebarSoonNav({
             <li key={item.href}>
               <span
                 aria-disabled="true"
-                title={label}
-                style={chipStyle(item)}
-                className={cn(
-                  "group flex cursor-default items-center gap-3 rounded-xl font-medium text-faint",
+                onPointerEnter={
                   collapsed
-                    ? "h-11 justify-center px-0"
-                    : "h-10 px-3 text-sm",
+                    ? (event) =>
+                        showTooltip(event.currentTarget, item.label, "Coming soon")
+                    : undefined
+                }
+                onPointerLeave={collapsed ? hideTooltip : undefined}
+                className={cn(
+                  "group flex h-11 cursor-default items-center gap-3 rounded-xl font-medium text-faint",
+                  collapsed ? "justify-center px-0" : "px-3 text-sm",
                 )}
               >
-                <span
+                <Icon
                   aria-hidden="true"
-                  className={cn(
-                    "nav-icon-chip opacity-55 saturate-50",
-                    collapsed ? "size-7" : "size-8",
-                  )}
-                >
-                  <Icon className="size-[58%]" strokeWidth={1.9} />
-                </span>
+                  className="size-5 shrink-0"
+                  strokeWidth={1.75}
+                />
                 {collapsed ? (
                   <span className="sr-only">{label}</span>
                 ) : (
@@ -138,6 +221,7 @@ export function SidebarSoonNav({
           );
         })}
       </ul>
+      <CollapsedTooltip tooltip={tooltip} />
     </nav>
   );
 }

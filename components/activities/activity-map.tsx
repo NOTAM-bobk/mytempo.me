@@ -7,11 +7,16 @@ import type {
   Map as LeafletMap,
   Polyline,
 } from "leaflet";
-import { MapPin, RefreshCw } from "lucide-react";
+import { MapPin, RefreshCw, Route } from "lucide-react";
 import { getRoutePoints } from "@/lib/activity-analysis";
 import type { ActivityStreams } from "@/lib/intervals/types";
 
 type MapStatus = "loading" | "ready" | "error";
+
+const START_ICON_HTML =
+  '<span class="activity-map-pin activity-map-pin-start"><span class="activity-map-pin-pip"></span><span class="activity-map-pin-label">Start</span></span>';
+const FINISH_ICON_HTML =
+  '<span class="activity-map-pin activity-map-pin-finish"><span class="activity-map-pin-pip"></span><span class="activity-map-pin-label">Finish</span></span>';
 
 export function ActivityMap({
   streams,
@@ -30,12 +35,15 @@ export function ActivityMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const leafletRef = useRef<typeof import("leaflet") | null>(null);
+  const routeCasingRef = useRef<Polyline | null>(null);
   const routeLineRef = useRef<Polyline | null>(null);
+  const highlightCasingRef = useRef<Polyline | null>(null);
   const highlightLineRef = useRef<Polyline | null>(null);
   const cursorMarkerRef = useRef<CircleMarker | null>(null);
 
   const highlightFrom = highlightRange ? highlightRange[0] : null;
   const highlightTo = highlightRange ? highlightRange[1] : null;
+  const hasHighlight = highlightFrom !== null && highlightTo !== null;
 
   useEffect(() => {
     if (!hasRoute) return;
@@ -52,25 +60,40 @@ export function ActivityMap({
         if (cancelled || !containerRef.current) return;
         leafletRef.current = L;
         map = L.map(containerRef.current, {
-          zoomControl: true,
-          attributionControl: true,
+          zoomControl: false,
+          attributionControl: false,
           scrollWheelZoom: false,
           minZoom: 2,
           maxZoom: 19,
           worldCopyJump: true,
+          zoomSnap: 0.25,
         });
         mapRef.current = map;
 
+        L.control.zoom({ position: "bottomright" }).addTo(map);
+        L.control.attribution({ position: "bottomleft", prefix: false }).addTo(map);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           attribution:
             '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
           maxZoom: 19,
+          className: "activity-map-tiles",
         }).addTo(map);
+
+        // A soft casing under the route line lifts it off the muted basemap.
+        const routeCasing = L.polyline(route, {
+          className: "activity-route-casing",
+          weight: 8,
+          opacity: 0.92,
+          lineJoin: "round",
+          lineCap: "round",
+          interactive: false,
+        }).addTo(map);
+        routeCasingRef.current = routeCasing;
 
         const routeLine = L.polyline(route, {
           className: "activity-route",
           weight: 4,
-          opacity: 0.9,
+          opacity: 0.96,
           lineJoin: "round",
           lineCap: "round",
           interactive: false,
@@ -79,15 +102,15 @@ export function ActivityMap({
 
         const startIcon = L.divIcon({
           className: "activity-map-pin-wrap",
-          html: '<span class="activity-map-pin activity-map-pin-start">S</span>',
-          iconSize: [26, 26],
-          iconAnchor: [13, 13],
+          html: START_ICON_HTML,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
         });
         const finishIcon = L.divIcon({
           className: "activity-map-pin-wrap",
-          html: '<span class="activity-map-pin activity-map-pin-finish">F</span>',
-          iconSize: [26, 26],
-          iconAnchor: [13, 13],
+          html: FINISH_ICON_HTML,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
         });
         L.marker(route[0]!, {
           icon: startIcon,
@@ -105,7 +128,7 @@ export function ActivityMap({
         }).addTo(map);
 
         map.fitBounds(routeLine.getBounds(), {
-          padding: [28, 28],
+          padding: [44, 44],
           maxZoom: 15,
         });
 
@@ -128,7 +151,9 @@ export function ActivityMap({
       if (map) map.remove();
       mapRef.current = null;
       leafletRef.current = null;
+      routeCasingRef.current = null;
       routeLineRef.current = null;
+      highlightCasingRef.current = null;
       highlightLineRef.current = null;
       cursorMarkerRef.current = null;
     };
@@ -164,7 +189,7 @@ export function ActivityMap({
 
     if (!cursorMarkerRef.current) {
       cursorMarkerRef.current = L.circleMarker([latitude, longitude], {
-        radius: 6,
+        radius: 5.5,
         className: "activity-map-cursor",
         interactive: false,
         weight: 3,
@@ -181,6 +206,10 @@ export function ActivityMap({
     const L = leafletRef.current;
     if (!map || !L) return;
 
+    if (highlightCasingRef.current) {
+      map.removeLayer(highlightCasingRef.current);
+      highlightCasingRef.current = null;
+    }
     if (highlightLineRef.current) {
       map.removeLayer(highlightLineRef.current);
       highlightLineRef.current = null;
@@ -208,18 +237,29 @@ export function ActivityMap({
         }
       }
       if (segment.length >= 2) {
+        const casing = L.polyline(segment, {
+          className: "activity-route-highlight-casing",
+          weight: 10,
+          opacity: 0.95,
+          lineJoin: "round",
+          lineCap: "round",
+          interactive: false,
+        }).addTo(map);
+        highlightCasingRef.current = casing;
+
         const line = L.polyline(segment, {
           className: "activity-route-highlight",
-          weight: 7,
+          weight: 5,
           opacity: 1,
           lineJoin: "round",
           lineCap: "round",
           interactive: false,
         }).addTo(map);
         highlightLineRef.current = line;
+        casing.bringToFront();
         line.bringToFront();
         map.fitBounds(line.getBounds(), {
-          padding: [28, 28],
+          padding: [44, 44],
           maxZoom: 16,
         });
         cursorMarkerRef.current?.bringToFront();
@@ -229,7 +269,7 @@ export function ActivityMap({
 
     if (routeLineRef.current) {
       map.fitBounds(routeLineRef.current.getBounds(), {
-        padding: [28, 28],
+        padding: [44, 44],
         maxZoom: 15,
       });
     }
@@ -265,11 +305,32 @@ export function ActivityMap({
         aria-label="Route map"
         className="h-[320px] w-full sm:h-[380px]"
       />
+      {status === "ready" ? (
+        <div className="pointer-events-none absolute left-3 top-3 z-[500]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-outline/70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface shadow-panel backdrop-blur-md">
+            <Route
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted"
+              strokeWidth={1.8}
+            />
+            <span
+              aria-hidden="true"
+              className="h-1 w-3.5 rounded-full"
+              style={{
+                background: hasHighlight
+                  ? "var(--chart-route-highlight)"
+                  : "var(--chart-route)",
+              }}
+            />
+            {hasHighlight ? "Highlighted interval" : "Route"}
+          </span>
+        </div>
+      ) : null}
       {status === "loading" ? (
         <div
           aria-busy="true"
           aria-label="Loading map"
-          className="absolute inset-0 z-[500] grid place-items-center bg-surface-container/80 backdrop-blur-sm"
+          className="absolute inset-0 z-[900] grid place-items-center bg-surface-container/80 backdrop-blur-sm"
         >
           <span className="inline-flex items-center gap-2 text-sm font-medium text-muted">
             <span className="skeleton block size-4 rounded-full" />
@@ -278,7 +339,7 @@ export function ActivityMap({
         </div>
       ) : null}
       {status === "error" ? (
-        <div className="absolute inset-0 z-[500] grid place-items-center bg-surface-container/90 px-5 text-center">
+        <div className="absolute inset-0 z-[900] grid place-items-center bg-surface-container/90 px-5 text-center">
           <div>
             <p className="text-sm font-semibold text-on-surface">
               The map could not load.

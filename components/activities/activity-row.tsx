@@ -108,8 +108,8 @@ export function ActivityRow({
             </p>
           </div>
 
-          <div className="relative z-20 flex shrink-0 items-start gap-0.5">
-            <div className="pt-0.5 text-right">
+          <div className="relative z-20 flex shrink-0 flex-col items-end gap-1.5">
+            <div className="text-right">
               <span className="block text-[0.7rem] font-medium text-muted">
                 Load
               </span>
@@ -122,10 +122,11 @@ export function ActivityRow({
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Open ${activity.name} in intervals.icu (opens in a new tab)`}
-              title="Open in intervals.icu"
-              className="-mr-2 -mt-1.5 grid size-9 place-items-center rounded-xl text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+              title="Open in intervals.icu (new tab)"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-2 text-[0.7rem] font-semibold text-on-surface transition-colors duration-150 hover:border-primary hover:bg-surface-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <ArrowUpRight aria-hidden="true" className="size-4" />
+              <ArrowUpRight aria-hidden="true" className="size-3.5" />
+              <span className="hidden sm:inline">intervals.icu</span>
             </a>
           </div>
         </div>

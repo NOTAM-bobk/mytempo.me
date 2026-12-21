@@ -18,7 +18,12 @@ import {
 import { buildDemoChatReply } from "@/lib/demo/ai";
 import { jsonError } from "@/lib/http";
 import { preferencesSchema } from "@/lib/prefs";
-import { aiRateLimiter } from "@/lib/security/rate-limit";
+import {
+  aiChatDailyLimiter,
+  aiChatHourlyLimiter,
+  aiRateLimiter,
+  type SlidingWindowRateLimiter,
+} from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import { readSessionFromCookies } from "@/lib/session-server";
 import type { UnitSystem } from "@/lib/units";
@@ -155,14 +160,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const limit = aiRateLimiter.check(session.sid);
-  if (!limit.allowed) {
-    return jsonError(
-      429,
-      "rate_limited",
-      "Too many AI messages. Wait a minute, then try again.",
-      { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
-    );
+  // Three layers per session: a short burst guard, an hourly guard, and a
+  // daily ceiling. Each check only runs when the layer before it allowed the
+  // request, so a blocked request never spends quota in the other windows.
+  const chatRateLimits: readonly [SlidingWindowRateLimiter, string][] = [
+    [aiRateLimiter, "Too many messages at once."],
+    [aiChatHourlyLimiter, "You reached the hourly message limit."],
+    [aiChatDailyLimiter, "You reached the daily message limit."],
+  ];
+  for (const [limiter, message] of chatRateLimits) {
+    const limit = limiter.check(session.sid);
+    if (!limit.allowed) {
+      return jsonError(429, "rate_limited", message, {
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      });
+    }
   }
 
   if (session.demo) {

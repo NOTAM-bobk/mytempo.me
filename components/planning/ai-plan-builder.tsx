@@ -5,9 +5,10 @@ import Link from "next/link";
 import { LoaderCircle, Sparkles, WandSparkles } from "lucide-react";
 import { PlanCalendarAction } from "@/components/planning/plan-calendar-action";
 import { PlanPreview } from "@/components/planning/plan-preview";
+import { PlanningStep } from "@/components/planning/planning-step";
 import { usePlanCalendar } from "@/components/planning/use-plan-calendar";
 import { usePreferences } from "@/components/providers/preferences-provider";
-import { Button, buttonClassName } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { inputClassName } from "@/components/ui/secret-input";
 import { useTodayKey } from "@/hooks/use-today-key";
@@ -108,13 +109,13 @@ export function AiPlanBuilder({
   }
 
   return (
-    <section aria-labelledby="ai-plan-heading" className="space-y-4">
-      <div className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel">
+    <div className="space-y-4">
+      <div className="overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel">
         <form
           onSubmit={handleSubmit}
           noValidate
           aria-label="Plan with AI"
-          className="space-y-4 px-5 py-5 sm:px-6 sm:py-6"
+          className="space-y-6 px-5 py-5 sm:px-6 sm:py-6"
         >
           <div className="flex items-start gap-3">
             <span
@@ -131,18 +132,14 @@ export function AiPlanBuilder({
                 Plan with AI
               </h2>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                Describe your race, goal, or time limit in your own words. AI
-                turns it into a week-by-week plan you can preview and add to
-                your calendar.
+                Describe your goal in your own words. AI turns it into a
+                week-by-week plan.
               </p>
             </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="ai-plan-prompt"
-              className="text-xs font-semibold text-on-surface"
-            >
+          <PlanningStep step={1} title="Describe your plan">
+            <label htmlFor="ai-plan-prompt" className="sr-only">
               What should the plan do for you?
             </label>
             <textarea
@@ -156,13 +153,13 @@ export function AiPlanBuilder({
               onChange={(event) => handlePromptChange(event.target.value)}
               placeholder="e.g. Build me an 8-week 10K plan with 4 runs a week, long run on Sunday, and a goal under 50 minutes."
               aria-invalid={error && prompt.trim().length < 5 ? true : undefined}
-              aria-describedby={error ? "ai-plan-error" : "ai-plan-hint"}
+              aria-describedby={error ? "ai-plan-error" : undefined}
               className={inputClassName(
                 Boolean(error && prompt.trim().length < 5),
-                "mt-1.5 h-auto min-h-[6.5rem] resize-y py-3 leading-relaxed",
+                "h-auto min-h-[6.5rem] resize-y py-3 leading-relaxed",
               )}
             />
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
               {PROMPT_SUGGESTIONS.map((suggestion) => (
                 <button
                   key={suggestion}
@@ -179,63 +176,64 @@ export function AiPlanBuilder({
                 </button>
               ))}
             </div>
-          </div>
+          </PlanningStep>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:max-w-xl">
-            <div>
-              <label
-                htmlFor="ai-plan-race-date"
-                className="flex items-baseline justify-between gap-2 text-xs font-semibold text-on-surface"
-              >
-                <span>Race date</span>
-                <span className="text-[0.68rem] font-normal text-muted">
-                  Optional
-                </span>
-              </label>
-              <input
-                id="ai-plan-race-date"
-                name="raceDate"
-                type="date"
-                value={raceDate}
-                min={todayKey ?? undefined}
-                disabled={busy}
-                onChange={(event) => {
-                  setRaceDate(event.target.value);
-                  if (plan) clearResult();
-                }}
-                className={cn(inputClassName(false), "tnum mt-1.5")}
-              />
+          <PlanningStep
+            step={2}
+            title="Details"
+            description="Optional"
+            className="border-t border-outline pt-6"
+          >
+            <div className="grid gap-4 sm:grid-cols-2 lg:max-w-xl">
+              <div>
+                <label
+                  htmlFor="ai-plan-race-date"
+                  className="block text-xs font-semibold text-on-surface"
+                >
+                  Race date
+                </label>
+                <input
+                  id="ai-plan-race-date"
+                  name="raceDate"
+                  type="date"
+                  value={raceDate}
+                  min={todayKey ?? undefined}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setRaceDate(event.target.value);
+                    if (plan) clearResult();
+                  }}
+                  className={cn(inputClassName(false), "tnum mt-1.5")}
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="ai-plan-days"
+                  className="block text-xs font-semibold text-on-surface"
+                >
+                  Days per week
+                </label>
+                <select
+                  id="ai-plan-days"
+                  name="daysPerWeek"
+                  value={daysPerWeek}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setDaysPerWeek(event.target.value);
+                    if (plan) clearResult();
+                  }}
+                  className={cn(inputClassName(false), "mt-1.5")}
+                >
+                  <option value="">Let AI decide</option>
+                  {["3", "4", "5", "6"].map((value) => (
+                    <option key={value} value={value}>
+                      {value} days
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-            <div>
-              <label
-                htmlFor="ai-plan-days"
-                className="flex items-baseline justify-between gap-2 text-xs font-semibold text-on-surface"
-              >
-                <span>Days per week</span>
-                <span className="text-[0.68rem] font-normal text-muted">
-                  Optional
-                </span>
-              </label>
-              <select
-                id="ai-plan-days"
-                name="daysPerWeek"
-                value={daysPerWeek}
-                disabled={busy}
-                onChange={(event) => {
-                  setDaysPerWeek(event.target.value);
-                  if (plan) clearResult();
-                }}
-                className={cn(inputClassName(false), "mt-1.5")}
-              >
-                <option value="">Let AI decide</option>
-                {["3", "4", "5", "6"].map((value) => (
-                  <option key={value} value={value}>
-                    {value} days
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          </PlanningStep>
 
           {error ? (
             <div id="ai-plan-error">
@@ -256,7 +254,7 @@ export function AiPlanBuilder({
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="border-t border-outline pt-5">
             <Button
               type="submit"
               disabled={busy || !todayKey || prompt.trim().length === 0}
@@ -269,40 +267,17 @@ export function AiPlanBuilder({
                   strokeWidth={1.75}
                 />
               ) : (
-                <Sparkles aria-hidden="true" className="size-4" strokeWidth={1.8} />
+                <Sparkles
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={1.8}
+                />
               )}
               {busy ? "Building plan..." : "Generate plan"}
             </Button>
-            <p id="ai-plan-hint" className="text-xs text-muted">
-              Uses your AI key from Settings. Demo mode builds a sample plan
-              without a key.
-            </p>
-            {error && needsAiKey ? (
-              <Link
-                href="/settings"
-                className={buttonClassName({ variant: "outline", size: "sm" })}
-              >
-                Settings
-              </Link>
-            ) : null}
           </div>
         </form>
       </div>
-
-      {busy ? (
-        <div
-          aria-busy="true"
-          aria-label="Building your AI plan"
-          className="flex items-center gap-2.5 rounded-xl border border-outline bg-surface px-4 py-3 text-sm text-muted shadow-panel"
-        >
-          <LoaderCircle
-            aria-hidden="true"
-            className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
-            strokeWidth={1.75}
-          />
-          Building your plan. This can take a few seconds.
-        </div>
-      ) : null}
 
       {plan ? (
         <PlanPreview
@@ -332,6 +307,6 @@ export function AiPlanBuilder({
           }
         />
       ) : null}
-    </section>
+    </div>
   );
 }

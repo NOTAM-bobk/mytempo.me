@@ -214,6 +214,14 @@ export async function DELETE(request: NextRequest) {
     delete nextCredentials.athleteId;
   } else if (parsed.data.provider === "garmin") {
     delete nextCredentials.garminApiKey;
+  } else if (parsed.data.provider === "strava") {
+    delete nextCredentials.stravaAccessToken;
+    delete nextCredentials.stravaRefreshToken;
+    delete nextCredentials.stravaExpiresAt;
+    delete nextCredentials.stravaAthleteId;
+    delete nextCredentials.stravaAthleteName;
+    delete nextCredentials.stravaConnectedAt;
+    delete nextCredentials.stravaScope;
   } else if (parsed.data.provider === "garminMcp") {
     delete nextCredentials.garminMcpUrl;
     delete nextCredentials.garminMcpToken;
@@ -224,7 +232,7 @@ export async function DELETE(request: NextRequest) {
   }
   const providers = providersFromSession(nextCredentials);
 
-  if (!providers.intervals && !providers.garmin) {
+  if (!providers.intervals && !providers.garmin && !providers.strava) {
     const response = NextResponse.json({ ok: true, providers });
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(SESSION_COOKIE_NAME, "", clearSessionCookieOptions());

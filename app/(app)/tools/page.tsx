@@ -1,27 +1,19 @@
 import type { Metadata } from "next";
-import { ToolsView, type ToolId } from "@/components/tools/tools-view";
+import { ToolsView } from "@/components/tools/tools-view";
+import { TOOL_IDS, type ToolId } from "@/lib/tool-ids";
 import { requireIntervalsSession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
   title: "Tools",
 };
 
-const TOOL_IDS: readonly ToolId[] = [
-  "zones",
-  "insta",
-  "curves",
-  "predictor",
-  "splits",
-  "shoes",
-  "convert",
-  "form",
-  "stamina",
-  "age",
-];
-
 function parseToolId(value: string | string[] | undefined): ToolId {
   const raw = Array.isArray(value) ? value[0] : value;
-  return TOOL_IDS.includes(raw as ToolId) ? (raw as ToolId) : "zones";
+  // ?tool=shoes is the old name of the gear tracker; keep old links working.
+  const normalized = raw === "shoes" ? "gear" : raw;
+  return TOOL_IDS.includes(normalized as ToolId)
+    ? (normalized as ToolId)
+    : "zones";
 }
 
 export default async function ToolsPage({

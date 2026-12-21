@@ -10,11 +10,13 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { Mascot } from "@/components/ui/mascot";
 import {
   SecretInput,
   inputClassName,
 } from "@/components/ui/secret-input";
 import { ApiClientError, apiJson } from "@/lib/api-client";
+import { demoErrorMessage, startDemoSession } from "@/lib/start-demo";
 import { cn } from "@/lib/utils";
 import {
   apiKeySchema,
@@ -28,8 +30,8 @@ type FieldName = "apiKey" | "athleteId" | "garminApiKey";
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 const MODES: readonly { value: ProviderMode; label: string }[] = [
-  { value: "intervals", label: "Intervals.icu" },
   { value: "garmin", label: "Garmin" },
+  { value: "intervals", label: "Intervals.icu" },
   { value: "both", label: "Both" },
 ];
 
@@ -39,7 +41,7 @@ const GARMIN_KEY_URL =
 export function ConnectForm() {
   const router = useRouter();
 
-  const [mode, setMode] = useState<ProviderMode>("intervals");
+  const [mode, setMode] = useState<ProviderMode>("garmin");
   const [apiKey, setApiKey] = useState("");
   const [athleteId, setAthleteId] = useState("");
   const [garminApiKey, setGarminApiKey] = useState("");
@@ -98,6 +100,15 @@ export function ConnectForm() {
       firstInvalid ??= field;
     };
 
+    if (needsGarmin) {
+      const garminResult = garminApiKeySchema.safeParse(garminApiKey);
+      if (!garminResult.success) {
+        markInvalid(
+          "garminApiKey",
+          garminResult.error.issues[0]?.message ?? "Check your Garmin API key.",
+        );
+      }
+    }
     if (needsIntervals) {
       const keyResult = apiKeySchema.safeParse(apiKey);
       if (!keyResult.success) {
@@ -111,15 +122,6 @@ export function ConnectForm() {
         markInvalid(
           "athleteId",
           athleteResult.error.issues[0]?.message ?? "Check your athlete ID.",
-        );
-      }
-    }
-    if (needsGarmin) {
-      const garminResult = garminApiKeySchema.safeParse(garminApiKey);
-      if (!garminResult.success) {
-        markInvalid(
-          "garminApiKey",
-          garminResult.error.issues[0]?.message ?? "Check your Garmin API key.",
         );
       }
     }
@@ -182,20 +184,11 @@ export function ConnectForm() {
     setFormError(null);
     setIsDemoLoading(true);
     try {
-      const now = new Date();
-      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      await apiJson<{ ok: true; home: string }>("/api/auth/demo", {
-        method: "POST",
-        body: JSON.stringify({ today }),
-      });
+      await startDemoSession();
       router.replace("/calendar");
       router.refresh();
     } catch (error) {
-      setFormError(
-        error instanceof ApiClientError
-          ? error.message
-          : "Could not start the demo. Try again.",
-      );
+      setFormError(demoErrorMessage(error));
       setIsDemoLoading(false);
     }
   }
@@ -246,6 +239,52 @@ export function ConnectForm() {
       </div>
 
       <div className="mt-4 space-y-4">
+        {needsGarmin ? (
+          <div>
+            <label
+              htmlFor="garminApiKey"
+              className="block text-sm font-medium text-on-surface"
+            >
+              Garmin Personal API key
+            </label>
+            <SecretInput
+              ref={garminApiKeyRef}
+              id="garminApiKey"
+              name="garminApiKey"
+              value={garminApiKey}
+              onChange={(value) => {
+                setGarminApiKey(value);
+                clearError("garminApiKey");
+              }}
+              placeholder="Paste your Garmin key…"
+              disabled={isSubmitting}
+              invalid={Boolean(fieldErrors.garminApiKey)}
+              describedBy={
+                fieldErrors.garminApiKey ? "garminApiKey-error" : "garminApiKey-hint"
+              }
+              className="mt-1.5"
+            />
+            {fieldErrors.garminApiKey ? (
+              <p id="garminApiKey-error" className="mt-1.5 text-sm text-error">
+                {fieldErrors.garminApiKey}
+              </p>
+            ) : (
+              <p id="garminApiKey-hint" className="mt-1.5 text-xs text-muted">
+                Garmin Connect → Settings →{" "}
+                <a
+                  href={GARMIN_KEY_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
+                >
+                  Personal API Tokens
+                </a>
+                .
+              </p>
+            )}
+          </div>
+        ) : null}
+
         {needsIntervals ? (
           <>
             <div>
@@ -256,6 +295,7 @@ export function ConnectForm() {
                 intervals.icu API key
               </label>
               <SecretInput
+                ref={apiKeyRef}
                 id="apiKey"
                 name="apiKey"
                 value={apiKey}
@@ -263,7 +303,7 @@ export function ConnectForm() {
                   setApiKey(value);
                   clearError("apiKey");
                 }}
-                placeholder="Paste your API key"
+                placeholder="Paste your API key…"
                 disabled={isSubmitting}
                 invalid={Boolean(fieldErrors.apiKey)}
                 describedBy={fieldErrors.apiKey ? "apiKey-error" : "apiKey-hint"}
@@ -321,51 +361,6 @@ export function ConnectForm() {
             </div>
           </>
         ) : null}
-
-        {needsGarmin ? (
-          <div>
-            <label
-              htmlFor="garminApiKey"
-              className="block text-sm font-medium text-on-surface"
-            >
-              Garmin Personal API key
-            </label>
-            <SecretInput
-              id="garminApiKey"
-              name="garminApiKey"
-              value={garminApiKey}
-              onChange={(value) => {
-                setGarminApiKey(value);
-                clearError("garminApiKey");
-              }}
-              placeholder="Paste your Garmin key"
-              disabled={isSubmitting}
-              invalid={Boolean(fieldErrors.garminApiKey)}
-              describedBy={
-                fieldErrors.garminApiKey ? "garminApiKey-error" : "garminApiKey-hint"
-              }
-              className="mt-1.5"
-            />
-            {fieldErrors.garminApiKey ? (
-              <p id="garminApiKey-error" className="mt-1.5 text-sm text-error">
-                {fieldErrors.garminApiKey}
-              </p>
-            ) : (
-              <p id="garminApiKey-hint" className="mt-1.5 text-xs text-muted">
-                Garmin Connect → Settings →{" "}
-                <a
-                  href={GARMIN_KEY_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
-                >
-                  Personal API Tokens
-                </a>
-                .
-              </p>
-            )}
-          </div>
-        ) : null}
       </div>
 
       {formError ? (
@@ -376,14 +371,14 @@ export function ConnectForm() {
 
       <Button
         type="submit"
-        size="lg"
+        size="md"
         disabled={isSubmitting || isDemoLoading}
         className="mt-5 w-full"
       >
         {isSubmitting ? (
           <>
             <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-            Checking keys...
+            Checking keys…
           </>
         ) : (
           <>
@@ -396,7 +391,7 @@ export function ConnectForm() {
       <Button
         type="button"
         variant="outline"
-        size="lg"
+        size="md"
         onClick={() => void handleDemo()}
         disabled={isSubmitting || isDemoLoading}
         className="mt-3 w-full"
@@ -406,9 +401,10 @@ export function ConnectForm() {
         ) : (
           <Sparkles aria-hidden="true" className="size-4" strokeWidth={1.8} />
         )}
-        {isDemoLoading ? "Loading demo..." : "Explore with demo data"}
+        {isDemoLoading ? "Opening the demo…" : "Open the live demo"}
       </Button>
-      <p className="mt-2 text-center text-xs text-muted">
+      <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted">
+        <Mascot pose="wave" size={18} className="rounded-md" />
         See the app with a sample athlete. No keys needed.
       </p>
 
@@ -422,18 +418,6 @@ export function ConnectForm() {
           />
         </summary>
         <div className="space-y-3 border-t border-outline px-3.5 py-3 text-xs leading-relaxed text-muted">
-          {needsIntervals ? (
-            <div>
-              <p className="font-medium text-on-surface">intervals.icu</p>
-              <ol className="mt-1 list-decimal space-y-1 pl-4">
-                <li>
-                  Sign in at intervals.icu and open Settings, then Developer
-                  Settings.
-                </li>
-                <li>Copy the API key and your athlete ID (like i12345).</li>
-              </ol>
-            </div>
-          ) : null}
           {needsGarmin ? (
             <div>
               <p className="font-medium text-on-surface">Garmin Connect</p>
@@ -443,6 +427,18 @@ export function ConnectForm() {
                   API Tokens.
                 </li>
                 <li>Create a key and copy it now. Garmin shows it once.</li>
+              </ol>
+            </div>
+          ) : null}
+          {needsIntervals ? (
+            <div>
+              <p className="font-medium text-on-surface">intervals.icu</p>
+              <ol className="mt-1 list-decimal space-y-1 pl-4">
+                <li>
+                  Sign in at intervals.icu and open Settings, then Developer
+                  Settings.
+                </li>
+                <li>Copy the API key and your athlete ID (like i12345).</li>
               </ol>
             </div>
           ) : null}

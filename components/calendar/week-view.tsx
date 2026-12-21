@@ -1,6 +1,8 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useEffect, useRef, type CSSProperties } from "react";
 import Link from "next/link";
-import { getDayItems } from "@/components/calendar/calendar-items";
+import { getDayItems, type DayItem } from "@/components/calendar/calendar-items";
 import { DayMetricsCell } from "@/components/calendar/day-metrics";
 import {
   DraggableEventItem,
@@ -41,6 +43,19 @@ function sportStyle(color: string): SportStyle {
   return { "--sport": color };
 }
 
+/**
+ * Vertical time scale for Week view: every hour gets the same height, so a
+ * 30-minute spin and a 4-hour ride look proportional. The full day scrolls
+ * inside the panel instead of squeezing everything into a fixed card.
+ */
+const HOUR_HEIGHT = 56;
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+const DAY_HEIGHT = HOURS.length * HOUR_HEIGHT;
+const ALL_DAY_LANE_CLASS = "h-[5.5rem]";
+const MIN_TIMED_MINUTES = 20;
+const DEFAULT_TIMED_MINUTES = 60;
+const COMPACT_BLOCK_HEIGHT = 38;
+
 const STATE_DOT: Record<ComplianceState, string | null> = {
   done: "bg-secondary",
   partial: "bg-tertiary",
@@ -48,7 +63,133 @@ const STATE_DOT: Record<ComplianceState, string | null> = {
   upcoming: null,
 };
 
-/** Completed session block laid over a day cell. */
+function formatHourLabel(hour: number): string {
+  if (hour === 0) return "12 AM";
+  if (hour === 12) return "12 PM";
+  return hour < 12 ? `${hour} AM` : `${hour - 12} PM`;
+}
+
+/** Local clock minutes for a timed entry. Midnight counts as all-day. */
+function localStartMinutes(value: string | null | undefined): number | null {
+  const match = /^\d{4}-\d{2}-\d{2}[T ](\d{2}):(\d{2})/.exec(
+    value?.trim() ?? "",
+  );
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (!Number.isFinite(hours) || hours > 23 || minutes > 59) return null;
+  const total = hours * 60 + minutes;
+  return total === 0 ? null : total;
+}
+
+function itemId(item: DayItem): string {
+  return item.kind === "activity"
+    ? `activity-${item.activity.id}`
+    : `event-${item.event.id}`;
+}
+
+function itemStartMinutes(item: DayItem): number | null {
+  return item.kind === "activity"
+    ? localStartMinutes(item.activity.startDateLocal)
+    : localStartMinutes(item.event.startDateLocal);
+}
+
+function itemDurationMinutes(item: DayItem): number | null {
+  const seconds =
+    item.kind === "activity"
+      ? item.activity.movingTimeSeconds
+      : item.event.plannedTimeSeconds;
+  if (seconds === null || !Number.isFinite(seconds) || seconds <= 0) {
+    return null;
+  }
+  return Math.round(seconds / 60);
+}
+
+type TimedEntry = {
+  key: string;
+  item: DayItem;
+  start: number;
+  end: number;
+  lane: number;
+  lanes: number;
+};
+
+type DayLayout = {
+  allDay: DayItem[];
+  timed: TimedEntry[];
+};
+
+/**
+ * Split one day into an all-day lane and timed blocks. Overlapping timed
+ * blocks share columns so they never sit on top of each other.
+ */
+function buildDayLayout(items: readonly DayItem[]): DayLayout {
+  const allDay: DayItem[] = [];
+  const timed: TimedEntry[] = [];
+
+  for (const item of items) {
+    const start = itemStartMinutes(item);
+    if (start === null) {
+      allDay.push(item);
+      continue;
+    }
+    const rawDuration = itemDurationMinutes(item) ?? DEFAULT_TIMED_MINUTES;
+    const duration = Math.min(
+      DAY_HEIGHT / HOUR_HEIGHT * 60 - start,
+      Math.max(MIN_TIMED_MINUTES, rawDuration),
+    );
+    timed.push({
+      key: itemId(item),
+      item,
+      start,
+      end: start + duration,
+      lane: 0,
+      lanes: 1,
+    });
+  }
+
+  timed.sort(
+    (a, b) =>
+      a.start - b.start || b.end - a.end || a.key.localeCompare(b.key),
+  );
+
+  const laidOut: TimedEntry[] = [];
+  let cluster: TimedEntry[] = [];
+  let clusterEnd = -1;
+
+  function flushCluster() {
+    if (cluster.length === 0) return;
+    const laneEnds: number[] = [];
+    for (const entry of cluster) {
+      let lane = laneEnds.findIndex((end) => end <= entry.start);
+      if (lane === -1) {
+        lane = laneEnds.length;
+        laneEnds.push(entry.end);
+      } else {
+        laneEnds[lane] = entry.end;
+      }
+      entry.lane = lane;
+    }
+    const lanes = Math.max(1, laneEnds.length);
+    for (const entry of cluster) entry.lanes = lanes;
+    laidOut.push(...cluster);
+    cluster = [];
+  }
+
+  for (const entry of timed) {
+    if (cluster.length > 0 && entry.start >= clusterEnd) {
+      flushCluster();
+      clusterEnd = -1;
+    }
+    cluster.push(entry);
+    clusterEnd = Math.max(clusterEnd, entry.end);
+  }
+  flushCluster();
+
+  return { allDay, timed: laidOut };
+}
+
+/** Completed session block for the all-day lane. */
 function WeekActivityBlock({
   activity,
   unitSystem,
@@ -94,8 +235,8 @@ function WeekActivityBlock({
         className={cn(
           "hidden min-w-0 overflow-hidden rounded-md border sm:flex",
           limited
-            ? "border-dashed border-[color:color-mix(in_oklab,var(--sport)_45%,transparent)] bg-transparent"
-            : "border-transparent bg-[color:color-mix(in_oklab,var(--sport)_14%,transparent)]",
+            ? "border-dashed border-[color:color-mix(in_oklab,var(--sport)_50%,transparent)] bg-transparent"
+            : "border-[color:color-mix(in_oklab,var(--sport)_24%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_15%,var(--surface))]",
         )}
       >
         <span
@@ -107,7 +248,7 @@ function WeekActivityBlock({
           )}
         />
         <span className="min-w-0 flex-1 px-1.5 py-1.5 lg:px-2">
-          <span className="block truncate text-[0.78rem] font-semibold leading-tight text-on-surface">
+          <span className="block truncate text-[0.8rem] font-semibold leading-tight text-on-surface">
             {activity.name}
           </span>
           <span className="tnum mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.66rem] leading-none text-muted">
@@ -129,7 +270,7 @@ function WeekActivityBlock({
   );
 }
 
-/** Planned session block laid over a day cell. */
+/** Planned session block for the all-day lane. */
 function WeekEventBlock({
   event,
   unitSystem,
@@ -155,15 +296,15 @@ function WeekEventBlock({
     event.plannedDistanceMeters !== null
       ? formatDistanceShort(event.plannedDistanceMeters, unitSystem)
       : null;
-  const metaText = isNote
-    ? "Note"
-    : [time ?? "All day", duration].filter(Boolean).join(", ");
+  const metaText = [time, duration].filter(Boolean).join(", ");
   const stateText = isNote
     ? ""
     : `, ${stateLabel.toLowerCase()}${
         percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
       }`;
-  const ariaLabel = `${event.name}${stateText}, ${metaText}. Open day insights`;
+  const ariaLabel = `${event.name}${stateText}${
+    metaText ? `, ${metaText}` : ""
+  }. Open day insights`;
   const color = isNote ? "var(--sport-other)" : SPORT_COLORS[group];
   const dot = isNote ? null : STATE_DOT[state];
 
@@ -182,7 +323,7 @@ function WeekEventBlock({
       />
       <span
         aria-hidden="true"
-        className="hidden min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_45%,transparent)] sm:flex"
+        className="hidden min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_7%,var(--surface))] sm:flex"
       >
         <span className="w-[3px] shrink-0 bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
         <span className="min-w-0 flex-1 px-1.5 py-1.5 lg:px-2">
@@ -195,19 +336,13 @@ function WeekEventBlock({
             ) : null}
           </span>
           <span className="tnum mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.66rem] leading-none text-muted">
-            {isNote ? (
-              <span>Note</span>
-            ) : (
-              <>
-                <span>{time ?? "All day"}</span>
-                {duration ? (
-                  <span className="hidden xl:inline">{duration}</span>
-                ) : null}
-                {distance ? (
-                  <span className="hidden 2xl:inline">{distance}</span>
-                ) : null}
-              </>
-            )}
+            {time ? <span>{time}</span> : null}
+            {duration ? (
+              <span className="hidden xl:inline">{duration}</span>
+            ) : null}
+            {distance ? (
+              <span className="hidden 2xl:inline">{distance}</span>
+            ) : null}
           </span>
         </span>
       </span>
@@ -215,11 +350,199 @@ function WeekEventBlock({
   );
 }
 
-function WeekDayCell({
+/** Completed session block placed on the hour grid. */
+function WeekTimedActivity({
+  activity,
+  unitSystem,
+  showMeta,
+}: {
+  activity: ActivitySummary;
+  unitSystem: UnitSystem;
+  showMeta: boolean;
+}) {
+  const group = getSportGroup(activity.type);
+  const limited = activity.limited;
+  const time = getLocalTimeLabel(activity.startDateLocal);
+  const duration =
+    activity.movingTimeSeconds !== null
+      ? formatDurationShort(activity.movingTimeSeconds)
+      : null;
+  const distance =
+    activity.distanceMeters !== null
+      ? formatDistanceShort(activity.distanceMeters, unitSystem)
+      : null;
+  const metaText = limited
+    ? "Limited data"
+    : [time, duration, distance].filter(Boolean).join(" · ");
+  const ariaLabel = `${activity.name}${metaText ? `, ${metaText}` : ""}. Open activity insights`;
+
+  return (
+    <Link
+      href={`/activities/${encodeURIComponent(activity.id)}`}
+      aria-label={ariaLabel}
+      title={ariaLabel}
+      style={sportStyle(SPORT_COLORS[group])}
+      className={cn(
+        "pointer-events-auto flex h-full w-full min-w-0 overflow-hidden rounded-md border text-left shadow-panel transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
+        limited
+          ? "border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-surface"
+          : "border-[color:color-mix(in_oklab,var(--sport)_28%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_15%,var(--surface))]",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "w-1 shrink-0",
+          limited
+            ? "bg-[color:color-mix(in_oklab,var(--sport)_45%,transparent)]"
+            : "bg-[color:var(--sport)]",
+        )}
+      />
+      <span className="min-w-0 flex-1 px-1.5 py-1 lg:px-2">
+        <span className="block truncate text-[0.72rem] font-semibold leading-tight text-on-surface">
+          {activity.name}
+        </span>
+        {showMeta && metaText ? (
+          <span className="tnum mt-0.5 block truncate text-[0.62rem] leading-tight text-muted">
+            {metaText}
+          </span>
+        ) : null}
+      </span>
+    </Link>
+  );
+}
+
+/** Planned session block placed on the hour grid. */
+function WeekTimedEvent({
+  event,
+  unitSystem,
+  compliance,
+  onOpen,
+  showMeta,
+}: {
+  event: CalendarEventSummary;
+  unitSystem: UnitSystem;
+  compliance?: EventCompliance;
+  onOpen: () => void;
+  showMeta: boolean;
+}) {
+  const isNote = event.category === "NOTE";
+  const group = getSportGroup(event.type);
+  const time = getEventTimeLabel(event.startDateLocal);
+  const state = compliance?.state ?? "upcoming";
+  const percent = compliance?.percent ?? null;
+  const stateLabel = getComplianceLabel(state, isNote);
+  const duration =
+    event.plannedTimeSeconds !== null
+      ? formatDurationShort(event.plannedTimeSeconds)
+      : null;
+  const distance =
+    event.plannedDistanceMeters !== null
+      ? formatDistanceShort(event.plannedDistanceMeters, unitSystem)
+      : null;
+  const metaText = [time, duration, distance].filter(Boolean).join(" · ");
+  const stateText = isNote
+    ? ""
+    : `, ${stateLabel.toLowerCase()}${
+        percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
+      }`;
+  const ariaLabel = `${event.name}${stateText}${
+    metaText ? `, ${metaText}` : ""
+  }. Open day insights`;
+  const color = isNote ? "var(--sport-other)" : SPORT_COLORS[group];
+  const dot = isNote ? null : STATE_DOT[state];
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={ariaLabel}
+      title={ariaLabel}
+      style={sportStyle(color)}
+      className="pointer-events-auto flex h-full w-full min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_9%,var(--surface))] text-left shadow-panel transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+    >
+      <span className="w-1 shrink-0 bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
+      <span className="min-w-0 flex-1 px-1.5 py-1 lg:px-2">
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="block min-w-0 flex-1 truncate text-[0.72rem] font-medium leading-tight text-on-surface">
+            {event.name}
+          </span>
+          {dot ? (
+            <span className={cn("size-1.5 shrink-0 rounded-full", dot)} />
+          ) : null}
+        </span>
+        {showMeta && metaText ? (
+          <span className="tnum mt-0.5 block truncate text-[0.62rem] leading-tight text-muted">
+            {metaText}
+          </span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+function WeekTimedSlot({
+  entry,
+  day,
+  unitSystem,
+  complianceByEvent,
+  onSelectDay,
+}: {
+  entry: TimedEntry;
+  day: DateKey;
+  unitSystem: UnitSystem;
+  complianceByEvent: ReadonlyMap<string, EventCompliance>;
+  onSelectDay: (day: DateKey) => void;
+}) {
+  const height = ((entry.end - entry.start) / 60) * HOUR_HEIGHT;
+  const style: CSSProperties = {
+    top: (entry.start / 60) * HOUR_HEIGHT,
+    height,
+    left: `${(entry.lane * 100) / entry.lanes}%`,
+    width: `${100 / entry.lanes}%`,
+  };
+  const showMeta = height >= COMPACT_BLOCK_HEIGHT;
+  const { item } = entry;
+
+  return (
+    <div className="pointer-events-none absolute z-10 p-[2px]" style={style}>
+      {item.kind === "activity" ? (
+        <WeekTimedActivity
+          activity={item.activity}
+          unitSystem={unitSystem}
+          showMeta={showMeta}
+        />
+      ) : isManageableEvent(item.event) ? (
+        <DraggableEventItem
+          event={item.event}
+          day={day}
+          className="h-full w-full"
+        >
+          <WeekTimedEvent
+            event={item.event}
+            unitSystem={unitSystem}
+            compliance={complianceByEvent.get(item.event.id)}
+            onOpen={() => onSelectDay(day)}
+            showMeta={showMeta}
+          />
+        </DraggableEventItem>
+      ) : (
+        <WeekTimedEvent
+          event={item.event}
+          unitSystem={unitSystem}
+          compliance={complianceByEvent.get(item.event.id)}
+          onOpen={() => onSelectDay(day)}
+          showMeta={showMeta}
+        />
+      )}
+    </div>
+  );
+}
+
+function WeekDayColumn({
   day,
   todayKey,
-  activities,
-  events,
+  layout,
   metrics,
   complianceByEvent,
   unitSystem,
@@ -229,8 +552,7 @@ function WeekDayCell({
 }: {
   day: DateKey;
   todayKey: DateKey;
-  activities: readonly ActivitySummary[];
-  events: readonly CalendarEventSummary[];
+  layout: DayLayout;
   metrics: DayMetrics | null;
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
   unitSystem: UnitSystem;
@@ -239,7 +561,6 @@ function WeekDayCell({
   inverted: boolean;
 }) {
   const { setNodeRef, isOver } = useDayDropTarget(day);
-  const items = getDayItems(activities, events);
   const isToday = day === todayKey;
   const dayLabel = formatDayLong(day);
 
@@ -248,11 +569,11 @@ function WeekDayCell({
       ref={setNodeRef}
       aria-label={dayLabel}
       className={cn(
-        "group relative flex min-h-[12rem] min-w-0 flex-col sm:min-h-[22rem]",
+        "relative flex min-w-0 flex-col",
         inverted
           ? "border-l border-outline last:border-l-0"
           : "border-r border-outline last:border-r-0",
-        isToday && "bg-[color-mix(in_oklab,var(--primary)_7%,transparent)]",
+        isToday && "bg-[color-mix(in_oklab,var(--primary)_5%,transparent)]",
         isOver &&
           "bg-secondary-container/30 ring-2 ring-inset ring-secondary/60",
       )}
@@ -260,7 +581,7 @@ function WeekDayCell({
       {isToday ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 bg-primary"
+          className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-primary"
         />
       ) : null}
       <button
@@ -269,52 +590,86 @@ function WeekDayCell({
         aria-label={`Open day insights for ${dayLabel}`}
         className="absolute inset-0 z-0 rounded-none focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
       />
-      <div className="pointer-events-none relative z-0 flex flex-1 flex-col gap-1 px-1 pb-2 pt-2 sm:gap-1.5 sm:px-2 sm:pb-3 sm:pt-2.5">
-        {items.length > 0 ? (
-          items.map((item) =>
-            item.kind === "activity" ? (
-              <WeekActivityBlock
-                key={`activity-${item.activity.id}`}
-                activity={item.activity}
-                unitSystem={unitSystem}
-              />
-            ) : isManageableEvent(item.event) ? (
-              <DraggableEventItem
-                key={`event-${item.event.id}`}
-                event={item.event}
-                day={day}
-              >
-                <WeekEventBlock
-                  event={item.event}
-                  unitSystem={unitSystem}
-                  compliance={complianceByEvent.get(item.event.id)}
-                  onOpen={() => onSelectDay(day)}
-                />
-              </DraggableEventItem>
-            ) : (
+
+      <div
+        className={cn(
+          "scrollbar-none pointer-events-none relative z-0 flex shrink-0 flex-col gap-1 overflow-y-auto border-b border-outline px-1 pb-1.5 pt-2 sm:gap-1.5 sm:px-2",
+          ALL_DAY_LANE_CLASS,
+        )}
+      >
+        {layout.allDay.map((item) =>
+          item.kind === "activity" ? (
+            <WeekActivityBlock
+              key={`activity-${item.activity.id}`}
+              activity={item.activity}
+              unitSystem={unitSystem}
+            />
+          ) : isManageableEvent(item.event) ? (
+            <DraggableEventItem
+              key={`event-${item.event.id}`}
+              event={item.event}
+              day={day}
+            >
               <WeekEventBlock
-                key={`event-${item.event.id}`}
                 event={item.event}
                 unitSystem={unitSystem}
                 compliance={complianceByEvent.get(item.event.id)}
                 onOpen={() => onSelectDay(day)}
               />
-            ),
-          )
-        ) : hasSportFilters ? (
+            </DraggableEventItem>
+          ) : (
+            <WeekEventBlock
+              key={`event-${item.event.id}`}
+              event={item.event}
+              unitSystem={unitSystem}
+              compliance={complianceByEvent.get(item.event.id)}
+              onOpen={() => onSelectDay(day)}
+            />
+          ),
+        )}
+        {layout.allDay.length === 0 &&
+        layout.timed.length === 0 &&
+        hasSportFilters ? (
           <span
             aria-hidden="true"
-            className="hidden px-1 pt-0.5 text-[0.68rem] text-muted sm:block"
+            className="px-1 pt-0.5 text-[0.68rem] text-muted"
           >
             No match
           </span>
         ) : null}
-        {metrics ? (
-          <div className="mx-0.5 mt-auto border-t border-outline/70 pt-1.5">
-            <DayMetricsCell metrics={metrics} />
-          </div>
-        ) : null}
       </div>
+
+      <div className="relative z-0 shrink-0" style={{ height: DAY_HEIGHT }}>
+        {HOURS.map((hour) => (
+          <span
+            key={hour}
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute inset-x-0 border-t",
+              hour === 0 || hour % 6 === 0
+                ? "border-outline"
+                : "border-outline/45",
+            )}
+            style={{ top: hour * HOUR_HEIGHT }}
+          />
+        ))}
+        {layout.timed.map((entry) => (
+          <WeekTimedSlot
+            key={entry.key}
+            entry={entry}
+            day={day}
+            unitSystem={unitSystem}
+            complianceByEvent={complianceByEvent}
+            onSelectDay={onSelectDay}
+          />
+        ))}
+      </div>
+
+      {metrics ? (
+        <div className="pointer-events-none sticky bottom-0 z-20 mt-auto border-t border-outline bg-surface/95 px-1 py-1.5 backdrop-blur-sm sm:px-2">
+          <DayMetricsCell metrics={metrics} />
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -346,52 +701,117 @@ export function WeekView({
 }) {
   const weekDays = getWeekDays(anchorKey, weekStartsOn);
   const orderedDays = inverted ? [...weekDays].reverse() : weekDays;
+  const layouts = new Map<DateKey, DayLayout>();
+  let earliestStart: number | null = null;
+  for (const day of orderedDays) {
+    const layout = buildDayLayout(
+      getDayItems(
+        activitiesByDate.get(day) ?? [],
+        eventsByDate.get(day) ?? [],
+      ),
+    );
+    layouts.set(day, layout);
+    for (const entry of layout.timed) {
+      if (earliestStart === null || entry.start < earliestStart) {
+        earliestStart = entry.start;
+      }
+    }
+  }
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Start the week near the first session, with an hour of context above it.
+  // A day without timed sessions opens at 7 AM instead of midnight.
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const startMinutes =
+      earliestStart === null
+        ? 7 * 60
+        : Math.max(0, Math.floor(earliestStart / 60) * 60 - 60);
+    container.scrollTop = (startMinutes / 60) * HOUR_HEIGHT;
+  }, [anchorKey, weekStartsOn, earliestStart]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid shrink-0 grid-cols-7 border-b border-outline bg-surface-muted/60">
-        {orderedDays.map((day) => {
-          const isToday = day === todayKey;
-          return (
-            <div
-              key={day}
-              className={cn(
-                "flex min-w-0 flex-col items-center gap-0.5 px-1 py-1.5 sm:flex-row sm:items-baseline sm:justify-start sm:gap-1.5 sm:px-3",
-                inverted
-                  ? "border-l border-outline last:border-l-0"
-                  : "border-r border-outline last:border-r-0",
-                isToday &&
-                  "bg-[color-mix(in_oklab,var(--primary)_7%,transparent)]",
-              )}
-            >
-              <span className="text-[0.65rem] font-semibold uppercase leading-none tracking-[0.08em] text-muted sm:text-[0.68rem]">
-                {formatWeekdayShort(day)}
-              </span>
-              <span
+      <div className="flex shrink-0 border-b border-outline bg-surface-muted/60">
+        <div
+          aria-hidden="true"
+          className="w-10 shrink-0 border-r border-outline sm:w-12"
+        />
+        <div className="grid min-w-0 flex-1 grid-cols-7">
+          {orderedDays.map((day) => {
+            const isToday = day === todayKey;
+            return (
+              <div
+                key={day}
                 className={cn(
-                  "tnum grid size-6 place-items-center rounded-full text-[0.8rem] font-semibold leading-none sm:size-7 sm:text-[0.85rem]",
-                  isToday
-                    ? "bg-primary text-on-primary"
-                    : "text-on-surface",
+                  "flex min-w-0 flex-col items-center gap-0.5 px-1 py-1.5 sm:flex-row sm:items-baseline sm:justify-start sm:gap-1.5 sm:px-3",
+                  inverted
+                    ? "border-l border-outline last:border-l-0"
+                    : "border-r border-outline last:border-r-0",
+                  isToday &&
+                    "bg-[color-mix(in_oklab,var(--primary)_7%,transparent)]",
                 )}
               >
-                {formatDayNumber(day)}
-              </span>
-            </div>
-          );
-        })}
+                <span className="text-[0.65rem] font-semibold uppercase leading-none tracking-[0.08em] text-muted sm:text-[0.68rem]">
+                  {formatWeekdayShort(day)}
+                </span>
+                <span
+                  className={cn(
+                    "tnum grid size-6 place-items-center rounded-full text-[0.8rem] font-semibold leading-none sm:size-7 sm:text-[0.85rem]",
+                    isToday
+                      ? "bg-primary text-on-primary"
+                      : "text-on-surface",
+                  )}
+                >
+                  {formatDayNumber(day)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex min-h-full flex-col">
-          <div className="grid flex-1 grid-cols-7">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-full">
+          <div
+            aria-hidden="true"
+            className="w-10 shrink-0 border-r border-outline bg-surface sm:w-12"
+          >
+            <div
+              className={cn(
+                "flex items-end justify-end border-b border-outline px-1.5 pb-1.5 text-[0.58rem] font-medium leading-none text-muted",
+                ALL_DAY_LANE_CLASS,
+              )}
+            >
+              All day
+            </div>
+            <div className="relative" style={{ height: DAY_HEIGHT }}>
+              {HOURS.map((hour) => (
+                <span
+                  key={hour}
+                  className={cn(
+                    "tnum absolute right-1.5 text-[0.62rem] font-medium leading-none text-muted",
+                    hour === 0 ? "translate-y-0.5" : "-translate-y-1/2",
+                  )}
+                  style={{ top: hour * HOUR_HEIGHT }}
+                >
+                  {formatHourLabel(hour)}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid min-w-0 flex-1 grid-cols-7">
             {orderedDays.map((day) => (
-              <WeekDayCell
+              <WeekDayColumn
                 key={day}
                 day={day}
                 todayKey={todayKey}
-                activities={activitiesByDate.get(day) ?? []}
-                events={eventsByDate.get(day) ?? []}
+                layout={
+                  layouts.get(day) ?? { allDay: [], timed: [] }
+                }
                 metrics={metricsByDate.get(day) ?? null}
                 complianceByEvent={complianceByEvent}
                 unitSystem={unitSystem}

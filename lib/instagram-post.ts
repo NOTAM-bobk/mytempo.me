@@ -171,6 +171,46 @@ export const INSTA_MOODS: readonly InstaMoodDef[] = [
   { id: "sky", label: "Sky", accent: "#6fb8ff", onAccent: "#04192e" },
 ];
 
+export type InstaTextToggleKey =
+  | "showEyebrow"
+  | "showTitle"
+  | "showHero"
+  | "showStats"
+  | "showBrand";
+
+/** Text blocks on the post that the user can turn on or off. */
+export const INSTA_TEXT_TOGGLES: readonly {
+  key: InstaTextToggleKey;
+  label: string;
+  description: string;
+}[] = [
+  {
+    key: "showEyebrow",
+    label: "Sport & date",
+    description: "Sport and date line at the top.",
+  },
+  {
+    key: "showTitle",
+    label: "Title",
+    description: "The activity name.",
+  },
+  {
+    key: "showHero",
+    label: "Main result",
+    description: "The large distance or time number.",
+  },
+  {
+    key: "showStats",
+    label: "Stats",
+    description: "Time, pace, heart rate, and other numbers.",
+  },
+  {
+    key: "showBrand",
+    label: "mytempo.me",
+    description: "The small brand line at the bottom.",
+  },
+];
+
 export type InstaPostOptions = {
   style: InstaStyleId;
   format: InstaFormatId;
@@ -178,6 +218,15 @@ export type InstaPostOptions = {
   background: boolean;
   position: InstaPosition;
   align: InstaAlign;
+  showEyebrow: boolean;
+  showTitle: boolean;
+  showHero: boolean;
+  showStats: boolean;
+  showBrand: boolean;
+  /** Extra lines of your own text, one per line, shown at the bottom. */
+  customText: string;
+  /** 0 to 90: how much the style color covers a custom background image. */
+  backgroundShade: number;
 };
 
 export const DEFAULT_INSTA_OPTIONS: InstaPostOptions = {
@@ -187,6 +236,20 @@ export const DEFAULT_INSTA_OPTIONS: InstaPostOptions = {
   background: true,
   position: "center",
   align: "left",
+  showEyebrow: true,
+  showTitle: true,
+  showHero: true,
+  showStats: true,
+  showBrand: true,
+  customText: "",
+  backgroundShade: 35,
+};
+
+/** An uploaded background image, already loaded for canvas drawing. */
+export type InstaBackgroundImage = {
+  image: CanvasImageSource;
+  width: number;
+  height: number;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -489,6 +552,8 @@ type PlanParams = {
   format: InstaFormatDef;
   align: InstaAlign;
   family: string;
+  show: Record<InstaTextToggleKey, boolean>;
+  customLines: readonly string[];
 };
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -806,10 +871,53 @@ function planBrand({
   return y + 32;
 }
 
+/** Custom text lines above the brand line. Returns the next y position. */
+function planCustomText({
+  ops,
+  ctx,
+  colors,
+  width: B,
+  align,
+  family,
+  lines,
+  y,
+}: {
+  ops: Op[];
+  ctx: CanvasRenderingContext2D;
+  colors: Colors;
+  width: number;
+  align: InstaAlign;
+  family: string;
+  lines: readonly string[];
+  y: number;
+}): number {
+  if (lines.length === 0) return y;
+  const size = 34;
+  const font = fontOf(720, size, family);
+  const lineH = Math.round(size * 1.3);
+  let cursor = y;
+  for (const line of lines.slice(0, 3)) {
+    const [text] = wrapText(ctx, line, font, B, 1);
+    if (!text) continue;
+    ops.push({
+      kind: "text",
+      text,
+      x: align === "center" ? B / 2 : 0,
+      y: cursor,
+      font,
+      fill: colors.ink,
+      align: align === "center" ? "center" : "left",
+      baseline: "top",
+    });
+    cursor += lineH;
+  }
+  return cursor;
+}
+
 /* ---------------------------------- Hero ---------------------------------- */
 
 function heroLayout(p: PlanParams): Plan {
-  const { ctx, data, colors, style, width: B, align, family, format } = p;
+  const { ctx, data, colors, style, width: B, align, family, format, show } = p;
   const ratio = format.height / format.width;
   const tall = ratio >= 1.2;
   const heroSize = ratio >= 1.7 ? 310 : tall ? 262 : 228;
@@ -817,60 +925,66 @@ function heroLayout(p: PlanParams): Plan {
   const ops: Op[] = [];
   let y = 0;
 
-  y += planEyebrow({
-    ops,
-    ctx,
-    data,
-    colors,
-    width: B,
-    align,
-    family,
-    sportColor: style.id === "block" || style.id === "neon" ? colors.ink : colors.accent,
-  });
-  y += tall ? 52 : 32;
-
-  const darkHero = style.id !== "paper" && style.id !== "minimal";
-  y = planHeroNumber({
-    ops,
-    ctx,
-    data,
-    width: B,
-    align,
-    family,
-    size: heroSize,
-    y,
-    valueColor:
-      style.id === "block"
-        ? colors.ink
-        : style.id === "neon"
-          ? colors.ink
-          : darkHero
-            ? colors.accent
-            : colors.ink,
-    unitColor: style.id === "block" || style.id === "neon" ? colors.ink : style.id === "scoreboard" ? colors.ink : colors.accent,
-    glow: style.id === "neon" ? colors.accent : undefined,
-  });
-  y += tall ? 52 : 32;
-
-  const titleFont = fontOf(680, titleSize, family);
-  const titleLines = wrapText(ctx, data.title, titleFont, B, 2);
-  const lineH = Math.round(titleSize * 1.13);
-  for (const line of titleLines) {
-    ops.push({
-      kind: "text",
-      text: line,
-      x: align === "center" ? B / 2 : 0,
-      y,
-      font: titleFont,
-      fill: colors.ink,
-      align: align === "center" ? "center" : "left",
-      baseline: "top",
+  if (show.showEyebrow) {
+    y += planEyebrow({
+      ops,
+      ctx,
+      data,
+      colors,
+      width: B,
+      align,
+      family,
+      sportColor: style.id === "block" || style.id === "neon" ? colors.ink : colors.accent,
     });
-    y += lineH;
+    y += tall ? 52 : 32;
   }
-  y += tall ? 64 : 46;
 
-  if (data.stats.length > 0) {
+  if (show.showHero) {
+    const darkHero = style.id !== "paper" && style.id !== "minimal";
+    y = planHeroNumber({
+      ops,
+      ctx,
+      data,
+      width: B,
+      align,
+      family,
+      size: heroSize,
+      y,
+      valueColor:
+        style.id === "block"
+          ? colors.ink
+          : style.id === "neon"
+            ? colors.ink
+            : darkHero
+              ? colors.accent
+              : colors.ink,
+      unitColor: style.id === "block" || style.id === "neon" ? colors.ink : style.id === "scoreboard" ? colors.ink : colors.accent,
+      glow: style.id === "neon" ? colors.accent : undefined,
+    });
+    y += tall ? 52 : 32;
+  }
+
+  if (show.showTitle) {
+    const titleFont = fontOf(680, titleSize, family);
+    const titleLines = wrapText(ctx, data.title, titleFont, B, 2);
+    const lineH = Math.round(titleSize * 1.13);
+    for (const line of titleLines) {
+      ops.push({
+        kind: "text",
+        text: line,
+        x: align === "center" ? B / 2 : 0,
+        y,
+        font: titleFont,
+        fill: colors.ink,
+        align: align === "center" ? "center" : "left",
+        baseline: "top",
+      });
+      y += lineH;
+    }
+    y += tall ? 64 : 46;
+  }
+
+  if (show.showStats && data.stats.length > 0) {
     const gap = 16;
     const count = data.stats.length;
     const cardW = (B - gap * (count - 1)) / count;
@@ -914,14 +1028,28 @@ function heroLayout(p: PlanParams): Plan {
     y += cardH + (tall ? 70 : 52);
   }
 
-  y = planBrand({ ops, data, colors, width: B, align, family, y });
+  const customY = planCustomText({
+    ops,
+    ctx,
+    colors,
+    width: B,
+    align,
+    family,
+    lines: p.customLines,
+    y,
+  });
+  if (customY > y) y = customY + (tall ? 34 : 24);
+
+  if (show.showBrand) {
+    y = planBrand({ ops, data, colors, width: B, align, family, y });
+  }
   return { ops, height: y };
 }
 
 /* -------------------------------- Editorial ------------------------------- */
 
 function editorialLayout(p: PlanParams): Plan {
-  const { ctx, data, colors, style, width: B, align, family, format } = p;
+  const { ctx, data, colors, style, width: B, align, family, format, show } = p;
   const ratio = format.height / format.width;
   const tall = ratio >= 1.2;
   const titleSize = ratio >= 1.7 ? 104 : tall ? 92 : 82;
@@ -929,75 +1057,83 @@ function editorialLayout(p: PlanParams): Plan {
   const ops: Op[] = [];
   let y = 0;
 
-  y += planEyebrow({
-    ops,
-    ctx,
-    data,
-    colors,
-    width: B,
-    align,
-    family,
-    sportColor: colors.accent,
-  });
-  y += tall ? 34 : 24;
-
-  if (style.id === "minimal") {
-    ops.push({
-      kind: "circle",
-      x: align === "center" ? B / 2 : 10,
-      y: y + 10,
-      r: 10,
-      fill: colors.accent,
+  if (show.showEyebrow) {
+    y += planEyebrow({
+      ops,
+      ctx,
+      data,
+      colors,
+      width: B,
+      align,
+      family,
+      sportColor: colors.accent,
     });
-    y += 20 + (tall ? 34 : 28);
-  } else {
-    const lineW = 96;
-    const x1 = align === "center" ? (B - lineW) / 2 : 0;
-    ops.push({
-      kind: "line",
-      x1,
-      y1: y + 4,
-      x2: x1 + lineW,
-      y2: y + 4,
-      stroke: colors.accent,
-      width: 8,
-    });
-    y += 8 + (tall ? 36 : 28);
+    y += tall ? 34 : 24;
   }
 
-  const titleFont = fontOf(720, titleSize, family);
-  const titleLines = wrapText(ctx, data.title, titleFont, B, 3);
-  const lineH = Math.round(titleSize * 1.08);
-  for (const line of titleLines) {
-    ops.push({
-      kind: "text",
-      text: line,
-      x: align === "center" ? B / 2 : 0,
+  if (show.showEyebrow || show.showTitle) {
+    if (style.id === "minimal") {
+      ops.push({
+        kind: "circle",
+        x: align === "center" ? B / 2 : 10,
+        y: y + 10,
+        r: 10,
+        fill: colors.accent,
+      });
+      y += 20 + (tall ? 34 : 28);
+    } else {
+      const lineW = 96;
+      const x1 = align === "center" ? (B - lineW) / 2 : 0;
+      ops.push({
+        kind: "line",
+        x1,
+        y1: y + 4,
+        x2: x1 + lineW,
+        y2: y + 4,
+        stroke: colors.accent,
+        width: 8,
+      });
+      y += 8 + (tall ? 36 : 28);
+    }
+  }
+
+  if (show.showTitle) {
+    const titleFont = fontOf(720, titleSize, family);
+    const titleLines = wrapText(ctx, data.title, titleFont, B, 3);
+    const lineH = Math.round(titleSize * 1.08);
+    for (const line of titleLines) {
+      ops.push({
+        kind: "text",
+        text: line,
+        x: align === "center" ? B / 2 : 0,
+        y,
+        font: titleFont,
+        fill: colors.ink,
+        align: align === "center" ? "center" : "left",
+        baseline: "top",
+      });
+      y += lineH;
+    }
+    y += tall ? 40 : 28;
+  }
+
+  if (show.showHero) {
+    y = planHeroNumber({
+      ops,
+      ctx,
+      data,
+      width: B,
+      align,
+      family,
+      size: heroSize,
       y,
-      font: titleFont,
-      fill: colors.ink,
-      align: align === "center" ? "center" : "left",
-      baseline: "top",
+      valueColor: colors.ink,
+      unitColor: colors.accent,
     });
-    y += lineH;
+    y += tall ? 56 : 42;
   }
-  y += tall ? 40 : 28;
 
-  y = planHeroNumber({
-    ops,
-    ctx,
-    data,
-    width: B,
-    align,
-    family,
-    size: heroSize,
-    y,
-    valueColor: colors.ink,
-    unitColor: colors.accent,
-  });
-  y += tall ? 56 : 42;
-
-  if (data.stats.length > 0) {
+  if (show.showStats && data.stats.length > 0) {
     const cols = data.stats.length === 1 ? 1 : 2;
     const colW = B / cols;
     const rows = Math.ceil(data.stats.length / cols);
@@ -1037,116 +1173,137 @@ function editorialLayout(p: PlanParams): Plan {
         baseline: "alphabetic",
       });
     });
+
     y += rows * rowH + 18;
   }
 
-  y = planBrand({ ops, data, colors, width: B, align, family, y });
+  const customY = planCustomText({
+    ops,
+    ctx,
+    colors,
+    width: B,
+    align,
+    family,
+    lines: p.customLines,
+    y,
+  });
+  if (customY > y) y = customY + (tall ? 30 : 22);
+
+  if (show.showBrand) {
+    y = planBrand({ ops, data, colors, width: B, align, family, y });
+  }
   return { ops, height: y };
 }
 
 /* --------------------------------- Postcard -------------------------------- */
 
 function postcardLayout(p: PlanParams): Plan {
-  const { ctx, data, colors, width: B, align, family, format } = p;
+  const { ctx, data, colors, width: B, align, family, format, show } = p;
   const ratio = format.height / format.width;
   const tall = ratio >= 1.2;
   const ops: Op[] = [];
   let y = 0;
 
-  const stampW = 196;
-  const stampH = 118;
-  const stampX = B - stampW;
-  ops.push({
-    kind: "rect",
-    x: stampX,
-    y: 0,
-    w: stampW,
-    h: stampH,
-    r: 20,
-    fill: colors.panel,
-    stroke: colors.accent,
-    lineWidth: 5,
-    dash: [14, 9],
-  });
-  ops.push({
-    kind: "text",
-    text: data.dateShort || data.sport.toUpperCase(),
-    x: stampX + stampW / 2,
-    y: 32,
-    font: fitFont(ctx, data.dateShort || data.sport.toUpperCase(), 36, stampW - 40, 800, family),
-    fill: colors.accent,
-    align: "center",
-    baseline: "top",
-  });
-  if (data.year) {
+  if (show.showEyebrow) {
+    const stampW = 196;
+    const stampH = 118;
+    const stampX = B - stampW;
+    ops.push({
+      kind: "rect",
+      x: stampX,
+      y: 0,
+      w: stampW,
+      h: stampH,
+      r: 20,
+      fill: colors.panel,
+      stroke: colors.accent,
+      lineWidth: 5,
+      dash: [14, 9],
+    });
     ops.push({
       kind: "text",
-      text: data.year,
+      text: data.dateShort || data.sport.toUpperCase(),
       x: stampX + stampW / 2,
-      y: 78,
-      font: fontOf(650, 22, family),
-      fill: colors.muted,
+      y: 32,
+      font: fitFont(ctx, data.dateShort || data.sport.toUpperCase(), 36, stampW - 40, 800, family),
+      fill: colors.accent,
       align: "center",
       baseline: "top",
     });
-  }
+    if (data.year) {
+      ops.push({
+        kind: "text",
+        text: data.year,
+        x: stampX + stampW / 2,
+        y: 78,
+        font: fontOf(650, 22, family),
+        fill: colors.muted,
+        align: "center",
+        baseline: "top",
+      });
+    }
 
-  ops.push({
-    kind: "text",
-    text: data.sport.toUpperCase(),
-    x: align === "center" ? B / 2 : 4,
-    y: 16,
-    font: fontOf(750, 30, family),
-    fill: colors.ink,
-    align: align === "center" ? "center" : "left",
-    baseline: "top",
-  });
-  ops.push({
-    kind: "text",
-    text: data.dateLabel.toUpperCase(),
-    x: align === "center" ? B / 2 : 4,
-    y: 62,
-    font: fontOf(600, 23, family),
-    fill: colors.muted,
-    align: align === "center" ? "center" : "left",
-    baseline: "top",
-  });
-  y += stampH + (tall ? 56 : 38);
-
-  const titleSize = tall ? 82 : 74;
-  const titleFont = fontOf(720, titleSize, family);
-  const titleLines = wrapText(ctx, data.title, titleFont, B, 2);
-  const lineH = Math.round(titleSize * 1.1);
-  for (const line of titleLines) {
     ops.push({
       kind: "text",
-      text: line,
-      x: align === "center" ? B / 2 : 0,
-      y,
-      font: titleFont,
+      text: data.sport.toUpperCase(),
+      x: align === "center" ? B / 2 : 4,
+      y: 16,
+      font: fontOf(750, 30, family),
       fill: colors.ink,
       align: align === "center" ? "center" : "left",
       baseline: "top",
     });
-    y += lineH;
+    ops.push({
+      kind: "text",
+      text: data.dateLabel.toUpperCase(),
+      x: align === "center" ? B / 2 : 4,
+      y: 62,
+      font: fontOf(600, 23, family),
+      fill: colors.muted,
+      align: align === "center" ? "center" : "left",
+      baseline: "top",
+    });
+    y += stampH + (tall ? 56 : 38);
   }
-  y += tall ? 44 : 30;
 
-  y = planHeroNumber({
-    ops,
-    ctx,
-    data,
-    width: B,
-    align,
-    family,
-    size: ratio >= 1.7 ? 260 : tall ? 220 : 196,
-    y,
-    valueColor: colors.ink,
-    unitColor: colors.accent,
-  });
-  y += tall ? 56 : 40;
+  if (show.showTitle) {
+    const titleSize = tall ? 82 : 74;
+    const titleFont = fontOf(720, titleSize, family);
+    const titleLines = wrapText(ctx, data.title, titleFont, B, 2);
+    const lineH = Math.round(titleSize * 1.1);
+    for (const line of titleLines) {
+      ops.push({
+        kind: "text",
+        text: line,
+        x: align === "center" ? B / 2 : 0,
+        y,
+        font: titleFont,
+        fill: colors.ink,
+        align: align === "center" ? "center" : "left",
+        baseline: "top",
+      });
+      y += lineH;
+    }
+    y += tall ? 44 : 30;
+  }
 
-  if (data.stats.length > 0) {
+  if (show.showHero) {
+    y = planHeroNumber({
+      ops,
+      ctx,
+      data,
+      width: B,
+      align,
+      family,
+      size: ratio >= 1.7 ? 260 : tall ? 220 : 196,
+      y,
+      valueColor: colors.ink,
+      unitColor: colors.accent,
+    });
+    y += tall ? 56 : 40;
+  }
+
+  if (show.showStats && data.stats.length > 0) {
     const count = data.stats.length;
     const colW = B / count;
     data.stats.forEach((stat, index) => {
@@ -1186,7 +1343,21 @@ function postcardLayout(p: PlanParams): Plan {
     y += 92;
   }
 
-  y = planBrand({ ops, data, colors, width: B, align, family, y });
+  const customY = planCustomText({
+    ops,
+    ctx,
+    colors,
+    width: B,
+    align,
+    family,
+    lines: p.customLines,
+    y,
+  });
+  if (customY > y) y = customY + (tall ? 30 : 22);
+
+  if (show.showBrand) {
+    y = planBrand({ ops, data, colors, width: B, align, family, y });
+  }
   return { ops, height: y };
 }
 
@@ -1407,10 +1578,41 @@ function paintPanel(
   ctx.restore();
 }
 
+/** Cover-fit an uploaded background image and tint it for text contrast. */
+function paintBackdropImage(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  background: InstaBackgroundImage,
+  colors: Colors,
+  shadePercent: number,
+): void {
+  ctx.save();
+  // Fill first so transparent and narrow images still have a base color.
+  ctx.fillStyle = colors.bgTop;
+  ctx.fillRect(0, 0, W, H);
+  const { image, width: imageWidth, height: imageHeight } = background;
+  if (imageWidth > 0 && imageHeight > 0) {
+    const scale = Math.max(W / imageWidth, H / imageHeight);
+    const drawW = imageWidth * scale;
+    const drawH = imageHeight * scale;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, (W - drawW) / 2, (H - drawH) / 2, drawW, drawH);
+  }
+  const shade = Math.max(0, Math.min(90, shadePercent)) / 100;
+  if (shade > 0) {
+    ctx.fillStyle = hexToRgba(colors.bgTop, shade);
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.restore();
+}
+
 /** Draw one Instagram post on a fresh canvas at full export resolution. */
 export function renderInstagramPost(
   data: InstaPostData,
   options: InstaPostOptions,
+  backgroundImage: InstaBackgroundImage | null = null,
 ): HTMLCanvasElement {
   const format =
     INSTA_FORMATS.find((item) => item.id === options.format) ??
@@ -1433,6 +1635,11 @@ export function renderInstagramPost(
   const colors = resolveColors(style, mood);
   const marginX = format.id === "story" ? 76 : 88;
   const contentWidth = format.width - marginX * 2;
+  const customLines = options.customText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 3);
   const plan = planContent({
     ctx,
     data,
@@ -1442,10 +1649,29 @@ export function renderInstagramPost(
     format,
     align: options.align,
     family,
+    show: {
+      showEyebrow: options.showEyebrow,
+      showTitle: options.showTitle,
+      showHero: options.showHero,
+      showStats: options.showStats,
+      showBrand: options.showBrand,
+    },
+    customLines,
   });
 
   if (options.background) {
-    paintBackdrop(ctx, format.width, format.height, style, colors, mood);
+    if (backgroundImage) {
+      paintBackdropImage(
+        ctx,
+        format.width,
+        format.height,
+        backgroundImage,
+        colors,
+        options.backgroundShade,
+      );
+    } else {
+      paintBackdrop(ctx, format.width, format.height, style, colors, mood);
+    }
     const topMargin = format.id === "story" ? 170 : 96;
     const bottomMargin = format.id === "story" ? 220 : 96;
     const maxY = format.height - bottomMargin - plan.height;

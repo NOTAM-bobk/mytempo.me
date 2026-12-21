@@ -27,21 +27,33 @@ export default function PrivacyPage() {
             An encrypted, httpOnly, SameSite=Lax cookie holds the credentials
             you enter: your intervals.icu API key and athlete ID, your Garmin
             Personal API key, your Garmin MCP server URL and access token, and
-            your AI provider API key, base URL, and model name. It expires
-            after 30 days or when you sign out.
+            your AI provider API key, base URL, and model name. If you connect
+            Strava, the same cookie also holds your Strava access and refresh
+            tokens, athlete ID, athlete name, granted permissions, and
+            connection time. It expires after 30 days or when you sign out.
           </li>
           <li>
-            A short-lived encrypted cookie named{" "}
+            Short-lived encrypted cookies named{" "}
             <code className="font-mono text-[0.9em]">
               splitline_mcp_oauth
             </code>{" "}
-            holds pending Garmin MCP browser sign-in state for up to 10
-            minutes. It is scoped to the Garmin MCP OAuth routes.
+            and{" "}
+            <code className="font-mono text-[0.9em]">
+              splitline_strava_oauth
+            </code>{" "}
+            hold pending Garmin MCP and Strava browser sign-in state for up to
+            10 minutes. They are scoped to the matching sign-in routes.
           </li>
           <li>
             Display preferences, such as units, theme, accent color, week
             start, default calendar view, calendar display toggles, and
             sidebar state, stay in your browser&apos;s local storage.
+          </li>
+          <li>
+            Automation rules, the last Strava check times, processed activity
+            IDs, last run results, and saved recaps stay in your
+            browser&apos;s local storage. They are not sent to mytempo.me for
+            storage.
           </li>
           <li>
             If you turn on Offline snapshot in Settings, a read-only copy of
@@ -71,8 +83,10 @@ export default function PrivacyPage() {
         <p>
           Your browser calls only mytempo.me&apos;s own API routes. The server
           decrypts your session cookie and sends the matching key to
-          intervals.icu or Garmin Connect for the requested data. The raw keys
-          stay on the server. For intervals.icu, fields such as the email
+          intervals.icu or Garmin Connect for the requested data, or sends
+          your Strava access token to Strava to read gear and activities and
+          to update the activities that match your rules. The raw keys and
+          tokens stay on the server. For intervals.icu, fields such as the email
           address are removed before anything reaches the browser. Activity
           route maps load tiles from OpenStreetMap&apos;s tile server, which
           sees your IP address and the map area, but no key or account data.
@@ -86,9 +100,20 @@ export default function PrivacyPage() {
           That token is kept in memory only and is not stored. Garmin and
           intervals.icu data are requested separately. Activity file upload
           (FIT, TCX, GPX, or ZIP) and manual activity entry are sent to
-          intervals.icu. Strava, COROS, WHOOP, and Apple Health are shown as
-          coming soon. They are not connected yet, and this
-          page will describe each one before it launches.
+          intervals.icu.
+        </p>
+        <p>
+          If you connect Strava, sign-in happens on strava.com and mytempo.me
+          never sees your Strava password. mytempo.me asks Strava for
+          permission to read your profile, gear, and activities and to update
+          your activities. The server reads your Strava gear and recent
+          activities, then updates the name, description, and gear of
+          activities that match your rules. Strava refresh tokens are stored
+          only in your encrypted session cookie. Rules run from your browser
+          when you open the app or select Check now; mytempo.me does not keep
+          a server-side copy of your Strava activities. COROS, WHOOP, and
+          Apple Health are shown as coming soon. They are not connected yet,
+          and this page will describe each one before it launches.
         </p>
       </LegalSection>
 
@@ -120,8 +145,9 @@ export default function PrivacyPage() {
           schedule workouts are held until you confirm them in the chat.
           If you connect your own AI key, requests go to the base URL you
           enter. If the app operator sets a server AI key, session settings
-          still win and other requests use the operator&apos;s provider. The AI
-          provider&apos;s own privacy terms apply.
+          still win and other requests use the operator&apos;s provider. AI
+          automation previews and recaps send the selected activity data to
+          the same AI provider. The AI provider&apos;s own privacy terms apply.
         </p>
       </LegalSection>
     </LegalPage>

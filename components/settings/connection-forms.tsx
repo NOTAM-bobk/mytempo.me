@@ -49,21 +49,24 @@ type FieldName =
   | "aiModel";
 type FieldErrors = Partial<Record<FieldName, string>>;
 
-const PROVIDER_LABELS: Record<ProviderId, string> = {
+/** Strava connects with browser sign-in, so it has no key form here. */
+type AddableProviderId = Exclude<ProviderId, "strava">;
+
+const PROVIDER_LABELS: Record<AddableProviderId, string> = {
   intervals: "intervals.icu",
   garmin: "Garmin",
   garminMcp: "Garmin MCP",
   ai: "AI",
 };
 
-const SUBMIT_LABELS: Record<ProviderId, string> = {
+const SUBMIT_LABELS: Record<AddableProviderId, string> = {
   intervals: "Add intervals.icu",
   garmin: "Add Garmin",
   garminMcp: "Connect Garmin MCP",
   ai: "Save AI key",
 };
 
-const PENDING_LABELS: Record<ProviderId, string> = {
+const PENDING_LABELS: Record<AddableProviderId, string> = {
   intervals: "Checking key...",
   garmin: "Checking key...",
   garminMcp: "Checking server...",
@@ -71,7 +74,7 @@ const PENDING_LABELS: Record<ProviderId, string> = {
 };
 
 function serverFieldToLocal(
-  provider: ProviderId,
+  provider: AddableProviderId,
   field: string | undefined,
 ): FieldName | null {
   if (provider === "ai") {
@@ -92,7 +95,11 @@ function serverFieldToLocal(
   return null;
 }
 
-export function AddConnectionForm({ provider }: { provider: ProviderId }) {
+export function AddConnectionForm({
+  provider,
+}: {
+  provider: AddableProviderId;
+}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
@@ -380,8 +387,17 @@ export function AddConnectionForm({ provider }: { provider: ProviderId }) {
                 {fieldErrors.apiKey}
               </p>
             ) : (
-              <p id="addApiKey-hint" className="mt-1.5 text-xs text-muted">
-                Settings → Developer Settings.
+              <p id="addApiKey-hint" className="mt-1.5 text-xs leading-relaxed text-muted">
+                Open intervals.icu{" "}
+                <a
+                  href="https://intervals.icu/settings"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
+                >
+                  Settings → Developer Settings
+                </a>{" "}
+                and copy your API key.
               </p>
             )}
           </div>
@@ -418,8 +434,9 @@ export function AddConnectionForm({ provider }: { provider: ProviderId }) {
                 {fieldErrors.athleteId}
               </p>
             ) : (
-              <p id="addAthleteId-hint" className="mt-1.5 text-xs text-muted">
-                Starts with i, like i12345.
+              <p id="addAthleteId-hint" className="mt-1.5 text-xs leading-relaxed text-muted">
+                Shown on the same Developer Settings page. Starts with i, like
+                i12345.
               </p>
             )}
           </div>

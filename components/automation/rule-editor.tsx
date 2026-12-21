@@ -1,6 +1,6 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -14,10 +14,25 @@ import {
   type AutomationTrigger,
 } from "@/lib/automation";
 import { SPORT_GROUPS } from "@/lib/sports";
+import type { StravaGear } from "@/lib/strava/types";
 import { cn } from "@/lib/utils";
 
 const labelClassName = "block text-sm font-medium text-on-surface";
 const hintClassName = "mt-1.5 text-xs text-muted";
+
+const EMPTY_GEAR: RuleEditorGearState = {
+  connected: false,
+  loading: false,
+  shoes: [],
+  bikes: [],
+};
+
+export type RuleEditorGearState = {
+  connected: boolean;
+  loading: boolean;
+  shoes: StravaGear[];
+  bikes: StravaGear[];
+};
 
 /** Editor form for one automation rule. The parent owns saving and storage. */
 export function RuleEditor({
@@ -27,6 +42,7 @@ export function RuleEditor({
   onChange,
   onClose,
   onSave,
+  stravaGear = EMPTY_GEAR,
 }: {
   editing: AutomationRule;
   isExisting: boolean;
@@ -34,7 +50,20 @@ export function RuleEditor({
   onChange: (next: AutomationRule) => void;
   onClose: () => void;
   onSave: (event: FormEvent<HTMLFormElement>) => void;
+  stravaGear?: RuleEditorGearState;
 }) {
+  const [manualGear, setManualGear] = useState(false);
+  const gearOptions = [...stravaGear.shoes, ...stravaGear.bikes];
+  const showGearSelect =
+    stravaGear.connected && gearOptions.length > 0 && !manualGear;
+  const selectedGear = gearOptions.find(
+    (gear) => gear.id === editing.actions.shoeId,
+  );
+  const needsInstruction =
+    editing.trigger.type === "repeat" ||
+    editing.actions.autoName ||
+    editing.actions.autoDescription ||
+    editing.actions.addTag;
   function setTriggerType(type: AutomationTrigger["type"]) {
     if (editing.trigger.type === type) return;
     if (type === "repeat") {
@@ -54,6 +83,9 @@ export function RuleEditor({
           addTag: false,
           tag: "",
           recap: true,
+          autoShoe: false,
+          shoeId: "",
+          shoeName: "",
         },
       });
       return;
@@ -67,6 +99,9 @@ export function RuleEditor({
         addTag: false,
         tag: "",
         recap: false,
+        autoShoe: false,
+        shoeId: "",
+        shoeName: "",
       },
     });
   }
@@ -341,7 +376,7 @@ export function RuleEditor({
         ) : null}
 
         <fieldset>
-          <legend className={labelClassName}>AI actions</legend>
+          <legend className={labelClassName}>Actions</legend>
           {editing.trigger.type === "activity" ? (
             <div className="mt-2 space-y-2">
               {(
@@ -360,6 +395,11 @@ export function RuleEditor({
                     key: "addTag" as const,
                     title: "Add a tag",
                     hint: "AI adds a tag so sessions are easy to find later.",
+                  },
+                  {
+                    key: "autoShoe" as const,
+                    title: "Assign a shoe or gear",
+                    hint: "Set one of your Strava shoes or bikes on matching activities. No AI key needed.",
                   },
                 ] as const
               ).map((action) => (
@@ -413,6 +453,108 @@ export function RuleEditor({
                     placeholder="intervals"
                     className={inputClassName(false, "mt-1.5 max-w-xs")}
                   />
+                  <p className={hintClassName}>
+                    Strava has no custom tags, so mytempo.me adds this as a
+                    #hashtag in the activity description.
+                  </p>
+                </div>
+              ) : null}
+              {editing.actions.autoShoe ? (
+                <div className="pl-1">
+                  <label htmlFor="rule-shoe" className="text-xs font-medium text-muted">
+                    Shoe or gear
+                  </label>
+                  {showGearSelect ? (
+                    <select
+                      id="rule-shoe"
+                      value={selectedGear?.id ?? ""}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        if (value === "__manual__") {
+                          setManualGear(true);
+                          return;
+                        }
+                        const gear = gearOptions.find(
+                          (item) => item.id === value,
+                        );
+                        onChange({
+                          ...editing,
+                          actions: {
+                            ...editing.actions,
+                            shoeId: value,
+                            shoeName: gear?.name ?? "",
+                          },
+                        });
+                      }}
+                      className={inputClassName(false, "mt-1.5 w-full max-w-sm")}
+                    >
+                      <option value="" disabled>
+                        Choose a shoe or bike
+                      </option>
+                      {stravaGear.shoes.length > 0 ? (
+                        <optgroup label="Shoes">
+                          {stravaGear.shoes.map((gear) => (
+                            <option key={gear.id} value={gear.id}>
+                              {gear.name}
+                              {gear.primary ? " (primary)" : ""}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ) : null}
+                      {stravaGear.bikes.length > 0 ? (
+                        <optgroup label="Bikes">
+                          {stravaGear.bikes.map((gear) => (
+                            <option key={gear.id} value={gear.id}>
+                              {gear.name}
+                              {gear.primary ? " (primary)" : ""}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ) : null}
+                      <option value="__manual__">Enter a gear ID</option>
+                    </select>
+                  ) : (
+                    <input
+                      id="rule-shoe"
+                      type="text"
+                      value={editing.actions.shoeId}
+                      onChange={(event) =>
+                        onChange({
+                          ...editing,
+                          actions: {
+                            ...editing.actions,
+                            shoeId: event.target.value,
+                            shoeName: "",
+                          },
+                        })
+                      }
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      maxLength={40}
+                      placeholder="g12345678"
+                      className={inputClassName(false, "mt-1.5 w-full max-w-sm")}
+                    />
+                  )}
+                  <p className={hintClassName}>
+                    {stravaGear.connected
+                      ? gearOptions.length > 0
+                        ? "Pick from your Strava gear. You can change the shoe in Strava at any time."
+                        : stravaGear.loading
+                          ? "Loading your Strava gear..."
+                          : "No shoes or bikes came back from Strava. Enter a gear ID from your Strava gear page, or add gear in Strava first."
+                      : "Connect Strava to pick from your shoes. You can also enter a Strava gear ID, like g12345678."}
+                  </p>
+                  {manualGear && stravaGear.connected && gearOptions.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setManualGear(false)}
+                      className="mt-1.5 text-xs font-medium text-secondary underline-offset-2 hover:underline"
+                    >
+                      Choose from my Strava gear instead
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -444,49 +586,55 @@ export function RuleEditor({
           )}
         </fieldset>
 
-        <div>
-          <label htmlFor="rule-instruction" className={labelClassName}>
-            AI instruction
-          </label>
-          <p className={cn(hintClassName, "mt-0")}>
-            Tell the AI what to write. Add an example to be more specific.
-          </p>
-          <textarea
-            id="rule-instruction"
-            rows={3}
-            value={editing.instruction}
-            onChange={(event) =>
-              onChange({ ...editing, instruction: event.target.value })
-            }
-            maxLength={600}
-            placeholder="Give each run a short, friendly name with the distance and time of day."
-            className={cn(
-              inputClassName(false),
-              "mt-1.5 h-auto resize-y py-2.5 leading-relaxed",
-            )}
-          />
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {PROMPT_SUGGESTIONS.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                onClick={() => {
-                  const current = editing.instruction.trim();
-                  const next = current
-                    ? `${current.replace(/[.]$/, "")}. ${suggestion}.`
-                    : `${suggestion}.`;
-                  onChange({
-                    ...editing,
-                    instruction: next.slice(0, 600),
-                  });
-                }}
-                className="rounded-full border border-outline bg-surface px-2.5 py-1 text-[0.7rem] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                + {suggestion}
-              </button>
-            ))}
+        {needsInstruction ? (
+          <div>
+            <label htmlFor="rule-instruction" className={labelClassName}>
+              AI instruction
+            </label>
+            <p className={cn(hintClassName, "mt-0")}>
+              Tell the AI what to write. Add an example to be more specific.
+            </p>
+            <textarea
+              id="rule-instruction"
+              rows={3}
+              value={editing.instruction}
+              onChange={(event) =>
+                onChange({ ...editing, instruction: event.target.value })
+              }
+              maxLength={600}
+              placeholder="Give each run a short, friendly name with the distance and time of day."
+              className={cn(
+                inputClassName(false),
+                "mt-1.5 h-auto resize-y py-2.5 leading-relaxed",
+              )}
+            />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {PROMPT_SUGGESTIONS.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => {
+                    const current = editing.instruction.trim();
+                    const next = current
+                      ? `${current.replace(/[.]$/, "")}. ${suggestion}.`
+                      : `${suggestion}.`;
+                    onChange({
+                      ...editing,
+                      instruction: next.slice(0, 600),
+                    });
+                  }}
+                  className="rounded-full border border-outline bg-surface px-2.5 py-1 text-[0.7rem] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  + {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <p className={hintClassName}>
+            Shoe and gear rules do not use the AI. No instruction is needed.
+          </p>
+        )}
 
         {error ? (
           <InlineAlert tone="error">{error}</InlineAlert>

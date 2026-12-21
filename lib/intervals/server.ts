@@ -151,7 +151,9 @@ async function intervalsRequest(
   } catch {
     throw new IntervalsRequestError("invalid_response", response.status);
   }
-  if (method === "DELETE" && text.trim().length === 0) return null;
+  // Write endpoints such as mark-seen and delete can answer with no body.
+  // Reads always need JSON, so an empty GET body is still an invalid response.
+  if (method !== "GET" && text.trim().length === 0) return null;
 
   try {
     return JSON.parse(text) as unknown;

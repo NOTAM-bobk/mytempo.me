@@ -5,13 +5,17 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Settings } from "lucide-react";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
+import { StreakBadge } from "@/components/app/streak-indicator";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { AccentPicker } from "@/components/ui/accent-picker";
 import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
-import { useEquippedBadge } from "@/hooks/use-progress-state";
+import {
+  useActivityStreak,
+  useEquippedBadge,
+} from "@/hooks/use-progress-state";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import type { ThemePreference } from "@/lib/prefs";
 import type { ProviderStatus } from "@/lib/providers";
@@ -37,10 +41,13 @@ export function AccountMenu({
   providers,
   athleteName,
   pending,
+  showStreak = false,
 }: {
   providers: ProviderStatus;
   athleteName?: string;
   pending: boolean;
+  /** Show the streak number on the avatar when Progress and streaks are on. */
+  showStreak?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -52,6 +59,9 @@ export function AccountMenu({
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem(providers.intervals);
   const { badgeId, badge } = useEquippedBadge();
+  const streakView = useActivityStreak();
+  const streakOn = showStreak && preferences.streakEnabled && !pending;
+  const streakDays = streakOn ? streakView.streak.current : 0;
 
   useEffect(() => {
     if (!open) return;
@@ -80,7 +90,9 @@ export function AccountMenu({
     ? pending && !hasName
       ? ""
       : (athleteName ?? "Account")
-    : "Garmin Connect";
+    : providers.garmin
+      ? "Garmin Connect"
+      : "Strava account";
   const accountMeta = isIntervals
     ? hasName
       ? "Connected"
@@ -88,7 +100,15 @@ export function AccountMenu({
         ? ""
         : "Profile unavailable"
     : "Connected";
-  const avatarName = isIntervals ? accountName : "Garmin";
+  const avatarName = isIntervals
+    ? accountName
+    : providers.garmin
+      ? "Garmin"
+      : "Strava";
+  const streakLabel =
+    streakOn && streakView.ready && streakDays > 0
+      ? `. Activity streak: ${streakDays} ${streakDays === 1 ? "day" : "days"}`
+      : "";
 
   return (
     <div ref={rootRef} className="relative">
@@ -98,18 +118,21 @@ export function AccountMenu({
         aria-expanded={open}
         aria-controls={panelId}
         aria-haspopup="true"
-        aria-label="Account menu"
+        aria-label={`Account menu${streakLabel}`}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "flex h-10 items-center gap-2 rounded-lg pl-1 pr-1.5 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+          "flex h-10 items-center gap-2 rounded-lg pl-1 pr-1 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:pr-1.5",
           open && "bg-surface-muted",
         )}
       >
-        {pending ? (
-          <span className="skeleton block size-8 shrink-0 rounded-full" />
-        ) : (
-          <AthleteAvatar name={avatarName} size="sm" badgeId={badgeId} />
-        )}
+        <span className="relative inline-flex shrink-0">
+          {pending ? (
+            <span className="skeleton block size-8 shrink-0 rounded-full" />
+          ) : (
+            <AthleteAvatar name={avatarName} size="sm" badgeId={badgeId} />
+          )}
+          {streakDays > 0 ? <StreakBadge /> : null}
+        </span>
         <span className="hidden min-w-0 sm:block">
           {pending ? (
             <>
@@ -141,7 +164,7 @@ export function AccountMenu({
         <ChevronDown
           aria-hidden="true"
           className={cn(
-            "size-4 shrink-0 text-muted transition-transform duration-150",
+            "hidden size-4 shrink-0 text-muted transition-transform duration-150 sm:block",
             open && "rotate-180",
           )}
           strokeWidth={1.75}
@@ -151,7 +174,7 @@ export function AccountMenu({
       {open ? (
         <div
           id={panelId}
-          className="menu-enter absolute right-0 top-[calc(100%+0.375rem)] z-50 w-[17.5rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-outline bg-[color-mix(in_oklab,var(--surface)_90%,transparent)] shadow-panel backdrop-blur-xl"
+          className="menu-enter absolute right-0 top-[calc(100%+0.375rem)] z-50 w-[17.5rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
         >
           <div className="flex items-center gap-3 px-3.5 py-3">
             {pending ? (

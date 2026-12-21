@@ -6,15 +6,15 @@
   color-scheme: light dark;
 
   /* Chalk paper, ink, and one papaya signal. Data uses petrol and sport hues. */
-  --background: light-dark(#eff0ec, #081316);
-  --surface: light-dark(#fbfbf8, #0b191d);
-  --surface-muted: light-dark(#f4f4ef, #0f2126);
-  --surface-container: light-dark(#e9eae4, #14292f);
-  --surface-high: light-dark(#dfe1da, #1b353c);
-  --surface-strong: light-dark(#d2d5cd, #224047);
-  --on-surface: light-dark(#151a19, #edf4f1);
-  --muted: light-dark(#59635f, #98aeab);
-  --faint: light-dark(#6b7572, #879f9d);
+  --background: light-dark(#e2e5de, #050f12);
+  --surface: light-dark(#fdfdfb, #0d1e22);
+  --surface-muted: light-dark(#f0f2ec, #12272c);
+  --surface-container: light-dark(#e4e7e0, #193238);
+  --surface-high: light-dark(#d8dcd4, #213f46);
+  --surface-strong: light-dark(#c8cdc4, #2a4c54);
+  --on-surface: light-dark(#111716, #eef5f2);
+  --muted: light-dark(#48534f, #a5bab6);
+  --faint: light-dark(#5c6763, #8aa3a0);
 
   --primary: light-dark(#b84212, #ff9a70);
   --primary-hover: light-dark(#9c350c, #ffab87);
@@ -31,14 +31,20 @@
   --tertiary-container: light-dark(#e5f26d, #3d4800);
   --on-tertiary-container: light-dark(#252d00, #e7f36e);
 
+  /* Streak heat stays warm; freeze protection is cool, like ice on a track. */
+  --streak: light-dark(#b84212, #ffad7d);
+  --streak-soft: light-dark(#fbe8dc, #3b1c10);
+  --freeze: light-dark(#0e7490, #7dd3fc);
+  --freeze-soft: light-dark(#dff1f5, #0d3340);
+
   --error: light-dark(#b3261e, #ffb4ab);
   --error-surface: light-dark(#fdece9, #3a1512);
   --on-error-surface: light-dark(#7a1a14, #ffb4ab);
   --error-container: light-dark(#ffdad6, #93000a);
   --on-error-container: light-dark(#410002, #ffdad6);
 
-  --outline: light-dark(#dcded6, rgba(213, 235, 230, 0.11));
-  --outline-strong: light-dark(#8f9a95, #6e8a88);
+  --outline: light-dark(#c6cbc2, rgba(213, 235, 230, 0.17));
+  --outline-strong: light-dark(#7a8782, #7d9a97);
 
   /* Brand mark and data accents used by the shell, landing, and empty states. */
   --brand: light-dark(#e8562a, #ff8a5c);
@@ -213,6 +219,10 @@
   --color-tertiary: var(--tertiary);
   --color-tertiary-container: var(--tertiary-container);
   --color-on-tertiary-container: var(--on-tertiary-container);
+  --color-streak: var(--streak);
+  --color-streak-soft: var(--streak-soft);
+  --color-freeze: var(--freeze);
+  --color-freeze-soft: var(--freeze-soft);
   --color-error: var(--error);
   --color-error-surface: var(--error-surface);
   --color-on-error-surface: var(--on-error-surface);
@@ -411,49 +421,115 @@
   .activity-map .leaflet-container {
     background: var(--surface-container);
     font-family: var(--font-sans);
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Mute OpenStreetMap tiles so the heat and route lines carry the color. */
+  .activity-map .leaflet-tile-pane {
+    filter: grayscale(0.82) saturate(0.52) contrast(0.9) brightness(1.05);
   }
 
   :root[data-theme="dark"] .activity-map .leaflet-tile-pane {
-    filter: brightness(0.72) saturate(0.75) contrast(1.08);
+    filter: invert(0.92) hue-rotate(178deg) saturate(0.55) brightness(0.72)
+      contrast(0.96);
+  }
+
+  .activity-map .leaflet-bar {
+    overflow: hidden;
+    border: 0;
+    border-radius: 0.625rem;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
+  }
+
+  .activity-map .leaflet-bar a,
+  .activity-map .leaflet-touch .leaflet-bar a {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border-bottom: 1px solid var(--outline);
+    background: color-mix(in oklab, var(--surface) 90%, transparent);
+    color: var(--on-surface);
+    font-family: var(--font-sans);
+    font-size: 1.05rem;
+    font-weight: 500;
+    line-height: 1;
+    backdrop-filter: blur(8px);
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
+  }
+
+  .activity-map .leaflet-bar a:last-child {
+    border-bottom: 0;
+  }
+
+  .activity-map .leaflet-bar a:hover,
+  .activity-map .leaflet-bar a:focus-visible {
+    background: var(--surface);
+    color: var(--primary);
+  }
+
+  .activity-map .leaflet-bar a.leaflet-disabled {
+    background: color-mix(in oklab, var(--surface) 82%, transparent);
+    color: var(--muted);
+    opacity: 0.55;
   }
 
   .activity-map .leaflet-control-attribution {
-    background: color-mix(in oklab, var(--surface) 88%, transparent);
+    margin: 0;
+    padding: 2px 7px;
+    border-top-right-radius: 0.5rem;
+    background: color-mix(in oklab, var(--surface) 80%, transparent);
     color: var(--muted);
-    font-size: 10px;
+    font-size: 9.5px;
+    line-height: 1.45;
+    backdrop-filter: blur(8px);
   }
 
   .activity-map .leaflet-control-attribution a {
     color: var(--secondary);
+    text-decoration: none;
   }
 
-  .activity-map .leaflet-bar a {
-    background: var(--surface);
-    color: var(--on-surface);
-    border-bottom-color: var(--outline);
-  }
-
-  .activity-map .leaflet-bar a:hover {
-    background: var(--surface-container);
+  .activity-map .leaflet-control-attribution a:hover {
+    text-decoration: underline;
   }
 
   .activity-map .leaflet-tooltip.activity-heat-tooltip {
-    background: var(--surface);
-    color: var(--on-surface);
+    max-width: 16rem;
+    padding: 7px 9px;
     border: 1px solid var(--outline);
-    border-radius: 8px;
-    box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+    border-radius: 0.6rem;
+    background: color-mix(in oklab, var(--surface) 94%, transparent);
+    color: var(--on-surface);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
     font-family: var(--font-sans);
     font-size: 11px;
-    padding: 6px 8px;
+    line-height: 1.4;
+    backdrop-filter: blur(8px);
+  }
+
+  .activity-map .leaflet-tooltip.activity-heat-tooltip strong {
+    font-weight: 600;
   }
 
   .activity-map .leaflet-tooltip-top.activity-heat-tooltip::before {
-    border-top-color: var(--surface);
+    border-top-color: color-mix(in oklab, var(--surface) 94%, transparent);
   }
 
   .activity-heat-canvas {
-    z-index: 250;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 350;
+    pointer-events: none;
+  }
+
+  .activity-route-casing,
+  .activity-route-highlight-casing {
+    stroke: var(--surface);
   }
 
   .activity-route {
@@ -468,34 +544,70 @@
     fill: var(--primary);
     stroke: var(--surface);
     stroke-width: 3;
+    filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.35));
   }
 
   .activity-map-pin-wrap {
-    background: transparent;
     border: 0;
+    background: transparent;
   }
 
   .activity-map-pin {
+    position: relative;
     display: grid;
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     place-items: center;
-    border: 2px solid var(--surface);
+  }
+
+  .activity-map-pin-pip {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border: 2.5px solid var(--surface);
     border-radius: 999px;
-    box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
-    color: var(--on-lane);
-    font-family: var(--font-display);
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  .activity-map-pin-start {
     background: var(--chart-start);
+    box-shadow:
+      0 2px 10px rgb(0 0 0 / 0.28),
+      0 0 0 1px color-mix(in oklab, var(--on-surface) 8%, transparent);
   }
 
-  .activity-map-pin-finish {
+  .activity-map-pin-pip::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--surface);
+  }
+
+  .activity-map-pin-label {
+    position: absolute;
+    top: 50%;
+    left: 31px;
+    padding: 4px 7px;
+    transform: translateY(-50%);
+    border: 1px solid color-mix(in oklab, var(--outline) 86%, transparent);
+    border-radius: 0.5rem;
+    background: color-mix(in oklab, var(--surface) 90%, transparent);
+    color: var(--on-surface);
+    box-shadow: var(--shadow-panel);
+    font-family: var(--font-sans);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    backdrop-filter: blur(8px);
+  }
+
+  .activity-map-pin-finish .activity-map-pin-pip {
     background: var(--chart-finish);
+  }
+
+  .activity-map-pin-finish .activity-map-pin-label {
+    right: 31px;
+    left: auto;
   }
 
   .summary-chart .recharts-surface {
@@ -516,6 +628,16 @@
 @layer utilities {
   .tnum {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Hide scrollbars on horizontal tab strips without turning off scrolling. */
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
   }
 
   .page-enter {
@@ -556,10 +678,6 @@
     transform-origin: top right;
   }
 
-  .drawer-enter {
-    animation: drawer-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
   .backdrop-enter {
     animation: sheet-fade 0.2s ease-out both;
   }
@@ -586,32 +704,6 @@
       transparent
     );
     animation: shimmer 1.8s infinite;
-  }
-
-  /* Playful sidebar icon chips: each nav item carries its own colour. */
-  .nav-icon-chip {
-    display: grid;
-    flex-shrink: 0;
-    place-items: center;
-    border-radius: 10px;
-    background: color-mix(in oklab, var(--chip, var(--primary)) 14%, transparent);
-    color: var(--chip, var(--primary));
-    transition:
-      transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
-      background-color 0.15s ease,
-      box-shadow 0.15s ease;
-  }
-
-  .group:hover .nav-icon-chip {
-    transform: scale(1.08) rotate(-6deg);
-    background: color-mix(in oklab, var(--chip, var(--primary)) 24%, transparent);
-  }
-
-  .nav-icon-chip[data-active="true"] {
-    background: var(--chip, var(--primary));
-    color: var(--surface);
-    box-shadow: 0 3px 10px -3px color-mix(in oklab, var(--chip, var(--primary)) 65%, transparent);
-    transform: rotate(-4deg);
   }
 
   .skip-link {
@@ -655,6 +747,31 @@
   .sheet-panel {
     animation: sheet-rise 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+}
+
+/* Slim loading bar fixed to the top of the page. */
+.top-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 70;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.top-progress-bar {
+  height: 100%;
+  border-radius: 0 999px 999px 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--primary) 80%, white),
+    var(--primary),
+    var(--secondary, var(--primary))
+  );
+  box-shadow:
+    0 0 10px color-mix(in oklab, var(--primary) 65%, transparent),
+    0 0 4px color-mix(in oklab, var(--primary) 45%, transparent);
+  transition: width 180ms ease-out;
 }
 
 @keyframes page-enter {
@@ -710,17 +827,6 @@
   }
 }
 
-@keyframes drawer-in {
-  from {
-    opacity: 0;
-    transform: translateX(-18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -752,7 +858,6 @@
   .row-enter,
   .stagger > *,
   .menu-enter,
-  .drawer-enter,
   .backdrop-enter,
   .toast-enter {
     animation: none;
@@ -765,5 +870,69 @@
   .sheet-panel,
   .sheet-dialog::backdrop {
     animation: none;
+  }
+}
+
+/* Pace band printing: hide the app and print only the band. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .pace-band-print,
+  .pace-band-print * {
+    visibility: visible !important;
+  }
+
+  .pace-band-print {
+    position: absolute !important;
+    top: 0;
+    left: 0;
+    width: 100%;
+    margin: 0 !important;
+  }
+
+  .page-enter,
+  .row-enter,
+  .stagger > * {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .pace-band {
+    color: #000 !important;
+    background: #fff !important;
+    border: 1px solid #000 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .pace-band * {
+    color: #000 !important;
+    background: transparent !important;
+    border-color: #000 !important;
+    opacity: 1 !important;
+  }
+
+  .pace-band-print ol {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    border-right: 1px solid #000 !important;
+    border-bottom: 1px solid #000 !important;
+    background: transparent !important;
+  }
+
+  .pace-band-print li {
+    border: 0 !important;
+    border-top: 1px solid #000 !important;
+    border-left: 1px solid #000 !important;
   }
 }

@@ -181,6 +181,7 @@ export function ProgressionSection({
         {!fitness.hasCtl && !fitness.hasLoad ? (
           <div className="mt-4">
             <EmptyPanel
+              pose="run"
               icon={TrendingUp}
               title="No fitness progression in this range"
               body="Sync wellness and activities to intervals.icu to see long-term fitness here."
@@ -260,6 +261,7 @@ export function ProgressionSection({
         ) : !activeSport ? (
           <div className="mt-4">
             <EmptyPanel
+              pose="run"
               icon={Activity}
               title="No sport progression in this range"
               body="Completed sessions in this range add up here."
@@ -286,15 +288,11 @@ export function ProgressionSection({
                       active
                         ? SPORT_TONES[item.group].chipActive
                         : SPORT_TONES[item.group].chipIdle,
-                      active && "shadow-panel",
                     )}
                   >
                     <Icon
                       aria-hidden="true"
-                      className={cn(
-                        "size-3.5",
-                        active ? SPORT_TONES[item.group].text : "text-current",
-                      )}
+                      className="size-3.5 text-current"
                       strokeWidth={1.75}
                     />
                     {SPORT_GROUPS[item.group].label}

@@ -199,6 +199,7 @@ export function LifetimeTotals({
       ) : !totals || !hasTiles ? (
         <div className="mt-4">
           <EmptyPanel
+            pose="cheer"
             icon={Trophy}
             title="No lifetime totals yet"
             body="Finished activities and wellness records will add up here."

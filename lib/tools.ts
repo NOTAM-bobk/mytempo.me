@@ -780,6 +780,34 @@ export function parseDurationInput(value: string): number | null {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Number inputs                                                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Read a decimal number typed by a user. A comma works as the decimal mark.
+ * Returns null when the field is empty or not a finite number.
+ */
+export function parseDecimalInput(value: string): number | null {
+  const trimmed = value.trim().replace(",", ".");
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/** Read a decimal number that must be greater than zero. */
+export function parsePositiveInput(value: string): number | null {
+  const parsed = parseDecimalInput(value);
+  return parsed !== null && parsed > 0 ? parsed : null;
+}
+
+/** Read a climb or gain value. An empty field counts as zero. */
+export function parseNonNegativeInput(value: string): number | null {
+  if (!value.trim()) return 0;
+  const parsed = parseDecimalInput(value);
+  return parsed !== null && parsed >= 0 ? parsed : null;
+}
+
+/* -------------------------------------------------------------------------- */
 /* Splits calculator                                                          */
 /* -------------------------------------------------------------------------- */
 

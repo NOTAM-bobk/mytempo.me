@@ -7,6 +7,15 @@ import { buttonClassName } from "@/components/ui/button";
 
 const LAST_UPDATED = "December 19, 2026";
 
+/** Stable anchor for deep links such as /privacy#ai-assistant-optional. */
+function sectionId(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 export function LegalSection({
   title,
   children,
@@ -15,7 +24,10 @@ export function LegalSection({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+    <section
+      id={sectionId(title)}
+      className="scroll-mt-6 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+    >
       <h2 className="display-title text-xl text-on-surface">{title}</h2>
       <div className="mt-3 text-[0.95rem] leading-relaxed text-muted">
         {children}

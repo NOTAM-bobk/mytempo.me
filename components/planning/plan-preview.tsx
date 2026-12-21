@@ -7,6 +7,7 @@ import {
   Flag,
   Footprints,
   Gauge,
+  Layers,
   Route,
   TrendingUp,
   Zap,
@@ -36,6 +37,7 @@ const SESSION_ICONS: Record<PlanSessionType, LucideIcon> = {
   rest: BedDouble,
   race: Flag,
   strength: Dumbbell,
+  brick: Layers,
 };
 
 const PHASE_STYLES: Record<PlanPhase, string> = {
@@ -241,13 +243,10 @@ export function PlanPreview({
         aria-label="Week by week plan"
         className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-outline px-4 py-3.5 sm:px-5">
+        <div className="border-b border-outline px-4 py-3.5 sm:px-5">
           <h3 className="text-sm font-semibold text-on-surface">
             Week by week
           </h3>
-          <p className="text-xs text-muted">
-            Select a week to see its sessions
-          </p>
         </div>
         <div className="divide-y divide-outline">
           {plan.weeks.map((week, index) => {

@@ -9,6 +9,7 @@ import {
   serializeProgressState,
   type ProgressLedgerState,
 } from "@/lib/progress/ledger";
+import { defaultStreakState } from "@/lib/progress/streak";
 import type { Achievement, QuestRecord, SilentPr } from "@/lib/progress/types";
 
 const QUEST: QuestRecord = {
@@ -61,6 +62,7 @@ describe("progress ledger storage", () => {
       spentXp: 0,
       ownedBadgeIds: [],
       equippedBadgeId: null,
+      streak: defaultStreakState(),
     });
   });
 
@@ -83,6 +85,18 @@ describe("progress ledger storage", () => {
       spentXp: 450,
       ownedBadgeIds: ["sprout", "flame", "zap"],
       equippedBadgeId: "flame",
+      streak: {
+        initialized: true,
+        current: 4,
+        longest: 9,
+        lastActiveDay: "2026-12-12",
+        lastRolledDay: "2026-12-11",
+        lastFreeGrantWeek: "2026-12-07",
+        dayFreezes: 2,
+        weekFreezes: 1,
+        weekFreezeUntil: "2026-12-15",
+        frozenDays: ["2026-12-06"],
+      },
     };
     expect(parseProgressState(serializeProgressState(state))).toEqual(state);
 
@@ -112,6 +126,7 @@ describe("progress ledger storage", () => {
       spentXp: 0,
       ownedBadgeIds: [],
       equippedBadgeId: null,
+      streak: defaultStreakState(),
     });
   });
 
@@ -236,6 +251,7 @@ describe("applyLedger", () => {
       spentXp: 0,
       ownedBadgeIds: [],
       equippedBadgeId: null,
+      streak: defaultStreakState(),
       achievements: {
         "actually-rested": "2026-11-08T12:00:00",
         "zero-ego-day": "2026-12-07T12:00:00",

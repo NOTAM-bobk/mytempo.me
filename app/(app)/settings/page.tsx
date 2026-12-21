@@ -3,6 +3,8 @@ import { SettingsPanel } from "@/components/settings/settings-panel";
 import { serverAiConfig } from "@/lib/ai/config";
 import { providersFromSession } from "@/lib/providers";
 import { requireSession } from "@/lib/session-server";
+import { isStravaConfigured } from "@/lib/strava/config";
+import { buildStravaNotice } from "@/lib/strava/notices";
 
 export const metadata: Metadata = {
   title: "Settings",
@@ -58,6 +60,7 @@ export default async function SettingsPage({
   searchParams: Promise<{
     garminMcp?: string | string[];
     reason?: string | string[];
+    strava?: string | string[];
   }>;
 }) {
   const session = await requireSession();
@@ -72,6 +75,9 @@ export default async function SettingsPage({
       providers={providersFromSession(session)}
       aiSource={aiSource}
       garminMcpNotice={buildMcpNotice(params)}
+      stravaNotice={buildStravaNotice(params)}
+      stravaConfigured={isStravaConfigured()}
+      stravaAthleteName={session.stravaAthleteName ?? null}
     />
   );
 }

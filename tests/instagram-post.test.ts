@@ -6,6 +6,7 @@ import {
   INSTA_FORMATS,
   INSTA_MOODS,
   INSTA_STYLES,
+  INSTA_TEXT_TOGGLES,
 } from "@/lib/instagram-post";
 import type { ActivitySummary } from "@/lib/intervals/types";
 
@@ -124,5 +125,20 @@ describe("buildInstagramPostData", () => {
     expect(INSTA_STYLES.length).toBeGreaterThanOrEqual(5);
     expect(INSTA_MOODS.length).toBeGreaterThanOrEqual(4);
     for (const format of INSTA_FORMATS) expect(format.width).toBe(1080);
+  });
+
+  it("starts with every text block on and no custom text", () => {
+    expect(INSTA_TEXT_TOGGLES.map((toggle) => toggle.key)).toEqual([
+      "showEyebrow",
+      "showTitle",
+      "showHero",
+      "showStats",
+      "showBrand",
+    ]);
+    for (const toggle of INSTA_TEXT_TOGGLES) {
+      expect(DEFAULT_INSTA_OPTIONS[toggle.key]).toBe(true);
+    }
+    expect(DEFAULT_INSTA_OPTIONS.customText).toBe("");
+    expect(DEFAULT_INSTA_OPTIONS.backgroundShade).toBe(35);
   });
 });

@@ -9,7 +9,7 @@ export type NavItemMeta = {
 };
 
 /**
- * Every item that can appear in the sidebar, mobile drawer, or bottom bar.
+ * Every item that can appear in the sidebar, phone More sheet, or bottom bar.
  * Settings uses this list to show the sidebar visibility switches.
  */
 export const NAV_ITEM_META: readonly NavItemMeta[] = [
@@ -26,6 +26,12 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     href: "/activities",
   },
   {
+    id: "planning",
+    label: "Planning",
+    description: "Training plans and race planning.",
+    href: "/planning",
+  },
+  {
     id: "fitness",
     label: "Fitness & wellness",
     description: "Fitness trends, wellness, and training load.",
@@ -38,16 +44,16 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     href: "/insights",
   },
   {
-    id: "tools",
-    label: "Tools",
-    description: "Pace, time, and training calculators.",
-    href: "/tools",
-  },
-  {
     id: "progress",
     label: "Progress",
     description: "XP, PRs, badges, quests, and achievements.",
     href: "/progress",
+  },
+  {
+    id: "messages",
+    label: "Messages",
+    description: "Mytempo Group and intervals.icu chats.",
+    href: "/messages",
   },
   {
     id: "ai",
@@ -62,10 +68,10 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     href: "/automation",
   },
   {
-    id: "planning",
-    label: "Planning",
-    description: "Training plans and race planning.",
-    href: "/planning",
+    id: "tools",
+    label: "Tools",
+    description: "Pace, time, and training calculators.",
+    href: "/tools",
   },
 ];
 
@@ -104,6 +110,10 @@ export function getNavUnavailableReason(
       return providers.intervals || providers.garmin
         ? null
         : "Unavailable until intervals.icu or Garmin is connected.";
+    case "messages":
+      return providers.intervals
+        ? null
+        : "Unavailable until intervals.icu is connected.";
     case "ai":
     case "automation":
     case "planning":

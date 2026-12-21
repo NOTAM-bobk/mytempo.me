@@ -1,11 +1,16 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
+import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import {
   Activity,
+  ArrowRight,
   CalendarDays,
-  ChartSpline,
+  ChevronDown,
+  ExternalLink,
   HeartPulse,
-  ShieldCheck,
+  MessagesSquare,
   Sparkles,
+  TrendingUp,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -14,301 +19,559 @@ import {
   ComingSoonSources,
 } from "@/components/connect/coming-soon-sources";
 import { ConnectForm } from "@/components/connect/connect-form";
-import { LegalLinks } from "@/components/legal/legal-links";
-import { Brand } from "@/components/ui/brand";
+import { DemoButton } from "@/components/marketing/demo-button";
+import { Dots } from "@/components/marketing/dots";
+import {
+  INSIDE_LINKS,
+  LEGAL_LINKS,
+  type LandingLink,
+} from "@/components/marketing/landing-links";
+import { LandingNav } from "@/components/marketing/landing-nav";
+import { HeroShots, TileShot } from "@/components/marketing/training-art";
 import { cn } from "@/lib/utils";
+import "./landing.css";
 
-type Feature = {
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const sourceSerif = Source_Serif_4({
+  subsets: ["latin"],
+  variable: "--font-source-serif",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains",
+  display: "swap",
+});
+
+type FeaturedFeature = {
   id: string;
-  nav: string;
+  icon: LucideIcon;
+  category: string;
   title: string;
   body: string;
-  points: readonly string[];
-  icon: LucideIcon;
-  iconClass: string;
+  specs: readonly (readonly [string, string])[];
+  shot: { src: string; alt: string };
 };
 
-const FEATURES: readonly Feature[] = [
+const FEATURED: readonly FeaturedFeature[] = [
   {
     id: "calendar",
-    nav: "Calendar",
-    title: "Calendar and planning",
-    body: "Week, month, and agenda views hold planned workouts, races, notes, and finished sessions on one timeline. Add or edit an event from the calendar or any day sheet, and drag it to a new day when the week changes.",
-    points: [
-      "Drag-to-reschedule across every view",
-      "Done, Partial, Missed, and Planned badges",
-      "Weekly totals for time, distance, and load",
-    ],
     icon: CalendarDays,
-    iconClass: "bg-primary-container text-on-primary-container",
-  },
-  {
-    id: "activities",
-    nav: "Activities",
-    title: "Every session, in detail",
-    body: "Search and filter your activity list by sport, date, or name. Open any session for synced power, heart-rate, pace, cadence, and elevation charts beside a route map, lap table, time in zones, splits, and best efforts.",
-    points: [
-      "Shared cursor across charts and map",
-      "Laps, zones, and kilometre or mile splits",
-      "OpenStreetMap route maps",
+    category: "Plan",
+    title: "Calendar and planning",
+    body: "Week, month, and agenda views hold planned workouts, races, notes, and finished sessions on one timeline. Drag a session to a new day when the week changes, or edit it from the calendar or any day sheet.",
+    specs: [
+      ["Views", "Week, month, agenda"],
+      ["Reschedule", "Drag or menu"],
+      ["Totals", "Time, distance, load"],
     ],
-    icon: Activity,
-    iconClass: "bg-data-soft text-data",
+    shot: {
+      src: "/screenshots/tile-calendar.webp",
+      alt: "The demo calendar in week view: one colour-coded session card per day from Monday to Sunday, with daily wellness totals along the bottom.",
+    },
   },
   {
     id: "fitness",
-    nav: "Fitness",
+    icon: TrendingUp,
+    category: "Understand",
     title: "Fitness, fatigue, and form",
-    body: "A performance management chart tracks fitness (CTL), fatigue (ATL), and form (TSB) from six weeks to all time. Plain-language form cards, ramp rate, training volume, and time in zones show what the load is doing.",
-    points: [
-      "CTL, ATL, and TSB over time",
-      "Weekly or monthly volume by sport",
-      "Heart-rate, power, and pace zones",
+    body: "A performance management chart tracks fitness (CTL), fatigue (ATL), and form (TSB) across any range from six weeks to all time. Plain-language form cards, ramp rate, and time in zones show what the load is doing.",
+    specs: [
+      ["Range", "6 weeks to all time"],
+      ["Signals", "CTL, ATL, TSB"],
+      ["Volume", "By week or month"],
     ],
-    icon: ChartSpline,
-    iconClass: "bg-tertiary-container text-on-tertiary-container",
+    shot: {
+      src: "/screenshots/tile-fitness.webp",
+      alt: "Fitness and form for the demo athlete: fitness 41.5, fatigue 40.0, form +1.5, adaptive tips, and the fitness and form chart.",
+    },
   },
   {
     id: "recovery",
-    nav: "Recovery",
-    title: "Recovery in context",
-    body: "Add Garmin to see daily HRV, resting heart rate, sleep, weight, and readiness beside your training. Seven-day rolling averages and recovery views help you compare how you recover with what the week asked for.",
-    points: [
-      "Daily values with 7-day averages",
-      "Recovery alongside training load",
-      "Metrics without data stay hidden",
-    ],
     icon: HeartPulse,
-    iconClass: "bg-secondary-container text-on-secondary-container",
-  },
-  {
-    id: "ai",
-    nav: "AI assistant",
-    title: "An assistant that knows your week",
-    body: "Connect your own OpenAI-compatible AI provider and ask questions about recent activities, wellness, and planned events. Answers stream live, and you can stop them at any time. Add an optional Garmin MCP server to let the assistant read Garmin data or prepare workouts. Nothing is sent to Garmin Connect until you confirm it.",
-    points: [
-      "OpenAI, Gemini, Groq, OpenRouter, and more",
-      "Uses your own API key and model",
-      "Optional Garmin MCP tools",
+    category: "Recover",
+    title: "Recovery in context",
+    body: "Add Garmin to see daily HRV, resting heart rate, sleep, weight, and readiness beside your training. Seven-day rolling averages help you compare how you recover with what the week asked for.",
+    specs: [
+      ["Source", "Garmin Connect"],
+      ["Metrics", "HRV, sleep, RHR"],
+      ["Empty data", "Stays hidden"],
     ],
-    icon: Sparkles,
-    iconClass: "bg-data-soft text-data",
-  },
-  {
-    id: "tools",
-    nav: "Tools",
-    title: "Tools for the next block",
-    body: "Inspect your training zones by sport, compare power and pace curves with the previous period, and estimate 5K through marathon times with a Riegel race predictor built from your recent best efforts.",
-    points: [
-      "Zones viewer from intervals.icu",
-      "Curve explorer with period comparison",
-      "Race predictor from recent best efforts",
-    ],
-    icon: Wrench,
-    iconClass: "bg-surface-muted text-on-surface",
+    shot: {
+      src: "/screenshots/tile-recovery.webp",
+      alt: "Recovery for the demo athlete: sleep 8h 4m, HRV 59 ms, resting heart rate 51 bpm, steps 11,157, body battery 60, and stress 21, with a sleep and HRV chart.",
+    },
   },
 ];
 
+type RuledFeature = {
+  id: string;
+  icon: LucideIcon;
+  category: string;
+  title: string;
+  body: string;
+};
+
+const RULED: readonly RuledFeature[] = [
+  {
+    id: "activities",
+    icon: Activity,
+    category: "Review",
+    title: "Every session, in detail",
+    body: "Search and filter your activity list, then open any session for synced power, heart-rate, pace, cadence, and elevation charts beside a route map, lap table, zones, and splits. Upload FIT, TCX, GPX, or ZIP files and add manual sessions.",
+  },
+  {
+    id: "ai",
+    icon: Sparkles,
+    category: "Ask",
+    title: "An assistant that knows your week",
+    body: "Connect your own AI provider and ask about recent activities, wellness, and planned events. Answers stream live and you can stop them at any time. Optional Garmin MCP tools can prepare workouts; nothing is sent to Garmin until you confirm it.",
+  },
+  {
+    id: "messages",
+    icon: MessagesSquare,
+    category: "Share",
+    title: "Chat with your crew",
+    body: "Chat with your crew in Mytempo Group, hosted by mytempo.me, or open your intervals.icu chats. Create a group, add athletes by follow or athlete ID, start chats, reply, and keep unread counts in step.",
+  },
+  {
+    id: "tools",
+    icon: Wrench,
+    category: "Test",
+    title: "Tools for the next block",
+    body: "Inspect training zones by sport, compare power and pace curves with the previous period, and predict 5K through marathon times with a Riegel race predictor built from recent best efforts.",
+  },
+];
+
+const SOURCE_LINKS = [
+  {
+    href: "https://connect.garmin.com/app/settings/personalApiToken",
+    label: "Garmin Personal API key",
+    value: "Sleep, HRV, readiness",
+  },
+  {
+    href: "https://intervals.icu/settings",
+    label: "intervals.icu API key",
+    value: "Calendar, activities, fitness",
+  },
+] as const;
+
+const PRIVACY_POINTS = [
+  {
+    title: "No training database",
+    body: "Activities and wellness data are requested fresh from Garmin and intervals.icu for each view. There is no server-side copy of your training.",
+  },
+  {
+    title: "No trackers or ads",
+    body: "No analytics scripts, no third-party pixels, no ad slots. Display preferences stay in your browser on this device.",
+  },
+  {
+    title: "Encrypted session cookie",
+    body: "Keys stay server-side in an AES-encrypted, httpOnly cookie. It expires after 30 days or when you sign out.",
+  },
+  {
+    title: "Group chat only",
+    body: "Mytempo Group is the one optional server store. It keeps group names, athlete IDs, and messages in Supabase with row-level security.",
+  },
+] as const;
+
+type FooterLink = { href: string; label: string };
+
+const FOOTER_SECTIONS: readonly {
+  title: string;
+  links: readonly FooterLink[];
+}[] =
+  [
+    {
+      title: "Inside the app",
+      links: INSIDE_LINKS,
+    },
+    {
+      title: "Get started",
+      links: [
+        { href: "#connect", label: "Connect Garmin" },
+        { href: "#privacy", label: "Privacy by design" },
+        { href: "/calendar", label: "Open the app" },
+      ],
+    },
+  ];
+
+
+function FooterLinkItem({ href, label }: FooterLink) {
+  if (href.startsWith("#")) {
+    return <a href={href}>{label}</a>;
+  }
+  return <Link href={href}>{label}</Link>;
+}
+
+function FooterLegalItem({ href, label, external }: LandingLink) {
+  if (external) {
+    return (
+      <a
+        href={href}
+        className="lp-legal-link"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {label}
+        <ExternalLink
+          aria-hidden="true"
+          className="lp-legal-icon"
+          strokeWidth={1.75}
+        />
+        <span className="lp-sr"> (opens in a new tab)</span>
+      </a>
+    );
+  }
+  return (
+    <Link href={href} className="lp-legal-link">
+      {label}
+    </Link>
+  );
+}
+
+function Eyebrow({
+  icon: Icon,
+  children,
+}: {
+  icon: LucideIcon;
+  children: ReactNode;
+}) {
+  return (
+    <p className="lp-meta">
+      <span className="lp-meta-icon" aria-hidden="true">
+        <Icon strokeWidth={1.75} />
+      </span>
+      <span>{children}</span>
+    </p>
+  );
+}
+
 export function LandingPage() {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="mx-auto flex w-full max-w-[1160px] items-center justify-between px-5 py-4 sm:px-8 sm:py-5">
-        <Brand href="/" size={28} />
-        <Link
-          href="/privacy"
-          className="rounded-lg px-2.5 py-1.5 text-[0.8125rem] font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface"
-        >
-          Privacy
-        </Link>
-      </header>
+    <div
+      className={cn(
+        "lp",
+        inter.variable,
+        sourceSerif.variable,
+        jetbrainsMono.variable,
+      )}
+    >
+      <a className="lp-skip" href="#main">
+        Skip to main content
+      </a>
 
-      <main
-        id="main"
-        className="mx-auto w-full max-w-[1160px] flex-1 px-5 pb-16 pt-3 sm:px-8 sm:pt-6 lg:pb-20"
-      >
-        <section
-          aria-labelledby="hero-heading"
-          className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-x-12 xl:gap-x-16"
-        >
-          <div className="min-w-0 lg:pt-2">
-            <h1
-              id="hero-heading"
-              className="display-hero max-w-[11ch] text-balance text-[clamp(2.6rem,5.8vw,4.5rem)] text-on-surface"
-            >
-              Your Data, Visualized
+      <LandingNav />
+
+      <main id="main">
+        {/* Hero statement: bold sans lead flowing into a serif sentence. */}
+        <section className="lp-hero" aria-labelledby="page-heading">
+          <div className="lp-container">
+            <h1 id="page-heading" className="lp-statement">
+              <span className="lp-statement-sans">
+                A week of training, in one calm place.
+              </span>{" "}
+              <span className="lp-statement-serif">
+                Every session, every rest day, and every trend from Garmin
+                Connect and intervals.icu, read at your own tempo.
+              </span>
             </h1>
-
-            <p className="mt-6 max-w-[42ch] text-[1rem] leading-relaxed text-muted">
-              mytempo.me brings your intervals.icu calendar and Garmin recovery
-              into one calm workspace. Plan the week, dig into every session,
-              and see the training load behind it.
-            </p>
-
-            <nav aria-label="Explore features" className="mt-8 max-w-[31rem]">
-              <p className="text-xs font-medium text-muted">Inside the app</p>
-              <ul className="mt-2.5 grid grid-cols-2 gap-x-6 border-t border-outline">
-                {FEATURES.map((feature, index) => {
-                  const Icon = feature.icon;
-                  return (
-                    <li key={feature.id} className="border-b border-outline">
-                      <Link
-                        href={`#${feature.id}`}
-                        className="group flex items-center gap-2.5 py-2.5 text-[0.8125rem] font-medium text-on-surface transition-colors duration-150 hover:text-primary"
-                      >
-                        <span className="tnum text-[0.68rem] font-normal text-muted">
-                          {String(index + 1).padStart(2, "0")}
-                        </span>
-                        <Icon
-                          aria-hidden="true"
-                          className="size-3.5 shrink-0 text-muted transition-colors duration-150 group-hover:text-primary"
-                          strokeWidth={1.75}
-                        />
-                        {feature.nav}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-          </div>
-
-          <div className="min-w-0 w-full max-w-[30rem] lg:justify-self-end">
-            <section
-              id="connect"
-              aria-labelledby="connect-heading"
-              className="scroll-mt-6 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
-            >
-              <h2
-                id="connect-heading"
-                className="text-[0.95rem] font-semibold text-on-surface"
-              >
-                Connect an account
-              </h2>
-              <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted">
-                Use one account, or both for recovery context. Your keys are
-                checked before a session starts.
-              </p>
-
-              <ConnectForm />
-
-              <div className="mt-5 space-y-5 border-t border-outline pt-4">
-                <AvailableSources id="start-available" />
-                <ComingSoonSources id="start-coming-soon" />
-              </div>
-            </section>
-
-            <p className="mt-3.5 px-0.5 text-xs leading-relaxed text-muted">
-              Keys stay in an encrypted cookie on this device.{" "}
-              <Link
-                href="/privacy"
-                className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 transition-colors hover:decoration-primary"
-              >
-                Privacy note
-              </Link>
-            </p>
           </div>
         </section>
 
+        {/* Dark hero band: real demo screenshots are the bold moment. */}
         <section
-          id="features"
-          aria-labelledby="features-heading"
-          className="mt-14 scroll-mt-6 border-t border-outline pt-9 sm:mt-16 sm:pt-11"
+          className="lp-dark lp-hero-band"
+          aria-labelledby="week-heading"
         >
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end lg:gap-14">
-            <h2
-              id="features-heading"
-              className="display-title max-w-[14ch] text-[clamp(1.7rem,3.2vw,2.4rem)] text-on-surface"
-            >
-              Built for the whole week.
-            </h2>
-            <p className="max-w-[52ch] text-[0.95rem] leading-relaxed text-muted lg:justify-self-end">
-              mytempo.me is more than a calendar. Planning, session analysis,
-              fitness and recovery trends, training tools, and an optional AI
-              assistant live in one quiet workspace for endurance athletes.
+          <div className="lp-container">
+            <div className="lp-hero-top">
+              <h2 id="week-heading" className="lp-display">
+                One week,
+                <br />
+                <span className="lp-display-indent">at your tempo.</span>
+              </h2>
+              <div className="lp-hero-aside">
+                <p>
+                  Plan the days, open any session, and check your form before
+                  the next block. Connect Garmin, add intervals.icu, or look
+                  around with a sample athlete first.
+                </p>
+                <div className="lp-hero-actions">
+                  <DemoButton />
+                  <a className="lp-btn lp-btn-graphite" href="#connect">
+                    Connect Garmin
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <HeroShots />
+          </div>
+        </section>
+
+        {/* Inside the app: ruled columns, no boxes. */}
+        <section
+          id="inside"
+          className="lp-features"
+          aria-labelledby="inside-heading"
+        >
+          <div className="lp-container">
+            <p className="lp-count-bar">
+              <strong>7 parts</strong>
+              <span>Monday to Sunday</span>
             </p>
-          </div>
 
-          <div className="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((feature) => {
-              const Icon = feature.icon;
-              return (
-                <article
-                  key={feature.id}
-                  id={feature.id}
-                  className="flex min-w-0 scroll-mt-6 flex-col rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "grid size-9 shrink-0 place-items-center rounded-lg",
-                        feature.iconClass,
-                      )}
-                    >
-                      <Icon className="size-4" strokeWidth={1.75} />
-                    </span>
-                    <h3 className="text-[0.95rem] font-semibold leading-snug text-on-surface">
-                      {feature.title}
-                    </h3>
-                  </div>
+            <div className="lp-section-head">
+              <h2 id="inside-heading" className="lp-heading-xl">
+                Everything the week asks for.
+              </h2>
+              <p className="lp-lead">
+                mytempo.me is more than a calendar. Planning, session analysis,
+                fitness and recovery trends, training tools, and an optional AI
+                assistant share one quiet workspace for endurance athletes.
+              </p>
+            </div>
 
-                  <p className="mt-3.5 text-[0.85rem] leading-relaxed text-muted">
-                    {feature.body}
-                  </p>
-
-                  <ul className="mt-4 space-y-1.5 border-t border-outline pt-3.5 text-xs leading-relaxed text-muted">
-                    {feature.points.map((point) => (
-                      <li key={point} className="flex items-start gap-2">
-                        <span
-                          aria-hidden="true"
-                          className="mt-[0.42rem] size-1.5 shrink-0 rounded-full bg-outline-strong"
-                        />
-                        <span>{point}</span>
-                      </li>
+            <div className="lp-tiles">
+              {FEATURED.map(({ id, icon, category, title, body, specs, shot }) => (
+                <article key={id} id={id} className="lp-tile">
+                  <Eyebrow icon={icon}>{category}</Eyebrow>
+                  <TileShot {...shot} />
+                  <h3 className="lp-heading-sm">{title}</h3>
+                  <p className="lp-body-sm">{body}</p>
+                  <dl className="lp-spec-rows">
+                    {specs.map(([label, value]) => (
+                      <div key={label} className="lp-spec-row">
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
                     ))}
-                  </ul>
+                  </dl>
                 </article>
-              );
-            })}
-          </div>
+              ))}
+            </div>
 
-          <div className="mt-4 flex flex-col gap-4 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:flex-row sm:items-start sm:p-6">
-            <span
-              aria-hidden="true"
-              className="grid size-10 shrink-0 place-items-center rounded-lg bg-data-soft text-data"
-            >
-              <ShieldCheck className="size-5" strokeWidth={1.75} />
-            </span>
-            <div className="min-w-0">
-              <h3 className="text-[0.95rem] font-semibold text-on-surface">
-                Private by default.
-              </h3>
-              <p className="mt-1.5 max-w-[78ch] text-[0.85rem] leading-relaxed text-muted">
-                No database. No analytics, trackers, or ads. Activities and
-                wellness data are requested fresh from intervals.icu and
-                Garmin, and display preferences stay in your browser. An
-                optional offline snapshot can save a read-only summary on your
-                device.{" "}
-                <Link
-                  href="/privacy"
-                  className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 transition-colors hover:decoration-primary"
+            <div className="lp-ruled-grid">
+              {RULED.map(({ id, icon, category, title, body }) => (
+                <article key={id} id={id} className="lp-ruled-col">
+                  <Eyebrow icon={icon}>{category}</Eyebrow>
+                  <h3>{title}</h3>
+                  <p className="lp-body-sm">{body}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Connect: editorial intro beside the oat announcement card. */}
+        <section
+          id="connect-section"
+          className="lp-connect"
+          aria-labelledby="connect-intro-heading"
+        >
+          <div className="lp-container">
+            <div className="lp-connect-grid">
+              <div className="lp-connect-intro">
+                <h2
+                  id="connect-intro-heading"
+                  className="lp-statement lp-statement-md"
                 >
-                  Read the Privacy note
-                </Link>
-                .
+                  <span className="lp-statement-sans">Start with Garmin,</span>{" "}
+                  <span className="lp-statement-serif">
+                    then add intervals.icu whenever you want the full plan
+                    beside your recovery.
+                  </span>
+                </h2>
+                <p className="lp-body-serif">
+                  Your keys are checked once, then held in an encrypted cookie
+                  on this device. Nothing is saved to a training database.
+                </p>
+
+                <div className="lp-spec-links">
+                  {SOURCE_LINKS.map((link) => (
+                    <a
+                      key={link.href}
+                      className="lp-spec-link"
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span className="lp-spec-link-label">{link.label}</span>
+                      <span className="lp-spec-link-value">{link.value}</span>
+                      <ExternalLink
+                        aria-hidden="true"
+                        className="lp-spec-link-icon"
+                        strokeWidth={1.75}
+                      />
+                      <span className="lp-sr"> (opens in a new tab)</span>
+                    </a>
+                  ))}
+                  <div className="lp-spec-link lp-spec-link-static">
+                    <span className="lp-spec-link-label">
+                      AI provider key
+                    </span>
+                    <span className="lp-spec-link-value">
+                      Optional. Bring your own.
+                    </span>
+                  </div>
+                </div>
+
+                <p className="lp-note">
+                  No training database. No analytics, ads, or third-party
+                  trackers.{" "}
+                  <Link href="/privacy">Read the privacy note</Link>.
+                </p>
+              </div>
+
+              <section
+                id="connect"
+                className="lp-card lp-connect-card"
+                aria-labelledby="connect-heading"
+              >
+                <div className="lp-card-head">
+                  <Dots />
+                  <span className="lp-paper-kicker">Connect</span>
+                </div>
+                <h2 id="connect-heading" className="lp-card-heading">
+                  Connect an account
+                </h2>
+                <p className="lp-card-sub">
+                  Garmin is the default. Switch to intervals.icu, or choose
+                  Both for recovery beside load. Keys are checked before a
+                  session starts.
+                </p>
+
+                <ConnectForm />
+
+                <div className="lp-card-sources">
+                  <AvailableSources id="start-available" />
+                  <ComingSoonSources id="start-coming-soon" />
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        {/* Privacy: dark ruled columns, matching the footer band. */}
+        <section
+          id="privacy"
+          className="lp-dark lp-privacy"
+          aria-labelledby="privacy-heading"
+        >
+          <div className="lp-container">
+            <h2
+              id="privacy-heading"
+              className="lp-statement lp-statement-on-dark"
+            >
+              <span className="lp-statement-sans">Your data stays yours.</span>{" "}
+              <span className="lp-statement-serif">
+                No training database, no analytics, no ads. Your browser asks
+                Garmin and intervals.icu for fresh data each time.
+              </span>
+            </h2>
+
+            <div className="lp-problems">
+              {PRIVACY_POINTS.map((point) => (
+                <div key={point.title} className="lp-problem">
+                  <h3>{point.title}</h3>
+                  <p>{point.body}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="lp-privacy-foot">
+              <Link
+                href="/privacy"
+                className="lp-btn lp-btn-small lp-btn-dark"
+              >
+                Read the privacy note
+                <ArrowRight
+                  aria-hidden="true"
+                  className="lp-btn-icon"
+                  strokeWidth={1.75}
+                />
+              </Link>
+              <p>
+                Everything else runs without a mytempo.me account. An offline
+                snapshot is optional and stays on your device.
               </p>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-outline">
-        <div className="mx-auto flex w-full max-w-[1160px] flex-col gap-3 px-5 py-5 text-xs leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p className="max-w-[40rem]">
-            mytempo.me is an independent app. Not affiliated with intervals.icu
-            or Garmin.
-          </p>
-          <LegalLinks className="-mx-2.5 shrink-0" />
+      <footer className="lp-footer">
+        <div className="lp-container">
+          <div className="lp-footer-top">
+            <div className="lp-footer-brand">
+              <Link
+                href="/"
+                className="lp-brand lp-brand-dark"
+                aria-label="mytempo.me home"
+              >
+                {/* Fixed local icon, so the plain image element stays crisp. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/icons/brand-mark.png"
+                  width={32}
+                  height={32}
+                  alt=""
+                  draggable={false}
+                />
+                <span>mytempo.me</span>
+              </Link>
+              <p>A calm, private home for the week behind every finish line.</p>
+            </div>
+
+            <nav aria-label="Footer" className="lp-footer-acc">
+              {FOOTER_SECTIONS.map((section) => (
+                <details key={section.title}>
+                  <summary>
+                    <span>{section.title}</span>
+                    <ChevronDown aria-hidden="true" strokeWidth={1.75} />
+                  </summary>
+                  <ul className="lp-footer-links">
+                    {section.links.map((link) => (
+                      <li key={link.href}>
+                        <FooterLinkItem {...link} />
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ))}
+            </nav>
+          </div>
+
+          <section className="lp-footer-legal" aria-labelledby="legal-heading">
+            <div className="lp-legal-head">
+              <h2 id="legal-heading" className="lp-legal-title">
+                Legal &amp; privacy
+              </h2>
+              <p className="lp-legal-note">
+                Plain-English policies for your data, keys, cookies, and the
+                rules of use.
+              </p>
+            </div>
+            <ul className="lp-legal-links" role="list">
+              {LEGAL_LINKS.map((link) => (
+                <li key={link.href}>
+                  <FooterLegalItem {...link} />
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <div className="lp-footer-bottom">
+            <p>© 2026 mytempo.me</p>
+            <p>Independent app. Not affiliated with intervals.icu or Garmin.</p>
+          </div>
         </div>
       </footer>
     </div>

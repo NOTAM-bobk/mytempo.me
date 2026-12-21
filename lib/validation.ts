@@ -165,7 +165,7 @@ export const addConnectionSchema = z.discriminatedUnion("provider", [
 export type AddConnectionRequest = z.infer<typeof addConnectionSchema>;
 
 export const removeConnectionSchema = z.object({
-  provider: z.enum(["intervals", "garmin", "garminMcp", "ai"]),
+  provider: z.enum(["intervals", "garmin", "strava", "garminMcp", "ai"]),
 });
 
 export function firstFieldError(error: z.ZodError, field: string): string | null {

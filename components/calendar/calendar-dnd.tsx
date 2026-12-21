@@ -15,11 +15,13 @@ export function DraggableEventItem({
   day,
   disabled = false,
   children,
+  className,
 }: {
   event: CalendarEventSummary;
   day: DateKey;
   disabled?: boolean;
   children: ReactNode;
+  className?: string;
 }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({
     id: `event:${event.id}:${day}`,
@@ -38,6 +40,7 @@ export function DraggableEventItem({
           ? "cursor-default"
           : "cursor-grab active:cursor-grabbing",
         isDragging && "opacity-35",
+        className,
       )}
     >
       {children}

@@ -35,6 +35,7 @@ import { AgendaView } from "@/components/calendar/agenda-view";
 import { CalendarSearchDialog } from "@/components/calendar/calendar-search-dialog";
 import {
   CalendarModeSwitcher,
+  CalendarMoreMenu,
   CalendarTopBar,
   type CalendarScreenMode,
 } from "@/components/calendar/calendar-top-bar";
@@ -50,6 +51,9 @@ import { WeekView } from "@/components/calendar/week-view";
 import { ProgressWeekPill } from "@/components/progress/progress-week-pill";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { useCalendarState } from "@/hooks/use-calendar-state";
+import { useImportedCalendar } from "@/hooks/use-imported-calendar";
+import { toImportedCalendarEvent } from "@/lib/calendar-import";
 import { saveCalendarOfflineSnapshot } from "@/lib/offline-snapshot";
 import { buttonClassName } from "@/components/ui/button";
 import {
@@ -247,15 +251,15 @@ export function CalendarView({
   const unitSystem = useUnitSystem();
   const queryClient = useQueryClient();
 
-  // Null overrides fall back to today and the saved default view. Once the
-  // user navigates or changes view, the override takes over.
-  const [anchorOverride, setAnchorOverride] = useState<DateKey | null>(null);
-  const [viewOverride, setViewOverride] = useState<CalendarViewMode | null>(
-    null,
-  );
-  const [screenMode, setScreenMode] = useState<CalendarScreenMode>("calendar");
-  const view = viewOverride ?? preferences.defaultCalendarView;
-  const anchorKey = anchorOverride ?? todayKey;
+  // The saved month, day, and view stay the same when you come back to the
+  // calendar or switch between week, month, and agenda. Missing values fall
+  // back to today and the default calendar view setting.
+  const { state: savedCalendarState, setState: setCalendarState } =
+    useCalendarState();
+  const { calendar: importedCalendar } = useImportedCalendar();
+  const view = savedCalendarState.view ?? preferences.defaultCalendarView;
+  const anchorKey = savedCalendarState.anchor ?? todayKey;
+  const screenMode = savedCalendarState.screenMode;
   const [selectedSports, setSelectedSports] = useState<Set<SportGroupId>>(
     () => new Set(),
   );
@@ -393,7 +397,14 @@ export function CalendarView({
   );
 
   const activities = useMemo(() => data?.activities ?? [], [data]);
-  const allEvents = useMemo(() => data?.events ?? [], [data]);
+  const importedEvents = useMemo(
+    () => importedCalendar?.events.map(toImportedCalendarEvent) ?? [],
+    [importedCalendar],
+  );
+  const allEvents = useMemo(
+    () => [...(data?.events ?? []), ...importedEvents],
+    [data, importedEvents],
+  );
 
   useEffect(() => {
     if (!preferences.offlineSnapshot || !todayKey || !data || !covered) return;
@@ -644,12 +655,12 @@ export function CalendarView({
   }
 
   function changeView(next: CalendarViewMode) {
-    setViewOverride(next);
+    setCalendarState({ view: next });
     resetMapRange();
   }
 
   function changeScreenMode(next: CalendarScreenMode) {
-    setScreenMode(next);
+    setCalendarState({ screenMode: next });
     if (next === "map") setSelectedDay(null);
   }
 
@@ -657,22 +668,22 @@ export function CalendarView({
     if (!anchorKey) return;
     resetMapRange();
     const next = shiftCalendarAnchor(view, anchorKey, direction);
-    if (next < MIN_DATE_KEY) setAnchorOverride(MIN_DATE_KEY);
-    else if (next > MAX_DATE_KEY) setAnchorOverride(MAX_DATE_KEY);
-    else setAnchorOverride(next);
+    if (next < MIN_DATE_KEY) setCalendarState({ anchor: MIN_DATE_KEY });
+    else if (next > MAX_DATE_KEY) setCalendarState({ anchor: MAX_DATE_KEY });
+    else setCalendarState({ anchor: next });
   }
 
   function goToToday() {
     resetMapRange();
-    if (todayKey) setAnchorOverride(todayKey);
+    if (todayKey) setCalendarState({ anchor: todayKey });
   }
 
   function handlePickDate(value: string) {
     if (!isValidDateKey(value)) return;
     resetMapRange();
-    if (value < MIN_DATE_KEY) setAnchorOverride(MIN_DATE_KEY);
-    else if (value > MAX_DATE_KEY) setAnchorOverride(MAX_DATE_KEY);
-    else setAnchorOverride(value);
+    if (value < MIN_DATE_KEY) setCalendarState({ anchor: MIN_DATE_KEY });
+    else if (value > MAX_DATE_KEY) setCalendarState({ anchor: MAX_DATE_KEY });
+    else setCalendarState({ anchor: value });
   }
 
   function clearSports() {
@@ -681,8 +692,7 @@ export function CalendarView({
 
   function openWeek(weekStart: DateKey) {
     resetMapRange();
-    setAnchorOverride(weekStart);
-    setViewOverride("week");
+    setCalendarState({ anchor: weekStart, view: "week" });
   }
 
   function handleRefresh() {
@@ -721,7 +731,7 @@ export function CalendarView({
 
   function handleSelectSearchDay(day: DateKey) {
     setSearchOpen(false);
-    setAnchorOverride(day);
+    setCalendarState({ anchor: day });
     setSelectedDay(day);
   }
 
@@ -899,15 +909,15 @@ export function CalendarView({
             className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
           >
             <div className="border-b border-outline">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:px-4">
-                <div className="flex min-w-0 flex-wrap items-center gap-1">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2.5 px-3 py-3 md:flex md:flex-wrap md:gap-2 md:px-4 md:py-2">
+                <div className="col-span-2 flex min-w-0 items-center gap-1 md:order-1 md:col-span-1 md:flex-none">
                   {orderedPeriodControls.map(({ direction, label, Icon }) => (
                     <button
                       key={direction}
                       type="button"
                       onClick={() => shiftPeriod(direction)}
                       aria-label={label}
-                      className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-95"
+                      className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-95 md:size-8"
                     >
                       <Icon aria-hidden="true" className="size-4" />
                     </button>
@@ -915,11 +925,11 @@ export function CalendarView({
                   <h2 aria-live="polite" className="sr-only">
                     {periodTitle}
                   </h2>
-                  <label className="relative ml-1 inline-flex items-center">
+                  <label className="relative inline-flex min-w-0 flex-1 items-center md:ml-1 md:flex-none">
                     <span className="sr-only">Jump to date</span>
                     <CalendarDays
                       aria-hidden="true"
-                      className="pointer-events-none absolute left-2.5 size-3.5 text-muted"
+                      className="pointer-events-none absolute left-2.5 size-4 text-muted md:size-3.5"
                     />
                     <input
                       type="date"
@@ -928,33 +938,30 @@ export function CalendarView({
                       min={MIN_DATE_KEY}
                       max={MAX_DATE_KEY}
                       onChange={(event) => handlePickDate(event.target.value)}
-                      className="tnum h-8 w-[10.5rem] rounded-lg border border-outline bg-transparent pl-8 pr-2 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="tnum h-9 w-full min-w-0 rounded-lg border border-outline bg-transparent pl-8 pr-2 text-base font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:h-8 md:w-[10.5rem] md:text-xs"
                     />
                   </label>
                   <button
                     type="button"
                     onClick={goToToday}
                     disabled={todayInView}
-                    className="inline-flex h-8 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-xs font-medium text-on-surface transition-[background-color,transform] duration-150 hover:bg-surface-muted active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
+                    className={cn(
+                      "inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-[13px] font-medium text-on-surface transition-[background-color,transform] duration-150 hover:bg-surface-muted active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 md:h-8 md:text-xs",
+                      todayInView && "hidden md:inline-flex",
+                    )}
                   >
                     Today
                   </button>
                   <span role="status" className="sr-only">
                     {isFetching && !isPending ? "Updating calendar" : ""}
                   </span>
-                  {sportGroups.length > 0 ? (
-                    <SportDropdown
-                      className="ml-1"
-                      groups={sportGroups}
-                      selected={selectedSports}
-                      onChange={setSelectedSports}
-                    />
-                  ) : null}
                 </div>
 
-                <div className="ml-auto flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2 md:order-3 md:ml-auto">
                   {preferences.progressEnabled ? (
-                    <ProgressWeekPill providers={providers} />
+                    <span className="hidden sm:inline-flex">
+                      <ProgressWeekPill providers={providers} />
+                    </span>
                   ) : null}
                   {screenMode === "calendar" ? (
                     <SegmentedControl
@@ -962,12 +969,29 @@ export function CalendarView({
                       value={view}
                       options={VIEW_OPTIONS}
                       onChange={changeView}
+                      size="md"
                     />
                   ) : (
-                    <p className="tnum text-xs font-medium text-muted">
+                    <p className="tnum text-[13px] font-medium text-muted md:text-xs">
                       {mapPeriodLabel}
                     </p>
                   )}
+                </div>
+
+                <div className="flex items-center justify-end gap-1 md:order-2 md:ml-1">
+                  {sportGroups.length > 0 ? (
+                    <SportDropdown
+                      groups={sportGroups}
+                      selected={selectedSports}
+                      onChange={setSelectedSports}
+                    />
+                  ) : null}
+                  <CalendarMoreMenu
+                    onUpload={() => setUploadOpen(true)}
+                    onSearch={() => setSearchOpen(true)}
+                    onRefresh={handleRefresh}
+                    refreshing={isFetching || olderFetching}
+                  />
                 </div>
               </div>
             </div>
@@ -1050,6 +1074,7 @@ export function CalendarView({
                   ) : (
                     <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/50 p-4">
                       <EmptyPanel
+                        pose="stretch"
                         icon={MapIcon}
                         title="Activities are hidden"
                         body="Turn activities on in Settings → Calendar display to see your routes and heatmap."

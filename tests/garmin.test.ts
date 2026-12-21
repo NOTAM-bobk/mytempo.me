@@ -362,6 +362,7 @@ describe("Garmin session and validation support", () => {
     expect(sessionProviders(garminSession)).toEqual({
       intervals: false,
       garmin: true,
+      strava: false,
       garminMcp: false,
       ai: false,
     });
@@ -382,6 +383,7 @@ describe("Garmin session and validation support", () => {
     expect(sessionProviders(bothSession)).toEqual({
       intervals: true,
       garmin: true,
+      strava: false,
       garminMcp: false,
       ai: false,
     });
@@ -394,6 +396,7 @@ describe("Garmin session and validation support", () => {
     expect(providersFromSession(null)).toEqual({
       intervals: false,
       garmin: false,
+      strava: false,
       garminMcp: false,
       ai: false,
     });

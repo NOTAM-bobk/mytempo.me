@@ -60,10 +60,27 @@ export const automationActionsSchema = z
     addTag: z.boolean(),
     tag: z.string().trim().max(40, "Keep the tag to 40 characters or fewer."),
     recap: z.boolean(),
+    // Shoe assignment was added after the first rules shipped, so these
+    // fields have defaults that let older saved rules load unchanged.
+    autoShoe: z.boolean().default(false),
+    shoeId: z
+      .string()
+      .trim()
+      .max(40, "Keep the gear ID to 40 characters or fewer.")
+      .default(""),
+    shoeName: z
+      .string()
+      .trim()
+      .max(80, "Keep the shoe name to 80 characters or fewer.")
+      .default(""),
   })
   .strict();
-
 export type AutomationActions = z.infer<typeof automationActionsSchema>;
+
+/** True when the rule asks AI to change the activity. */
+export function hasAiActions(actions: AutomationActions): boolean {
+  return actions.autoName || actions.autoDescription || actions.addTag;
+}
 
 export const automationRuleSchema = z
   .object({
@@ -79,25 +96,21 @@ export const automationRuleSchema = z
     ]),
     sports: z.array(z.enum(AUTOMATION_SPORTS)),
     actions: automationActionsSchema,
+    // Shoe-only activity rules do not use the AI, so the instruction can be empty.
     instruction: z
       .string()
       .trim()
-      .min(1, "Describe what the AI should do.")
       .max(600, "Keep the instruction to 600 characters or fewer."),
     enabled: z.boolean(),
   })
   .strict()
   .superRefine((rule, ctx) => {
     if (rule.trigger.type === "activity") {
-      if (
-        !rule.actions.autoName &&
-        !rule.actions.autoDescription &&
-        !rule.actions.addTag
-      ) {
+      if (!hasAiActions(rule.actions) && !rule.actions.autoShoe) {
         ctx.addIssue({
           code: "custom",
           path: ["actions"],
-          message: "Turn on at least one AI action.",
+          message: "Turn on at least one action.",
         });
       }
       if (rule.actions.addTag && rule.actions.tag.length === 0) {
@@ -107,12 +120,45 @@ export const automationRuleSchema = z
           message: "Enter the tag to add.",
         });
       }
-    } else if (!rule.actions.recap) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["actions", "recap"],
-        message: "Turn on the AI recap for repeat rules.",
-      });
+      if (rule.actions.autoShoe && rule.actions.shoeId.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["actions", "shoeId"],
+          message: "Choose a shoe or enter a Strava gear ID.",
+        });
+      } else if (
+        rule.actions.autoShoe &&
+        !/^[A-Za-z0-9_-]{1,40}$/.test(rule.actions.shoeId)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["actions", "shoeId"],
+          message:
+            "Use letters, numbers, dashes, or underscores for the gear ID.",
+        });
+      }
+      if (hasAiActions(rule.actions) && rule.instruction.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["instruction"],
+          message: "Describe what the AI should do.",
+        });
+      }
+    } else {
+      if (!rule.actions.recap) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["actions", "recap"],
+          message: "Turn on the AI recap for repeat rules.",
+        });
+      }
+      if (rule.instruction.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["instruction"],
+          message: "Describe what the AI should do.",
+        });
+      }
     }
   });
 
@@ -135,6 +181,9 @@ export function createBlankRule(id: string): AutomationRule {
       addTag: false,
       tag: "",
       recap: false,
+      autoShoe: false,
+      shoeId: "",
+      shoeName: "",
     },
     instruction: "",
     enabled: true,
@@ -166,6 +215,9 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
         addTag: false,
         tag: "",
         recap: false,
+        autoShoe: false,
+        shoeId: "",
+        shoeName: "",
       },
       instruction:
         "Give each run a short, friendly name with the distance and time of day. Keep it under five words.",
@@ -187,6 +239,9 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
         addTag: false,
         tag: "",
         recap: false,
+        autoShoe: false,
+        shoeId: "",
+        shoeName: "",
       },
       instruction:
         "Write two short sentences about the ride. Mention the route feel and the main effort. Do not invent details.",
@@ -208,6 +263,9 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
         addTag: true,
         tag: "intervals",
         recap: false,
+        autoShoe: false,
+        shoeId: "",
+        shoeName: "",
       },
       instruction:
         "Check if the run includes repeated hard efforts or fast laps. If it does, add the tag intervals.",
@@ -236,6 +294,9 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
         addTag: false,
         tag: "",
         recap: true,
+        autoShoe: false,
+        shoeId: "",
+        shoeName: "",
       },
       instruction:
         "Summarize last week's training: number of sessions, total distance, total load, and one highlight.",
@@ -310,6 +371,15 @@ export function formatRuleActions(rule: {
   if (rule.actions.addTag) {
     lines.push(
       rule.actions.tag ? `Add tag "${rule.actions.tag}"` : "Add a tag",
+    );
+  }
+  if (rule.actions.autoShoe) {
+    lines.push(
+      rule.actions.shoeName
+        ? `Assign gear "${rule.actions.shoeName}"`
+        : rule.actions.shoeId
+          ? `Assign gear "${rule.actions.shoeId}"`
+          : "Assign a shoe",
     );
   }
   return lines;

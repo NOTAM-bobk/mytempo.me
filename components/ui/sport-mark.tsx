@@ -53,9 +53,9 @@ export const SPORT_TONES: Record<SportGroupId, SportTone> = {
     ring: "border-[color:var(--sport-run)]",
     spine: "bg-[color:var(--sport-run)]",
     chipActive:
-      "border-[color-mix(in_oklab,var(--sport-run)_40%,transparent)] bg-[color-mix(in_oklab,var(--sport-run)_10%,transparent)] text-on-surface",
+      "border-transparent bg-[color:var(--sport-run)] font-semibold text-[color:var(--surface)] shadow-panel",
     chipIdle:
-      "border-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
+      "border-outline bg-transparent text-muted hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface",
   },
   ride: {
     text: "text-[color:var(--sport-ride)]",
@@ -65,9 +65,9 @@ export const SPORT_TONES: Record<SportGroupId, SportTone> = {
     ring: "border-[color:var(--sport-ride)]",
     spine: "bg-[color:var(--sport-ride)]",
     chipActive:
-      "border-[color-mix(in_oklab,var(--sport-ride)_40%,transparent)] bg-[color-mix(in_oklab,var(--sport-ride)_10%,transparent)] text-on-surface",
+      "border-transparent bg-[color:var(--sport-ride)] font-semibold text-[color:var(--surface)] shadow-panel",
     chipIdle:
-      "border-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
+      "border-outline bg-transparent text-muted hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface",
   },
   swim: {
     text: "text-[color:var(--sport-swim)]",
@@ -77,9 +77,9 @@ export const SPORT_TONES: Record<SportGroupId, SportTone> = {
     ring: "border-[color:var(--sport-swim)]",
     spine: "bg-[color:var(--sport-swim)]",
     chipActive:
-      "border-[color-mix(in_oklab,var(--sport-swim)_40%,transparent)] bg-[color-mix(in_oklab,var(--sport-swim)_10%,transparent)] text-on-surface",
+      "border-transparent bg-[color:var(--sport-swim)] font-semibold text-[color:var(--surface)] shadow-panel",
     chipIdle:
-      "border-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
+      "border-outline bg-transparent text-muted hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface",
   },
   strength: {
     text: "text-[color:var(--sport-strength)]",
@@ -89,9 +89,9 @@ export const SPORT_TONES: Record<SportGroupId, SportTone> = {
     ring: "border-[color:var(--sport-strength)]",
     spine: "bg-[color:var(--sport-strength)]",
     chipActive:
-      "border-[color-mix(in_oklab,var(--sport-strength)_40%,transparent)] bg-[color-mix(in_oklab,var(--sport-strength)_10%,transparent)] text-on-surface",
+      "border-transparent bg-[color:var(--sport-strength)] font-semibold text-[color:var(--surface)] shadow-panel",
     chipIdle:
-      "border-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
+      "border-outline bg-transparent text-muted hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface",
   },
   walk: {
     text: "text-[color:var(--sport-walk)]",
@@ -101,9 +101,9 @@ export const SPORT_TONES: Record<SportGroupId, SportTone> = {
     ring: "border-[color:var(--sport-walk)]",
     spine: "bg-[color:var(--sport-walk)]",
     chipActive:
-      "border-[color-mix(in_oklab,var(--sport-walk)_40%,transparent)] bg-[color-mix(in_oklab,var(--sport-walk)_10%,transparent)] text-on-surface",
+      "border-transparent bg-[color:var(--sport-walk)] font-semibold text-[color:var(--surface)] shadow-panel",
     chipIdle:
-      "border-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
+      "border-outline bg-transparent text-muted hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface",
   },
   other: {
     text: "text-[color:var(--sport-other)]",
@@ -113,9 +113,9 @@ export const SPORT_TONES: Record<SportGroupId, SportTone> = {
     ring: "border-[color:var(--sport-other)]",
     spine: "bg-[color:var(--sport-other)]",
     chipActive:
-      "border-[color-mix(in_oklab,var(--sport-other)_40%,transparent)] bg-[color-mix(in_oklab,var(--sport-other)_12%,transparent)] text-on-surface",
+      "border-transparent bg-[color:var(--sport-other)] font-semibold text-[color:var(--surface)] shadow-panel",
     chipIdle:
-      "border-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
+      "border-outline bg-transparent text-muted hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface",
   },
 };
 

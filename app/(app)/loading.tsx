@@ -1,4 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { Mascot } from "@/components/ui/mascot";
 
 export default function AppLoading() {
   return (
@@ -9,8 +10,13 @@ export default function AppLoading() {
     >
       <span className="sr-only">Loading...</span>
       <div aria-hidden="true">
-        <Skeleton className="h-8 w-40" rounded="md" />
-        <Skeleton className="mt-2.5 h-4 w-72 max-w-full" rounded="md" />
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-8 w-40" rounded="md" />
+            <Skeleton className="mt-2.5 h-4 w-72 max-w-full" rounded="md" />
+          </div>
+          <Mascot pose="run" size={44} bare className="opacity-80" />
+        </div>
 
         <div className="mt-6 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
           <Skeleton className="h-6 w-40" rounded="md" />

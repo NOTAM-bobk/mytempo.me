@@ -29,6 +29,15 @@ describe("preferences", () => {
       offlineSnapshot: false,
       progressEnabled: true,
       progressInlineBadges: false,
+      streakEnabled: true,
+      notificationsEnabled: false,
+      notifyActivities: true,
+      notifyPlanned: true,
+      notifyReminders: true,
+      notifyNotes: true,
+      hrZones: null,
+      sportHrZones: {},
+      chatMascotPose: "think",
       hiddenNavItems: [],
     });
   });
@@ -49,6 +58,16 @@ describe("preferences", () => {
       offlineSnapshot: true,
       progressEnabled: false,
       progressInlineBadges: true,
+      streakEnabled: false,
+      notificationsEnabled: true,
+      notifyActivities: false,
+      notifyPlanned: false,
+      notifyReminders: true,
+      notifyNotes: true,
+      hrZones: { maxHr: 190, restingHr: 50, upper: [114, 133, 152, 171] },
+      sportHrZones: {
+        run: { maxHr: 192, restingHr: 48, upper: [116, 134, 154, 173] },
+      },
       hiddenNavItems: ["tools", "ai", "tools"],
     });
     expect(parsePreferences(stored)).toEqual({
@@ -66,6 +85,17 @@ describe("preferences", () => {
       offlineSnapshot: true,
       progressEnabled: false,
       progressInlineBadges: true,
+      streakEnabled: false,
+      notificationsEnabled: true,
+      notifyActivities: false,
+      notifyPlanned: false,
+      notifyReminders: true,
+      notifyNotes: true,
+      hrZones: { maxHr: 190, restingHr: 50, upper: [114, 133, 152, 171] },
+      sportHrZones: {
+        run: { maxHr: 192, restingHr: 48, upper: [116, 134, 154, 173] },
+      },
+      chatMascotPose: "think",
       hiddenNavItems: ["tools", "ai"],
     });
   });
@@ -91,6 +121,15 @@ describe("preferences", () => {
       offlineSnapshot: false,
       progressEnabled: true,
       progressInlineBadges: false,
+      streakEnabled: true,
+      notificationsEnabled: false,
+      notifyActivities: true,
+      notifyPlanned: true,
+      notifyReminders: true,
+      notifyNotes: true,
+      hrZones: null,
+      sportHrZones: {},
+      chatMascotPose: "think",
       hiddenNavItems: [],
     });
   });
@@ -126,6 +165,7 @@ describe("preferences", () => {
       "recovery",
       "tools",
       "progress",
+      "messages",
       "ai",
       "automation",
       "planning",
@@ -160,6 +200,7 @@ describe("preferences", () => {
     const providers = {
       intervals: false,
       garmin: false,
+      strava: false,
       garminMcp: false,
       ai: false,
     };
@@ -173,14 +214,14 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "progress",
-        { intervals: true, garmin: false, garminMcp: false, ai: false },
+        { intervals: true, garmin: false, strava: false, garminMcp: false, ai: false },
         { progressEnabled: false },
       ),
     ).toMatch(/Progress & Achievements/);
     expect(
       getNavUnavailableReason(
         "progress",
-        { intervals: true, garmin: false, garminMcp: false, ai: false },
+        { intervals: true, garmin: false, strava: false, garminMcp: false, ai: false },
         { progressEnabled: true },
       ),
     ).toBeNull();

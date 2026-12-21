@@ -1,8 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import { Code2, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import {
+  Activity,
+  ArrowRight,
+  ChevronDown,
+  Code2,
+  ExternalLink,
+  Footprints,
+  HeartPulse,
+  Link2,
+  LoaderCircle,
+  RefreshCw,
+  Server,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
@@ -11,7 +25,11 @@ import {
   AddConnectionForm,
   RemoveConnectionButton,
 } from "@/components/settings/connection-forms";
+import { HrZonesSettings } from "@/components/settings/hr-zones-settings";
+import { ImportCalendarSettings } from "@/components/settings/import-calendar-settings";
+import { NotificationSettings } from "@/components/settings/notification-settings";
 import { ProfileIconSettings } from "@/components/settings/profile-icon-settings";
+import { SettingRow } from "@/components/settings/setting-row";
 import { AccentPicker } from "@/components/ui/accent-picker";
 import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -22,6 +40,7 @@ import {
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import { useUnitSystem } from "@/hooks/use-unit-system";
+import { MascotBadge } from "@/components/ui/mascot";
 import { getNavUnavailableReason, NAV_ITEM_META } from "@/lib/nav";
 import type { CalendarView, NavItemId, ThemePreference } from "@/lib/prefs";
 import type { ProviderId, ProviderStatus } from "@/lib/providers";
@@ -29,6 +48,52 @@ import type { UnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 const SOURCE_CODE_URL = "https://github.com/NOTAM-bobk/mytempo.me";
+
+type ConnectionMeta = {
+  id: ProviderId;
+  name: string;
+  summary: string;
+  icon: LucideIcon;
+  iconClass: string;
+};
+
+const CONNECTIONS: readonly ConnectionMeta[] = [
+  {
+    id: "intervals",
+    name: "intervals.icu",
+    summary: "Calendar, activities, and fitness",
+    icon: Activity,
+    iconClass: "bg-data-soft text-data",
+  },
+  {
+    id: "garmin",
+    name: "Garmin Connect",
+    summary: "Sleep, HRV, steps, and activities",
+    icon: HeartPulse,
+    iconClass: "bg-secondary-container text-on-secondary-container",
+  },
+  {
+    id: "strava",
+    name: "Strava",
+    summary: "Rename activities, write descriptions, and assign shoes",
+    icon: Footprints,
+    iconClass: "bg-tertiary-container text-on-tertiary-container",
+  },
+  {
+    id: "garminMcp",
+    name: "Garmin MCP",
+    summary: "Create workouts, or let the AI read Garmin data",
+    icon: Server,
+    iconClass: "bg-primary-container text-on-primary-container",
+  },
+  {
+    id: "ai",
+    name: "AI assistant",
+    summary: "Chat to plan and create workouts",
+    icon: Sparkles,
+    iconClass: "bg-tertiary-container text-on-tertiary-container",
+  },
+];
 
 const UNIT_OPTIONS: readonly SegmentedOption<UnitSystem>[] = [
   { value: "metric", label: "Metric" },
@@ -51,32 +116,6 @@ const VIEW_OPTIONS: readonly SegmentedOption<CalendarView>[] = [
   { value: "month", label: "Month" },
   { value: "agenda", label: "Agenda" },
 ];
-
-function SettingRow({
-  labelId,
-  title,
-  description,
-  control,
-}: {
-  labelId: string;
-  title: string;
-  description: string;
-  control: ReactNode;
-}) {
-  return (
-    <div className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-8 sm:px-6">
-      <div>
-        <p id={labelId} className="text-sm font-medium text-on-surface">
-          {title}
-        </p>
-        <p className="mt-0.5 max-w-md text-sm leading-relaxed text-muted">
-          {description}
-        </p>
-      </div>
-      <div className="min-w-0 sm:justify-self-end">{control}</div>
-    </div>
-  );
-}
 
 function ProviderStatusPill({ connected }: { connected: boolean }) {
   return (
@@ -102,10 +141,16 @@ export function SettingsPanel({
   providers,
   aiSource,
   garminMcpNotice = null,
+  stravaNotice = null,
+  stravaConfigured = false,
+  stravaAthleteName = null,
 }: {
   providers: ProviderStatus;
   aiSource: "session" | "server" | null;
   garminMcpNotice?: { tone: "success" | "error"; message: string } | null;
+  stravaNotice?: { tone: "success" | "error"; message: string } | null;
+  stravaConfigured?: boolean;
+  stravaAthleteName?: string | null;
 }) {
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
@@ -118,6 +163,9 @@ export function SettingsPanel({
     isFetching,
   } = useAthleteProfile(providers.intervals);
   const [retrying, setRetrying] = useState(false);
+  const [openConnection, setOpenConnection] = useState<ProviderId | null>(
+    null,
+  );
 
   async function retryProfile() {
     setRetrying(true);
@@ -135,19 +183,308 @@ export function SettingsPanel({
     });
   }
 
-  const bothConnected = providers.intervals && providers.garmin;
-  const missingProvider: ProviderId | null = !providers.garmin
-    ? "garmin"
-    : !providers.intervals
-      ? "intervals"
-      : null;
+  function toggleConnection(id: ProviderId) {
+    setOpenConnection((current) => (current === id ? null : id));
+  }
+
+  const canRemoveIntervals = providers.garmin || providers.strava;
+  const canRemoveGarmin = providers.intervals || providers.strava;
+  const canRemoveStrava = providers.intervals || providers.garmin;
   const athletePending = providers.intervals && isPending;
+
+  function renderConnectionBody(id: ProviderId) {
+    if (id === "intervals") {
+      if (!providers.intervals) {
+        return (
+          <>
+            <p className="max-w-xl text-sm leading-relaxed text-muted">
+              Enter your intervals.icu API key and athlete ID to load your
+              calendar, activities, and fitness. Both are on the Developer
+              Settings page.
+            </p>
+            <AddConnectionForm provider="intervals" />
+          </>
+        );
+      }
+      return (
+        <>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            Connected account
+          </p>
+          {athletePending ? (
+            <div
+              aria-busy="true"
+              aria-label="Loading intervals.icu profile"
+              className="mt-2 flex items-center gap-2.5"
+            >
+              <span className="skeleton block size-8 shrink-0 rounded-full" />
+              <span className="skeleton block h-4 w-36 rounded-md" />
+            </div>
+          ) : isError ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <p className="text-sm text-muted">
+                {error instanceof Error
+                  ? error.message
+                  : "Could not load your profile."}
+              </p>
+              <button
+                type="button"
+                onClick={retryProfile}
+                disabled={retrying || isFetching}
+                className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline disabled:opacity-50"
+              >
+                {retrying || isFetching ? (
+                  <LoaderCircle
+                    aria-hidden="true"
+                    className="size-3 animate-spin"
+                  />
+                ) : (
+                  <RefreshCw aria-hidden="true" className="size-3" />
+                )}
+                Try again
+              </button>
+            </div>
+          ) : (
+            <div className="mt-2 flex min-w-0 items-center gap-2.5">
+              <AthleteAvatar name={athlete?.name} size="sm" />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium text-on-surface">
+                  {athlete?.name ?? "Connected intervals.icu account"}
+                </span>
+                <span className="block truncate text-xs text-muted">
+                  {athlete?.id
+                    ? `Athlete ID ${athlete.id}`
+                    : "Calendar, activities, and fitness"}
+                </span>
+              </span>
+            </div>
+          )}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Link
+              href="/calendar"
+              className={buttonClassName({ variant: "outline", size: "sm" })}
+            >
+              Open calendar
+            </Link>
+            {canRemoveIntervals ? (
+              <RemoveConnectionButton provider="intervals" />
+            ) : null}
+          </div>
+          {!canRemoveIntervals ? (
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              This is your only connected account. Connect Garmin Connect or
+              Strava to be able to remove it.
+            </p>
+          ) : null}
+        </>
+      );
+    }
+
+    if (id === "garmin") {
+      if (!providers.garmin) {
+        return (
+          <>
+            <p className="max-w-xl text-sm leading-relaxed text-muted">
+              Enter your Garmin Personal API key to load sleep, HRV, steps,
+              and activities. You can create a key in Garmin Connect under
+              Personal API Tokens.
+            </p>
+            <AddConnectionForm provider="garmin" />
+          </>
+        );
+      }
+      return (
+        <>
+          <p className="max-w-xl text-sm leading-relaxed text-muted">
+            Garmin Connect is connected. Sleep, HRV, steps, and activities are
+            ready in Recovery.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link
+              href="/insights"
+              className={buttonClassName({ variant: "outline", size: "sm" })}
+            >
+              Open Recovery
+            </Link>
+            {canRemoveGarmin ? (
+              <RemoveConnectionButton provider="garmin" />
+            ) : null}
+          </div>
+          {!canRemoveGarmin ? (
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              This is your only connected account. Connect intervals.icu or
+              Strava to be able to remove it.
+            </p>
+          ) : null}
+        </>
+      );
+    }
+
+    if (id === "strava") {
+      if (!providers.strava) {
+        return (
+          <>
+            <p className="max-w-xl text-sm leading-relaxed text-muted">
+              Connect your Strava account so automations can rename new
+              activities, write descriptions, add tags, and assign shoes.
+              mytempo.me asks Strava for permission to read and update your
+              activities.
+            </p>
+            {stravaConfigured ? (
+              <a
+                href="/api/strava/oauth/start?returnTo=/settings"
+                className={buttonClassName({ className: "mt-4" })}
+              >
+                <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+                Connect with Strava
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={1.9}
+                />
+              </a>
+            ) : (
+              <InlineAlert tone="info" className="mt-4">
+                <span>
+                  Strava is not set up on this server yet. Add{" "}
+                  <code className="font-mono text-[0.9em]">
+                    STRAVA_CLIENT_ID
+                  </code>{" "}
+                  and{" "}
+                  <code className="font-mono text-[0.9em]">
+                    STRAVA_CLIENT_SECRET
+                  </code>{" "}
+                  in your hosting settings, then reload this page.
+                </span>
+              </InlineAlert>
+            )}
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              Strava sign-in opens on strava.com. mytempo.me never sees your
+              Strava password, and the tokens stay in the encrypted session
+              cookie.
+            </p>
+          </>
+        );
+      }
+      return (
+        <>
+          <p className="max-w-xl text-sm leading-relaxed text-muted">
+            {stravaAthleteName
+              ? `Connected as ${stravaAthleteName}. `
+              : "Strava is connected. "}
+            Automations can rename, describe, tag, and assign gear on new
+            activities.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link
+              href="/automation"
+              className={buttonClassName({ variant: "outline", size: "sm" })}
+            >
+              Open Automation
+            </Link>
+            {canRemoveStrava ? (
+              <RemoveConnectionButton provider="strava" />
+            ) : null}
+          </div>
+          {!canRemoveStrava ? (
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              This is your only connected account. Connect intervals.icu or
+              Garmin Connect to be able to remove it.
+            </p>
+          ) : null}
+        </>
+      );
+    }
+
+    if (id === "garminMcp") {
+      if (!providers.garminMcp) {
+        return (
+          <>
+            <p className="max-w-xl text-sm leading-relaxed text-muted">
+              Choose Garmin Community MCP, MissingMCP, or Garmin MCP for a
+              private link. mytempo.me checks the server before it saves the
+              connection.
+            </p>
+            <AddConnectionForm provider="garminMcp" />
+          </>
+        );
+      }
+      return (
+        <>
+          <p className="max-w-xl text-sm leading-relaxed text-muted">
+            Garmin MCP is connected. Workout writes and Garmin data reads are
+            ready in Planning and AI.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link
+              href="/planning"
+              className={buttonClassName({ variant: "outline", size: "sm" })}
+            >
+              Open Planning
+            </Link>
+            <RemoveConnectionButton provider="garminMcp" />
+          </div>
+        </>
+      );
+    }
+
+    if (!providers.ai) {
+      return (
+        <>
+          <p className="max-w-xl text-sm leading-relaxed text-muted">
+            Use a key from Google AI Studio, Groq, OpenAI, or another provider.
+            When the server has its own AI key, mytempo.me uses it by default
+            and you do not need to add one here.
+          </p>
+          <AddConnectionForm provider="ai" />
+        </>
+      );
+    }
+    return (
+      <>
+        <p className="max-w-xl text-sm leading-relaxed text-muted">
+          {aiSource === "server"
+            ? "The server provides the AI key for this deployment, so no key is stored in your session."
+            : "Your AI key is connected for this session. Use it to chat, plan, and create workouts."}
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Link
+            href="/ai"
+            className={buttonClassName({ variant: "outline", size: "sm" })}
+          >
+            Open AI
+          </Link>
+          {aiSource === "session" ? (
+            <RemoveConnectionButton provider="ai" />
+          ) : null}
+        </div>
+      </>
+    );
+  }
 
   return (
     <div className="space-y-6">
+      <header className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
+            Settings
+          </h1>
+          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+            Connections, display, and preferences for this device.
+          </p>
+        </div>
+        <MascotBadge pose="wave" size={52} className="hidden sm:inline-grid" />
+      </header>
+
       {garminMcpNotice ? (
         <InlineAlert tone={garminMcpNotice.tone}>
           {garminMcpNotice.message}
+        </InlineAlert>
+      ) : null}
+
+      {stravaNotice ? (
+        <InlineAlert tone={stravaNotice.tone}>
+          {stravaNotice.message}
         </InlineAlert>
       ) : null}
 
@@ -182,185 +519,82 @@ export function SettingsPanel({
           >
             Connections
           </h2>
-          <p className="mt-1 text-sm text-muted">
-            Keys stay in the encrypted session cookie. Garmin MCP adds workout
-            write access when the server offers it.
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+            Pick a connection to see what it needs. Keys and tokens stay in the
+            encrypted session cookie. Strava lets automations update new
+            activities, and Garmin MCP adds workout write access when the server
+            offers it.
           </p>
         </div>
 
         <ul className="mt-4 divide-y divide-outline border-t border-outline">
-          <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-on-surface">intervals.icu</p>
-              {!providers.intervals ? (
-                <p className="mt-0.5 text-sm text-muted">
-                  Calendar, activities, and fitness
-                </p>
-              ) : athletePending ? (
-                <div aria-busy="true" aria-label="Loading intervals.icu profile">
-                  <span className="skeleton mt-1 block h-3.5 w-40 rounded-md" />
-                </div>
-              ) : isError ? (
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <p className="text-sm text-muted">
-                    {error instanceof Error
-                      ? error.message
-                      : "Could not load your profile."}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={retryProfile}
-                    disabled={retrying || isFetching}
-                    className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline disabled:opacity-50"
-                  >
-                    {retrying || isFetching ? (
-                      <LoaderCircle
-                        aria-hidden="true"
-                        className="size-3 animate-spin"
-                      />
-                    ) : (
-                      <RefreshCw aria-hidden="true" className="size-3" />
+          {CONNECTIONS.map((connection) => {
+            const open = openConnection === connection.id;
+            const Icon = connection.icon;
+            return (
+              <li key={connection.id}>
+                <button
+                  id={`connection-trigger-${connection.id}`}
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={`connection-panel-${connection.id}`}
+                  onClick={() => toggleConnection(connection.id)}
+                  className={cn(
+                    "group flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors duration-150 hover:bg-surface-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:px-6",
+                    open && "bg-surface-muted/40",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "grid size-9 shrink-0 place-items-center rounded-lg transition-transform duration-150 group-hover:scale-[1.03]",
+                      connection.iconClass,
                     )}
-                    Try again
-                  </button>
-                </div>
-              ) : (
-                <p className="mt-0.5 flex min-w-0 items-center gap-2 text-sm text-muted">
-                  <AthleteAvatar name={athlete?.name} size="sm" />
-                  <span className="truncate">{athlete?.name}</span>
-                </p>
-              )}
-            </div>
-            <div className="flex items-center gap-3">
-              <ProviderStatusPill connected={providers.intervals} />
-              {bothConnected ? (
-                <RemoveConnectionButton provider="intervals" />
-              ) : null}
-            </div>
-          </li>
+                  >
+                    <Icon className="size-4" strokeWidth={1.85} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-sm font-medium text-on-surface">
+                        {connection.name}
+                      </span>
+                      <ProviderStatusPill
+                        connected={providers[connection.id]}
+                      />
+                      {connection.id === "ai" && aiSource === "server" ? (
+                        <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.68rem] font-medium text-muted">
+                          Set by server
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="mt-0.5 block text-sm text-muted">
+                      {connection.summary}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={cn(
+                      "size-4 shrink-0 text-muted transition-transform duration-200 group-hover:text-on-surface",
+                      open && "rotate-180 text-on-surface",
+                    )}
+                    strokeWidth={1.85}
+                  />
+                </button>
 
-          <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-on-surface">
-                Garmin Connect
-              </p>
-              <p className="mt-0.5 text-sm text-muted">
-                Sleep, HRV, steps, and activities
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              {providers.garmin ? (
-                <Link
-                  href="/insights"
-                  className="rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline"
-                >
-                  Open Recovery
-                </Link>
-              ) : null}
-              <ProviderStatusPill connected={providers.garmin} />
-              {bothConnected ? (
-                <RemoveConnectionButton provider="garmin" />
-              ) : null}
-            </div>
-          </li>
-
-          <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-on-surface">
-                Garmin MCP
-              </p>
-              <p className="mt-0.5 text-sm text-muted">
-                Create workouts, or let the AI read Garmin data
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              {providers.garminMcp ? (
-                <Link
-                  href="/planning"
-                  className="rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline"
-                >
-                  Open Planning
-                </Link>
-              ) : null}
-              <ProviderStatusPill connected={providers.garminMcp} />
-              {providers.garminMcp ? (
-                <RemoveConnectionButton provider="garminMcp" />
-              ) : null}
-            </div>
-          </li>
-
-          <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-on-surface">
-                AI assistant
-              </p>
-              <p className="mt-0.5 text-sm text-muted">
-                Chat to plan and create workouts
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              {providers.ai ? (
-                <Link
-                  href="/ai"
-                  className="rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline"
-                >
-                  Open AI
-                </Link>
-              ) : null}
-              {aiSource === "server" ? (
-                <span className="text-xs text-muted">Set by server</span>
-              ) : null}
-              <ProviderStatusPill connected={providers.ai} />
-              {aiSource === "session" ? (
-                <RemoveConnectionButton provider="ai" />
-              ) : null}
-            </div>
-          </li>
+                {open ? (
+                  <div
+                    id={`connection-panel-${connection.id}`}
+                    role="region"
+                    aria-labelledby={`connection-trigger-${connection.id}`}
+                    className="border-t border-outline bg-surface-muted/35 px-5 py-4 sm:px-6 sm:py-5"
+                  >
+                    {renderConnectionBody(connection.id)}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
-
-        {missingProvider ? (
-          <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
-            <h3 className="text-sm font-semibold text-on-surface">
-              {missingProvider === "garmin"
-                ? "Add Garmin Connect"
-                : "Add intervals.icu"}
-            </h3>
-            <p className="mt-0.5 text-sm text-muted">
-              {missingProvider === "garmin"
-                ? "Connect both accounts to compare training load with recovery."
-                : "Connect both accounts to see your calendar and sessions."}
-            </p>
-            <AddConnectionForm provider={missingProvider} />
-          </div>
-        ) : null}
-
-        {!providers.garminMcp ? (
-          <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
-            <h3 className="text-sm font-semibold text-on-surface">
-              Add Garmin MCP
-            </h3>
-            <p className="mt-0.5 text-sm text-muted">
-              Choose Garmin Community MCP, MissingMCP, or Garmin MCP for a
-              private read-only link. mytempo.me checks the server before it
-              saves the connection.
-            </p>
-            <AddConnectionForm provider="garminMcp" />
-          </div>
-        ) : null}
-
-        {!providers.ai ? (
-          <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
-            <h3 className="text-sm font-semibold text-on-surface">
-              Add AI key
-            </h3>
-            <p className="mt-0.5 text-sm text-muted">
-              Use a key from Google AI Studio, Groq, OpenAI, or another
-              provider. When the server has its own AI key, mytempo.me uses it
-              by default and you do not need to add one here.
-            </p>
-            <AddConnectionForm provider="ai" />
-          </div>
-        ) : null}
 
         <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
           <h3 className="text-sm font-semibold text-on-surface">
@@ -628,6 +862,22 @@ export function SettingsPanel({
             }
           />
 
+          <SettingRow
+            labelId="streak-enabled-label"
+            title="Activity streak"
+            description="Show the streak card in Progress and the streak number on your profile. Your streak history stays on this device when off."
+            control={
+              <ToggleSwitch
+                labelledBy="streak-enabled-label"
+                checked={preferences.streakEnabled}
+                disabled={!preferences.progressEnabled}
+                onChange={(value) =>
+                  setPreference({ streakEnabled: value })
+                }
+              />
+            }
+          />
+
           <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-on-surface">
@@ -695,6 +945,12 @@ export function SettingsPanel({
           />
         </div>
       </section>
+
+      <NotificationSettings />
+
+      <HrZonesSettings intervalsConnected={providers.intervals} />
+
+      <ImportCalendarSettings />
 
       <p className="px-1 text-xs leading-relaxed text-muted">
         Preferences and your profile icon stay on this device.{" "}

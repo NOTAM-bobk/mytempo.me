@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { hrZoneSettingsSchema, sportHrZonesSchema } from "@/lib/hr-zones";
+import { DEFAULT_CHAT_MASCOT_POSE, MASCOT_POSES } from "@/lib/mascot";
 
 export const UNIT_SYSTEMS = ["metric", "imperial"] as const;
 export const THEMES = ["system", "light", "dark"] as const;
@@ -11,6 +13,7 @@ export const NAV_ITEM_IDS = [
   "recovery",
   "tools",
   "progress",
+  "messages",
   "ai",
   "automation",
   "planning",
@@ -31,6 +34,15 @@ export const preferencesSchema = z.object({
   offlineSnapshot: z.boolean().default(false),
   progressEnabled: z.boolean().default(true),
   progressInlineBadges: z.boolean().default(false),
+  streakEnabled: z.boolean().default(true),
+  notificationsEnabled: z.boolean().default(false),
+  notifyActivities: z.boolean().default(true),
+  notifyPlanned: z.boolean().default(true),
+  notifyReminders: z.boolean().default(true),
+  notifyNotes: z.boolean().default(true),
+  hrZones: hrZoneSettingsSchema.nullable().default(null),
+  sportHrZones: sportHrZonesSchema.default({}),
+  chatMascotPose: z.enum(MASCOT_POSES).default(DEFAULT_CHAT_MASCOT_POSE),
   hiddenNavItems: z
     .array(z.enum(NAV_ITEM_IDS))
     .max(NAV_ITEM_IDS.length)
@@ -63,6 +75,10 @@ export const preferencesPatchSchema = z
     offlineSnapshot: z.boolean().optional(),
     progressEnabled: z.boolean().optional(),
     progressInlineBadges: z.boolean().optional(),
+    streakEnabled: z.boolean().optional(),
+    hrZones: hrZoneSettingsSchema.nullable().optional(),
+    sportHrZones: sportHrZonesSchema.optional(),
+    chatMascotPose: z.enum(MASCOT_POSES).optional(),
     hiddenNavItems: z
       .array(z.enum(NAV_ITEM_IDS))
       .max(NAV_ITEM_IDS.length)
@@ -97,6 +113,15 @@ export const DEFAULT_PREFERENCES: Preferences = {
   offlineSnapshot: false,
   progressEnabled: true,
   progressInlineBadges: false,
+  streakEnabled: true,
+  notificationsEnabled: false,
+  notifyActivities: true,
+  notifyPlanned: true,
+  notifyReminders: true,
+  notifyNotes: true,
+  hrZones: null,
+  sportHrZones: {},
+  chatMascotPose: DEFAULT_CHAT_MASCOT_POSE,
   hiddenNavItems: [],
 };
 

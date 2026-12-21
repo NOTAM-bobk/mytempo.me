@@ -14,6 +14,7 @@ describe("getBreadcrumbs", () => {
     expect(getPageTitle("/tools")).toBe("Tools");
     expect(getPageTitle("/progress")).toBe("Progress");
     expect(getPageTitle("/insights")).toBe("Recovery");
+    expect(getPageTitle("/messages")).toBe("Messages");
     expect(getPageTitle("/ai")).toBe("AI");
     expect(getPageTitle("/automation")).toBe("Automation");
     expect(getPageTitle("/planning")).toBe("Planning");
