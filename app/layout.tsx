@@ -93,6 +93,21 @@ export default async function RootLayout({
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: getThemeInitScript() }}
         />
+        <script
+          async
+          nonce={nonce}
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-53SZFHXL"
+        />
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{
+            __html: `
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+`,
+          }}
+        />
       </head>
       <body className="min-h-dvh bg-background font-sans text-on-surface antialiased">
         {children}

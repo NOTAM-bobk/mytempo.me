@@ -15,6 +15,9 @@ export function createNonce(): string {
   return btoa(binary);
 }
 
+const GOOGLE_TAG_SOURCES =
+  "https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com";
+
 export function buildCsp(nonce: string, options: CspOptions): string {
   const styleSource = options.isDev
     ? "'self' 'unsafe-inline'"
@@ -25,9 +28,9 @@ export function buildCsp(nonce: string, options: CspOptions): string {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${options.isDev ? " 'unsafe-eval'" : ""}`,
     `style-src ${styleSource}`,
     "style-src-attr 'unsafe-inline'",
-    "img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
+    `img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org ${GOOGLE_TAG_SOURCES}`,
     "font-src 'self'",
-    `connect-src 'self'${options.isDev ? " ws: wss:" : ""}`,
+    `connect-src 'self' ${GOOGLE_TAG_SOURCES}${options.isDev ? " ws: wss:" : ""}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",
