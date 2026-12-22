@@ -634,6 +634,10 @@ describe("Zone2 Group with account-only users", () => {
       people: [],
     });
     expect(calls.some((call) => call.url.hostname === "intervals.test")).toBe(false);
+    // The signed session cookie carries the profile, so polling reads no account row.
+    expect(
+      calls.some((call) => call.url.pathname.endsWith("/mytempo_accounts")),
+    ).toBe(false);
   });
 
   it("finds people by public ID or public name and never returns email", async () => {

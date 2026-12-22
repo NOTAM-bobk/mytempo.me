@@ -155,7 +155,7 @@ Accounts use [Better Auth](https://www.better-auth.com) with email and password 
 3. For Gmail sign-in, create an OAuth client ID of type **Web application** in Google Cloud Console → APIs & Services → Credentials. Add these Authorized redirect URIs: `https://zone2.fyi/api/auth/callback/google` and `http://localhost:3000/api/auth/callback/google`. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to your hosting settings and redeploy. The Gmail button turns on automatically when both are set; until then it is shown disabled with a short note.
 4. Google users get a public ID and default account rows on first sign-in. Google can also be linked to an existing account with the same email.
 
-Better Auth talks to Supabase through the REST API with the server-only service role key, so it needs no database password, no Postgres connection pool, and works on both Vercel and Cloudflare Workers. To keep free-tier usage low, the signed-in session and profile cache live in signed httpOnly cookies (`zone2.session_token`, `zone2.session_data`, `__Secure-` prefixed in production): profile reads come from the cookie cache, the account profile API route makes no database read, sessions are not rewritten on each visit, OAuth state stays in a cookie instead of a table row, and batches of local edits sync after a short pause. Preview deployments on other hosts need `AUTH_ALLOWED_HOSTS` (or `BETTER_AUTH_URL`).
+Better Auth talks to Supabase through the REST API with the server-only service role key, so it needs no database password, no Postgres connection pool, and works on both Vercel and Cloudflare Workers. To keep free-tier usage low, the signed-in session and profile cache live in signed httpOnly cookies (`zone2.session_token`, `zone2.session_data`, `__Secure-` prefixed in production): profile reads come from the cookie cache, the account profile API route makes no database read, sessions are not rewritten on each visit, OAuth state stays in a cookie instead of a table row, auth queries select named columns instead of `*`, and batches of local edits sync after a short pause. Preview deployments on other hosts need `AUTH_ALLOWED_HOSTS` (or `BETTER_AUTH_URL`).
 
 ### Strava automations (optional)
 
@@ -295,7 +295,7 @@ tests/                   Vitest unit tests
 - The offline snapshot is a read-only summary, not a fully offline calendar; cached information can be stale.
 - AI output can be wrong or incomplete. It is not medical or coaching advice.
 - Zone2 Group chat needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and the SQL migration in `supabase/migrations/`. Without them, the Zone2 Group tab shows setup steps and the intervals.icu tab still works. Demo mode is read-only for both tabs.
-- Chat pages poll every 12 to 20 seconds while the tab is visible. There is no realtime websocket in this version.
+- Chat pages poll every 12 to 20 seconds while the tab is visible. There is no realtime websocket in this version. Polls send only messages at or after the newest one already on screen, the group list reads one latest message per group instead of recent history, and the signed session cookie supplies your own profile, so an idle poll reads almost no Supabase rows.
 - zone2.fyi is an independent app, not affiliated with intervals.icu, TrainingPeaks, Strava, Garmin, or Final Surge. Competitor features and prices on the comparison pages were checked in December 2026; confirm current details with each vendor.
 
 <div align="center">

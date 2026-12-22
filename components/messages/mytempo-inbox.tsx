@@ -39,6 +39,22 @@ function mytempoThreadKey(groupId: string) {
 type PendingMyTempoMessage = DisplayMessage & { groupId: string };
 type MyTempoThread = { source: "mytempo"; messages: ChatMessage[] };
 
+/** Keep the newest messages cached for an open thread. */
+const THREAD_CACHE_LIMIT = 200;
+
+/** Add polled messages to the thread, replacing duplicates and keeping order. */
+function mergeThreadMessages(
+  existing: readonly ChatMessage[],
+  incoming: readonly ChatMessage[],
+): ChatMessage[] {
+  const byId = new Map<string, ChatMessage>();
+  for (const message of existing) byId.set(message.id, message);
+  for (const message of incoming) byId.set(message.id, message);
+  return [...byId.values()]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .slice(-THREAD_CACHE_LIMIT);
+}
+
 function messageFromError(caught: unknown, fallback: string): string {
   return caught instanceof ApiClientError ? caught.message : fallback;
 }
@@ -203,10 +219,24 @@ export function MyTempoInbox({
 
   const threadQuery = useQuery<MyTempoThread, Error>({
     queryKey: mytempoThreadKey(selectedId ?? "none"),
-    queryFn: () =>
-      apiJson<MyTempoThread>(
-        `/api/messages/mytempo?groupId=${encodeURIComponent(selectedId ?? "")}`,
-      ),
+    queryFn: async () => {
+      const groupId = selectedId;
+      if (!groupId) throw new Error("Choose a group.");
+      const key = mytempoThreadKey(groupId);
+      const previous = queryClient.getQueryData<MyTempoThread>(key);
+      const latest = previous?.messages.at(-1)?.createdAt;
+      // Polls ask only for messages at or after the newest one on screen, so
+      // an idle thread returns an empty list instead of 100 messages again.
+      const after = latest ? `&after=${encodeURIComponent(latest)}` : "";
+      const data = await apiJson<MyTempoThread>(
+        `/api/messages/mytempo?groupId=${encodeURIComponent(groupId)}${after}`,
+      );
+      if (!previous || !latest) return data;
+      return {
+        ...data,
+        messages: mergeThreadMessages(previous.messages, data.messages),
+      };
+    },
     enabled: selectedId !== null,
     staleTime: 0,
     refetchInterval: 12_000,

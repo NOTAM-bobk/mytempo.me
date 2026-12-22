@@ -1,9 +1,6 @@
 import type { NextRequest } from "next/server";
 import { publicDisplayName } from "@/lib/account/rules";
-import {
-  findAccountById,
-  resolvePublicAccountByText,
-} from "@/lib/account/supabase";
+import { resolvePublicAccountByText } from "@/lib/account/supabase";
 import { demoTodayKey } from "@/lib/demo/data";
 import { jsonError } from "@/lib/http";
 import {
@@ -12,6 +9,7 @@ import {
 } from "@/lib/messages/demo";
 import {
   groupIdSchema,
+  messageAfterSchema,
   mytempoActionSchema,
   toPublicIntervalsPeople,
 } from "@/lib/messages/rules";
@@ -43,20 +41,13 @@ import { intervalsGet } from "@/lib/intervals/server";
 const NOT_CONFIGURED_MESSAGE =
   "Zone2 Group needs shared chat storage. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to this deployment, then run the chat database migration.";
 
-/** Resolve the signed-in member's Zone2 identity and display name. */
+/**
+ * Resolve the signed-in member's Zone2 identity and display name. The signed
+ * session cookie already carries the account profile, so chat polling needs
+ * no account table read.
+ */
 async function resolveMe(session: SessionPayload): Promise<MessagesMe> {
   if (session.account) {
-    try {
-      const stored = await findAccountById(session.account.id);
-      if (stored) {
-        return {
-          id: stored.publicId,
-          name: publicDisplayName(stored.displayName),
-        };
-      }
-    } catch {
-      // Storage can be unavailable; the signed cookie still has the ID.
-    }
     return {
       id: session.account.publicId,
       name: publicDisplayName(session.account.displayName),
@@ -127,14 +118,24 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   const groupIdRaw = request.nextUrl.searchParams.get("groupId");
+  const afterRaw = request.nextUrl.searchParams.get("after");
+  let after: string | undefined;
+  if (afterRaw !== null) {
+    const parsedAfter = messageAfterSchema.safeParse(afterRaw);
+    if (!parsedAfter.success) return validationFailure(parsedAfter.error);
+    after = parsedAfter.data;
+  }
 
   if (auth.demo) {
     const today = auth.session.demoDate ?? demoTodayKey();
     if (groupIdRaw !== null) {
-      const messages = demoMyTempoMessages(groupIdRaw, today);
-      if (!messages) {
+      const all = demoMyTempoMessages(groupIdRaw, today);
+      if (!all) {
         return jsonError(404, "not_found", "This group was not found.");
       }
+      const messages = after
+        ? all.filter((message) => message.createdAt >= after)
+        : all;
       return noStoreJson({ source: "mytempo", messages });
     }
     return noStoreJson(demoMyTempoOverview(today));
@@ -151,7 +152,11 @@ export async function GET(request: NextRequest) {
     }
     try {
       const me = await resolveMe(session);
-      const messages = await listMyTempoMessages(parsedGroup.data, me.id);
+      const messages = await listMyTempoMessages(
+        parsedGroup.data,
+        me.id,
+        after ? { after } : undefined,
+      );
       return noStoreJson({ source: "mytempo", messages });
     } catch (error) {
       return messageErrorResponse(error);
