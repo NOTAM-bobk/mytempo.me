@@ -66,6 +66,7 @@ export async function GET(request: NextRequest) {
   if (!session) {
     return NextResponse.redirect(new URL("/", request.nextUrl.origin));
   }
+  if (session.demo || !session.account) return errorRedirect(request, "account");
   const limit = connectRateLimiter.check(`garminMcpOAuth:${session.sid}`);
   if (!limit.allowed) return errorRedirect(request, "rate");
 

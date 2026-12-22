@@ -130,6 +130,30 @@ export const demoSessionLimiter = new SlidingWindowRateLimiter(
   10 * 60_000,
 );
 
+/** New email/password account attempts, per client IP. */
+export const signupRateLimiter = new SlidingWindowRateLimiter(
+  10,
+  10 * 60_000,
+);
+
+/** Login attempts, per client IP. */
+export const loginRateLimiter = new SlidingWindowRateLimiter(
+  20,
+  10 * 60_000,
+);
+
+/** Account profile edits, per account. */
+export const accountProfileLimiter = new SlidingWindowRateLimiter(
+  30,
+  60_000,
+);
+
+/** Backend data sync writes, per account. */
+export const accountSyncLimiter = new SlidingWindowRateLimiter(
+  120,
+  60_000,
+);
+
 function firstHeaderValue(value: string | null): string | null {
   if (!value) return null;
   const first = value.split(",")[0]?.trim();

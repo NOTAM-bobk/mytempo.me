@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import { AppShell } from "@/components/app/app-shell";
 import { AppProviders } from "@/components/providers/app-providers";
 import { providersFromSession } from "@/lib/providers";
+import { loadAccountDataSnapshot } from "@/lib/account/server-data";
 import { readSessionFromCookies } from "@/lib/session-server";
 
 export default async function AppLayout({
@@ -21,13 +22,19 @@ export default async function AppLayout({
           connectedAt: session.stravaConnectedAt,
         }
       : null;
+  const account = session.account ?? null;
+  const initialAccountData =
+    account && session.demo !== true
+      ? await loadAccountDataSnapshot(account.id)
+      : null;
 
   return (
-    <AppProviders>
+    <AppProviders account={account} initialAccountData={initialAccountData}>
       <AppShell
         providers={providersFromSession(session)}
         stravaSession={stravaSession}
         demo={Boolean(session.demo)}
+        account={account}
       >
         {children}
       </AppShell>

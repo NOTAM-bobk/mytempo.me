@@ -15,7 +15,7 @@ export default async function ProgressPage() {
   const session = await requireSession();
   const providers = providersFromSession(session);
   if (!providers.intervals && !providers.garmin) {
-    redirect(sessionHomePath(providers));
+    redirect(sessionHomePath(providers, Boolean(session.account)));
   }
   return <ProgressView providers={providers} />;
 }

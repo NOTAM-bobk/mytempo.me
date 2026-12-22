@@ -109,7 +109,8 @@ export async function setRefreshedStravaSession(
 
 /**
  * Remove the Strava connection from the session, keeping other connected
- * accounts. Clears the cookie when Strava was the only account.
+ * providers and any signed-in zone2 account. Clears the cookie when Strava
+ * was the only credential and there is no zone2 account.
  */
 export async function clearStravaConnection(
   response: NextResponse,
@@ -125,7 +126,7 @@ export async function clearStravaConnection(
   delete next.stravaScope;
 
   const providers = providersFromSession(next);
-  if (!providers.intervals && !providers.garmin) {
+  if (!providers.intervals && !providers.garmin && !next.account) {
     response.cookies.set(SESSION_COOKIE_NAME, "", clearSessionCookieOptions());
     return;
   }

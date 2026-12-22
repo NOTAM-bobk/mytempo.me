@@ -142,15 +142,17 @@ function PersonList({
                   : "text-on-surface hover:bg-surface-muted",
               )}
             >
-              <ChatAvatar name={person.name} size="sm" />
+              <ChatAvatar name={person.name || person.id} size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <span className="truncate text-sm font-medium">
-                    {person.name}
+                    {person.name || person.id}
                   </span>
-                  <span className="shrink-0 text-[0.65rem] text-muted">
-                    {person.id}
-                  </span>
+                  {person.name ? (
+                    <span className="shrink-0 font-mono text-[0.65rem] text-muted">
+                      {person.id}
+                    </span>
+                  ) : null}
                 </span>
                 {person.detail ? (
                   <span className="mt-0.5 block truncate text-xs text-muted">
@@ -188,6 +190,138 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
+function isAccountMemberId(id: string): boolean {
+  return /^Z2-/i.test(id.trim());
+}
+
+function looksLikePublicId(value: string): boolean {
+  return /^Z2-[A-Z2-9]{8}$/i.test(value.trim());
+}
+
+/** Search Zone2 accounts by public ID, or by name when the name is public. */
+function usePeopleDirectory(query: string, enabled: boolean) {
+  const needle = query.trim();
+  const active = enabled && needle.length >= 2;
+  const [results, setResults] = useState<MessagePerson[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [settledQuery, setSettledQuery] = useState("");
+
+  useEffect(() => {
+    if (!active) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setSearching(true);
+      setError(null);
+      apiJson<{ people?: MessagePerson[] }>(
+        `/api/messages/mytempo/people?q=${encodeURIComponent(needle)}`,
+        { signal: controller.signal },
+      )
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          setResults(Array.isArray(data.people) ? data.people : []);
+          setSettledQuery(needle);
+          setSearching(false);
+        })
+        .catch((caught: unknown) => {
+          if (controller.signal.aborted) return;
+          setError(
+            caught instanceof ApiClientError
+              ? caught.message
+              : "Could not search people. Try again.",
+          );
+          setSettledQuery(needle);
+          setSearching(false);
+        });
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [active, needle]);
+
+  const current = active && settledQuery === needle;
+  return {
+    results: current ? results : [],
+    searching: active && (!current || searching),
+    error: current ? error : null,
+  };
+}
+
+function mergePeople(
+  local: readonly MessagePerson[],
+  query: string,
+  remote: readonly MessagePerson[],
+): MessagePerson[] {
+  const needle = query.trim().toLowerCase();
+  const localMatches = needle
+    ? local.filter(
+        (person) =>
+          person.name.toLowerCase().includes(needle) ||
+          person.id.toLowerCase().includes(needle) ||
+          (person.detail?.toLowerCase().includes(needle) ?? false),
+      )
+    : local;
+  const merged = new Map<string, MessagePerson>();
+  for (const person of [...localMatches, ...remote]) {
+    if (!merged.has(person.id)) merged.set(person.id, person);
+  }
+  return Array.from(merged.values());
+}
+
+function DirectoryStatus({
+  searching,
+  error,
+}: {
+  searching: boolean;
+  error: string | null;
+}) {
+  if (!searching && !error) return null;
+  return (
+    <p
+      role={error ? "alert" : "status"}
+      className={cn(
+        "mt-1.5 text-xs leading-relaxed",
+        error ? "text-error" : "text-muted",
+      )}
+    >
+      {error ?? "Searching public accounts..."}
+    </p>
+  );
+}
+
+function parseManualMember(
+  raw: string,
+  accountMode: boolean,
+): { ok: true; id: string } | { ok: false; message: string } {
+  const cleaned = raw.replace(/\s+/g, " ").trim();
+  if (accountMode) {
+    if (!cleaned) {
+      return { ok: false, message: "Enter a public ID or public name." };
+    }
+    if (cleaned.length > 80) {
+      return {
+        ok: false,
+        message: "Keep the public ID or name to 80 characters or fewer.",
+      };
+    }
+    return {
+      ok: true,
+      id: /^z2-/i.test(cleaned) ? cleaned.toUpperCase() : cleaned,
+    };
+  }
+  const parsed = athleteRefSchema.safeParse(cleaned);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message:
+        parsed.error.issues[0]?.message ??
+        "Enter a valid athlete ID, like i12345.",
+    };
+  }
+  return { ok: true, id: parsed.data };
+}
+
 function ManualIdField({
   id,
   value,
@@ -195,6 +329,7 @@ function ManualIdField({
   invalid,
   describedBy,
   placeholder = "i12345",
+  mono = true,
 }: {
   id: string;
   value: string;
@@ -202,6 +337,7 @@ function ManualIdField({
   invalid?: boolean;
   describedBy?: string;
   placeholder?: string;
+  mono?: boolean;
 }) {
   return (
     <input
@@ -217,7 +353,7 @@ function ManualIdField({
       placeholder={placeholder}
       aria-invalid={invalid ? true : undefined}
       aria-describedby={describedBy}
-      className={inputClassName(invalid, "mt-1.5 font-mono text-sm")}
+      className={inputClassName(invalid, mono ? "mt-1.5 font-mono text-sm" : "mt-1.5 text-sm")}
     />
   );
 }
@@ -557,16 +693,13 @@ export function NewGroupDialog({
   const [submitting, setSubmitting] = useState(false);
 
   const maxOthers = GROUP_MEMBER_LIMIT - 1;
+  const accountMode = isAccountMemberId(me.id);
+  const directory = usePeopleDirectory(query, true);
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return people;
-    return people.filter(
-      (person) =>
-        person.name.toLowerCase().includes(needle) ||
-        person.id.toLowerCase().includes(needle),
-    );
-  }, [people, query]);
+  const filtered = useMemo(
+    () => mergePeople(people, query, directory.results),
+    [people, query, directory.results],
+  );
 
   const selectedIds = useMemo(() => new Set(selected.keys()), [selected]);
 
@@ -592,21 +725,31 @@ export function NewGroupDialog({
   function addManual() {
     setManualError(undefined);
     setMembersError(undefined);
-    const parsed = athleteRefSchema.safeParse(manualId);
-    if (!parsed.success) {
-      setManualError(
-        parsed.error.issues[0]?.message ??
-          "Enter a valid athlete ID, like i12345.",
-      );
+    const parsed = parseManualMember(manualId, accountMode);
+    if (!parsed.ok) {
+      setManualError(parsed.message);
       return;
     }
-    const id = parsed.data;
+    const raw = parsed.id;
+    const needle = raw.toLowerCase();
+    const known =
+      people.find(
+        (person) =>
+          person.id.toLowerCase() === needle ||
+          person.name.toLowerCase() === needle,
+      ) ??
+      directory.results.find(
+        (person) =>
+          person.id.toLowerCase() === needle ||
+          person.name.toLowerCase() === needle,
+      );
+    const id = known?.id ?? raw;
     if (id === me.id) {
       setManualError("You are already in the group.");
       return;
     }
     if (selected.has(id)) {
-      setManualError("This athlete is already added.");
+      setManualError("This person is already added.");
       return;
     }
     if (selected.size >= maxOthers) {
@@ -615,10 +758,12 @@ export function NewGroupDialog({
       );
       return;
     }
-    const known = people.find((person) => person.id === id);
+    const displayName =
+      known?.name ??
+      (looksLikePublicId(id) || !accountMode ? "" : raw);
     setSelected((current) => {
       const next = new Map(current);
-      next.set(id, { id, name: known?.name ?? "" });
+      next.set(id, { id, name: displayName });
       return next;
     });
     setManualId("");
@@ -696,8 +841,9 @@ export function NewGroupDialog({
       >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
           <p className="text-sm leading-relaxed text-muted">
-            Start a group for a run, a race, or your training crew. Everyone in
-            the group signs in to zone2.fyi with intervals.icu.
+            {accountMode
+              ? "Start a group for a run, a race, or your training crew. Add people by public ID, or by display name when they turned on name search."
+              : "Start a group for a run, a race, or your training crew. Everyone in the group signs in to zone2.fyi with intervals.icu."}
           </p>
 
           <div className="mt-4">
@@ -756,7 +902,7 @@ export function NewGroupDialog({
             ) : null}
 
             <label className="relative mt-2 flex items-center">
-              <span className="sr-only">Search people you follow</span>
+              <span className="sr-only">Search by public ID or name</span>
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute left-3 size-4 text-muted"
@@ -765,19 +911,27 @@ export function NewGroupDialog({
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search people you follow"
+                placeholder="Search by public ID or name"
                 autoComplete="off"
                 className="h-10 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-3 text-sm text-on-surface outline-none placeholder:text-faint focus:border-primary focus:ring-2 focus:ring-primary/25"
               />
             </label>
+            <DirectoryStatus
+              searching={directory.searching}
+              error={directory.error}
+            />
             <PersonList
               people={filtered}
               selectedIds={selectedIds}
               onPick={togglePerson}
               emptyText={
-                people.length === 0
-                  ? "No followed athletes are available with this key. Add someone by athlete ID below."
-                  : `No one matches “${query.trim()}”. Add someone by athlete ID below.`
+                directory.searching
+                  ? "Searching public accounts..."
+                  : query.trim().length >= 2
+                    ? `No one matches “${query.trim()}”. Try a public ID, or ask them to turn on name search.`
+                    : accountMode
+                      ? "Search by public ID or public name, or add someone below."
+                      : "Search Zone2 accounts, or add someone by athlete ID below."
               }
             />
 
@@ -786,7 +940,7 @@ export function NewGroupDialog({
                 htmlFor="group-member-id"
                 className="block text-xs font-medium text-muted"
               >
-                Add by athlete ID
+                {accountMode ? "Add by public ID or name" : "Add by athlete ID"}
               </label>
               <div className="mt-1.5 flex items-start gap-2">
                 <div className="min-w-0 flex-1">
@@ -799,6 +953,12 @@ export function NewGroupDialog({
                     }}
                     invalid={Boolean(manualError)}
                     describedBy={manualError ? "group-member-error" : undefined}
+                    placeholder={
+                      accountMode
+                        ? "Z2-7K3M9Q2P or display name"
+                        : "i12345"
+                    }
+                    mono={!accountMode}
                   />
                 </div>
                 <Button
@@ -822,6 +982,11 @@ export function NewGroupDialog({
                   className="mt-1.5 text-sm text-error"
                 >
                   {manualError}
+                </p>
+              ) : accountMode ? (
+                <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                  Names work only when that person turned on name search in
+                  Settings.
                 </p>
               ) : null}
             </div>
@@ -887,11 +1052,8 @@ export function AddMemberDialog({
   onClose: () => void;
   onAdded: (member: ChatMember) => void;
 }) {
+  const accountMode = isAccountMemberId(meId);
   const existing = useMemo(() => new Set(existingIds), [existingIds]);
-  const available = useMemo(
-    () => people.filter((person) => !existing.has(person.id)),
-    [people, existing],
-  );
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<ChatMember | null>(null);
   const [manualId, setManualId] = useState("");
@@ -899,16 +1061,15 @@ export function AddMemberDialog({
   const [pickError, setPickError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const directory = usePeopleDirectory(query, true);
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return available;
-    return available.filter(
-      (person) =>
-        person.name.toLowerCase().includes(needle) ||
-        person.id.toLowerCase().includes(needle),
-    );
-  }, [available, query]);
+  const filtered = useMemo(
+    () =>
+      mergePeople(people, query, directory.results).filter(
+        (person) => !existing.has(person.id),
+      ),
+    [people, query, directory.results, existing],
+  );
 
   const selectedIds = useMemo(
     () => new Set(picked ? [picked.id] : []),
@@ -918,25 +1079,37 @@ export function AddMemberDialog({
   function addManual() {
     setManualError(undefined);
     setPickError(undefined);
-    const parsed = athleteRefSchema.safeParse(manualId);
-    if (!parsed.success) {
-      setManualError(
-        parsed.error.issues[0]?.message ??
-          "Enter a valid athlete ID, like i12345.",
-      );
+    const parsed = parseManualMember(manualId, accountMode);
+    if (!parsed.ok) {
+      setManualError(parsed.message);
       return;
     }
-    const id = parsed.data;
+    const raw = parsed.id;
+    const needle = raw.toLowerCase();
+    const known =
+      people.find(
+        (person) =>
+          person.id.toLowerCase() === needle ||
+          person.name.toLowerCase() === needle,
+      ) ??
+      directory.results.find(
+        (person) =>
+          person.id.toLowerCase() === needle ||
+          person.name.toLowerCase() === needle,
+      );
+    const id = known?.id ?? raw;
     if (id === meId) {
       setManualError("You are already in this group.");
       return;
     }
     if (existing.has(id)) {
-      setManualError("This athlete is already in the group.");
+      setManualError("This person is already in the group.");
       return;
     }
-    const known = people.find((person) => person.id === id);
-    setPicked({ id, name: known?.name ?? "" });
+    const displayName =
+      known?.name ??
+      (looksLikePublicId(id) || !accountMode ? "" : raw);
+    setPicked({ id, name: displayName });
     setManualId("");
   }
 
@@ -988,12 +1161,15 @@ export function AddMemberDialog({
       >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
           <p className="text-sm leading-relaxed text-muted">
-            Add an athlete to <span className="font-medium text-on-surface">{groupName}</span>.
-            They can open the group after they sign in with intervals.icu.
+            Add a person to{" "}
+            <span className="font-medium text-on-surface">{groupName}</span>.{" "}
+            {accountMode
+              ? "They can open the group after they sign in with their zone2 account."
+              : "They can open the group after they sign in with intervals.icu."}
           </p>
 
           <label className="relative mt-4 flex items-center">
-            <span className="sr-only">Search people you follow</span>
+            <span className="sr-only">Search by public ID or name</span>
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute left-3 size-4 text-muted"
@@ -1002,11 +1178,15 @@ export function AddMemberDialog({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search people you follow"
+              placeholder="Search by public ID or name"
               autoComplete="off"
               className="h-10 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-3 text-sm text-on-surface outline-none placeholder:text-faint focus:border-primary focus:ring-2 focus:ring-primary/25"
             />
           </label>
+          <DirectoryStatus
+            searching={directory.searching}
+            error={directory.error}
+          />
           <PersonList
             people={filtered}
             selectedIds={selectedIds}
@@ -1015,9 +1195,11 @@ export function AddMemberDialog({
               setPickError(undefined);
             }}
             emptyText={
-              available.length === 0
-                ? "Everyone you follow is already in this group. Add someone by athlete ID below."
-                : `No one matches “${query.trim()}”. Add someone by athlete ID below.`
+              directory.searching
+                ? "Searching public accounts..."
+                : query.trim().length >= 2
+                  ? `No one matches “${query.trim()}”. Try a public ID, or ask them to turn on name search.`
+                  : "Search by public ID or public name, or add someone below."
             }
           />
           <FieldError id="add-member-pick-error" message={pickError} />
@@ -1027,7 +1209,7 @@ export function AddMemberDialog({
               htmlFor="add-member-id"
               className="block text-xs font-medium text-muted"
             >
-              Add by athlete ID
+              {accountMode ? "Add by public ID or name" : "Add by athlete ID"}
             </label>
             <div className="mt-1.5 flex items-start gap-2">
               <div className="min-w-0 flex-1">
@@ -1040,6 +1222,10 @@ export function AddMemberDialog({
                   }}
                   invalid={Boolean(manualError)}
                   describedBy={manualError ? "add-member-manual-error" : undefined}
+                  placeholder={
+                    accountMode ? "Z2-7K3M9Q2P or display name" : "i12345"
+                  }
+                  mono={!accountMode}
                 />
               </div>
               <Button
@@ -1063,6 +1249,11 @@ export function AddMemberDialog({
                 className="mt-1.5 text-sm text-error"
               >
                 {manualError}
+              </p>
+            ) : accountMode ? (
+              <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                Names work only when that person turned on name search in
+                Settings.
               </p>
             ) : null}
           </div>

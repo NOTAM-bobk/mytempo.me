@@ -12,10 +12,11 @@ import type {
 /**
  * Server-only storage adapter for Zone2 Group chats.
  *
- * zone2.fyi has no user database for training data. Group chats need shared
- * state, so they use a small Supabase Postgres schema through the REST API.
- * The service role key stays on the server and never reaches the browser.
- * Tables have RLS enabled with no public policies.
+ * Accounts live in the mytempo_accounts table; group chats reference account
+ * public IDs or legacy athlete IDs. Training history still stays with the
+ * providers. Group chats use a small Supabase Postgres schema through the
+ * REST API. The service role key stays on the server and never reaches the
+ * browser. Tables have RLS enabled with no public policies.
  */
 
 const UUID_PATTERN =

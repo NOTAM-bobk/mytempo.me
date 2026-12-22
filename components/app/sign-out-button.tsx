@@ -9,6 +9,7 @@ import {
   type ButtonSize,
   type ButtonVariant,
 } from "@/components/ui/button";
+import { clearAccountLocalData } from "@/lib/account/local";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import { clearOfflineSnapshot } from "@/lib/offline-snapshot";
 import { cn } from "@/lib/utils";
@@ -58,6 +59,9 @@ export function SignOutButton({
         method: "POST",
       });
       await clearOfflineSnapshot();
+      // Do not leave one account's progress, brain, automation, or settings
+      // behind for the next person who signs in on this device.
+      clearAccountLocalData();
       queryClient.clear();
       router.replace("/");
       router.refresh();
@@ -143,9 +147,10 @@ export function SignOutButton({
                 id={descriptionId}
                 className="mt-1.5 text-sm leading-relaxed text-muted"
               >
-                Signing out removes every connection from this device. Your
-                keys stay safe at your providers, but you will need to enter
-                them again to sign back in.
+                Signing out removes your wearable connections and the local
+                copy of Progress, Athlete Brain, Automation, settings, and
+                calendar events from this device. Your zone2 account and the
+                data saved to the backend stay safe.
               </p>
               <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 <button

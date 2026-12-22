@@ -36,6 +36,7 @@ import {
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Brand } from "@/components/ui/brand";
 import { useAthleteProfile } from "@/hooks/use-athlete";
+import type { AccountInfo } from "@/lib/account/rules";
 import { isNavItemHidden } from "@/lib/nav";
 import type { NavItemId } from "@/lib/prefs";
 import type { ProviderStatus } from "@/lib/providers";
@@ -50,7 +51,7 @@ type ShellNavItem = {
   /** Extra text shown in the collapsed sidebar tooltip. */
   description?: string;
   /** Data the page needs before it can show in the sidebar. */
-  requires?: "intervals" | "garmin" | "progress";
+  requires?: "intervals" | "garmin" | "progress" | "messages";
   /** Shown in the phone bottom bar. Other items sit in the phone More sheet. */
   phoneBar?: boolean;
 };
@@ -115,7 +116,7 @@ const SHELL_NAV: readonly ShellNavItem[] = [
     href: "/messages",
     label: "Messages",
     icon: MessagesSquare,
-    requires: "intervals",
+    requires: "messages",
   },
   {
     id: "ai",
@@ -151,11 +152,13 @@ export function AppShell({
   providers,
   stravaSession = null,
   demo = false,
+  account = null,
 }: {
   children: React.ReactNode;
   providers: ProviderStatus;
   stravaSession?: { athleteId: string; connectedAt: number } | null;
   demo?: boolean;
+  account?: AccountInfo | null;
 }) {
   const pathname = usePathname();
   const { preferences, setPreference } = usePreferences();
@@ -165,7 +168,11 @@ export function AppShell({
     ? "/calendar"
     : providers.garmin
       ? "/insights"
-      : "/automation";
+      : providers.strava
+        ? "/automation"
+        : account
+          ? "/settings"
+          : "/automation";
   // The More sheet holds the pages that are not in the phone tab bar.
   // It closes on link click, Escape, backdrop click, or a resize to desktop.
   const [moreOpen, setMoreOpen] = useState(false);
@@ -189,6 +196,8 @@ export function AppShell({
           preferences.progressEnabled &&
           (providers.intervals || providers.garmin)
         );
+      case "messages":
+        return providers.intervals || Boolean(account);
       default:
         return true;
     }
@@ -405,6 +414,7 @@ export function AppShell({
               providers={providers}
               athleteName={athlete?.name}
               pending={accountPending}
+              account={account}
               showStreak={
                 preferences.progressEnabled &&
                 (providers.intervals || providers.garmin)

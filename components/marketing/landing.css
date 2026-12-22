@@ -375,12 +375,14 @@
   border-radius: 999px;
   background: var(--lp-ink);
   color: var(--lp-canvas);
+  font-family: var(--lp-sans);
   font-size: 13px;
   font-weight: 500;
   line-height: 20px;
   letter-spacing: 0.1px;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
   transition:
     background-color 150ms ease,
     border-color 150ms ease;
@@ -544,16 +546,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  width: 100%;
   min-height: 48px;
   margin-top: 6px;
   padding: 0 16px;
+  border: 0;
   border-radius: 10px;
   background: var(--lp-ink);
   color: var(--lp-canvas);
+  font-family: var(--lp-sans);
   font-size: 15px;
   font-weight: 600;
   line-height: 20px;
   text-decoration: none;
+  cursor: pointer;
   transition: background-color 150ms ease;
 }
 
@@ -1214,6 +1220,402 @@ a.lp-spec-link:hover .lp-spec-link-label {
   margin-top: 24px;
   padding-top: 20px;
   border-top: 1px solid var(--lp-hairline);
+}
+
+.lp-btn-outline {
+  border-color: var(--lp-hairline-strong);
+  background: transparent;
+  color: var(--lp-ink);
+}
+
+.lp-btn-outline:hover {
+  border-color: var(--lp-ink);
+  background: var(--lp-canvas);
+}
+
+.lp-btn-block {
+  width: 100%;
+}
+
+.lp-auth-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.lp-auth-actions .lp-btn {
+  height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lp-steps {
+  display: grid;
+  gap: 14px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-steps li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.lp-step-num {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid var(--lp-hairline-strong);
+  border-radius: 999px;
+  background: var(--lp-canvas);
+  color: var(--lp-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.lp-steps h3 {
+  margin: 2px 0 0;
+  color: var(--lp-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.lp-steps p {
+  margin: 3px 0 0;
+  color: var(--lp-muted);
+  font-size: 13px;
+  line-height: 20px;
+  letter-spacing: 0.13px;
+  text-wrap: pretty;
+}
+
+/* ---------- Auth dialog ---------- */
+
+.lp-auth-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--lp-hairline);
+  border-radius: 16px;
+  background: var(--lp-canvas);
+  color: var(--lp-ink);
+  font-family: var(--lp-sans);
+  box-shadow: 0 24px 64px rgba(20, 20, 19, 0.24);
+  overflow: hidden;
+}
+
+.lp-auth-dialog::backdrop {
+  background: rgba(20, 20, 19, 0.46);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.lp-auth-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 34px);
+  overflow-y: auto;
+  padding: 22px 24px 24px;
+}
+
+.lp-auth-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lp-auth-close {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  margin: -6px -8px -6px 0;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lp-muted);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.lp-auth-close:hover:not(:disabled) {
+  background: var(--lp-card);
+  color: var(--lp-ink);
+}
+
+.lp-auth-close:disabled {
+  opacity: 0.5;
+}
+
+.lp-auth-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.lp-auth-heading {
+  margin: 12px 0 0;
+  color: var(--lp-ink);
+  font-family: var(--lp-serif);
+  font-size: 27px;
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+}
+
+.lp-auth-sub {
+  margin: 8px 0 0;
+  color: var(--lp-muted);
+  font-size: 12.5px;
+  line-height: 18px;
+  text-wrap: pretty;
+}
+
+.lp-auth-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.lp-auth-field {
+  display: grid;
+  gap: 6px;
+}
+
+.lp-auth-field label {
+  color: var(--lp-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.lp-auth-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--lp-hairline-strong);
+  border-radius: 10px;
+  background: var(--lp-canvas);
+  color: var(--lp-ink);
+  font-family: var(--lp-sans);
+  font-size: 16px;
+  line-height: 20px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.lp-auth-input::placeholder {
+  color: var(--lp-subtle);
+}
+
+.lp-auth-input:focus {
+  outline: none;
+  border-color: var(--lp-ink);
+  box-shadow: 0 0 0 3px rgba(20, 20, 19, 0.12);
+}
+
+.lp-auth-input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.lp-auth-input:disabled {
+  opacity: 0.65;
+}
+
+.lp-auth-input-password {
+  padding-right: 48px;
+}
+
+.lp-auth-password {
+  position: relative;
+}
+
+.lp-auth-eye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  display: grid;
+  width: 38px;
+  height: 36px;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lp-muted);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.lp-auth-eye:hover:not(:disabled) {
+  background: var(--lp-card);
+  color: var(--lp-ink);
+}
+
+.lp-auth-eye svg {
+  width: 17px;
+  height: 17px;
+}
+
+.lp-auth-hint {
+  margin: 0;
+  color: var(--lp-muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.lp-auth-field-error {
+  margin: 0;
+  color: var(--error);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 17px;
+}
+
+.lp-auth-error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(179, 38, 30, 0.28);
+  border-radius: 10px;
+  background: var(--error-surface);
+  color: var(--on-error-surface);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.lp-auth-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  margin-top: 2px;
+  padding: 0 18px;
+  border: 1px solid var(--lp-ink);
+  border-radius: 10px;
+  background: var(--lp-ink);
+  color: var(--lp-canvas);
+  font-family: var(--lp-sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.lp-auth-submit:hover:not(:disabled) {
+  border-color: var(--lp-charcoal);
+  background: var(--lp-charcoal);
+}
+
+.lp-auth-submit:disabled {
+  cursor: progress;
+  opacity: 0.72;
+}
+
+.lp-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 12px;
+  color: var(--lp-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.lp-auth-divider::before,
+.lp-auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--lp-hairline);
+}
+
+.lp-auth-oauth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--lp-hairline);
+  border-radius: 10px;
+  background: var(--lp-card);
+  color: var(--lp-subtle);
+  font-family: var(--lp-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: not-allowed;
+}
+
+.lp-auth-oauth-icon {
+  width: 16px;
+  height: 16px;
+  opacity: 0.7;
+}
+
+.lp-auth-soon {
+  margin-left: 2px;
+  padding: 3px 7px;
+  border: 1px solid var(--lp-hairline);
+  border-radius: 999px;
+  background: var(--lp-canvas);
+  color: var(--lp-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.lp-auth-gmail-note {
+  margin-top: 8px;
+  text-align: center;
+}
+
+.lp-auth-switch {
+  margin: 18px 0 0;
+  color: var(--lp-muted);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.lp-auth-switch button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lp-ink);
+  font-family: var(--lp-sans);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--lp-hairline-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.lp-auth-switch button:hover:not(:disabled) {
+  text-decoration-color: var(--lp-ink);
+}
+
+@media (max-width: 480px) {
+  .lp-auth-panel {
+    padding: 18px 18px 20px;
+  }
+
+  .lp-auth-heading {
+    font-size: 24px;
+  }
 }
 
 /* ---------- Privacy band ---------- */

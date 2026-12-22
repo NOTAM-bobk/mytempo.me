@@ -11,6 +11,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, ExternalLink, Menu } from "lucide-react";
+import { AuthDialogButton } from "@/components/marketing/auth-dialog-button";
 import {
   INSIDE_LINKS,
   LEGAL_LINKS,
@@ -190,8 +191,8 @@ function MobileGroup({
 
 /**
  * Sticky header: brand, text navigation with animated dropdowns, and a
- * Garmin-first call to action on desktop, with a disclosure menu and the
- * same CTA on phones.
+ * sign-up call to action on desktop, with a disclosure menu and the same CTA
+ * on phones.
  */
 export function LandingNav() {
   const detailsRef = useRef<HTMLDetailsElement>(null);
@@ -232,12 +233,12 @@ export function LandingNav() {
         </nav>
 
         <div className="lp-header-cta">
-          <a href="#connect" className="lp-nav-cta">
-            Connect Garmin
+          <AuthDialogButton mode="signup" className="lp-nav-cta">
+            Sign up
             <span className="lp-nav-cta-icon" aria-hidden="true">
               <ArrowRight strokeWidth={1.9} />
             </span>
-          </a>
+          </AuthDialogButton>
         </div>
 
         <details
@@ -279,14 +280,14 @@ export function LandingNav() {
                 />
               ))}
             </MobileGroup>
-            <a
-              href="#connect"
-              onClick={closeMenu}
+            <AuthDialogButton
+              mode="signup"
+              onNavigate={closeMenu}
               className="lp-mobile-cta"
             >
-              Connect Garmin
+              Sign up
               <ArrowRight aria-hidden="true" strokeWidth={1.9} />
-            </a>
+            </AuthDialogButton>
           </nav>
         </details>
       </div>

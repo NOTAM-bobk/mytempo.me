@@ -7,10 +7,12 @@ import { validateAthleteConnection } from "@/lib/intervals/server";
 import { providersFromSession } from "@/lib/providers";
 import { connectRateLimiter, getClientIp } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
+import { readAccountSession } from "@/lib/account/route-helpers";
 import {
   SESSION_COOKIE_NAME,
   createSessionToken,
   sessionCookieOptions,
+  sessionCredentials,
 } from "@/lib/session";
 import { connectRequestSchema } from "@/lib/validation";
 
@@ -67,6 +69,15 @@ export async function POST(request: NextRequest) {
     return jsonError(400, "validation_error", "Check the form and try again.");
   }
 
+  const session = await readAccountSession();
+  if (!session) {
+    return jsonError(
+      401,
+      "account_required",
+      "Create a zone2 account before connecting a wearable.",
+    );
+  }
+
   const limit = connectRateLimiter.check(`connect:${getClientIp(request)}`);
   if (!limit.allowed) {
     return jsonError(
@@ -107,10 +118,11 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const token = await createSessionToken(parsed.data);
+    const next = { ...sessionCredentials(session), ...parsed.data };
+    const token = await createSessionToken(next);
     const response = NextResponse.json({
       ok: true,
-      providers: providersFromSession(parsed.data),
+      providers: providersFromSession(next),
     });
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());

@@ -96,6 +96,7 @@ export function getNavUnavailableReason(
   id: NavItemId,
   providers: ProviderStatus,
   preferences: Pick<Preferences, "progressEnabled">,
+  hasAccount = false,
 ): string | null {
   switch (id) {
     case "calendar":
@@ -117,7 +118,7 @@ export function getNavUnavailableReason(
         ? null
         : "Unavailable until intervals.icu or Garmin is connected.";
     case "messages":
-      return providers.intervals
+      return providers.intervals || hasAccount
         ? null
         : "Unavailable until intervals.icu is connected.";
     case "ai":

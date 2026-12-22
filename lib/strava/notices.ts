@@ -10,6 +10,7 @@ const STRAVA_ERROR_MESSAGES: Record<string, string> = {
   auth: "Strava did not accept the sign-in. Try again.",
   rate: "Too many connection attempts. Wait a minute, then try again.",
   demo: "Demo mode is read-only. Connect your own account to link Strava.",
+  account: "Create a zone2 account before connecting Strava.",
   server: "Could not connect Strava right now. Try again in a moment.",
 };
 

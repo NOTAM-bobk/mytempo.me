@@ -25,6 +25,7 @@ const MCP_ERROR_MESSAGES: Record<string, string> = {
     "The server did not answer like a Garmin MCP server. Check the server and try again.",
   config:
     "Sign-in is not set up for this address. Add a public HTTPS address for the app, then try again.",
+  account: "Create a zone2 account before connecting Garmin MCP.",
   rate: "Too many connection attempts. Wait a minute, then try again.",
   url: "Use the public HTTPS address of the Garmin MCP server.",
   server: "Could not connect Garmin MCP. Try again in a moment.",
@@ -61,10 +62,14 @@ export default async function SettingsPage({
     garminMcp?: string | string[];
     reason?: string | string[];
     strava?: string | string[];
+    welcome?: string | string[];
   }>;
 }) {
   const session = await requireSession();
   const params = await searchParams;
+  const welcome =
+    params.welcome === "1" ||
+    (Array.isArray(params.welcome) && params.welcome[0] === "1");
   const aiSource = session.aiApiKey
     ? "session"
     : serverAiConfig()
@@ -78,6 +83,8 @@ export default async function SettingsPage({
       stravaNotice={buildStravaNotice(params)}
       stravaConfigured={isStravaConfigured()}
       stravaAthleteName={session.stravaAthleteName ?? null}
+      account={session.account ?? null}
+      welcome={welcome}
     />
   );
 }

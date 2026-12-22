@@ -72,13 +72,21 @@ export default function SecurityPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="No database, no tracking">
+      <LegalSection title="Backend storage and no tracking">
         <p>
-          zone2.fyi has no database and keeps no server-side copy of activities
-          or wellness data. There are no analytics, trackers, ads, or
-          third-party scripts. API keys, credentials, and health data are not
-          logged, and display preferences stay in your browser&apos;s local
-          storage.
+          When configured, Supabase stores zone2 accounts (email, scrypt
+          password hash, public ID, optional display name and name-search
+          setting), synced settings, Progress, Athlete Brain, Automation,
+          copies of calendar events you add or edit, and Zone2 Group chat.
+          Those tables have row-level security with no public policies and are
+          reached only by the server using a service role key that never
+          reaches the browser. Wearable keys stay in the encrypted session
+          cookie, not in your synced account data, and full activity and
+          wellness history is not copied there. If you turn on background
+          automation, an encrypted session copy is stored with your automation
+          rules. There are no analytics, trackers, ads, or third-party
+          scripts. Passwords, API keys, credentials, and health data are not
+          logged.
         </p>
       </LegalSection>
 

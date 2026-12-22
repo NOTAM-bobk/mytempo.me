@@ -1,3 +1,4 @@
+import { saveAccountEvent } from "@/lib/account/supabase";
 import { runAiAutomation } from "@/lib/ai/automation";
 import { resolveAiConfig, type AiConfig } from "@/lib/ai/config";
 import { aiChatFailure } from "@/lib/ai/errors";
@@ -1180,6 +1181,11 @@ export async function runDuePlannedActivities(input: {
       );
       const event = toPublicEvent(rawCreated);
       if (!event) throw new IntervalsRequestError("invalid_response");
+      if (session.account) {
+        await saveAccountEvent(session.account.id, event).catch(
+          () => undefined,
+        );
+      }
 
       const record: PlannedActivityRecord = {
         id: `${rule.id}-${dueAt}`,

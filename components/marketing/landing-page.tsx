@@ -18,7 +18,7 @@ import {
   AvailableSources,
   ComingSoonSources,
 } from "@/components/connect/coming-soon-sources";
-import { ConnectForm } from "@/components/connect/connect-form";
+import { AuthDialogButton } from "@/components/marketing/auth-dialog-button";
 import { DemoButton } from "@/components/marketing/demo-button";
 import { Dots } from "@/components/marketing/dots";
 import {
@@ -138,7 +138,7 @@ const RULED: readonly RuledFeature[] = [
     icon: MessagesSquare,
     category: "Share",
     title: "Chat with your crew",
-    body: "Chat with your crew in Zone2 Group, hosted by zone2.fyi, or open your intervals.icu chats. Create a group, add athletes by follow or athlete ID, start chats, reply, and keep unread counts in step.",
+    body: "Chat with your crew in Zone2 Group, hosted by zone2.fyi, or open your intervals.icu chats. Create a group, add people by their public ID or by public name, start chats, reply, and keep unread counts in step.",
   },
   {
     id: "tools",
@@ -164,20 +164,20 @@ const SOURCE_LINKS = [
 
 const PRIVACY_POINTS = [
   {
-    title: "No training database",
-    body: "Activities and wellness data are requested fresh from Garmin and intervals.icu for each view. There is no server-side copy of your training.",
+    title: "Account and backend sync",
+    body: "Your zone2 account saves Progress, Athlete Brain, Automation, settings, and added calendar events in Supabase with row-level security. Passwords are stored only as scrypt hashes, never as plain text.",
   },
   {
     title: "No trackers or ads",
-    body: "No analytics scripts, no third-party pixels, no ad slots. Display preferences stay in your browser on this device.",
+    body: "No analytics scripts, no third-party pixels, no ad slots. Display preferences stay in your browser and sync to your account when backend sync is on.",
   },
   {
-    title: "Encrypted session cookie",
-    body: "Keys stay server-side in an AES-encrypted, httpOnly cookie. It expires after 30 days or when you sign out.",
+    title: "Wearable keys stay with you",
+    body: "Garmin, intervals.icu, Strava, and AI keys stay out of your synced account data. They live in an AES-encrypted, httpOnly session cookie for this browser and expire after 30 days or when you sign out. Background automation keeps an encrypted session copy with your rules.",
   },
   {
-    title: "Group chat only",
-    body: "Zone2 Group is the one optional server store. It keeps group names, athlete IDs, and messages in Supabase with row-level security.",
+    title: "Findable on your terms",
+    body: "Your public ID is in the account menu and Settings. People can find you in Messages by display name only when you turn on name search. Your email is never shown in Messages.",
   },
 ] as const;
 
@@ -195,7 +195,7 @@ const FOOTER_SECTIONS: readonly {
     {
       title: "Get started",
       links: [
-        { href: "#connect", label: "Connect Garmin" },
+        { href: "#connect", label: "Create an account" },
         { href: "#privacy", label: "Privacy by design" },
         { href: "/calendar", label: "Open the app" },
       ],
@@ -300,14 +300,18 @@ export function LandingPage() {
               <div className="lp-hero-aside">
                 <p>
                   Plan the days, open any session, and check your form before
-                  the next block. Connect Garmin, add intervals.icu, or look
-                  around with a sample athlete first.
+                  the next block. Create your zone2 account, connect a wearable
+                  when you are ready, or look around with a sample athlete
+                  first.
                 </p>
                 <div className="lp-hero-actions">
+                  <AuthDialogButton
+                    mode="signup"
+                    className="lp-btn lp-btn-graphite"
+                  >
+                    Sign up
+                  </AuthDialogButton>
                   <DemoButton />
-                  <a className="lp-btn lp-btn-graphite" href="#connect">
-                    Connect Garmin
-                  </a>
                 </div>
               </div>
             </div>
@@ -383,15 +387,19 @@ export function LandingPage() {
                   id="connect-intro-heading"
                   className="lp-statement lp-statement-md"
                 >
-                  <span className="lp-statement-sans">Start with Garmin,</span>{" "}
+                  <span className="lp-statement-sans">Start with a zone2 account,</span>{" "}
                   <span className="lp-statement-serif">
-                    then add intervals.icu whenever you want the full plan
-                    beside your recovery.
+                    then connect Garmin or intervals.icu whenever you want the
+                    full plan beside your recovery.
                   </span>
                 </h2>
                 <p className="lp-body-serif">
-                  Your keys are checked once, then held in an encrypted cookie
-                  on this device. Nothing is saved to a training database.
+                  Sign up with email and password. Wearable keys stay in the
+                  encrypted cookie for this browser unless you turn on
+                  background automation, which keeps an encrypted session copy
+                  with your rules. Your account saves Progress, Athlete Brain,
+                  Automation, settings, and added calendar events in the
+                  backend.
                 </p>
 
                 <div className="lp-spec-links">
@@ -424,8 +432,8 @@ export function LandingPage() {
                 </div>
 
                 <p className="lp-note">
-                  No training database. No analytics, ads, or third-party
-                  trackers.{" "}
+                  A public ID in every account. No analytics, ads, or
+                  third-party trackers.{" "}
                   <Link href="/privacy">Read the privacy note</Link>.
                 </p>
               </div>
@@ -437,18 +445,75 @@ export function LandingPage() {
               >
                 <div className="lp-card-head">
                   <Dots />
-                  <span className="lp-paper-kicker">Connect</span>
+                  <span className="lp-paper-kicker">Sign up</span>
                 </div>
                 <h2 id="connect-heading" className="lp-card-heading">
-                  Connect an account
+                  Create your zone2 account
                 </h2>
                 <p className="lp-card-sub">
-                  Garmin is the default. Switch to intervals.icu, or choose
-                  Both for recovery beside load. Keys are checked before a
-                  session starts.
+                  Sign up with email and password. You get a public ID right
+                  away, and you can connect a wearable from Settings after your
+                  account is ready. Gmail sign-in is coming soon.
                 </p>
 
-                <ConnectForm />
+                <div className="lp-auth-actions">
+                  <AuthDialogButton
+                    mode="signup"
+                    className="lp-btn lp-btn-graphite lp-btn-block"
+                  >
+                    Sign up with email
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="lp-btn-icon"
+                      strokeWidth={1.75}
+                    />
+                  </AuthDialogButton>
+                  <AuthDialogButton
+                    mode="login"
+                    className="lp-btn lp-btn-outline lp-btn-block"
+                  >
+                    I already have an account
+                  </AuthDialogButton>
+                </div>
+
+                <ol className="lp-steps">
+                  <li>
+                    <span className="lp-step-num" aria-hidden="true">
+                      1
+                    </span>
+                    <div>
+                      <h3>Create your account</h3>
+                      <p>Email and password. Gmail is greyed out for now.</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span className="lp-step-num" aria-hidden="true">
+                      2
+                    </span>
+                    <div>
+                      <h3>Find your public ID</h3>
+                      <p>
+                        Open the account menu or Settings to copy it. Share it
+                        in Messages, or let people find you by your display
+                        name when you turn on name search.
+                      </p>
+                    </div>
+                  </li>
+                  <li>
+                    <span className="lp-step-num" aria-hidden="true">
+                      3
+                    </span>
+                    <div>
+                      <h3>Connect a wearable</h3>
+                      <p>
+                        Add Garmin, intervals.icu, or Strava in Settings. Keys
+                        stay in the encrypted session cookie for this browser.
+                        Background automation keeps an encrypted copy with
+                        your rules.
+                      </p>
+                    </div>
+                  </li>
+                </ol>
 
                 <div className="lp-card-sources">
                   <AvailableSources id="start-available" />
@@ -472,8 +537,8 @@ export function LandingPage() {
             >
               <span className="lp-statement-sans">Your data stays yours.</span>{" "}
               <span className="lp-statement-serif">
-                No training database, no analytics, no ads. Your browser asks
-                Garmin and intervals.icu for fresh data each time.
+                No analytics, no ads, no data brokers. Your account keeps only
+                what the app needs to save your setup, progress, and events.
               </span>
             </h2>
 
@@ -499,8 +564,10 @@ export function LandingPage() {
                 />
               </Link>
               <p>
-                Everything else runs without a zone2.fyi account. An offline
-                snapshot is optional and stays on your device.
+                Wearable keys stay in the encrypted session cookie, not in
+                your synced account data. Background automation keeps an
+                encrypted session copy with your rules. An offline snapshot is
+                optional and stays on your device.
               </p>
             </div>
           </div>

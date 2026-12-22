@@ -17,6 +17,7 @@ import {
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
+import { SettingsAccountSection } from "@/components/account/settings-account-section";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
@@ -43,6 +44,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { MascotBadge } from "@/components/ui/mascot";
+import type { AccountInfo } from "@/lib/account/rules";
 import { getNavUnavailableReason, NAV_ITEM_META } from "@/lib/nav";
 import type { CalendarView, NavItemId, ThemePreference } from "@/lib/prefs";
 import type { ProviderId, ProviderStatus } from "@/lib/providers";
@@ -146,6 +148,8 @@ export function SettingsPanel({
   stravaNotice = null,
   stravaConfigured = false,
   stravaAthleteName = null,
+  account = null,
+  welcome = false,
 }: {
   providers: ProviderStatus;
   aiSource: "session" | "server" | null;
@@ -153,6 +157,8 @@ export function SettingsPanel({
   stravaNotice?: { tone: "success" | "error"; message: string } | null;
   stravaConfigured?: boolean;
   stravaAthleteName?: string | null;
+  account?: AccountInfo | null;
+  welcome?: boolean;
 }) {
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
@@ -189,10 +195,29 @@ export function SettingsPanel({
     setOpenConnection((current) => (current === id ? null : id));
   }
 
-  const canRemoveIntervals = providers.garmin || providers.strava;
-  const canRemoveGarmin = providers.intervals || providers.strava;
-  const canRemoveStrava = providers.intervals || providers.garmin;
+  const hasAccount = Boolean(account);
+  // A zone2 account stays signed in after its last wearable is removed.
+  const canRemoveIntervals = hasAccount || providers.garmin || providers.strava;
+  const canRemoveGarmin = hasAccount || providers.intervals || providers.strava;
+  const canRemoveStrava = hasAccount || providers.intervals || providers.garmin;
   const athletePending = providers.intervals && isPending;
+  const accountGate = (
+    <InlineAlert tone="info" className="mt-3">
+      <p>
+        Create a zone2 account to connect a wearable. Wearable keys stay in the
+        encrypted session cookie for this browser (background automation keeps
+        an encrypted copy with your rules), and your account keeps Progress,
+        Athlete Brain, Automation, settings, and calendar events safe in the
+        backend.
+      </p>
+      <Link
+        href="/"
+        className="mt-2 inline-flex font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary"
+      >
+        Create an account or sign in
+      </Link>
+    </InlineAlert>
+  );
 
   function renderConnectionBody(id: ProviderId) {
     if (id === "intervals") {
@@ -204,7 +229,7 @@ export function SettingsPanel({
               calendar, activities, and fitness. Both are on the Developer
               Settings page.
             </p>
-            <AddConnectionForm provider="intervals" />
+            {account ? <AddConnectionForm provider="intervals" /> : accountGate}
           </>
         );
       }
@@ -274,8 +299,8 @@ export function SettingsPanel({
           </div>
           {!canRemoveIntervals ? (
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              This is your only connected account. Connect Garmin Connect or
-              Strava to be able to remove it.
+              Create a zone2 account or connect another provider to be able to
+              remove this connection.
             </p>
           ) : null}
         </>
@@ -291,7 +316,7 @@ export function SettingsPanel({
               and activities. You can create a key in Garmin Connect under
               Personal API Tokens.
             </p>
-            <AddConnectionForm provider="garmin" />
+            {account ? <AddConnectionForm provider="garmin" /> : accountGate}
           </>
         );
       }
@@ -314,8 +339,8 @@ export function SettingsPanel({
           </div>
           {!canRemoveGarmin ? (
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              This is your only connected account. Connect intervals.icu or
-              Strava to be able to remove it.
+              Create a zone2 account or connect another provider to be able to
+              remove this connection.
             </p>
           ) : null}
         </>
@@ -332,7 +357,9 @@ export function SettingsPanel({
               zone2.fyi asks Strava for permission to read and update your
               activities.
             </p>
-            {stravaConfigured ? (
+            {!account ? (
+              accountGate
+            ) : stravaConfigured ? (
               <a
                 href="/api/strava/oauth/start?returnTo=/settings"
                 className={buttonClassName({ className: "mt-4" })}
@@ -390,8 +417,8 @@ export function SettingsPanel({
           </div>
           {!canRemoveStrava ? (
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              This is your only connected account. Connect intervals.icu or
-              Garmin Connect to be able to remove it.
+              Create a zone2 account or connect another provider to be able to
+              remove this connection.
             </p>
           ) : null}
         </>
@@ -407,7 +434,7 @@ export function SettingsPanel({
               private link. zone2.fyi checks the server before it saves the
               connection.
             </p>
-            <AddConnectionForm provider="garminMcp" />
+            {account ? <AddConnectionForm provider="garminMcp" /> : accountGate}
           </>
         );
       }
@@ -438,7 +465,7 @@ export function SettingsPanel({
             When the server has its own AI key, zone2.fyi uses it by default
             and you do not need to add one here.
           </p>
-          <AddConnectionForm provider="ai" />
+          {account ? <AddConnectionForm provider="ai" /> : accountGate}
         </>
       );
     }
@@ -472,7 +499,7 @@ export function SettingsPanel({
             Settings
           </h1>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-            Connections, display, and preferences for this device.
+            Account, connections, display, and preferences.
           </p>
         </div>
         <MascotBadge pose="wave" size={52} className="hidden sm:inline-grid" />
@@ -488,6 +515,10 @@ export function SettingsPanel({
         <InlineAlert tone={stravaNotice.tone}>
           {stravaNotice.message}
         </InlineAlert>
+      ) : null}
+
+      {account ? (
+        <SettingsAccountSection account={account} showWelcome={welcome} />
       ) : null}
 
       <CollapsibleSection
@@ -509,10 +540,12 @@ export function SettingsPanel({
             Connections
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            Pick a connection to see what it needs. Keys and tokens stay in the
-            encrypted session cookie. Strava lets automations update new
-            activities, and Garmin MCP adds workout write access when the server
-            offers it.
+            Create a zone2 account before you connect a wearable. Pick a
+            connection to see what it needs. Keys and tokens stay on this
+            device in the encrypted session cookie; background automation
+            keeps an encrypted session copy with your rules. Strava lets
+            automations update new activities, and Garmin MCP adds workout
+            write access when the server offers it.
           </p>
         </div>
 
@@ -585,25 +618,27 @@ export function SettingsPanel({
           })}
         </ul>
 
-        <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
-          <h3 className="text-sm font-semibold text-on-surface">
-            Add activity
-          </h3>
-          <p className="mt-0.5 max-w-xl text-sm leading-relaxed text-muted">
-            Upload a FIT, TCX, GPX, or ZIP file to intervals.icu, or add a
-            manual session. Garmin Connect files work here too.
-          </p>
-          <Link
-            href="/calendar?upload=1"
-            className={buttonClassName({
-              variant: "outline",
-              size: "sm",
-              className: "mt-3",
-            })}
-          >
-            Upload or add activity
-          </Link>
-        </div>
+        {providers.intervals ? (
+          <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
+            <h3 className="text-sm font-semibold text-on-surface">
+              Add activity
+            </h3>
+            <p className="mt-0.5 max-w-xl text-sm leading-relaxed text-muted">
+              Upload a FIT, TCX, GPX, or ZIP file to intervals.icu, or add a
+              manual session. Garmin Connect files work here too.
+            </p>
+            <Link
+              href="/calendar?upload=1"
+              className={buttonClassName({
+                variant: "outline",
+                size: "sm",
+                className: "mt-3",
+              })}
+            >
+              Upload or add activity
+            </Link>
+          </div>
+        ) : null}
 
         <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
           <ComingSoonSources
@@ -614,7 +649,8 @@ export function SettingsPanel({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline px-5 py-4 sm:px-6">
           <p className="text-xs text-muted">
-            Signing out removes every connection from this device.
+            Signing out removes connections and synced local data from this
+            device.
           </p>
           <SignOutButton size="sm" variant="outline" />
         </div>
@@ -838,14 +874,16 @@ export function SettingsPanel({
             </h3>
             <p className="mt-0.5 text-xs leading-relaxed text-muted">
               Turn consistent training and recovery into XP, badges, quests,
-              and a private athlete profile. Everything stays on this device.
+              and a private athlete profile. Progress saves to your zone2
+              account when backend sync is on, with a local copy on this
+              device.
             </p>
           </div>
 
           <SettingRow
             labelId="progress-enabled-label"
             title="Enable Progress & Achievements"
-            description="Show Progress in the sidebar and track weekly compliance, XP, badges, and quests. History stays on this device when off."
+            description="Show Progress in the sidebar and track weekly compliance, XP, badges, and quests. Existing history stays saved when off."
             control={
               <ToggleSwitch
                 labelledBy="progress-enabled-label"
@@ -915,6 +953,7 @@ export function SettingsPanel({
               item.id,
               providers,
               preferences,
+              hasAccount,
             );
             return (
               <SettingRow
@@ -966,7 +1005,9 @@ export function SettingsPanel({
       <ImportCalendarSettings />
 
       <p className="px-1 text-xs leading-relaxed text-muted">
-        Preferences and your profile icon stay on this device.{" "}
+        Progress, Athlete Brain, Automation, and settings save to your zone2
+        account when backend sync is on. Wearable keys and your profile icon
+        stay on this device.{" "}
         <Link
           href="/privacy"
           className="font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary"

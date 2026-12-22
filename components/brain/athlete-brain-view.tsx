@@ -335,7 +335,8 @@ function BrainEntryDialog({
 
 /**
  * Athlete Brain page: a large 3D canvas of facts about the athlete from
- * activities, the AI, and the athlete. Everything stays on this device.
+ * activities, the AI, and the athlete. Saves to the zone2 account when
+ * backend sync is on, with a local copy on this device.
  */
 export function AthleteBrainView({
   intervalsConnected,
@@ -380,7 +381,8 @@ export function AthleteBrainView({
               Living notes about you: facts the site collects from your
               activities, what the AI learns, and details you add. The AI reads
               this brain in chat and can add or edit notes with your
-              confirmation. Everything stays on this device.
+              confirmation. Notes save to your zone2 account when backend
+              sync is on, with a local copy on this device.
             </p>
             <p className="tnum mt-2 text-xs text-muted">
               <span className="font-semibold text-on-surface">

@@ -41,7 +41,9 @@ export async function requireIntervalsSession(): Promise<IntervalsSession> {
     return { ...session, apiKey: "demo-mode", athleteId: "i0" };
   }
   if (!session.apiKey || !session.athleteId) {
-    redirect(sessionHomePath(providersFromSession(session)));
+    redirect(
+      sessionHomePath(providersFromSession(session), Boolean(session.account)),
+    );
   }
   return session as IntervalsSession;
 }

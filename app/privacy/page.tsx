@@ -14,23 +14,106 @@ export default function PrivacyPage() {
       currentPath="/privacy"
       intro={
         <>
-          zone2.fyi reads your training data directly from the accounts you
-          connect. Only encrypted session cookies, local display preferences,
-          and an optional on-device offline snapshot are stored. There is no
-          zone2.fyi database.
+          zone2.fyi uses a zone2 account that you create with email and
+          password. Your account saves Progress, Athlete Brain, Automation,
+          settings, and added calendar events. Wearable keys stay in an
+          encrypted session cookie for this browser, not in the database, and
+          full activity and wellness history is requested from your providers
+          as needed.
         </>
       }
     >
-      <LegalSection title="What zone2.fyi stores">
+      <LegalSection title="Your zone2 account">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            An encrypted, httpOnly, SameSite=Lax cookie holds the credentials
-            you enter: your intervals.icu API key and athlete ID, your Garmin
-            Personal API key, your Garmin MCP server URL and access token, and
-            your AI provider API key, base URL, and model name. If you connect
-            Strava, the same cookie also holds your Strava access and refresh
-            tokens, athlete ID, athlete name, granted permissions, and
+            To create an account, you enter an email address and password.
+            Google (Gmail) sign-in is not available yet; email and password is
+            the only sign-up option for now.
+          </li>
+          <li>
+            Your email and a scrypt password hash are stored in the Supabase
+            table{" "}
+            <code className="font-mono text-[0.9em]">mytempo_accounts</code>.
+            Your password is never stored as plain text. Each account also has
+            a unique public ID such as{" "}
+            <code className="font-mono text-[0.9em]">Z2-7K3M9Q2P</code>, an
+            optional display name, and a setting for whether name search is on.
+          </li>
+          <li>
+            Your public ID appears in the account menu and Settings. People can
+            find you in Messages by public ID. They can find you by display name
+            only when you turn on name search. Your email address is never
+            shown in Messages or in the public account search.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="Data saved to your account">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong>Settings, progress, Athlete Brain, and automation.</strong>{" "}
+            When backend sync is on, these four sections save to the Supabase
+            table{" "}
+            <code className="font-mono text-[0.9em]">mytempo_account_data</code>{" "}
+            as JSON. The app keeps a working copy in your browser&apos;s local
+            storage. Signing out clears the synced local copy from this device
+            and leaves the account copy in the backend.
+          </li>
+          <li>
+            <strong>Added calendar events.</strong> When you add or edit a
+            calendar event through zone2.fyi while signed in to a zone2
+            account, a copy of that event is saved in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_account_events
+            </code>
+            . Deleting the event through zone2.fyi removes that copy. Full
+            activity and wellness history is not copied into the account.
+          </li>
+          <li>
+            <strong>Zone2 Group.</strong> Group names, member public IDs and
+            display names, and messages are stored in the Supabase chat tables
+            so every group member sees the same conversation. Legacy
+            intervals.icu chat members appear by their intervals.icu athlete
+            ID and display name.
+          </li>
+          <li>
+            <strong>Background automation.</strong> If the app operator has
+            configured shared storage (Supabase), automation rules, run state,
+            Strava and intervals.icu athlete IDs, and an encrypted copy of your
+            session token are stored in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_automation_accounts
+            </code>{" "}
+            so rules can run in the background when the site is closed. The
+            token uses the same encryption as the session cookie and is removed
+            when you disconnect Strava or intervals.icu. Delete all rules, or
+            disconnect, to remove the stored row.
+          </li>
+          <li>
+            All of these account tables have row-level security enabled with no
+            public policies. Only the server&apos;s service role key can read
+            or write them, and that key never reaches the browser.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="Session cookies and browser storage">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            An encrypted, httpOnly, SameSite=Lax cookie named{" "}
+            <code className="font-mono text-[0.9em]">splitline_session</code>{" "}
+            holds your signed-in account details (account ID, email, public ID,
+            display name, and name-search setting). If you connect wearables or
+            AI, the same cookie also holds the credentials you enter: your
+            intervals.icu API key and athlete ID, your Garmin Personal API key,
+            your Garmin MCP server URL and access token, your AI provider API
+            key, base URL, and model name, and, for Strava, the access and
+            refresh tokens, athlete ID and name, granted permissions, and
             connection time. It expires after 30 days or when you sign out.
+          </li>
+          <li>
+            Wearable keys stay out of the database. Removing your last wearable
+            connection keeps your zone2 account signed in on this browser.
           </li>
           <li>
             Short-lived encrypted cookies named{" "}
@@ -45,21 +128,11 @@ export default function PrivacyPage() {
             10 minutes. They are scoped to the matching sign-in routes.
           </li>
           <li>
-            Display preferences, such as units, theme, accent color, week
-            start, default calendar view, calendar display toggles, and
-            sidebar state, stay in your browser&apos;s local storage.
-          </li>
-          <li>
-            Automation rules, the last Strava check times, processed activity
-            IDs, last run results, and saved recaps stay in your
-            browser&apos;s local storage. If the app operator has configured
-            shared storage (Supabase), your rules, run state, Strava and
-            intervals.icu athlete IDs, and an encrypted copy of your session
-            token are also stored on the server so rules can run in the
-            background when the site is closed. The token uses the same
-            encryption as the session cookie and is removed when you
-            disconnect Strava or intervals.icu. Delete all rules, or
-            disconnect, to remove the stored row.
+            Display preferences, Progress history, Athlete Brain notes,
+            automation rules, and AI chat history are kept in your
+            browser&apos;s local storage. Signing out removes the local copy of
+            synced account sections, Progress, Athlete Brain, and automation
+            rules from this device.
           </li>
           <li>
             If you turn on Offline snapshot in Settings, a read-only copy of
@@ -73,14 +146,22 @@ export default function PrivacyPage() {
 
       <LegalSection title="What zone2.fyi does not do">
         <ul className="list-disc space-y-2 pl-5">
-          <li>No analytics, trackers, ads, or third-party scripts.</li>
           <li>
-            No database and no server-side copy of activities or wellness data.
+            No server-side copy of your full activity or wellness history.
+            Provider data is requested as needed, while your account keeps only
+            app state, synced sections, and copies of events you add or edit.
           </li>
-          <li>No logging of API keys, credentials, or health data.</li>
           <li>
-            Keys are never placed in a URL, local storage, or browser-visible
-            code.
+            No selling of personal data, no analytics, trackers, ads, or
+            third-party scripts.
+          </li>
+          <li>
+            No logging of passwords, API keys, credentials, or health data.
+          </li>
+          <li>
+            Wearable keys and passwords are never placed in a URL, local
+            storage, or browser-visible code. Your email is never shown in
+            Messages.
           </li>
         </ul>
       </LegalSection>
@@ -92,13 +173,14 @@ export default function PrivacyPage() {
           intervals.icu or Garmin Connect for the requested data, or sends
           your Strava access token to Strava to read gear and activities and
           to update the activities that match your rules. The raw keys and
-          tokens stay on the server. For intervals.icu, fields such as the email
-          address are removed before anything reaches the browser. Activity
-          route maps load tiles from OpenStreetMap&apos;s tile server, which
-          sees your IP address and the map area, but no key or account data.
-          When you open an activity, its start coordinates and start time are
-          sent to the US National Weather Service (api.weather.gov) to load the
-          weather at that time.
+          tokens stay on the server. Account pages and sync routes read and
+          write the Supabase tables through the server only. For intervals.icu,
+          fields such as the email address are removed before anything reaches
+          the browser. Activity route maps load tiles from OpenStreetMap&apos;s
+          tile server, which sees your IP address and the map area, but no key
+          or account data. When you open an activity, its start coordinates and
+          start time are sent to the US National Weather Service
+          (api.weather.gov) to load the weather at that time.
         </p>
       </LegalSection>
 

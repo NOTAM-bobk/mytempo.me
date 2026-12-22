@@ -42,6 +42,13 @@ const SCOPES = "read,profile:read_all,activity:read_all,activity:write";
 const ACCESS_TOKEN = "strava-access-token-1234567890";
 const REFRESH_TOKEN = "strava-refresh-token-1234567890";
 const NOW = Math.floor(Date.now() / 1_000);
+const TEST_ACCOUNT = {
+  id: "11111111-1111-4111-8111-111111111111",
+  email: "sam@example.com",
+  publicId: "Z2-ME234567",
+  displayName: "Sam Lee",
+  namePublic: true,
+};
 
 const AI_ENV_KEYS = [
   "AI_PROVIDER",
@@ -228,7 +235,7 @@ function runRequest(body: unknown, headers: Record<string, string> = {}) {
 
 describe("Strava OAuth routes", () => {
   it("redirects to Strava with the right parameters and sets the state cookie", async () => {
-    mockSession = await makeSession();
+    mockSession = await makeSession({ account: TEST_ACCOUNT });
     const response = await stravaStart(
       new NextRequest(`${ORIGIN}/api/strava/oauth/start?returnTo=/settings`, {
         headers: { host: "localhost:3000" },
@@ -254,7 +261,7 @@ describe("Strava OAuth routes", () => {
   });
 
   it("handles missing config, demo sessions, and unknown return paths", async () => {
-    mockSession = await makeSession();
+    mockSession = await makeSession({ account: TEST_ACCOUNT });
     vi.stubEnv("STRAVA_CLIENT_SECRET", "");
     const noConfig = await stravaStart(
       new NextRequest(`${ORIGIN}/api/strava/oauth/start`, {
@@ -278,6 +285,17 @@ describe("Strava OAuth routes", () => {
     );
 
     mockSession = await makeSession();
+    const noAccount = await stravaStart(
+      new NextRequest(`${ORIGIN}/api/strava/oauth/start?returnTo=/settings`, {
+        headers: { host: "localhost:3000" },
+      }),
+    );
+    expect(noAccount.status).toBe(303);
+    expect(noAccount.headers.get("location")).toBe(
+      `${ORIGIN}/settings?strava=error&reason=account`,
+    );
+
+    mockSession = await makeSession({ account: TEST_ACCOUNT });
     const unknown = await stravaStart(
       new NextRequest(
         `${ORIGIN}/api/strava/oauth/start?returnTo=https://evil.example`,

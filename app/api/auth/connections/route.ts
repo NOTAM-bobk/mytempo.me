@@ -95,6 +95,13 @@ export async function POST(request: NextRequest) {
   if (!session) {
     return jsonError(401, "reauth_required", "Connect an account to continue.");
   }
+  if (session.demo || !session.account) {
+    return jsonError(
+      403,
+      "account_required",
+      "Create a zone2 account to connect a wearable.",
+    );
+  }
 
   const limit = connectRateLimiter.check(`add:${session.sid}`);
   if (!limit.allowed) {
@@ -208,6 +215,13 @@ export async function DELETE(request: NextRequest) {
   if (!session) {
     return jsonError(401, "reauth_required", "Connect an account to continue.");
   }
+  if (session.demo || !session.account) {
+    return jsonError(
+      403,
+      "account_required",
+      "Sign in to your zone2 account to manage connections.",
+    );
+  }
 
   // Removing a provider stops its background automations too.
   if (parsed.data.provider === "strava") {
@@ -240,7 +254,7 @@ export async function DELETE(request: NextRequest) {
   }
   const providers = providersFromSession(nextCredentials);
 
-  if (!providers.intervals && !providers.garmin && !providers.strava) {
+  if (!providers.intervals && !providers.garmin && !providers.strava && !session.account) {
     const response = NextResponse.json({ ok: true, providers });
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(SESSION_COOKIE_NAME, "", clearSessionCookieOptions());
@@ -248,6 +262,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
+    // Account sessions stay signed in after their last wearable is removed.
     const token = await createSessionToken(nextCredentials);
     const response = NextResponse.json({ ok: true, providers });
     response.headers.set("Cache-Control", "no-store");

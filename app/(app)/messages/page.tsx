@@ -15,6 +15,7 @@ export default async function MessagesPage({
 }) {
   const session = await requireSession();
   const intervalsConnected = providersFromSession(session).intervals;
+  const demo = session.demo === true;
   const params = await searchParams;
   const raw = Array.isArray(params.source) ? params.source[0] : params.source;
   const initialSource: MessageSource | null =
@@ -23,6 +24,7 @@ export default async function MessagesPage({
     <MessagesView
       initialSource={initialSource}
       intervalsConnected={intervalsConnected}
+      demo={demo}
     />
   );
 }

@@ -41,7 +41,11 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   const session = await readSessionFromCookies();
-  if (session) redirect(sessionHomePath(providersFromSession(session)));
+  if (session) {
+    redirect(
+      sessionHomePath(providersFromSession(session), Boolean(session.account)),
+    );
+  }
 
   return <LandingPage />;
 }

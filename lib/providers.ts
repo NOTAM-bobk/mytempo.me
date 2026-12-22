@@ -40,9 +40,13 @@ export function providersFromSession(
   };
 }
 
-export function sessionHomePath(providers: ProviderStatus): string {
+export function sessionHomePath(
+  providers: ProviderStatus,
+  hasAccount = false,
+): string {
   if (providers.intervals) return "/calendar";
   if (providers.garmin) return "/insights";
   if (providers.strava) return "/automation";
+  if (hasAccount) return "/settings";
   return "/";
 }

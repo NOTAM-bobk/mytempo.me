@@ -50,6 +50,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/", request.nextUrl.origin), 303);
   }
   if (session.demo) return errorRedirect(request, returnTo, "demo");
+  if (!session.account) return errorRedirect(request, returnTo, "account");
 
   const config = getStravaConfig();
   const redirectUri = config ? resolveStravaRedirectUri(request, config) : null;

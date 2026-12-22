@@ -339,6 +339,32 @@ export const memberSchema = z.object({
     .default(""),
 });
 
+/** Zone2 Group members can be typed as a public ID or a public name. */
+export const mytempoMemberRefSchema = z
+  .string()
+  .transform((value) =>
+    value
+      .replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  )
+  .pipe(
+    z
+      .string()
+      .min(1, "Enter a public ID or a public name.")
+      .max(80, "Keep the public ID or name to 80 characters or fewer."),
+  );
+
+export const mytempoMemberSchema = z.object({
+  id: mytempoMemberRefSchema,
+  name: z
+    .string()
+    .trim()
+    .max(80, "Keep the name to 80 characters or fewer.")
+    .optional()
+    .default(""),
+});
+
 export const intervalsSendSchema = z.object({
   content: messageContentSchema,
 });
@@ -355,13 +381,17 @@ export const intervalsSeenSchema = z.object({
 export const mytempoCreateGroupSchema = z.object({
   action: z.literal("create_group"),
   name: groupNameSchema,
-  members: z.array(memberSchema).max(GROUP_MEMBER_LIMIT).optional().default([]),
+  members: z
+    .array(mytempoMemberSchema)
+    .max(GROUP_MEMBER_LIMIT)
+    .optional()
+    .default([]),
 });
 
 export const mytempoAddMemberSchema = z.object({
   action: z.literal("add_member"),
   groupId: groupIdSchema,
-  member: memberSchema,
+  member: mytempoMemberSchema,
 });
 
 export const mytempoSendSchema = z.object({

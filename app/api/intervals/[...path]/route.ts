@@ -1,5 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { ZodError } from "zod";
+import {
+  deleteAccountEvent,
+  saveAccountEvent,
+} from "@/lib/account/supabase";
 import { buildDemoProxyPayload, demoTodayKey } from "@/lib/demo/data";
 import { jsonError } from "@/lib/http";
 import { proxyFailure } from "@/lib/intervals/errors";
@@ -439,6 +443,13 @@ async function handleEventMutation(
         signal: request.signal,
       });
       if (isServerCacheEnabled()) clearIntervalsSessionCache(session.sid);
+      // Mirror the deletion to the account's saved calendar events.
+      const eventId = path[3];
+      if (session.account && eventId) {
+        await deleteAccountEvent(session.account.id, eventId).catch(
+          () => undefined,
+        );
+      }
       return noStoreJson({ ok: true });
     }
 
@@ -464,6 +475,10 @@ async function handleEventMutation(
     const event = toPublicEvent(raw);
     if (!event) throw new IntervalsRequestError("invalid_response");
     if (isServerCacheEnabled()) clearIntervalsSessionCache(session.sid);
+    // Keep a copy of every added or edited event in the signed-in account.
+    if (session.account) {
+      await saveAccountEvent(session.account.id, event).catch(() => undefined);
+    }
     return noStoreJson({ event });
   } catch (error) {
     return proxyErrorResponse(error);

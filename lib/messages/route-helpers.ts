@@ -3,6 +3,7 @@ import type { ZodError } from "zod";
 import { jsonError } from "@/lib/http";
 import { proxyFailure } from "@/lib/intervals/errors";
 import { IntervalsRequestError } from "@/lib/intervals/server";
+import { AccountStoreError } from "@/lib/account/supabase";
 import {
   MytempoForbiddenError,
   MytempoStoreError,
@@ -46,7 +47,7 @@ function rateLimitResponse(retryAfterSeconds: number): NextResponse {
  */
 export async function authorizeMessageRequest(
   request: NextRequest,
-  options: { write?: boolean } = {},
+  options: { write?: boolean; allowAccountOnly?: boolean } = {},
 ): Promise<MessageAuth> {
   const write = options.write === true;
 
@@ -105,6 +106,29 @@ export async function authorizeMessageRequest(
       ok: true,
       session: { ...session, apiKey: "demo-mode", athleteId: "i0" },
       demo: true,
+    };
+  }
+
+  // Zone2 Group uses the signed-in account's public ID, so it works before a
+  // wearable is connected. intervals.icu chat still needs intervals.icu.
+  if (options.allowAccountOnly && session.account) {
+    if (write) {
+      const writeLimit = messageWriteLimiter.check(session.sid);
+      if (!writeLimit.allowed) {
+        return {
+          ok: false,
+          response: rateLimitResponse(writeLimit.retryAfterSeconds),
+        };
+      }
+    }
+    return {
+      ok: true,
+      session: {
+        ...session,
+        apiKey: session.apiKey ?? "account-mode",
+        athleteId: session.athleteId ?? session.account.publicId,
+      },
+      demo: false,
     };
   }
 
@@ -229,6 +253,9 @@ export function upstreamErrorResponse(error: unknown): NextResponse {
 /** Map errors from any messaging provider or storage layer. */
 export function messageErrorResponse(error: unknown): NextResponse {
   if (error instanceof MytempoStoreError) {
+    return jsonError(error.status, error.code, error.message);
+  }
+  if (error instanceof AccountStoreError) {
     return jsonError(error.status, error.code, error.message);
   }
   if (error instanceof MytempoForbiddenError) {

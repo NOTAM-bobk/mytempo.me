@@ -21,10 +21,10 @@ const SOURCE_OPTIONS = [
     eyebrow: "Group chat",
     title: "Zone2 Group",
     description:
-      "Group chats hosted by zone2.fyi. Make a group, add athletes, and talk with your crew.",
+      "Group chats hosted by zone2.fyi. Make a group, add people by public ID or public name, and talk with your crew.",
     points: [
       "Create groups for runs and crews",
-      "Add people you follow, or use an athlete ID",
+      "Find people by public ID, or by display name when public",
       "Shared with everyone in the group",
     ],
     action: "Open Zone2 Group",
@@ -64,9 +64,11 @@ const SOURCE_OPTIONS = [
 export function MessagesView({
   initialSource,
   intervalsConnected,
+  demo = false,
 }: {
   initialSource: MessageSource | null;
   intervalsConnected: boolean;
+  demo?: boolean;
 }) {
   const router = useRouter();
   const sourceOptions = intervalsConnected
@@ -138,13 +140,15 @@ export function MessagesView({
           </p>
         </div>
 
-        <InlineAlert
-          tone="info"
-          role="note"
-          className="mx-auto mt-4 w-full max-w-xl text-left text-xs"
-        >
-          Demo mode is read-only. Sample chats are shown and sending is off.
-        </InlineAlert>
+        {demo ? (
+          <InlineAlert
+            tone="info"
+            role="note"
+            className="mx-auto mt-4 w-full max-w-xl text-left text-xs"
+          >
+            Demo mode is read-only. Sample chats are shown and sending is off.
+          </InlineAlert>
+        ) : null}
 
         <div
           className={cn(

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Settings } from "lucide-react";
+import { CopyPublicIdButton } from "@/components/account/copy-public-id";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { StreakBadge } from "@/components/app/streak-indicator";
@@ -17,6 +18,7 @@ import {
   useEquippedBadge,
 } from "@/hooks/use-progress-state";
 import { useUnitSystem } from "@/hooks/use-unit-system";
+import type { AccountInfo } from "@/lib/account/rules";
 import type { ThemePreference } from "@/lib/prefs";
 import { getBadgeRingTier } from "@/lib/progress/shop";
 import type { ProviderStatus } from "@/lib/providers";
@@ -42,11 +44,13 @@ export function AccountMenu({
   providers,
   athleteName,
   pending,
+  account = null,
   showStreak = false,
 }: {
   providers: ProviderStatus;
   athleteName?: string;
   pending: boolean;
+  account?: AccountInfo | null;
   /** Show the streak number on the avatar when Progress and streaks are on. */
   showStreak?: boolean;
 }) {
@@ -87,25 +91,33 @@ export function AccountMenu({
 
   const isIntervals = providers.intervals;
   const hasName = Boolean(athleteName);
-  const accountName = isIntervals
-    ? pending && !hasName
-      ? ""
-      : (athleteName ?? "Account")
-    : providers.garmin
-      ? "Garmin Connect"
-      : "Strava account";
-  const accountMeta = isIntervals
-    ? hasName
-      ? "Connected"
-      : pending
+  const hasConnection = isIntervals || providers.garmin || providers.strava;
+  const accountName = account
+    ? account.displayName || "Zone2 account"
+    : isIntervals
+      ? pending && !hasName
         ? ""
-        : "Profile unavailable"
-    : "Connected";
-  const avatarName = isIntervals
-    ? accountName
-    : providers.garmin
-      ? "Garmin"
-      : "Strava";
+        : (athleteName ?? "Account")
+      : providers.garmin
+        ? "Garmin Connect"
+        : "Strava account";
+  const accountMeta = account
+    ? account.email
+    : isIntervals
+      ? hasName
+        ? "Connected"
+        : pending
+          ? ""
+          : "Profile unavailable"
+      : "Connected";
+  const metaConnected = account ? hasConnection : accountMeta === "Connected";
+  const avatarName = account
+    ? accountName || account.email
+    : isIntervals
+      ? accountName
+      : providers.garmin
+        ? "Garmin"
+        : "Strava";
   const streakLabel =
     streakOn && streakView.ready && streakDays > 0
       ? `. Activity streak: ${streakDays} ${streakDays === 1 ? "day" : "days"}`
@@ -151,12 +163,10 @@ export function AccountMenu({
                     aria-hidden="true"
                     className={cn(
                       "size-1.5 rounded-full",
-                      accountMeta === "Connected"
-                        ? "bg-secondary"
-                        : "bg-outline-strong",
+                      metaConnected ? "bg-secondary" : "bg-outline-strong",
                     )}
                   />
-                  {accountMeta}
+                  <span className="max-w-[8rem] truncate">{accountMeta}</span>
                 </span>
               ) : null}
             </>
@@ -199,13 +209,11 @@ export function AccountMenu({
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "size-1.5 rounded-full",
-                          accountMeta === "Connected"
-                            ? "bg-secondary"
-                            : "bg-outline-strong",
+                          "size-1.5 shrink-0 rounded-full",
+                          metaConnected ? "bg-secondary" : "bg-outline-strong",
                         )}
                       />
-                      {accountMeta}
+                      <span className="truncate">{accountMeta}</span>
                     </p>
                   ) : null}
                   {badge ? (
@@ -222,6 +230,23 @@ export function AccountMenu({
               )}
             </div>
           </div>
+
+          {account ? (
+            <div className="border-t border-outline px-3.5 py-3">
+              <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+                Public ID
+              </p>
+              <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-outline bg-surface-muted/50 py-1 pl-2.5 pr-1">
+                <code className="truncate font-mono text-sm font-semibold tracking-wide text-on-surface">
+                  {account.publicId}
+                </code>
+                <CopyPublicIdButton publicId={account.publicId} />
+              </div>
+              <p className="mt-1.5 text-[0.68rem] leading-snug text-muted">
+                Share this ID so people can find you in Messages.
+              </p>
+            </div>
+          ) : null}
 
           <div className="border-t border-outline px-1.5 py-1.5">
             <Link

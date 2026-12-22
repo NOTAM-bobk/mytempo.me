@@ -103,6 +103,7 @@ function writeStoredState(next: ProgressLedgerState): void {
     // works in memory.
     storageUnavailable = true;
   }
+  window.dispatchEvent(new Event(LOCAL_CHANGE_EVENT));
   notify();
 }
 
@@ -132,10 +133,10 @@ export type BuyStreakFreezeResult =
     };
 
 /**
- * Device-local Progress ledger. Reads once from localStorage, keeps badge and
- * PR unlock dates when data leaves the fetch window, stores the active quest,
- * and syncs the activity streak when real activity data is available. Nothing
- * leaves the device.
+ * Progress ledger. Reads from localStorage, keeps badge and PR unlock dates
+ * when data leaves the fetch window, stores the active quest, and syncs the
+ * activity streak when real activity data is available. Signed-in accounts
+ * also save it to the zone2 backend through the account sync provider.
  */
 export function useProgressLedger({
   achievements,

@@ -107,28 +107,35 @@ function normalizeQuest(quest: z.infer<typeof questRecordSchema>): QuestRecord {
   };
 }
 
+/** Validate a stored or synced ledger object. Returns null when invalid. */
+export function parseProgressStateValue(
+  value: unknown,
+): ProgressLedgerState | null {
+  const parsed = progressStateSchema.safeParse(value);
+  if (!parsed.success) return null;
+  const ownedBadgeIds = normalizeOwnedBadgeIds(parsed.data.ownedBadgeIds);
+  const equippedBadgeId =
+    isAvatarBadgeId(parsed.data.equippedBadgeId) &&
+    ownedBadgeIds.includes(parsed.data.equippedBadgeId)
+      ? parsed.data.equippedBadgeId
+      : null;
+  return {
+    version: PROGRESS_LEDGER_VERSION,
+    quest: parsed.data.quest ? normalizeQuest(parsed.data.quest) : null,
+    achievements: { ...parsed.data.achievements },
+    prs: { ...parsed.data.prs },
+    spentXp: Math.floor(parsed.data.spentXp),
+    ownedBadgeIds,
+    equippedBadgeId,
+    streak: normalizeStreakState(parsed.data.streak),
+  };
+}
+
 /** Parse a stored ledger. Any invalid or unreadable payload starts fresh. */
 export function parseProgressState(raw: string | null): ProgressLedgerState {
   if (!raw) return defaultProgressState();
   try {
-    const parsed = progressStateSchema.safeParse(JSON.parse(raw) as unknown);
-    if (!parsed.success) return defaultProgressState();
-    const ownedBadgeIds = normalizeOwnedBadgeIds(parsed.data.ownedBadgeIds);
-    const equippedBadgeId =
-      isAvatarBadgeId(parsed.data.equippedBadgeId) &&
-      ownedBadgeIds.includes(parsed.data.equippedBadgeId)
-        ? parsed.data.equippedBadgeId
-        : null;
-    return {
-      version: PROGRESS_LEDGER_VERSION,
-      quest: parsed.data.quest ? normalizeQuest(parsed.data.quest) : null,
-      achievements: { ...parsed.data.achievements },
-      prs: { ...parsed.data.prs },
-      spentXp: Math.floor(parsed.data.spentXp),
-      ownedBadgeIds,
-      equippedBadgeId,
-      streak: normalizeStreakState(parsed.data.streak),
-    };
+    return parseProgressStateValue(JSON.parse(raw) as unknown) ?? defaultProgressState();
   } catch {
     return defaultProgressState();
   }

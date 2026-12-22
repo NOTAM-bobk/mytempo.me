@@ -1,0 +1,628 @@
+import {
+  DISPLAY_NAME_MAX,
+  normalizePublicId,
+  PUBLIC_ID_PATTERN,
+  publicDisplayName,
+} from "@/lib/account/rules";
+import type { CalendarEventSummary } from "@/lib/intervals/types";
+
+/**
+ * Server-only storage adapter for zone2 accounts.
+ *
+ * Accounts, synced app data and calendar event copies live in Supabase
+ * Postgres tables reached through the REST API. The service role key stays on
+ * the server and never reaches the browser. Tables have RLS enabled with no
+ * public policies. Passwords are stored only as scrypt hashes.
+ */
+
+const REQUEST_TIMEOUT_MS = 10_000;
+
+export class AccountStoreError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "AccountStoreError";
+  }
+}
+
+const NOT_CONFIGURED_MESSAGE =
+  "Accounts and backend sync need Supabase storage on this deployment. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then run the accounts database migration.";
+
+const NOT_READY_MESSAGE =
+  "Account storage is not ready. Run the accounts database migration, then try again.";
+
+type StoreConfig = { url: string; key: string };
+
+function storeConfig(): StoreConfig | null {
+  const rawUrl = process.env.SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!rawUrl || !key) return null;
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  return { url: rawUrl.replace(/\/+$/, ""), key };
+}
+
+export function isAccountStoreConfigured(): boolean {
+  return storeConfig() !== null;
+}
+
+type RestOptions = {
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  query?: Record<string, string | undefined>;
+  body?: unknown;
+  prefer?: string;
+};
+
+async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
+  const config = storeConfig();
+  if (!config) {
+    throw new AccountStoreError(503, "account_store_not_configured", NOT_CONFIGURED_MESSAGE);
+  }
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(options.query ?? {})) {
+    if (value !== undefined) params.set(key, value);
+  }
+  const query = params.toString();
+  const url = `${config.url}/rest/v1/${path}${query ? `?${query}` : ""}`;
+  const headers: Record<string, string> = {
+    apikey: config.key,
+    Authorization: `Bearer ${config.key}`,
+    Accept: "application/json",
+  };
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.prefer) headers.Prefer = options.prefer;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: options.method ?? "GET",
+      headers,
+      body:
+        options.body === undefined ? undefined : JSON.stringify(options.body),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } catch {
+    throw new AccountStoreError(
+      502,
+      "account_store_unreachable",
+      "Account storage could not be reached. Try again.",
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const text = await response.text().catch(() => "");
+  if (!response.ok) {
+    if (
+      response.status === 404 ||
+      /PGRST205|42P01|does not exist/i.test(text)
+    ) {
+      throw new AccountStoreError(503, "account_store_not_ready", NOT_READY_MESSAGE);
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new AccountStoreError(
+        503,
+        "account_store_not_ready",
+        "Account storage rejected the server key. Check the database settings.",
+      );
+    }
+    if (response.status === 409) {
+      throw new AccountStoreError(
+        409,
+        "conflict",
+        "That change conflicted with another update. Try again.",
+      );
+    }
+    throw new AccountStoreError(
+      502,
+      "account_store_error",
+      "Account storage returned an error. Try again.",
+    );
+  }
+  if (!text) return null as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new AccountStoreError(
+      502,
+      "account_store_error",
+      "Account storage returned an unreadable answer. Try again.",
+    );
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Accounts                                                                   */
+/* -------------------------------------------------------------------------- */
+
+type AccountRow = {
+  id?: unknown;
+  email?: unknown;
+  password_hash?: unknown;
+  public_id?: unknown;
+  display_name?: unknown;
+  name_is_public?: unknown;
+  created_at?: unknown;
+  updated_at?: unknown;
+};
+
+export type StoredAccount = {
+  id: string;
+  email: string;
+  passwordHash: string;
+  publicId: string;
+  displayName: string;
+  namePublic: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PublicAccount = {
+  publicId: string;
+  displayName: string;
+  namePublic: boolean;
+};
+
+const ACCOUNT_COLUMNS =
+  "id,email,password_hash,public_id,display_name,name_is_public,created_at,updated_at";
+
+function asString(value: unknown, maxLength: number): string {
+  return typeof value === "string" ? value.slice(0, maxLength) : "";
+}
+
+function toStoredAccount(row: AccountRow | null | undefined): StoredAccount | null {
+  if (!row || typeof row.id !== "string") return null;
+  const email = asString(row.email, 254);
+  const passwordHash = asString(row.password_hash, 400);
+  const publicId = asString(row.public_id, 20);
+  if (!email || !passwordHash || !PUBLIC_ID_PATTERN.test(publicId)) return null;
+  return {
+    id: row.id,
+    email,
+    passwordHash,
+    publicId,
+    displayName: asString(row.display_name, DISPLAY_NAME_MAX),
+    namePublic: row.name_is_public === true,
+    createdAt: typeof row.created_at === "string" ? row.created_at : "",
+    updatedAt: typeof row.updated_at === "string" ? row.updated_at : "",
+  };
+}
+
+export function toPublicAccount(account: StoredAccount): PublicAccount {
+  return {
+    publicId: account.publicId,
+    displayName: publicDisplayName(account.displayName),
+    namePublic: account.namePublic,
+  };
+}
+
+export async function findAccountByEmail(
+  email: string,
+): Promise<StoredAccount | null> {
+  const rows = await rest<AccountRow[]>("mytempo_accounts", {
+    query: {
+      select: ACCOUNT_COLUMNS,
+      email: `eq.${email.trim().toLowerCase()}`,
+      limit: "1",
+    },
+  });
+  return toStoredAccount(Array.isArray(rows) ? rows[0] : null);
+}
+
+export async function findAccountById(
+  id: string,
+): Promise<StoredAccount | null> {
+  const rows = await rest<AccountRow[]>("mytempo_accounts", {
+    query: {
+      select: ACCOUNT_COLUMNS,
+      id: `eq.${id}`,
+      limit: "1",
+    },
+  });
+  return toStoredAccount(Array.isArray(rows) ? rows[0] : null);
+}
+
+export async function findAccountByPublicId(
+  publicIdRaw: string,
+): Promise<PublicAccount | null> {
+  const publicId = normalizePublicId(publicIdRaw);
+  if (!PUBLIC_ID_PATTERN.test(publicId)) return null;
+  // Only public columns are selected: never email or password data.
+  const rows = await rest<AccountRow[]>("mytempo_accounts", {
+    query: {
+      select: "public_id,display_name,name_is_public",
+      public_id: `eq.${publicId}`,
+      limit: "1",
+    },
+  });
+  return toPublicRow(Array.isArray(rows) ? rows[0] : null);
+}
+
+export async function createAccount(input: {
+  email: string;
+  passwordHash: string;
+  publicId: string;
+}): Promise<StoredAccount> {
+  const rows = await rest<AccountRow[]>("mytempo_accounts", {
+    method: "POST",
+    query: { select: ACCOUNT_COLUMNS },
+    prefer: "return=representation",
+    body: {
+      email: input.email,
+      password_hash: input.passwordHash,
+      public_id: input.publicId,
+      display_name: "",
+      name_is_public: false,
+    },
+  });
+  const account = toStoredAccount(Array.isArray(rows) ? rows[0] : null);
+  if (!account) {
+    throw new AccountStoreError(
+      502,
+      "account_store_error",
+      "Account storage did not create the account. Try again.",
+    );
+  }
+  return account;
+}
+
+export async function updateAccountProfile(
+  id: string,
+  input: { displayName: string; namePublic: boolean },
+): Promise<StoredAccount> {
+  const rows = await rest<AccountRow[]>("mytempo_accounts", {
+    method: "PATCH",
+    query: {
+      select: ACCOUNT_COLUMNS,
+      id: `eq.${id}`,
+    },
+    prefer: "return=representation",
+    body: {
+      display_name: input.displayName,
+      name_is_public: input.namePublic,
+      updated_at: new Date().toISOString(),
+    },
+  });
+  const account = toStoredAccount(Array.isArray(rows) ? rows[0] : null);
+  if (!account) {
+    throw new AccountStoreError(
+      502,
+      "account_store_error",
+      "Account storage did not save the profile. Try again.",
+    );
+  }
+  return account;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Public account lookup for Messages                                         */
+/* -------------------------------------------------------------------------- */
+
+const PUBLIC_COLUMNS = "public_id,display_name,name_is_public";
+
+function toPublicRow(row: AccountRow | null | undefined): PublicAccount | null {
+  if (!row) return null;
+  const publicId = asString(row.public_id, 20);
+  if (!PUBLIC_ID_PATTERN.test(publicId)) return null;
+  return {
+    publicId,
+    displayName: publicDisplayName(asString(row.display_name, DISPLAY_NAME_MAX)),
+    namePublic: row.name_is_public === true,
+  };
+}
+
+function likeQuery(value: string): string {
+  // PostgREST ilike uses * as its wildcard. Drop characters with special
+  // meaning in the filter grammar instead of trying to escape them.
+  return value.replace(/[*%_\\,()]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Find accounts people can add in Zone2 Group. A public ID always works.
+ * A display name works only when that account turned on name search. Only
+ * public fields (never email or password data) are selected.
+ */
+export async function searchPublicAccounts(
+  rawQuery: string,
+  excludePublicId?: string,
+): Promise<PublicAccount[]> {
+  const query = rawQuery.trim().slice(0, 80);
+  if (query.length === 0) return [];
+  const exclude = excludePublicId ? normalizePublicId(excludePublicId) : null;
+  const tasks: { requirePublicName: boolean; rows: Promise<AccountRow[]> }[] = [];
+
+  const idQuery = normalizePublicId(query);
+  if (/^[A-Z0-9-]{2,20}$/.test(idQuery)) {
+    const prefix = idQuery.startsWith("Z2-") ? idQuery : `Z2-${idQuery}`;
+    tasks.push({
+      requirePublicName: false,
+      rows: rest<AccountRow[]>("mytempo_accounts", {
+        query: {
+          select: PUBLIC_COLUMNS,
+          public_id: `ilike.${prefix}*`,
+          order: "public_id.asc",
+          limit: "10",
+        },
+      }).catch(() => []),
+    });
+  }
+
+  const safeName = likeQuery(query);
+  if (safeName.length >= 2) {
+    tasks.push({
+      requirePublicName: true,
+      rows: rest<AccountRow[]>("mytempo_accounts", {
+        query: {
+          select: PUBLIC_COLUMNS,
+          name_is_public: "eq.true",
+          display_name: `ilike.*${safeName}*`,
+          order: "display_name.asc",
+          limit: "20",
+        },
+      }).catch(() => []),
+    });
+  }
+
+  const groups = await Promise.all(tasks.map((task) => task.rows));
+  const seen = new Set<string>();
+  const results: PublicAccount[] = [];
+  const exactIdQuery = normalizePublicId(query);
+  for (let index = 0; index < groups.length; index += 1) {
+    const rows = groups[index];
+    const requirePublicName = tasks[index]?.requirePublicName === true;
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const account = toPublicRow(row);
+      if (!account || seen.has(account.publicId)) continue;
+      // Name search only returns accounts that turned name search on, even
+      // if the storage filter ever fails to apply.
+      if (requirePublicName && !account.namePublic) continue;
+      if (exclude && account.publicId === exclude) continue;
+      seen.add(account.publicId);
+      // Public-ID search must not reveal a private display name through
+      // prefix matching. A full exact public ID can still return the account.
+      const hidePrivateName =
+        !account.namePublic && account.publicId !== exactIdQuery;
+      results.push(
+        hidePrivateName ? { ...account, displayName: "" } : account,
+      );
+      if (results.length >= 20) break;
+    }
+    if (results.length >= 20) break;
+  }
+  const needle = query.toLowerCase();
+  return results.sort((a, b) => {
+    const aExact =
+      a.publicId.toLowerCase() === needle ||
+      a.displayName.toLowerCase() === needle;
+    const bExact =
+      b.publicId.toLowerCase() === needle ||
+      b.displayName.toLowerCase() === needle;
+    if (aExact !== bExact) return aExact ? -1 : 1;
+    return a.displayName.localeCompare(b.displayName);
+  });
+}
+
+export type AccountLookupResult =
+  | { ok: true; account: PublicAccount }
+  | { ok: false; reason: "not_found" | "ambiguous" };
+
+/**
+ * Resolve a Zone2 Group member typed as a public ID or a public name. Names
+ * only match accounts that turned on name search.
+ */
+export async function resolvePublicAccountByText(
+  rawText: string,
+): Promise<AccountLookupResult> {
+  const text = rawText.trim().slice(0, 80);
+  if (!text) return { ok: false, reason: "not_found" };
+  const normalizedId = normalizePublicId(text);
+  if (PUBLIC_ID_PATTERN.test(normalizedId) || normalizedId.startsWith("Z2-")) {
+    if (!PUBLIC_ID_PATTERN.test(normalizedId)) {
+      return { ok: false, reason: "not_found" };
+    }
+    const account = await findAccountByPublicId(normalizedId);
+    return account
+      ? { ok: true, account }
+      : { ok: false, reason: "not_found" };
+  }
+
+  const safeName = likeQuery(text);
+  if (safeName.length < 2) return { ok: false, reason: "not_found" };
+  const rows = await rest<AccountRow[]>("mytempo_accounts", {
+    query: {
+      select: PUBLIC_COLUMNS,
+      name_is_public: "eq.true",
+      display_name: `ilike.${safeName}`,
+      limit: "5",
+    },
+  });
+  const matches: PublicAccount[] = [];
+  const seen = new Set<string>();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const account = toPublicRow(row);
+    if (!account || !account.namePublic || seen.has(account.publicId)) continue;
+    // Confirm exact name match in JS so wildcard characters never widen it.
+    const stored = rows.find(
+      (item) => asString(item.public_id, 20) === account.publicId,
+    );
+    if (
+      asString(stored?.display_name, DISPLAY_NAME_MAX).toLowerCase() !==
+      text.toLowerCase()
+    ) {
+      continue;
+    }
+    seen.add(account.publicId);
+    matches.push(account);
+  }
+  if (matches.length === 0) return { ok: false, reason: "not_found" };
+  if (matches.length > 1) return { ok: false, reason: "ambiguous" };
+  return { ok: true, account: matches[0]! };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Synced account data                                                        */
+/* -------------------------------------------------------------------------- */
+
+export type AccountDataSection = "settings" | "progress" | "brain" | "automation";
+
+type AccountDataRow = {
+  settings?: unknown;
+  progress?: unknown;
+  brain?: unknown;
+  automation?: unknown;
+  updated_at?: unknown;
+};
+
+export type StoredAccountData = {
+  settings: unknown | null;
+  progress: unknown | null;
+  brain: unknown | null;
+  automation: unknown | null;
+  updatedAt: string | null;
+};
+
+export async function getAccountData(
+  accountId: string,
+): Promise<StoredAccountData | null> {
+  const rows = await rest<AccountDataRow[]>("mytempo_account_data", {
+    query: {
+      select: "settings,progress,brain,automation,updated_at",
+      account_id: `eq.${accountId}`,
+      limit: "1",
+    },
+  });
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row) return null;
+  return {
+    settings: row.settings ?? null,
+    progress: row.progress ?? null,
+    brain: row.brain ?? null,
+    automation: row.automation ?? null,
+    updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
+  };
+}
+
+export async function createAccountData(
+  accountId: string,
+  data: {
+    settings: unknown;
+    progress: unknown;
+    brain: unknown;
+    automation: unknown;
+  },
+): Promise<void> {
+  await rest<null>("mytempo_account_data", {
+    method: "POST",
+    prefer: "return=minimal",
+    body: {
+      account_id: accountId,
+      settings: data.settings,
+      progress: data.progress,
+      brain: data.brain,
+      automation: data.automation,
+    },
+  });
+}
+
+export async function saveAccountDataSection(
+  accountId: string,
+  section: AccountDataSection,
+  value: unknown,
+): Promise<void> {
+  await rest<AccountDataRow[]>("mytempo_account_data", {
+    method: "POST",
+    query: {
+      on_conflict: "account_id",
+      select: "account_id,updated_at",
+    },
+    prefer: "resolution=merge-duplicates,return=representation",
+    body: {
+      account_id: accountId,
+      [section]: value,
+      updated_at: new Date().toISOString(),
+    },
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Added calendar events                                                      */
+/* -------------------------------------------------------------------------- */
+
+type AccountEventRow = {
+  event_id?: unknown;
+  payload?: unknown;
+};
+
+export async function saveAccountEvent(
+  accountId: string,
+  event: CalendarEventSummary,
+): Promise<void> {
+  const eventId = event.id.trim().slice(0, 80);
+  if (!eventId) return;
+  await rest<null>("mytempo_account_events", {
+    method: "POST",
+    query: { on_conflict: "account_id,event_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: {
+      account_id: accountId,
+      event_id: eventId,
+      payload: event,
+      updated_at: new Date().toISOString(),
+    },
+  });
+}
+
+export async function deleteAccountEvent(
+  accountId: string,
+  eventIdRaw: string,
+): Promise<void> {
+  const eventId = eventIdRaw.trim().slice(0, 80);
+  if (!eventId) return;
+  await rest<null>("mytempo_account_events", {
+    method: "DELETE",
+    query: {
+      account_id: `eq.${accountId}`,
+      event_id: `eq.${eventId}`,
+    },
+    prefer: "return=minimal",
+  });
+}
+
+export async function listAccountEvents(
+  accountId: string,
+  limit = 500,
+): Promise<CalendarEventSummary[]> {
+  const rows = await rest<AccountEventRow[]>("mytempo_account_events", {
+    query: {
+      select: "event_id,payload",
+      account_id: `eq.${accountId}`,
+      order: "updated_at.desc",
+      limit: String(Math.min(Math.max(limit, 1), 1_000)),
+    },
+  });
+  const events: CalendarEventSummary[] = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const payload = row.payload;
+    if (
+      !payload ||
+      typeof payload !== "object" ||
+      Array.isArray(payload) ||
+      typeof (payload as { id?: unknown }).id !== "string"
+    ) {
+      continue;
+    }
+    events.push(payload as CalendarEventSummary);
+  }
+  return events;
+}

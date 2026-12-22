@@ -446,7 +446,7 @@ export function MyTempoInbox({
         newChatDisabled={newGroupDisabled}
         newChatTitle={
           readOnly
-            ? "Demo mode is read-only. Connect intervals.icu to create groups."
+            ? "Demo mode is read-only. Create a zone2 account to create groups."
             : undefined
         }
       />
@@ -506,7 +506,7 @@ export function MyTempoInbox({
                   disabled={newGroupDisabled}
                   title={
                     readOnly
-                      ? "Demo mode is read-only. Connect intervals.icu to create groups."
+                      ? "Demo mode is read-only. Create a zone2 account to create groups."
                       : undefined
                   }
                 >
@@ -638,7 +638,7 @@ export function MyTempoInbox({
                     disabled={readOnly}
                     title={
                       readOnly
-                        ? "Demo mode is read-only. Connect intervals.icu to add members."
+                        ? "Demo mode is read-only. Create a zone2 account to add members."
                         : undefined
                     }
                     aria-label="Add member"
@@ -677,7 +677,7 @@ export function MyTempoInbox({
                   disabled={readOnly}
                   disabledNote={
                     readOnly
-                      ? "Demo mode is read-only. Connect intervals.icu to send messages from your own account."
+                      ? "Demo mode is read-only. Create a zone2 account to send messages from your own account."
                       : undefined
                   }
                   placeholder={`Message ${selectedGroup.name}`}
@@ -693,7 +693,7 @@ export function MyTempoInbox({
                 body={
                   hasGroups
                     ? "Choose a group on the left to read messages and reply."
-                    : "Create a group for your crew, add athletes, and keep the plan in one place."
+                    : "Create a group for your crew, add people by public ID or name, and keep the plan in one place."
                 }
                 action={
                   <Button

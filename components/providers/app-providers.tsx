@@ -3,10 +3,21 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { useState } from "react";
+import { AccountSyncProvider } from "@/components/account/account-sync-provider";
 import { PreferencesProvider } from "@/components/providers/preferences-provider";
 import { ProfileAvatarProvider } from "@/components/providers/profile-avatar-provider";
+import type { AccountDataSnapshot } from "@/lib/account/data";
+import type { AccountInfo } from "@/lib/account/rules";
 
-export function AppProviders({ children }: { children: React.ReactNode }) {
+export function AppProviders({
+  children,
+  account = null,
+  initialAccountData = null,
+}: {
+  children: React.ReactNode;
+  account?: AccountInfo | null;
+  initialAccountData?: AccountDataSnapshot | null;
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -26,7 +37,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
         <ProfileAvatarProvider>
-          <MotionConfig reducedMotion="user">{children}</MotionConfig>
+          <AccountSyncProvider account={account} initialData={initialAccountData}>
+            <MotionConfig reducedMotion="user">{children}</MotionConfig>
+          </AccountSyncProvider>
         </ProfileAvatarProvider>
       </PreferencesProvider>
     </QueryClientProvider>

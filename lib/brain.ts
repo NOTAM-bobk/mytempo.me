@@ -145,16 +145,21 @@ export const DEFAULT_BRAIN_STATE: BrainState = {
   positions: {},
 };
 
+/** Validate a stored or synced Athlete Brain object. Returns null when invalid. */
+export function parseBrainStateValue(value: unknown): BrainState | null {
+  const parsed = brainStateSchema.safeParse(value);
+  if (!parsed.success) return null;
+  return {
+    entries: parsed.data.entries,
+    hiddenFactIds: parsed.data.hiddenFactIds,
+    positions: parsed.data.positions,
+  };
+}
+
 export function parseBrainState(raw: string | null): BrainState {
   if (!raw) return { ...DEFAULT_BRAIN_STATE };
   try {
-    const parsed = brainStateSchema.safeParse(JSON.parse(raw) as unknown);
-    if (!parsed.success) return { ...DEFAULT_BRAIN_STATE };
-    return {
-      entries: parsed.data.entries,
-      hiddenFactIds: parsed.data.hiddenFactIds,
-      positions: parsed.data.positions,
-    };
+    return parseBrainStateValue(JSON.parse(raw) as unknown) ?? { ...DEFAULT_BRAIN_STATE };
   } catch {
     return { ...DEFAULT_BRAIN_STATE };
   }

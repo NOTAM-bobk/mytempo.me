@@ -1,5 +1,10 @@
 import { z } from "zod";
 import {
+  DISPLAY_NAME_MAX,
+  PUBLIC_ID_PATTERN,
+  type AccountInfo,
+} from "@/lib/account/rules";
+import {
   providersFromSession,
   type ProviderStatus,
 } from "@/lib/providers";
@@ -26,11 +31,25 @@ const STRAVA_TOKEN_PATTERN = /^[\x21-\x7E]{8,512}$/;
 const STRAVA_ATHLETE_ID_PATTERN = /^\d{1,20}$/;
 const STRAVA_ATHLETE_NAME_PATTERN = /^[\x20-\x7E]{1,120}$/;
 const STRAVA_SCOPE_PATTERN = /^[A-Za-z0-9_:, ]{0,200}$/;
+const ACCOUNT_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const accountPayloadSchema = z
+  .object({
+    id: z.string().regex(ACCOUNT_ID_PATTERN),
+    email: z.string().min(3).max(254),
+    publicId: z.string().regex(PUBLIC_ID_PATTERN),
+    displayName: z.string().max(DISPLAY_NAME_MAX),
+    namePublic: z.boolean(),
+  })
+  .strict();
 
 /**
- * Production deployments must set SESSION_SECRET (32+ characters) so cookies
- * are encrypted with a private key. Local development and tests fall back to
- * the built-in key so the app runs without hosting secrets.
+ * Production deployments should set SESSION_SECRET (32+ characters) so cookies
+ * are encrypted with a private key. When Supabase storage is configured, the
+ * service role key provides a private fallback. Local development and tests
+ * without either fall back to the built-in key so the app runs without hosting
+ * secrets.
  */
 const BUILT_IN_KEY_MATERIAL =
   "splitline.session.built-in-key.v1.2f6c1d8e4b9a7c3e5d0f9a1b6c8e2d4f";
@@ -40,6 +59,7 @@ const sessionPayloadSchema = z
   .object({
     v: z.literal(1),
     sid: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+    account: accountPayloadSchema.optional(),
     apiKey: z.string().regex(INTERVALS_KEY_PATTERN).optional(),
     athleteId: z.string().regex(ATHLETE_ID_PATTERN).optional(),
     garminApiKey: z.string().regex(GARMIN_KEY_PATTERN).optional(),
@@ -90,7 +110,20 @@ const sessionPayloadSchema = z
         message: "AI settings need an API key.",
       });
     }
-    if (value.demo !== true && !value.garminApiKey && !(hasKey && hasAthlete) && value.stravaRefreshToken === undefined) {
+    if (value.demo === true && value.account !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["account"],
+        message: "A demo session cannot include a zone2 account.",
+      });
+    }
+    if (
+      value.demo !== true &&
+      value.account === undefined &&
+      !value.garminApiKey &&
+      !(hasKey && hasAthlete) &&
+      value.stravaRefreshToken === undefined
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["apiKey"],
@@ -137,6 +170,8 @@ const sessionPayloadSchema = z
 
 export type SessionPayload = z.infer<typeof sessionPayloadSchema>;
 export type SessionInput = {
+  /** Signed-in zone2 email/password account. Immutable public ID. */
+  account?: AccountInfo;
   apiKey?: string;
   athleteId?: string;
   garminApiKey?: string;
@@ -160,6 +195,7 @@ export type SessionInput = {
 
 export function sessionCredentials(session: SessionPayload): SessionInput {
   return {
+    ...(session.account ? { account: session.account } : {}),
     ...(session.apiKey && session.athleteId
       ? { apiKey: session.apiKey, athleteId: session.athleteId }
       : {}),
@@ -189,7 +225,10 @@ export function sessionProviders(session: SessionPayload): ProviderStatus {
 
 /**
  * Key material for session and short-lived OAuth state cookies. Uses
- * SESSION_SECRET when it is set to 32+ characters, otherwise the built-in key.
+ * SESSION_SECRET when it is set to 32+ characters. When accounts are enabled
+ * but SESSION_SECRET is missing, it derives a private fallback from the
+ * server-only Supabase service key so account cookies cannot be forged with
+ * the public built-in key. Otherwise it uses the built-in key.
  */
 let warnedAboutBuiltInKey = false;
 
@@ -197,6 +236,10 @@ export function getKeyMaterial(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured && configured.length >= MIN_OVERRIDE_SECRET_LENGTH) {
     return configured;
+  }
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (supabaseKey && supabaseKey.length >= MIN_OVERRIDE_SECRET_LENGTH) {
+    return `zone2.supabase-session-fallback:${supabaseKey}`;
   }
   if (process.env.NODE_ENV === "production" && !warnedAboutBuiltInKey) {
     warnedAboutBuiltInKey = true;
@@ -265,6 +308,17 @@ export async function createSessionToken(
   const isDemo = input.demo === true;
   const hasIntervals =
     !isDemo && (input.apiKey !== undefined || input.athleteId !== undefined);
+  let account: AccountInfo | undefined;
+  if (input.account !== undefined) {
+    if (isDemo) {
+      throw new Error("Cannot create a demo session with account details.");
+    }
+    const parsedAccount = accountPayloadSchema.safeParse(input.account);
+    if (!parsedAccount.success) {
+      throw new Error("Cannot create a session from invalid account details.");
+    }
+    account = parsedAccount.data;
+  }
   if (isDemo && (input.apiKey !== undefined || input.garminApiKey !== undefined)) {
     throw new Error("Cannot create a demo session with credentials.");
   }
@@ -354,6 +408,7 @@ export async function createSessionToken(
   }
   if (
     !isDemo &&
+    !account &&
     !hasIntervals &&
     input.garminApiKey === undefined &&
     !hasStrava
@@ -365,6 +420,7 @@ export async function createSessionToken(
   const payload: SessionPayload = {
     v: 1,
     sid: bytesToBase64Url(crypto.getRandomValues(new Uint8Array(16))),
+    ...(account ? { account } : {}),
     ...(isDemo ? { demo: true as const } : {}),
     ...(demoDate !== undefined ? { demoDate } : {}),
     ...(hasIntervals

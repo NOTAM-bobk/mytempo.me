@@ -1,4 +1,9 @@
 import type { NextRequest } from "next/server";
+import { publicDisplayName } from "@/lib/account/rules";
+import {
+  findAccountById,
+  resolvePublicAccountByText,
+} from "@/lib/account/supabase";
 import { demoTodayKey } from "@/lib/demo/data";
 import { jsonError } from "@/lib/http";
 import {
@@ -25,12 +30,90 @@ import {
   listMyTempoMessages,
   sendMyTempoMessage,
 } from "@/lib/messages/supabase";
-import type { MessagesMe, MyTempoOverview } from "@/lib/messages/types";
+import type {
+  ChatMember,
+  MessagePerson,
+  MessagesMe,
+  MyTempoOverview,
+} from "@/lib/messages/types";
+import type { SessionPayload } from "@/lib/session";
 import { toPublicAthlete } from "@/lib/intervals/sanitize";
 import { intervalsGet } from "@/lib/intervals/server";
 
 const NOT_CONFIGURED_MESSAGE =
   "Zone2 Group needs shared chat storage. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to this deployment, then run the chat database migration.";
+
+/** Resolve the signed-in member's Zone2 identity and display name. */
+async function resolveMe(session: SessionPayload): Promise<MessagesMe> {
+  if (session.account) {
+    try {
+      const stored = await findAccountById(session.account.id);
+      if (stored) {
+        return {
+          id: stored.publicId,
+          name: publicDisplayName(stored.displayName),
+        };
+      }
+    } catch {
+      // Storage can be unavailable; the signed cookie still has the ID.
+    }
+    return {
+      id: session.account.publicId,
+      name: publicDisplayName(session.account.displayName),
+    };
+  }
+  if (!session.apiKey || !session.athleteId) {
+    return { id: "account", name: "Athlete" };
+  }
+  try {
+    const raw = await intervalsGet(
+      `/athlete/${encodeURIComponent(session.athleteId)}`,
+      session.apiKey,
+    );
+    const athlete = toPublicAthlete(raw);
+    return {
+      id: session.athleteId,
+      name: athlete?.name ?? `Athlete ${session.athleteId}`,
+    };
+  } catch {
+    return { id: session.athleteId, name: `Athlete ${session.athleteId}` };
+  }
+}
+
+/**
+ * Resolve people picked from search or typed as a public ID or public name.
+ * Names only resolve for accounts that turned on name search.
+ */
+async function resolveAccountMembers(
+  inputs: readonly { id: string; name?: string }[],
+  me: MessagesMe,
+): Promise<
+  { ok: true; members: ChatMember[] } | { ok: false; message: string }
+> {
+  const members: ChatMember[] = [];
+  const seen = new Set<string>();
+  for (const input of inputs) {
+    const text = (input.id || input.name || "").trim();
+    const resolved = await resolvePublicAccountByText(text);
+    if (!resolved.ok) {
+      return {
+        ok: false,
+        message:
+          resolved.reason === "ambiguous"
+            ? "More than one public account uses this name. Use their public ID instead."
+            : "No public Zone2 account matches that public ID or name. Check the ID, or ask them to turn on name search.",
+      };
+    }
+    const { publicId, displayName } = resolved.account;
+    if (publicId === me.id) {
+      return { ok: false, message: "You are already in this group." };
+    }
+    if (seen.has(publicId)) continue;
+    seen.add(publicId);
+    members.push({ id: publicId, name: displayName });
+  }
+  return { ok: true, members };
+}
 
 /**
  * GET /api/messages/mytempo
@@ -38,7 +121,9 @@ const NOT_CONFIGURED_MESSAGE =
  * With `groupId`: the latest messages in that group.
  */
 export async function GET(request: NextRequest) {
-  const auth = await authorizeMessageRequest(request);
+  const auth = await authorizeMessageRequest(request, {
+    allowAccountOnly: true,
+  });
   if (!auth.ok) return auth.response;
 
   const groupIdRaw = request.nextUrl.searchParams.get("groupId");
@@ -65,10 +150,8 @@ export async function GET(request: NextRequest) {
       return jsonError(503, "mytempo_not_configured", NOT_CONFIGURED_MESSAGE);
     }
     try {
-      const messages = await listMyTempoMessages(
-        parsedGroup.data,
-        session.athleteId,
-      );
+      const me = await resolveMe(session);
+      const messages = await listMyTempoMessages(parsedGroup.data, me.id);
       return noStoreJson({ source: "mytempo", messages });
     } catch (error) {
       return messageErrorResponse(error);
@@ -76,11 +159,17 @@ export async function GET(request: NextRequest) {
   }
 
   if (!configured) {
+    const me: MessagesMe = session.account
+      ? {
+          id: session.account.publicId,
+          name: publicDisplayName(session.account.displayName),
+        }
+      : { id: session.athleteId ?? "account", name: "Athlete" };
     const payload: MyTempoOverview = {
       source: "mytempo",
       configured: false,
       demo: false,
-      me: { id: session.athleteId, name: "Athlete" },
+      me,
       groups: [],
       people: [],
     };
@@ -88,49 +177,28 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const [profileRaw, groups, athletesRaw] = await Promise.all([
-      intervalsGet(
-        `/athlete/${encodeURIComponent(session.athleteId)}`,
-        session.apiKey,
-      ).catch(() => null),
-      listMyTempoGroups(session.athleteId),
-      intervalsGet("/athletes", session.apiKey).catch(() => null),
-    ]);
-    const athlete = profileRaw ? toPublicAthlete(profileRaw) : null;
-    const me: MessagesMe = {
-      id: session.athleteId,
-      name: athlete?.name ?? `Athlete ${session.athleteId}`,
-    };
+    const me = await resolveMe(session);
+    const groups = await listMyTempoGroups(me.id);
+    let people: MessagePerson[] = [];
+    // Legacy sessions without a zone2 account keep the intervals follow list.
+    // Account sessions search Zone2 accounts through /people instead.
+    if (!session.account && session.apiKey && session.athleteId) {
+      const athletesRaw = await intervalsGet("/athletes", session.apiKey).catch(
+        () => null,
+      );
+      people = toPublicIntervalsPeople(athletesRaw, me.id);
+    }
     const payload: MyTempoOverview = {
       source: "mytempo",
       configured: true,
       demo: false,
       me,
       groups,
-      people: toPublicIntervalsPeople(athletesRaw, session.athleteId),
+      people,
     };
     return noStoreJson(payload);
   } catch (error) {
     return messageErrorResponse(error);
-  }
-}
-
-/** Resolve the signed-in athlete's display name for new messages. */
-async function resolveMe(
-  session: { apiKey: string; athleteId: string },
-): Promise<MessagesMe> {
-  try {
-    const raw = await intervalsGet(
-      `/athlete/${encodeURIComponent(session.athleteId)}`,
-      session.apiKey,
-    );
-    const athlete = toPublicAthlete(raw);
-    return {
-      id: session.athleteId,
-      name: athlete?.name ?? `Athlete ${session.athleteId}`,
-    };
-  } catch {
-    return { id: session.athleteId, name: `Athlete ${session.athleteId}` };
   }
 }
 
@@ -139,7 +207,10 @@ async function resolveMe(
  * Actions: create_group, add_member, send. All require membership checks.
  */
 export async function POST(request: NextRequest) {
-  const auth = await authorizeMessageRequest(request, { write: true });
+  const auth = await authorizeMessageRequest(request, {
+    write: true,
+    allowAccountOnly: true,
+  });
   if (!auth.ok) return auth.response;
 
   const parsedBody = await readJsonBody(request);
@@ -155,18 +226,42 @@ export async function POST(request: NextRequest) {
   const action = parsed.data;
 
   try {
+    const me = await resolveMe(session);
+
     if (action.action === "create_group") {
-      const me = await resolveMe(session);
+      let members = action.members.map((member) => ({
+        id: member.id,
+        name: member.name,
+      }));
+      if (session.account) {
+        const resolved = await resolveAccountMembers(action.members, me);
+        if (!resolved.ok) {
+          return jsonError(400, "validation_error", resolved.message, {
+            field: "members",
+          });
+        }
+        members = resolved.members;
+      }
       const group = await createMyTempoGroup({
         name: action.name,
         creator: me,
-        members: action.members,
+        members,
       });
       return noStoreJson({ ok: true, group });
     }
 
     if (action.action === "add_member") {
-      if (action.member.id === session.athleteId) {
+      let member: ChatMember = action.member;
+      if (session.account) {
+        const resolved = await resolveAccountMembers([action.member], me);
+        if (!resolved.ok) {
+          return jsonError(400, "validation_error", resolved.message, {
+            field: "member",
+          });
+        }
+        member = resolved.members[0]!;
+      }
+      if (member.id === me.id) {
         return jsonError(
           400,
           "validation_error",
@@ -174,15 +269,14 @@ export async function POST(request: NextRequest) {
           { field: "member" },
         );
       }
-      const member = await addMyTempoMember({
+      const added = await addMyTempoMember({
         groupId: action.groupId,
-        actorId: session.athleteId,
-        member: action.member,
+        actorId: me.id,
+        member,
       });
-      return noStoreJson({ ok: true, member });
+      return noStoreJson({ ok: true, member: added });
     }
 
-    const me = await resolveMe(session);
     const message = await sendMyTempoMessage({
       groupId: action.groupId,
       sender: me,

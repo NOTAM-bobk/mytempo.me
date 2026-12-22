@@ -46,10 +46,16 @@ function subscribe(listener: () => void): () => void {
     cachedRaw = undefined;
     notify();
   };
+  const onLocalChange = () => {
+    cachedRaw = undefined;
+    notify();
+  };
   window.addEventListener("storage", onStorage);
+  window.addEventListener(LOCAL_CHANGE_EVENT, onLocalChange);
   return () => {
     listeners.delete(listener);
     window.removeEventListener("storage", onStorage);
+    window.removeEventListener(LOCAL_CHANGE_EVENT, onLocalChange);
   };
 }
 

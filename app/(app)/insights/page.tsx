@@ -14,7 +14,9 @@ export const metadata: Metadata = {
 export default async function InsightsPage() {
   const session = await requireSession();
   const providers = providersFromSession(session);
-  if (!providers.garmin) redirect(sessionHomePath(providers));
+  if (!providers.garmin) {
+    redirect(sessionHomePath(providers, Boolean(session.account)));
+  }
 
   return <InsightsView intervalsConnected={providers.intervals} />;
 }

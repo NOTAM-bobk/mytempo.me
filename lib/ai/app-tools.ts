@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  deleteAccountEvent,
+  saveAccountEvent,
+} from "@/lib/account/supabase";
+import {
   BRAIN_CATEGORIES,
   BRAIN_DETAIL_MAX,
   BRAIN_FACT_PREFIX,
@@ -1026,7 +1030,7 @@ export async function executeAppReadTool(
 
 export type AppActionSession = Pick<
   SessionPayload,
-  "sid" | "apiKey" | "athleteId" | "demo"
+  "sid" | "apiKey" | "athleteId" | "demo" | "account"
 >;
 
 function eventDayLabel(input: EventWriteInput): string {
@@ -1145,6 +1149,11 @@ export async function executeConfirmedAppAction(
       await intervalsWrite("DELETE", `${athleteBase}/${plan.eventId}`, apiKey, {
         signal: options.signal,
       });
+      if (session.account) {
+        await deleteAccountEvent(session.account.id, plan.eventId).catch(
+          () => undefined,
+        );
+      }
       if (isServerCacheEnabled()) clearIntervalsSessionCache(session.sid);
       return {
         tool,
@@ -1175,6 +1184,9 @@ export async function executeConfirmedAppAction(
           );
     const event = toPublicEvent(raw);
     if (!event) throw new IntervalsRequestError("invalid_response");
+    if (session.account) {
+      await saveAccountEvent(session.account.id, event).catch(() => undefined);
+    }
     if (isServerCacheEnabled()) clearIntervalsSessionCache(session.sid);
     const day = eventDayLabel(plan.input);
     return {
