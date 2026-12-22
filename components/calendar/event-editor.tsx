@@ -8,7 +8,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { LoaderCircle, Trash2, X } from "lucide-react";
+import { Library, LoaderCircle, Trash2, X } from "lucide-react";
+import { EventLibraryPicker } from "@/components/calendar/event-library-picker";
 import { ApiClientError } from "@/lib/api-client";
 import {
   addDays,
@@ -39,6 +40,10 @@ import {
   type EventWriteInput,
 } from "@/lib/planning";
 import { distanceUnitLabel, type UnitSystem } from "@/lib/units";
+import {
+  libraryWorkoutToEventFields,
+  type WorkoutLibraryEntry,
+} from "@/lib/workout-library";
 import { cn } from "@/lib/utils";
 import type { EventMutations } from "@/hooks/use-planning";
 
@@ -143,6 +148,8 @@ export function EventEditor({
   const [serverError, setServerError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryMessage, setLibraryMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -275,10 +282,32 @@ export function EventEditor({
     return true;
   }
 
+  function handleLibrarySelect(entry: WorkoutLibraryEntry) {
+    const fields = libraryWorkoutToEventFields(entry, unitSystem);
+    setValues((previous) => ({
+      ...previous,
+      category: fields.category,
+      type: fields.type,
+      name: fields.name,
+      description: fields.description,
+      allDay: false,
+      endDate: "",
+      durationMinutes: fields.durationMinutes,
+      distance: fields.distance,
+      load: "",
+    }));
+    setErrors({});
+    setServerError(null);
+    setLibraryOpen(false);
+    setLibraryMessage(`Loaded "${entry.name}" from your workout library.`);
+    window.requestAnimationFrame(() => nameInputRef.current?.focus());
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isBusy) return;
     setServerError(null);
+    setLibraryMessage(null);
 
     const result = buildEventWriteInput(values, unitSystem);
     if (!result.ok) {
@@ -405,6 +434,7 @@ export function EventEditor({
   }
 
   return (
+    <>
     <dialog
       ref={dialogRef}
       className="sheet-dialog"
@@ -453,6 +483,37 @@ export function EventEditor({
                 >
                   {serverError}
                 </div>
+              ) : null}
+
+              {!isEdit ? (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-outline bg-surface-muted/45 px-3.5 py-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-on-surface">
+                      Saved workout
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                      Load a saved workout to fill this event.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLibraryOpen(true)}
+                    disabled={isBusy}
+                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                  >
+                    <Library aria-hidden="true" className="size-4" strokeWidth={1.8} />
+                    Get from library
+                  </button>
+                </div>
+              ) : null}
+
+              {!isEdit && libraryMessage ? (
+                <p
+                  role="status"
+                  className="mb-4 rounded-xl border border-secondary/30 bg-secondary-container/40 px-3.5 py-2.5 text-xs font-medium text-on-surface"
+                >
+                  {libraryMessage}
+                </p>
               ) : null}
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -943,5 +1004,12 @@ export function EventEditor({
         </div>
       </div>
     </dialog>
+    <EventLibraryPicker
+      open={libraryOpen}
+      unitSystem={unitSystem}
+      onClose={() => setLibraryOpen(false)}
+      onSelect={handleLibrarySelect}
+    />
+    </>
   );
 }

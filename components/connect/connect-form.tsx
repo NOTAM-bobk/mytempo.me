@@ -158,7 +158,7 @@ export function ConnectForm() {
         body: JSON.stringify(parsed.data),
       });
 
-      router.replace(parsed.data.apiKey ? "/calendar" : "/insights");
+      router.replace(parsed.data.apiKey ? "/calendar" : "/fitness");
       router.refresh();
     } catch (error) {
       if (error instanceof ApiClientError) {

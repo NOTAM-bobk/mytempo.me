@@ -2,6 +2,7 @@ import {
   cleanDisplayName,
   cleanMessageContent,
   groupIdSchema,
+  groupNameSchema,
   messageAfterSchema,
 } from "@/lib/messages/rules";
 import type {
@@ -64,7 +65,7 @@ export function isMyTempoChatConfigured(): boolean {
 }
 
 type RestOptions = {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   query?: Record<string, string | undefined>;
   body?: unknown;
   prefer?: string;
@@ -432,6 +433,114 @@ export async function createMyTempoGroup(input: {
   return { ...summary, members: memberRows };
 }
 
+/**
+ * Load a group and verify the caller created it. Group settings (rename and
+ * delete) belong to the creator only.
+ */
+async function requireGroupCreator(
+  groupId: string,
+  actorId: string,
+): Promise<GroupRow> {
+  const rows = await rest<GroupRow[]>("mytempo_chat_groups", {
+    query: {
+      select: "id,name,created_by,created_at",
+      id: `eq.${groupId}`,
+      limit: "1",
+    },
+  });
+  const group = Array.isArray(rows) ? rows[0] : undefined;
+  if (!group) {
+    throw new MytempoStoreError(
+      404,
+      "not_found",
+      "This group was not found. It may have been deleted.",
+    );
+  }
+  if (asString(group.created_by, 80) !== actorId) {
+    throw new MytempoForbiddenError(
+      "Only the group creator can change this group.",
+    );
+  }
+  return group;
+}
+
+/** Rename a group. Only the group creator can rename it. */
+export async function renameMyTempoGroup(input: {
+  groupId: string;
+  actorId: string;
+  name: string;
+}): Promise<ChatSummary> {
+  const groupId = groupIdSchema.parse(input.groupId);
+  const name = groupNameSchema.parse(input.name);
+  const existing = await requireGroupCreator(groupId, input.actorId);
+  const updated = await rest<GroupRow[]>("mytempo_chat_groups", {
+    method: "PATCH",
+    query: { id: `eq.${groupId}`, select: "id,name,created_by,created_at" },
+    prefer: "return=representation",
+    body: { name },
+  });
+  const group = Array.isArray(updated) && updated[0] ? updated[0] : existing;
+  const [members, latest] = await Promise.all([
+    rest<MemberRow[]>("mytempo_chat_members", {
+      query: {
+        select: "group_id,athlete_id,athlete_name,joined_at",
+        group_id: `eq.${groupId}`,
+        order: "joined_at.asc",
+        limit: "800",
+      },
+    }),
+    rest<MessageRow[]>("mytempo_chat_messages", {
+      query: {
+        select: "id,group_id,sender_id,sender_name,body,created_at",
+        group_id: `eq.${groupId}`,
+        order: "created_at.desc",
+        limit: "1",
+      },
+    }),
+  ]);
+  const summary = toSummary(
+    { ...group, id: groupId, name },
+    Array.isArray(members) ? members : [],
+    Array.isArray(latest) ? latest[0] : undefined,
+  );
+  if (!summary) {
+    throw new MytempoStoreError(
+      502,
+      "storage_error",
+      "Zone2 Group storage returned an unexpected group. Try again.",
+    );
+  }
+  return summary;
+}
+
+/**
+ * Delete a group and its messages and members. Only the group creator can
+ * delete it. Members and messages are removed explicitly so deletion does
+ * not depend on database cascade settings.
+ */
+export async function deleteMyTempoGroup(input: {
+  groupId: string;
+  actorId: string;
+}): Promise<void> {
+  const groupId = groupIdSchema.parse(input.groupId);
+  await requireGroupCreator(groupId, input.actorId);
+  await rest<null>("mytempo_chat_messages", {
+    method: "DELETE",
+    query: { group_id: `eq.${groupId}` },
+    prefer: "return=minimal",
+  });
+  await rest<null>("mytempo_chat_members", {
+    method: "DELETE",
+    query: { group_id: `eq.${groupId}` },
+    prefer: "return=minimal",
+  });
+  await rest<null>("mytempo_chat_groups", {
+    method: "DELETE",
+    query: { id: `eq.${groupId}` },
+    prefer: "return=minimal",
+  });
+}
+
 export async function addMyTempoMember(input: {
   groupId: string;
   actorId: string;
@@ -487,4 +596,31 @@ export async function sendMyTempoMessage(input: {
     );
   }
   return message;
+}
+
+
+/**
+ * Remove an account's Zone2 Group footprint when the account is deleted:
+ * groups it created, its memberships, and the messages it sent.
+ */
+export async function deleteMyTempoAccountData(athleteId: string): Promise<void> {
+  const id = athleteId.trim().slice(0, 40);
+  if (!id) return;
+  // Messages first (they do not cascade from members), then memberships, then
+  // groups the person created (members and remaining messages cascade).
+  await rest<null>("mytempo_chat_messages", {
+    method: "DELETE",
+    query: { sender_id: `eq.${id}` },
+    prefer: "return=minimal",
+  });
+  await rest<null>("mytempo_chat_members", {
+    method: "DELETE",
+    query: { athlete_id: `eq.${id}` },
+    prefer: "return=minimal",
+  });
+  await rest<null>("mytempo_chat_groups", {
+    method: "DELETE",
+    query: { created_by: `eq.${id}` },
+    prefer: "return=minimal",
+  });
 }

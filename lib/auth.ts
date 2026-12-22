@@ -125,6 +125,10 @@ function createAuth() {
       : {},
     user: {
       modelName: "mytempo_auth_users",
+      // Account deletion runs from Settings after an explicit confirmation
+      // step. freshAge 0 lets a signed-in session (including a Google-only
+      // account with no password) delete itself without a password prompt.
+      deleteUser: { enabled: true },
       additionalFields: {
         publicId: { type: "string", required: false, input: false },
         displayName: {
@@ -147,6 +151,7 @@ function createAuth() {
       expiresIn: SESSION_TTL_SECONDS,
       // No database writes just to extend a session on each visit.
       disableSessionRefresh: true,
+      freshAge: 0,
       cookieCache: {
         enabled: true,
         maxAge: AUTH_COOKIE_CACHE_SECONDS,

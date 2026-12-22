@@ -11,7 +11,7 @@ const SECTION_LABELS: Record<string, string> = {
   wellness: "Fitness & wellness",
   tools: "Tools",
   progress: "Progress",
-  insights: "Recovery",
+  insights: "Fitness & wellness",
   messages: "Messages",
   ai: "AI",
   brain: "Athlete Brain",

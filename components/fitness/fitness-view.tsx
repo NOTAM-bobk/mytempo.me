@@ -26,6 +26,7 @@ import {
   VolumeChart,
 } from "@/components/fitness/volume-chart";
 import { WellnessSection } from "@/components/fitness/wellness-view";
+import { GarminRecoverySection } from "@/components/garmin/insights-view";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { buttonClassName } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -281,7 +282,13 @@ function summarizeWorkload(
   return parts.join(" ");
 }
 
-export function FitnessView() {
+export function FitnessView({
+  intervalsConnected = true,
+  garminConnected = false,
+}: {
+  intervalsConnected?: boolean;
+  garminConnected?: boolean;
+}) {
   const today = useTodayKey();
   const unitSystem = useUnitSystem();
   const { preferences } = usePreferences();
@@ -474,6 +481,10 @@ export function FitnessView() {
         </div>
         <MascotBadge pose="run" size={52} className="hidden sm:inline-grid" />
       </header>
+
+      {garminConnected ? (
+        <GarminRecoverySection intervalsConnected={intervalsConnected} />
+      ) : null}
 
       {wellnessQuery.isPending ? (
         <SummarySkeleton />

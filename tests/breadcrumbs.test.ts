@@ -13,7 +13,7 @@ describe("getBreadcrumbs", () => {
     expect(getPageTitle("/wellness")).toBe("Fitness & wellness");
     expect(getPageTitle("/tools")).toBe("Tools");
     expect(getPageTitle("/progress")).toBe("Progress");
-    expect(getPageTitle("/insights")).toBe("Recovery");
+    expect(getPageTitle("/insights")).toBe("Fitness & wellness");
     expect(getPageTitle("/messages")).toBe("Messages");
     expect(getPageTitle("/ai")).toBe("AI");
     expect(getPageTitle("/automation")).toBe("Automation");

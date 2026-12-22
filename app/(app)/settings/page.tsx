@@ -75,9 +75,19 @@ export default async function SettingsPage({
     : serverAiConfig()
       ? "server"
       : null;
+  const providers = providersFromSession(session);
+  const hasSavedKeys = Boolean(
+    providers.intervals ||
+      providers.garmin ||
+      providers.strava ||
+      providers.garminMcp ||
+      session.aiApiKey,
+  );
   return (
     <SettingsPanel
-      providers={providersFromSession(session)}
+      keyStorage={session.keyStore === "local" ? "local" : "account"}
+      hasSavedKeys={hasSavedKeys}
+      providers={providers}
       aiSource={aiSource}
       garminMcpNotice={buildMcpNotice(params)}
       stravaNotice={buildStravaNotice(params)}

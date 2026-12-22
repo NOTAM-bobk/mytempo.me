@@ -34,14 +34,8 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
   {
     id: "fitness",
     label: "Fitness & wellness",
-    description: "Fitness trends, wellness, and training load.",
+    description: "Fitness trends, wellness, recovery, and training load.",
     href: "/fitness",
-  },
-  {
-    id: "recovery",
-    label: "Recovery",
-    description: "Garmin recovery, sleep, and readiness.",
-    href: "/insights",
   },
   {
     id: "progress",
@@ -103,13 +97,12 @@ export function getNavUnavailableReason(
     case "activities":
     case "fitness":
     case "tools":
-      return providers.intervals
+      return providers.intervals || providers.garmin
         ? null
-        : "Unavailable until intervals.icu is connected.";
+        : "Unavailable until intervals.icu or Garmin is connected.";
     case "recovery":
-      return providers.garmin
-        ? null
-        : "Unavailable until Garmin is connected.";
+      // Legacy id with no sidebar item; Recovery is part of Fitness & wellness.
+      return null;
     case "progress":
       if (!preferences.progressEnabled) {
         return "Unavailable while Progress & Achievements is off.";

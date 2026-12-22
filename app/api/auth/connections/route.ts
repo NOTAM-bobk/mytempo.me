@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { persistConnectionKeys } from "@/lib/account/connections";
 import { validateAiConnection } from "@/lib/ai/config";
 import { forgetStoredAutomation } from "@/lib/automation-server";
 import { aiConnectFailure } from "@/lib/ai/errors";
@@ -186,10 +187,13 @@ export async function POST(request: NextRequest) {
     else delete nextCredentials.aiModel;
   }
 
+  // Account storage is the default. A person who chose this-device-only
+  // storage keeps new keys in the encrypted cookie only.
+  const keyStorage = await persistConnectionKeys(session, nextCredentials);
   const providers = providersFromSession(nextCredentials);
   try {
     const token = await createSessionToken(nextCredentials);
-    const response = NextResponse.json({ ok: true, providers });
+    const response = NextResponse.json({ ok: true, providers, keyStorage });
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());
     return response;
@@ -252,6 +256,8 @@ export async function DELETE(request: NextRequest) {
     delete nextCredentials.aiBaseUrl;
     delete nextCredentials.aiModel;
   }
+  // Keep the account's saved keys in step with the removal.
+  const keyStorage = await persistConnectionKeys(session, nextCredentials);
   const providers = providersFromSession(nextCredentials);
 
   if (!providers.intervals && !providers.garmin && !providers.strava && !session.account) {
@@ -264,7 +270,7 @@ export async function DELETE(request: NextRequest) {
   try {
     // Account sessions stay signed in after their last wearable is removed.
     const token = await createSessionToken(nextCredentials);
-    const response = NextResponse.json({ ok: true, providers });
+    const response = NextResponse.json({ ok: true, providers, keyStorage });
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());
     return response;

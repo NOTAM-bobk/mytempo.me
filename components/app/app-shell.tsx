@@ -11,7 +11,6 @@ import {
   ClipboardList,
   Ellipsis,
   Footprints,
-  HeartPulse,
   MessagesSquare,
   PanelLeftClose,
   PanelLeftOpen,
@@ -95,14 +94,6 @@ const SHELL_NAV: readonly ShellNavItem[] = [
     phoneBar: true,
   },
   {
-    id: "recovery",
-    href: "/insights",
-    label: "Recovery",
-    icon: HeartPulse,
-    requires: "garmin",
-    phoneBar: true,
-  },
-  {
     id: "progress",
     href: "/progress",
     label: "Progress",
@@ -167,7 +158,7 @@ export function AppShell({
   const homeHref = providers.intervals
     ? "/calendar"
     : providers.garmin
-      ? "/insights"
+      ? "/fitness"
       : providers.strava
         ? "/automation"
         : account
