@@ -21,13 +21,9 @@ import {
   type SportGroupId,
 } from "@/lib/sports";
 
-export function HrZonesSettings({
-  intervalsConnected,
-}: {
-  intervalsConnected: boolean;
-}) {
+export function HrZonesSettings({ enabled }: { enabled: boolean }) {
   const { preferences, setPreference } = usePreferences();
-  const groupsQuery = useSportSettings(intervalsConnected);
+  const groupsQuery = useSportSettings(enabled);
   const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
   const [sport, setSport] = useState<SportGroupId>("run");
   const [feedback, setFeedback] = useState<HrZoneFeedback | null>(null);
@@ -69,7 +65,7 @@ export function HrZonesSettings({
     });
     setFeedback({
       tone: "success",
-      text: `${sportLabel} heart-rate zones saved. They now replace the intervals.icu zones for ${sportLabel}.`,
+      text: `${sportLabel} heart-rate zones saved. They now replace the connected zones for ${sportLabel}.`,
     });
   }
 
@@ -85,9 +81,9 @@ export function HrZonesSettings({
 
   const sourceText =
     suggestion.source === "custom"
-      ? `Custom ${sportLabel} zones are active. They replace the intervals.icu heart-rate zones for ${sportLabel} in the Zones tool and on ${sportLabel} activity zone charts.`
+      ? `Custom ${sportLabel} zones are active. They replace the Garmin or intervals.icu heart-rate zones for ${sportLabel} in the Zones tool and on ${sportLabel} activity zone charts.`
       : suggestion.source === "profile"
-        ? `These ${sportLabel} values come from your intervals.icu sport settings. Change them and save to use your own ${sportLabel} zones.`
+        ? `These ${sportLabel} values come from your connected Garmin or intervals.icu sport settings. Change them and save to use your own ${sportLabel} zones.`
         : suggestion.source === "all-sports"
           ? `These starting ${sportLabel} zones come from your all-sports heart-rate zones. Change them and save to use your own ${sportLabel} zones.`
           : `These starting ${sportLabel} zones use 60 to 90 percent of max HR. Change them and save to set your own ${sportLabel} zones.`;

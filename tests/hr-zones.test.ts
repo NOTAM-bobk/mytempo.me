@@ -196,4 +196,30 @@ describe("hr zones", () => {
     });
     expect(suggestHrZonesForSport([run, ride], "swim")).toBeNull();
   });
+
+  it("falls back to the all-sports group when a sport has no zones", () => {
+    const allSports = group({
+      id: "garmin-all",
+      label: "All sports",
+      types: [],
+      other: true,
+      maxHeartRate: 186,
+      heartRateZones: [1, 2, 3, 4, 5].map((zone) => ({
+        zone,
+        name: null,
+        lower: zone === 1 ? null : 110 + (zone - 1) * 18,
+        upper: zone === 5 ? null : 110 + zone * 18,
+      })),
+    });
+    expect(suggestHrZonesForSport([allSports], "run")).toEqual({
+      maxHr: 186,
+      restingHr: null,
+      upper: [128, 146, 164, 182],
+    });
+    expect(suggestHrZonesForSport([allSports], "other")).toEqual({
+      maxHr: 186,
+      restingHr: null,
+      upper: [128, 146, 164, 182],
+    });
+  });
 });

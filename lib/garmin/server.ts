@@ -5,6 +5,15 @@ export const GARMIN_TOKEN_PATH =
   "/personalapitoken-service/personal-api/personal-api-key/token";
 const TOKEN_REFRESH_WINDOW_MS = 60 * 60 * 1_000;
 const DEFAULT_TIMEOUT_MS = 15_000;
+/**
+ * Garmin's Personal API has no published rate limit and answers bursts with
+ * 429 responses. Data requests start at most once per interval so a page load
+ * spreads its calls out instead of firing them in parallel.
+ */
+const DEFAULT_REQUEST_INTERVAL_MS = 900;
+const DEFAULT_RATE_LIMIT_WAIT_MS = 15_000;
+const MAX_RATE_LIMIT_WAIT_MS = 60_000;
+const DEFAULT_MAX_RATE_LIMIT_RETRIES = 2;
 
 export type GarminFailureKind =
   | "unauthorized"
@@ -18,12 +27,15 @@ export type GarminFailureKind =
 export class GarminRequestError extends Error {
   readonly kind: GarminFailureKind;
   readonly status?: number;
+  /** Wait Garmin asked for after a 429 response, when it sent Retry-After. */
+  readonly retryAfterMs?: number;
 
-  constructor(kind: GarminFailureKind, status?: number) {
+  constructor(kind: GarminFailureKind, status?: number, retryAfterMs?: number) {
     super(`Garmin request failed: ${kind}`);
     this.name = "GarminRequestError";
     this.kind = kind;
     this.status = status;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -43,6 +55,68 @@ type TokenEntry = { token: string; expiresAtMs: number };
 
 const tokenCache = new Map<string, TokenEntry>();
 const inflightTokens = new Map<string, Promise<TokenEntry>>();
+
+let requestQueue: Promise<void> = Promise.resolve();
+let nextRequestAt = 0;
+let cooldownUntil = 0;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Minimum gap between Garmin data requests, in milliseconds. */
+export function garminRequestIntervalMs(): number {
+  const raw = process.env.GARMIN_REQUEST_INTERVAL_MS?.trim();
+  if (!raw) return DEFAULT_REQUEST_INTERVAL_MS;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0
+    ? value
+    : DEFAULT_REQUEST_INTERVAL_MS;
+}
+
+/** Clear pacing state. Tests call this between cases. */
+export function resetGarminRequestPacer(): void {
+  requestQueue = Promise.resolve();
+  nextRequestAt = 0;
+  cooldownUntil = 0;
+}
+
+function parseRetryAfterMs(value: string | null): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.round(seconds * 1_000);
+  }
+  const date = Date.parse(trimmed);
+  if (Number.isFinite(date)) return Math.max(0, date - Date.now());
+  return null;
+}
+
+function noteGarminRateLimit(retryAfterMs: number | null): void {
+  const wanted =
+    retryAfterMs !== null && retryAfterMs > 0
+      ? retryAfterMs
+      : DEFAULT_RATE_LIMIT_WAIT_MS;
+  const waitMs = Math.min(wanted, MAX_RATE_LIMIT_WAIT_MS);
+  cooldownUntil = Math.max(cooldownUntil, Date.now() + waitMs);
+}
+
+/** Wait for this request's turn so Garmin calls stay one at a time. */
+async function paceGarminRequest(options: RequestOptions): Promise<void> {
+  // Injected fetch is only used by tests and local mocks.
+  if (options.fetchImpl) return;
+  const interval = garminRequestIntervalMs();
+  const turn = requestQueue.then(async () => {
+    const now = Date.now();
+    const readyAt = Math.max(nextRequestAt, cooldownUntil);
+    if (readyAt > now) await sleep(readyAt - now);
+    nextRequestAt = Date.now() + interval;
+  });
+  requestQueue = turn.catch(() => undefined);
+  await turn;
+}
 
 /**
  * Server-only base URL. The override exists for local preview and tests with
@@ -251,7 +325,9 @@ async function garminGetOnce(
     throw new GarminRequestError("not_found", 404);
   }
   if (response.status === 429) {
-    throw new GarminRequestError("rate_limited", 429);
+    const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+    noteGarminRateLimit(retryAfterMs);
+    throw new GarminRequestError("rate_limited", 429, retryAfterMs ?? undefined);
   }
   if (
     response.type === "opaqueredirect" ||
@@ -278,20 +354,61 @@ async function garminGetOnce(
   }
 }
 
+function isRetryableRateLimit(error: GarminRequestError): boolean {
+  return (
+    error.retryAfterMs === undefined ||
+    error.retryAfterMs <= MAX_RATE_LIMIT_WAIT_MS
+  );
+}
+
 export async function garminGet(
   path: string,
   apiKey: string,
   options: GarminGetOptions = {},
 ): Promise<unknown> {
   assertSafePath(path);
-  try {
-    return await garminGetOnce(path, apiKey, options, false);
-  } catch (error) {
-    if (error instanceof GarminRequestError && error.kind === "unauthorized") {
-      // Garmin tokens last 24 hours; an early 401 can be fixed with a new one.
-      return garminGetOnce(path, apiKey, options, true);
+  const maxRateLimitRetries = options.fetchImpl
+    ? 0
+    : DEFAULT_MAX_RATE_LIMIT_RETRIES;
+  let refreshedToken = false;
+  let rateLimitRetries = 0;
+
+  for (;;) {
+    try {
+      await paceGarminRequest(options);
+      return await garminGetOnce(path, apiKey, options, false);
+    } catch (caught) {
+      if (!(caught instanceof GarminRequestError)) throw caught;
+      if (caught.kind === "unauthorized" && !refreshedToken) {
+        // Garmin tokens last 24 hours; an early 401 can be fixed with a new one.
+        refreshedToken = true;
+        try {
+          await paceGarminRequest(options);
+          return await garminGetOnce(path, apiKey, options, true);
+        } catch (retryError) {
+          if (!(retryError instanceof GarminRequestError)) throw retryError;
+          if (
+            retryError.kind === "rate_limited" &&
+            rateLimitRetries < maxRateLimitRetries &&
+            isRetryableRateLimit(retryError)
+          ) {
+            rateLimitRetries += 1;
+            continue;
+          }
+          throw retryError;
+        }
+      }
+      if (
+        caught.kind === "rate_limited" &&
+        rateLimitRetries < maxRateLimitRetries &&
+        isRetryableRateLimit(caught)
+      ) {
+        // Wait out Garmin's cooldown, then try the same request again.
+        rateLimitRetries += 1;
+        continue;
+      }
+      throw caught;
     }
-    throw error;
   }
 }
 

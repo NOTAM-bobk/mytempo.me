@@ -2,7 +2,9 @@ import { addDays } from "@/lib/date-keys";
 import type {
   GarminDay,
   GarminRangeId,
+  RecoveryAverages,
   RecoverySignal,
+  RecoveryTip,
 } from "@/lib/garmin/types";
 import { formatSigned } from "@/lib/fitness";
 import { formatDurationShort } from "@/lib/units";
@@ -173,6 +175,219 @@ export function buildRecoverySignals(
   }
 
   return signals.slice(0, 3);
+}
+
+/** Range averages used by the recovery overview tiles. */
+export function buildRecoveryAverages(
+  days: readonly GarminDay[],
+): RecoveryAverages {
+  return {
+    sleepSeconds: averageOf(days, (day) => day.sleepSeconds),
+    sleepScore: averageOf(days, (day) => day.sleepScore),
+    hrv: averageOf(days, (day) => day.hrv),
+    restingHeartRate: averageOf(days, (day) => day.restingHeartRate),
+    stress: averageOf(days, (day) => day.stress),
+    bodyBattery: averageOf(days, (day) => day.bodyBattery),
+    spo2: averageOf(days, (day) => day.spo2),
+  };
+}
+
+/**
+ * Short, practical recovery tips built from the selected range. Tips cover
+ * sleep, HRV, resting heart rate, stress, Body Battery, training form, and
+ * blood oxygen, then fall back to general habits when data is thin.
+ */
+export function buildRecoveryTips(
+  days: readonly GarminDay[],
+  form: number | null,
+): RecoveryTip[] {
+  const tips: RecoveryTip[] = [];
+  const averages = buildRecoveryAverages(days);
+  const sleep = findLatestValue(days, (day) => day.sleepSeconds);
+  const sleepScore = findLatestValue(days, (day) => day.sleepScore);
+  const restingHr = findLatestValue(days, (day) => day.restingHeartRate);
+  const stress = findLatestValue(days, (day) => day.stress);
+  const battery = findLatestValue(days, (day) => day.bodyBattery);
+
+  if (sleep !== null) {
+    if (sleep.value < 6.5 * 3_600) {
+      tips.push({
+        id: "tip-sleep",
+        tone: "watch",
+        title: "Protect tonight's sleep",
+        detail: `You slept ${formatSleep(sleep.value)} last night. Aim for 7 to 9 hours and start winding down 30 minutes earlier.`,
+      });
+    } else if (
+      days.length >= 3 &&
+      averages.sleepSeconds !== null &&
+      averages.sleepSeconds < 7 * 3_600
+    ) {
+      tips.push({
+        id: "tip-sleep",
+        tone: "watch",
+        title: "Add a little sleep",
+        detail: `Your range average is ${formatSleep(averages.sleepSeconds)} a night. An extra 30 to 60 minutes helps HRV and resting heart rate.`,
+      });
+    } else if (sleep.value >= 7.5 * 3_600) {
+      tips.push({
+        id: "tip-sleep",
+        tone: "good",
+        title: "Keep your sleep routine",
+        detail: `Last night you slept ${formatSleep(sleep.value)}. Keep a steady bedtime and wake time to hold this up.`,
+      });
+    }
+  }
+
+  if (sleepScore !== null && sleepScore.value < 60) {
+    tips.push({
+      id: "tip-sleep-quality",
+      tone: "watch",
+      title: "Sleep quality was low",
+      detail: `Your sleep score was ${Math.round(sleepScore.value)}. Keep the room cool and dark, and skip screens before bed.`,
+    });
+  }
+
+  const hrv = hrvSignal(days);
+  const latestHrv = findLatestValue(days, (day) => day.hrv);
+  if (hrv !== null) {
+    if (hrv.tone === "watch" || hrv.tone === "neutral") {
+      tips.push({
+        id: "tip-hrv",
+        tone: "watch",
+        title: "Make today easier",
+        detail:
+          latestHrv !== null
+            ? `Your HRV is ${formatHrv(latestHrv.value)} and below your usual range. Keep intensity easy, hydrate, and skip extra hard efforts.`
+            : "Your HRV is below your usual range. Keep intensity easy, hydrate, and skip extra hard efforts.",
+      });
+    } else {
+      tips.push({
+        id: "tip-hrv",
+        tone: "good",
+        title: "HRV is steady",
+        detail:
+          latestHrv !== null
+            ? `Your HRV is ${formatHrv(latestHrv.value)} and in your usual range. Follow your planned session.`
+            : "Your HRV is in your usual range. Follow your planned session.",
+      });
+    }
+  }
+
+  if (restingHr !== null) {
+    const earlierAverage = averageOf(
+      days.filter((day) => day.date !== restingHr.date),
+      (day) => day.restingHeartRate,
+    );
+    if (earlierAverage !== null) {
+      const delta = restingHr.value - earlierAverage;
+      if (delta >= 3) {
+        tips.push({
+          id: "tip-resting-hr",
+          tone: "watch",
+          title: "Resting heart rate is up",
+          detail: `It is ${Math.round(delta)} bpm above your range average of ${Math.round(earlierAverage)} bpm. Poor sleep, heat, alcohol, or illness can raise it. Keep today gentle.`,
+        });
+      } else if (delta <= -2) {
+        tips.push({
+          id: "tip-resting-hr",
+          tone: "good",
+          title: "Resting heart rate is low",
+          detail: `It is ${Math.abs(Math.round(delta))} bpm below your range average of ${Math.round(earlierAverage)} bpm. Recovery looks strong.`,
+        });
+      }
+    }
+  }
+
+  const stressValue = averages.stress ?? stress?.value ?? null;
+  if (stressValue !== null) {
+    if (stressValue >= 45) {
+      tips.push({
+        id: "tip-stress",
+        tone: "watch",
+        title: "Lower stress today",
+        detail: `Your stress average is ${Math.round(stressValue)}. Try a two-minute breathing break and keep the hardest work for another day.`,
+      });
+    } else if (stressValue <= 25) {
+      tips.push({
+        id: "tip-stress",
+        tone: "good",
+        title: "Stress is low",
+        detail: `Your stress average is ${Math.round(stressValue)}. A calm day helps your Body Battery recharge.`,
+      });
+    }
+  }
+
+  if (battery !== null) {
+    if (battery.value < 30) {
+      tips.push({
+        id: "tip-battery",
+        tone: "watch",
+        title: "Body Battery is low",
+        detail: `You are at ${Math.round(battery.value)} out of 100. Choose an easy session or a rest day.`,
+      });
+    } else if (battery.value >= 70) {
+      tips.push({
+        id: "tip-battery",
+        tone: "good",
+        title: "Body Battery is charged",
+        detail: `You are at ${Math.round(battery.value)} out of 100. You have energy for today's session.`,
+      });
+    }
+  }
+
+  if (form !== null) {
+    if (form <= -15) {
+      tips.push({
+        id: "tip-form",
+        tone: "watch",
+        title: "Fatigue is high",
+        detail: `Form is ${formatSigned(form)}. Keep today easy until it rises.`,
+      });
+    } else if (form >= 5) {
+      tips.push({
+        id: "tip-form",
+        tone: "good",
+        title: "You are fresh",
+        detail: `Form is ${formatSigned(form)}. A good day for a key session or a long run.`,
+      });
+    }
+  }
+
+  if (averages.spo2 !== null && averages.spo2 < 94) {
+    tips.push({
+      id: "tip-spo2",
+      tone: "watch",
+      title: "Blood oxygen is low",
+      detail: `Your average blood oxygen is ${Math.round(averages.spo2)} percent. Check that your watch fits well, and talk to a doctor if it stays low.`,
+    });
+  }
+
+  const general: RecoveryTip[] = [
+    {
+      id: "tip-sleep-window",
+      tone: "good",
+      title: "Keep a steady sleep window",
+      detail: "Going to bed and waking at about the same time each day helps HRV and resting heart rate.",
+    },
+    {
+      id: "tip-easy-days",
+      tone: "neutral",
+      title: "Pair hard days with easy days",
+      detail: "Recovery happens between sessions. Follow a hard day with an easy day or rest.",
+    },
+    {
+      id: "tip-check-in",
+      tone: "neutral",
+      title: "Check in before you train",
+      detail: "Read sleep, HRV, and resting heart rate together before you pick today's intensity.",
+    },
+  ];
+  for (const tip of general) {
+    if (tips.length >= 2) break;
+    if (!tips.some((existing) => existing.id === tip.id)) tips.push(tip);
+  }
+
+  return tips.slice(0, 4);
 }
 
 const GARMIN_SPORT_LABELS: Record<string, string> = {

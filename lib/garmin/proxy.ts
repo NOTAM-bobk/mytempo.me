@@ -9,12 +9,15 @@ import type {
   ActivityInterval,
   ActivityStreams,
   ActivitySummary,
+  ActivityZoneSet,
   ActivityZoneSummary,
   AthleteProfile,
+  SportZoneGroup,
   WellnessDay,
 } from "@/lib/intervals/types";
 import type { ProxyTarget } from "@/lib/intervals/proxy-policy";
 import { addDays, isValidDateKey } from "@/lib/date-keys";
+import { getSportGroup } from "@/lib/sports";
 import { GarminRequestError, garminGet } from "./server";
 import {
   GARMIN_MAX_RANGE_DAYS,
@@ -23,6 +26,13 @@ import {
   normalizeGarminSummary,
 } from "./insights";
 import type { GarminDay } from "./types";
+import {
+  fetchGarminSportSettings,
+  fetchGarminZoneBounds,
+  findGarminHrZones,
+  zoneBoundsFromZones,
+  type ZoneBoundsMap,
+} from "./zones";
 
 const PAGE_SIZE = 100;
 const MAX_ACTIVITY_PAGES = 20;
@@ -30,7 +40,8 @@ const MAX_ACTIVITY_PAGES = 20;
 const MAX_WELLNESS_DAYS = 366;
 /** Days of activities read before a range so fitness and fatigue warm up. */
 const LOAD_WARMUP_DAYS = 84;
-const CHUNK_CONCURRENCY = 3;
+/** Chunks load one at a time so Garmin requests stay spaced out. */
+const CHUNK_CONCURRENCY = 1;
 const GARMIN_ACTIVITY_ID = /^g(\d{1,20})$/;
 
 type Options = { signal?: AbortSignal };
@@ -179,26 +190,32 @@ export function toGarminActivitySummary(raw: unknown): ActivitySummary | null {
   };
 }
 
-function zoneSummary(raw: unknown): ActivityZoneSummary | null {
+function heartRateZoneSet(
+  values: (zone: number) => number | null,
+  bounds: ZoneBoundsMap,
+): ActivityZoneSet[] {
+  const buckets = [1, 2, 3, 4, 5].map((zone) => ({
+    zone,
+    seconds: Math.round(values(zone) ?? 0),
+    lower: bounds[zone]?.lower ?? null,
+    upper: bounds[zone]?.upper ?? null,
+  }));
+  const totalSeconds = buckets.reduce((sum, bucket) => sum + bucket.seconds, 0);
+  return totalSeconds > 0 ? [{ kind: "heartRate", totalSeconds, buckets }] : [];
+}
+
+function zoneSummary(raw: unknown, bounds: ZoneBoundsMap = {}): ActivityZoneSummary | null {
   const record = asRecord(raw);
   const summary = toGarminActivitySummary(raw);
   if (!record || !summary) return null;
-  const buckets = [1, 2, 3, 4, 5]
-    .map((zone) => ({
-      zone,
-      seconds: Math.round(num(record[`hrTimeInZone_${zone}`]) ?? 0),
-      lower: null,
-      upper: null,
-    }));
-  const totalSeconds = buckets.reduce((sum, bucket) => sum + bucket.seconds, 0);
   return {
     id: summary.id,
     date: dateOf(summary.startDateLocal),
     type: summary.type,
-    zoneSets:
-      totalSeconds > 0
-        ? [{ kind: "heartRate", totalSeconds, buckets }]
-        : [],
+    zoneSets: heartRateZoneSet(
+      (zone) => num(record[`hrTimeInZone_${zone}`]),
+      bounds,
+    ),
   };
 }
 
@@ -312,25 +329,23 @@ async function garminDays(
   };
   await mapLimited(chunkRange(oldest, newest), CHUNK_CONCURRENCY, async ([start, end]) => {
     const query = { startDate: start, endDate: end };
-    const [summary, sleep, hrv] = await Promise.all([
-      settled(
-        garminGet("/usersummary-service/v2/dailysummaries", apiKey, {
-          signal: options.signal,
-          query,
-        }),
-      ),
-      settled(
-        garminGet("/sleep-service/sleep/dailySleepSummariesByDate", apiKey, {
-          signal: options.signal,
-          query,
-        }),
-      ),
-      settled(
-        garminGet(`/hrv-service/hrv/daily/${start}/${end}`, apiKey, {
-          signal: options.signal,
-        }),
-      ),
-    ]);
+    const summary = await settled(
+      garminGet("/usersummary-service/v2/dailysummaries", apiKey, {
+        signal: options.signal,
+        query,
+      }),
+    );
+    const sleep = await settled(
+      garminGet("/sleep-service/sleep/dailySleepSummariesByDate", apiKey, {
+        signal: options.signal,
+        query,
+      }),
+    );
+    const hrv = await settled(
+      garminGet(`/hrv-service/hrv/daily/${start}/${end}`, apiKey, {
+        signal: options.signal,
+      }),
+    );
     for (const item of extractArray(summary)) merge(normalizeGarminSummary(item));
     for (const item of extractArray(sleep)) merge(normalizeGarminSleep(item));
     for (const item of extractArray(hrv, "hrvSummaries")) merge(normalizeGarminHrv(item));
@@ -384,12 +399,15 @@ async function wellnessRange(
   options: Options,
 ): Promise<WellnessDay[]> {
   const start = clampStart(oldest, newest, MAX_WELLNESS_DAYS);
-  const [days, activities] = await Promise.all([
-    garminDays(apiKey, start, newest, options),
-    searchActivities(apiKey, addDays(start, -LOAD_WARMUP_DAYS), newest, options)
-      .then(summariesFrom)
-      .catch(() => [] as ActivitySummary[]),
-  ]);
+  const days = await garminDays(apiKey, start, newest, options);
+  const activities = await searchActivities(
+    apiKey,
+    addDays(start, -LOAD_WARMUP_DAYS),
+    newest,
+    options,
+  )
+    .then(summariesFrom)
+    .catch(() => [] as ActivitySummary[]);
   const loads = loadSeries(activities, start, newest);
   const result: WellnessDay[] = [];
   for (let day = start; day <= newest; day = addDays(day, 1)) {
@@ -467,13 +485,21 @@ async function activityDetail(
   };
   const stride = cm(s.strideLength);
   const oscillation = cm(s.verticalOscillation);
+  const type = garminTypeToIntervals(typeKey);
+  const zoneBounds = await fetchGarminZoneBounds(apiKey, type, options).catch(
+    () => ({} as ZoneBoundsMap),
+  );
+  const zoneSets = heartRateZoneSet((zone) => {
+    const key = `hrTimeInZone_${zone}`;
+    return num(s[key]) ?? num(raw[key]);
+  }, zoneBounds);
   return {
     id: `g${garminId}`,
     name: text(raw.activityName) ?? fallbackName(typeKey),
     description: text(raw.description),
     startDateLocal: toLocalIso(s.startTimeLocal),
     startDate: toUtcIso(s.startTimeGMT),
-    type: garminTypeToIntervals(typeKey),
+    type,
     subType: null,
     trainer: typeKey ? /indoor|treadmill|virtual/.test(typeKey) : false,
     commute: false,
@@ -539,7 +565,7 @@ async function activityDetail(
     legSpringStiffness: null,
     impactLoadingRate: null,
 
-    zoneSets: [],
+    zoneSets,
   };
 }
 
@@ -693,9 +719,21 @@ export async function buildGarminProxyPayload(
       const r = range(target);
       if (!r) return null;
       const raw = await searchActivities(apiKey, r.oldest, r.newest, options);
+      let groups: SportZoneGroup[] = [];
+      try {
+        groups = await fetchGarminSportSettings(apiKey, options);
+      } catch {
+        groups = [];
+      }
       return {
         activities: raw
-          .map(zoneSummary)
+          .map((item) => {
+            const record = asRecord(item);
+            const typeKey = text(asRecord(record?.activityType)?.typeKey);
+            const sport = getSportGroup(garminTypeToIntervals(typeKey));
+            const bounds = zoneBoundsFromZones(findGarminHrZones(groups, sport));
+            return zoneSummary(item, bounds);
+          })
           .filter((item): item is ActivityZoneSummary => item !== null),
       };
     }
@@ -719,7 +757,7 @@ export async function buildGarminProxyPayload(
       return { wellness: await wellnessRange(apiKey, r.oldest, r.newest, options) };
     }
     case "sportSettings":
-      return { sportSettings: [] };
+      return { sportSettings: await fetchGarminSportSettings(apiKey, options) };
     case "athleteCurves":
       return { curves: [] };
     case "activitiesAround": {

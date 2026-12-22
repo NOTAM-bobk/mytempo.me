@@ -5,6 +5,7 @@ export type GarminConnectFailure = {
   code: string;
   message: string;
   field?: "garminApiKey";
+  retryAfterSeconds?: number;
 };
 
 export type GarminProxyFailure = {
@@ -45,6 +46,10 @@ export function garminConnectFailure(error: unknown): GarminConnectFailure {
           code: "rate_limited",
           message:
             "Garmin is getting too many requests. Wait a minute, then try again.",
+          retryAfterSeconds:
+            error.retryAfterMs !== undefined
+              ? Math.max(1, Math.ceil(error.retryAfterMs / 1_000))
+              : 60,
         };
       case "network":
         return {
@@ -95,7 +100,10 @@ export function garminProxyFailure(error: unknown): GarminProxyFailure {
           status: 429,
           code: "rate_limited",
           message: "Garmin is getting too many requests. Wait a minute, then try again.",
-          retryAfterSeconds: 60,
+          retryAfterSeconds:
+            error.retryAfterMs !== undefined
+              ? Math.max(1, Math.ceil(error.retryAfterMs / 1_000))
+              : 60,
         };
       case "network":
         return {

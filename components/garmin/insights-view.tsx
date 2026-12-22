@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -11,6 +11,12 @@ import {
   Waves,
 } from "lucide-react";
 import { RecoveryChart } from "@/components/garmin/recovery-chart";
+import {
+  BodyBatteryStressChart,
+  RestingHrChart,
+  SleepStagesChart,
+  StepsChart,
+} from "@/components/garmin/recovery-charts";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,7 +31,10 @@ import { addDays } from "@/lib/date-keys";
 import { getLatestPmc } from "@/lib/fitness";
 import {
   GARMIN_RANGE_OPTIONS,
+  averageOf,
+  buildRecoveryAverages,
   buildRecoverySignals,
+  buildRecoveryTips,
   findLatestValue,
   formatHrv,
   formatSleep,
@@ -76,9 +85,11 @@ function InsightsSkeleton() {
     >
       <span className="sr-only">Loading recovery data...</span>
       <div aria-hidden="true" className="space-y-5">
-        <Skeleton className="h-[108px] w-full" rounded="xl" />
+        <Skeleton className="h-[140px] w-full" rounded="xl" />
+        <Skeleton className="h-[140px] w-full" rounded="xl" />
         <Skeleton className="h-[178px] w-full" rounded="xl" />
         <Skeleton className="h-[360px] w-full" rounded="xl" />
+        <Skeleton className="h-[260px] w-full" rounded="xl" />
       </div>
     </div>
   );
@@ -100,6 +111,17 @@ function LatestCell({
         {value}
       </dd>
       <dd className="mt-1.5 truncate text-xs text-muted">{hint}</dd>
+    </div>
+  );
+}
+
+function AverageCell({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-outline bg-surface-muted/40 px-3 py-2.5">
+      <dt className="truncate text-[0.68rem] text-muted">{label}</dt>
+      <dd className="tnum mt-1 truncate text-sm font-semibold text-on-surface">
+        {value}
+      </dd>
     </div>
   );
 }
@@ -175,6 +197,30 @@ function ActivityRow({
   );
 }
 
+function LegendItem({
+  color,
+  line,
+  children,
+}: {
+  color: string;
+  line?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li className="inline-flex items-center gap-1.5">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "shrink-0",
+          line ? "h-0.5 w-4 rounded-full" : "size-2 rounded-sm",
+        )}
+        style={{ backgroundColor: color }}
+      />
+      {children}
+    </li>
+  );
+}
+
 export function InsightsView({
   intervalsConnected,
 }: {
@@ -214,6 +260,7 @@ export function InsightsView({
   const stepsDay = lastDayWith(days, (day) => day.steps);
   const batteryDay = lastDayWith(days, (day) => day.bodyBattery);
   const stressDay = lastDayWith(days, (day) => day.stress);
+  const spo2Day = lastDayWith(days, (day) => day.spo2);
 
   const latestSleep = findLatestValue(days, (day) => day.sleepSeconds);
   const latestHrv = findLatestValue(days, (day) => day.hrv);
@@ -221,9 +268,16 @@ export function InsightsView({
   const latestBattery = findLatestValue(days, (day) => day.bodyBattery);
   const latestSteps = findLatestValue(days, (day) => day.steps);
   const latestStress = findLatestValue(days, (day) => day.stress);
+  const latestSpo2 = findLatestValue(days, (day) => day.spo2);
+  const latestSleepScore = findLatestValue(days, (day) => day.sleepScore);
 
+  const averages = useMemo(() => buildRecoveryAverages(days), [days]);
   const signals = useMemo(
     () => buildRecoverySignals(days, pmc?.form ?? null),
+    [days, pmc?.form],
+  );
+  const tips = useMemo(
+    () => buildRecoveryTips(days, pmc?.form ?? null),
     [days, pmc?.form],
   );
 
@@ -242,24 +296,9 @@ export function InsightsView({
     </div>
   );
 
-  const pageHeader = (
-    <header className="flex items-center justify-between gap-4">
-      <div className="min-w-0">
-        <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
-          Recovery
-        </h1>
-        <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-          Sleep, HRV, and readiness from Garmin.
-        </p>
-      </div>
-      <MascotBadge pose="sleep" size={52} className="hidden sm:inline-grid" />
-    </header>
-  );
-
   if (!today || !range || insightsQuery.isPending) {
     return (
       <div className="space-y-6 sm:space-y-8">
-        {pageHeader}
         <div className="flex justify-end">{rangeControl}</div>
         <InsightsSkeleton />
       </div>
@@ -275,7 +314,6 @@ export function InsightsView({
         error.code === "garmin_key_rejected");
     return (
       <div className="space-y-6 sm:space-y-8">
-        {pageHeader}
         <div className="flex justify-end">{rangeControl}</div>
         <section
           role="alert"
@@ -318,7 +356,6 @@ export function InsightsView({
   if (!insights || (days.length === 0 && insights.activities.length === 0)) {
     return (
       <div className="space-y-6 sm:space-y-8">
-        {pageHeader}
         <div className="flex justify-end">{rangeControl}</div>
         <section
           aria-label="No Garmin data"
@@ -338,14 +375,64 @@ export function InsightsView({
 
   const hasSleep = days.some((day) => day.sleepSeconds !== null);
   const hasHrv = days.some((day) => day.hrv !== null);
+  const hasSleepStages = days.some(
+    (day) =>
+      day.deepSleepSeconds !== null ||
+      day.lightSleepSeconds !== null ||
+      day.remSleepSeconds !== null ||
+      day.awakeSeconds !== null,
+  );
+  const hasSteps = days.some((day) => day.steps !== null);
+  const hasRestingHr = days.some((day) => day.restingHeartRate !== null);
+  const hasBatteryOrStress = days.some(
+    (day) => day.bodyBattery !== null || day.stress !== null,
+  );
   const stepsFraction =
     stepsDay?.steps != null && stepsDay.stepGoal != null && stepsDay.stepGoal > 0
       ? Math.round((stepsDay.steps / stepsDay.stepGoal) * 100)
       : null;
+  const sleepStageAverage = {
+    deep: averageOf(days, (day) => day.deepSleepSeconds),
+    light: averageOf(days, (day) => day.lightSleepSeconds),
+    rem: averageOf(days, (day) => day.remSleepSeconds),
+    awake: averageOf(days, (day) => day.awakeSeconds),
+  };
+  const hasAverages = Object.values(averages).some((value) => value !== null);
+  const rangeLabel = formatDateRange(range.start, range.end);
+  const activitySection = (
+    <section
+      aria-labelledby="garmin-activities-heading"
+      className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2
+          id="garmin-activities-heading"
+          className="display-title text-[1.3rem] text-on-surface"
+        >
+          Recent activities
+        </h2>
+        <span className="text-xs text-muted">From Garmin Connect</span>
+      </div>
+      {insights.activities.length > 0 ? (
+        <ul className="mt-3 border-t border-outline">
+          {insights.activities.slice(0, 10).map((activity) => (
+            <ActivityRow
+              key={activity.id}
+              activity={activity}
+              unitSystem={unitSystem}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-sm text-muted">
+          No Garmin activities in this range.
+        </p>
+      )}
+    </section>
+  );
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      {pageHeader}
       <div className="flex justify-end">{rangeControl}</div>
 
       {insights.partial ? (
@@ -353,7 +440,7 @@ export function InsightsView({
       ) : null}
 
       <section aria-label="Latest readings">
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-outline bg-outline shadow-panel sm:grid-cols-3 lg:grid-cols-6">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-outline bg-outline shadow-panel sm:grid-cols-4">
           <LatestCell
             label="Sleep"
             value={formatSleep(latestSleep?.value ?? null)}
@@ -364,6 +451,15 @@ export function InsightsView({
                   ? formatDayShort(sleepDay.date)
                   : "No data"
             }
+          />
+          <LatestCell
+            label="Sleep score"
+            value={
+              latestSleepScore !== null
+                ? String(Math.round(latestSleepScore.value))
+                : "—"
+            }
+            hint="Out of 100"
           />
           <LatestCell
             label="HRV"
@@ -410,22 +506,85 @@ export function InsightsView({
             }
             hint={stressDay ? "Daily average" : "No data"}
           />
+          <LatestCell
+            label="Blood oxygen"
+            value={
+              latestSpo2 !== null ? `${Math.round(latestSpo2.value)}%` : "—"
+            }
+            hint={spo2Day ? formatDayShort(spo2Day.date) : "No data"}
+          />
         </dl>
       </section>
 
-      {intervalsConnected ? (
+      {hasAverages ? (
         <section
-          aria-labelledby="combined-heading"
+          aria-labelledby="averages-heading"
           className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2
-              id="combined-heading"
+              id="averages-heading"
               className="display-title text-[1.3rem] text-on-surface"
             >
-              Training and recovery
+              Range averages
             </h2>
-            {pmc ? (
+            <p className="text-sm text-muted">{rangeLabel}</p>
+          </div>
+          <dl className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+            <AverageCell
+              label="Sleep"
+              value={formatSleep(averages.sleepSeconds)}
+            />
+            <AverageCell
+              label="Sleep score"
+              value={
+                averages.sleepScore !== null
+                  ? String(Math.round(averages.sleepScore))
+                  : "—"
+              }
+            />
+            <AverageCell label="HRV" value={formatHrv(averages.hrv)} />
+            <AverageCell
+              label="Resting HR"
+              value={
+                averages.restingHeartRate !== null
+                  ? `${Math.round(averages.restingHeartRate)} bpm`
+                  : "—"
+              }
+            />
+            <AverageCell
+              label="Stress"
+              value={
+                averages.stress !== null
+                  ? String(Math.round(averages.stress))
+                  : "—"
+              }
+            />
+            <AverageCell
+              label="Body Battery"
+              value={
+                averages.bodyBattery !== null
+                  ? String(Math.round(averages.bodyBattery))
+                  : "—"
+              }
+            />
+          </dl>
+        </section>
+      ) : null}
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section
+          aria-labelledby="signals-heading"
+          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2
+              id="signals-heading"
+              className="display-title text-[1.3rem] text-on-surface"
+            >
+              Recovery signals
+            </h2>
+            {intervalsConnected && pmc ? (
               <p className="tnum text-xs text-muted">
                 Fitness{" "}
                 <span className="font-semibold text-on-surface">
@@ -473,7 +632,49 @@ export function InsightsView({
             </p>
           )}
         </section>
-      ) : null}
+
+        <section
+          aria-labelledby="tips-heading"
+          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2
+              id="tips-heading"
+              className="display-title text-[1.3rem] text-on-surface"
+            >
+              Recovery tips
+            </h2>
+            <span className="text-xs text-muted">Based on this range</span>
+          </div>
+          {tips.length > 0 ? (
+            <ul className="mt-4 divide-y divide-outline border-t border-outline">
+              {tips.map((tip) => (
+                <li key={tip.id} className="flex items-start gap-3 py-3">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "mt-1.5 size-1.5 shrink-0 rounded-full",
+                      SIGNAL_DOT[tip.tone],
+                    )}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-on-surface">
+                      {tip.title}
+                    </p>
+                    <p className="mt-0.5 text-sm leading-relaxed text-muted">
+                      {tip.detail}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted">
+              Recovery tips appear when Garmin data is available.
+            </p>
+          )}
+        </section>
+      </div>
 
       {hasSleep || hasHrv ? (
         <section
@@ -488,31 +689,19 @@ export function InsightsView({
               >
                 Sleep and HRV
               </h2>
-              <p className="mt-1 text-sm text-muted">
-                {range ? formatDateRange(range.start, range.end) : null}
-              </p>
+              <p className="mt-1 text-sm text-muted">{rangeLabel}</p>
             </div>
             <ul
               aria-label="Chart legend"
               className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted"
             >
               {hasSleep ? (
-                <li className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="size-2 rounded-sm bg-[var(--chart-tsb)]"
-                  />
-                  Sleep
-                </li>
+                <LegendItem color="var(--chart-tsb)">Sleep</LegendItem>
               ) : null}
               {hasHrv ? (
-                <li className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="h-0.5 w-4 rounded-full bg-[var(--chart-ctl)]"
-                  />
+                <LegendItem color="var(--chart-ctl)" line>
                   HRV
-                </li>
+                </LegendItem>
               ) : null}
             </ul>
           </div>
@@ -522,35 +711,168 @@ export function InsightsView({
         </section>
       ) : null}
 
-      <section
-        aria-labelledby="garmin-activities-heading"
-        className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2
-            id="garmin-activities-heading"
-            className="display-title text-[1.3rem] text-on-surface"
-          >
-            Recent activities
-          </h2>
-          <span className="text-xs text-muted">From Garmin Connect</span>
+      {hasSleepStages || hasSteps ? (
+        <div
+          className={cn(
+            "grid gap-5",
+            hasSleepStages && hasSteps && "lg:grid-cols-2",
+          )}
+        >
+          {hasSleepStages ? (
+            <section
+              aria-labelledby="sleep-stages-heading"
+              className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2
+                    id="sleep-stages-heading"
+                    className="display-title text-[1.3rem] text-on-surface"
+                  >
+                    Sleep stages
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">{rangeLabel}</p>
+                </div>
+                <ul
+                  aria-label="Chart legend"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted"
+                >
+                  <LegendItem color="var(--chart-ctl)">Deep</LegendItem>
+                  <LegendItem color="var(--chart-tsb)">Light</LegendItem>
+                  <LegendItem color="var(--chart-elevation)">REM</LegendItem>
+                  <LegendItem color="var(--chart-steps)">Awake</LegendItem>
+                </ul>
+              </div>
+              <div className="mt-3">
+                <SleepStagesChart days={days} />
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-2.5 border-t border-outline pt-3">
+                <AverageCell
+                  label="Avg deep"
+                  value={formatSleep(sleepStageAverage.deep)}
+                />
+                <AverageCell
+                  label="Avg light"
+                  value={formatSleep(sleepStageAverage.light)}
+                />
+                <AverageCell
+                  label="Avg REM"
+                  value={formatSleep(sleepStageAverage.rem)}
+                />
+                <AverageCell
+                  label="Avg awake"
+                  value={formatSleep(sleepStageAverage.awake)}
+                />
+              </dl>
+            </section>
+          ) : null}
+
+          {hasSteps ? (
+            <section
+              aria-labelledby="steps-heading"
+              className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2
+                    id="steps-heading"
+                    className="display-title text-[1.3rem] text-on-surface"
+                  >
+                    Steps
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">{rangeLabel}</p>
+                </div>
+                <ul
+                  aria-label="Chart legend"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted"
+                >
+                  <LegendItem color="var(--chart-steps)">Steps</LegendItem>
+                  <LegendItem color="var(--chart-axis)" line>
+                    Goal
+                  </LegendItem>
+                </ul>
+              </div>
+              <div className="mt-3">
+                <StepsChart days={days} />
+              </div>
+            </section>
+          ) : null}
         </div>
-        {insights.activities.length > 0 ? (
-          <ul className="mt-3 border-t border-outline">
-            {insights.activities.slice(0, 10).map((activity) => (
-              <ActivityRow
-                key={activity.id}
-                activity={activity}
-                unitSystem={unitSystem}
-              />
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-3 text-sm text-muted">
-            No Garmin activities in this range.
-          </p>
-        )}
-      </section>
+      ) : null}
+
+      {hasRestingHr || hasBatteryOrStress ? (
+        <div
+          className={cn(
+            "grid gap-5",
+            hasRestingHr && hasBatteryOrStress && "lg:grid-cols-2",
+          )}
+        >
+          {hasRestingHr ? (
+            <section
+              aria-labelledby="resting-hr-heading"
+              className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2
+                    id="resting-hr-heading"
+                    className="display-title text-[1.3rem] text-on-surface"
+                  >
+                    Resting heart rate
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">{rangeLabel}</p>
+                </div>
+                <ul
+                  aria-label="Chart legend"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted"
+                >
+                  <LegendItem color="var(--chart-hr)" line>
+                    Resting HR
+                  </LegendItem>
+                </ul>
+              </div>
+              <div className="mt-3">
+                <RestingHrChart days={days} />
+              </div>
+            </section>
+          ) : null}
+
+          {hasBatteryOrStress ? (
+            <section
+              aria-labelledby="battery-stress-heading"
+              className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2
+                    id="battery-stress-heading"
+                    className="display-title text-[1.3rem] text-on-surface"
+                  >
+                    Body Battery and stress
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">{rangeLabel}</p>
+                </div>
+                <ul
+                  aria-label="Chart legend"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted"
+                >
+                  <LegendItem color="var(--chart-ctl)" line>
+                    Body Battery
+                  </LegendItem>
+                  <LegendItem color="var(--chart-atl)" line>
+                    Stress
+                  </LegendItem>
+                </ul>
+              </div>
+              <div className="mt-3">
+                <BodyBatteryStressChart days={days} />
+              </div>
+            </section>
+          ) : null}
+        </div>
+      ) : null}
+
+      {activitySection}
     </div>
   );
 }
