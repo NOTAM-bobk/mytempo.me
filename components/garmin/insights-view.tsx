@@ -175,10 +175,15 @@ function ActivityRow({
   );
 }
 
-export function InsightsView({
-  intervalsConnected,
+/**
+ * Recovery block on the Fitness & wellness page. Shows Garmin sleep, HRV,
+ * resting heart rate, steps, Body Battery, stress, recovery signals, the sleep
+ * and HRV trend chart, and recent Garmin activities.
+ */
+export function GarminRecoverySection({
+  intervalsConnected = false,
 }: {
-  intervalsConnected: boolean;
+  intervalsConnected?: boolean;
 }) {
   const today = useTodayKey();
   const unitSystem = useUnitSystem();
@@ -243,24 +248,26 @@ export function InsightsView({
   );
 
   const pageHeader = (
-    <header className="flex items-center justify-between gap-4">
+    <header className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
+        <h2
+          id="recovery-heading"
+          className="display-title text-[1.35rem] text-on-surface"
+        >
           Recovery
-        </h1>
-        <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+        </h2>
+        <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
           Sleep, HRV, and readiness from Garmin.
         </p>
       </div>
-      <MascotBadge pose="sleep" size={52} className="hidden sm:inline-grid" />
+      {rangeControl}
     </header>
   );
 
   if (!today || !range || insightsQuery.isPending) {
     return (
-      <div className="space-y-6 sm:space-y-8">
+      <div className="space-y-5">
         {pageHeader}
-        <div className="flex justify-end">{rangeControl}</div>
         <InsightsSkeleton />
       </div>
     );
@@ -274,9 +281,8 @@ export function InsightsView({
         error.code === "garmin_not_connected" ||
         error.code === "garmin_key_rejected");
     return (
-      <div className="space-y-6 sm:space-y-8">
+      <div className="space-y-5">
         {pageHeader}
-        <div className="flex justify-end">{rangeControl}</div>
         <section
           role="alert"
           className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
@@ -317,9 +323,8 @@ export function InsightsView({
 
   if (!insights || (days.length === 0 && insights.activities.length === 0)) {
     return (
-      <div className="space-y-6 sm:space-y-8">
+      <div className="space-y-5">
         {pageHeader}
-        <div className="flex justify-end">{rangeControl}</div>
         <section
           aria-label="No Garmin data"
           className="rounded-xl border border-dashed border-outline-strong bg-surface px-5 py-8 text-center"
@@ -344,9 +349,8 @@ export function InsightsView({
       : null;
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <section aria-labelledby="recovery-heading" className="space-y-5">
       {pageHeader}
-      <div className="flex justify-end">{rangeControl}</div>
 
       {insights.partial ? (
         <p className="text-xs text-muted">Some Garmin data did not load.</p>
@@ -551,6 +555,6 @@ export function InsightsView({
           </p>
         )}
       </section>
-    </div>
+    </section>
   );
 }

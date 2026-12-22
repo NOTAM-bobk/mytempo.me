@@ -60,6 +60,10 @@ const sessionPayloadSchema = z
     v: z.literal(1),
     sid: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
     account: accountPayloadSchema.optional(),
+    /** True when the person chose to keep connection keys on this device only. */
+    keyStore: z.literal("local").optional(),
+    /** True when this cookie already reflects the keys stored on the account. */
+    keysSynced: z.literal(true).optional(),
     apiKey: z.string().regex(INTERVALS_KEY_PATTERN).optional(),
     athleteId: z.string().regex(ATHLETE_ID_PATTERN).optional(),
     garminApiKey: z.string().regex(GARMIN_KEY_PATTERN).optional(),
@@ -172,6 +176,10 @@ export type SessionPayload = z.infer<typeof sessionPayloadSchema>;
 export type SessionInput = {
   /** Signed-in zone2 email/password account. Immutable public ID. */
   account?: AccountInfo;
+  /** True when connection keys should stay on this device only. */
+  keyStore?: "local";
+  /** True when the cookie was built from the account's saved keys. */
+  keysSynced?: true;
   apiKey?: string;
   athleteId?: string;
   garminApiKey?: string;
@@ -196,6 +204,8 @@ export type SessionInput = {
 export function sessionCredentials(session: SessionPayload): SessionInput {
   return {
     ...(session.account ? { account: session.account } : {}),
+    ...(session.keyStore === "local" ? { keyStore: "local" as const } : {}),
+    ...(session.keysSynced === true ? { keysSynced: true as const } : {}),
     ...(session.apiKey && session.athleteId
       ? { apiKey: session.apiKey, athleteId: session.athleteId }
       : {}),
@@ -421,6 +431,12 @@ export async function createSessionToken(
     v: 1,
     sid: bytesToBase64Url(crypto.getRandomValues(new Uint8Array(16))),
     ...(account ? { account } : {}),
+    ...(!isDemo && account && input.keyStore === "local"
+      ? { keyStore: "local" as const }
+      : {}),
+    ...(!isDemo && account && input.keyStore !== "local" && input.keysSynced === true
+      ? { keysSynced: true as const }
+      : {}),
     ...(isDemo ? { demo: true as const } : {}),
     ...(demoDate !== undefined ? { demoDate } : {}),
     ...(hasIntervals

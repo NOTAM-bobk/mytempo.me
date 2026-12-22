@@ -14,6 +14,7 @@ import {
   LoaderCircle,
   MessageSquarePlus,
   Search,
+  Trash2,
   UserPlus,
   UsersRound,
   X,
@@ -28,6 +29,7 @@ import {
   GROUP_NAME_MAX_CHARS,
   MESSAGE_MAX_CHARS,
   athleteRefSchema,
+  groupNameSchema,
 } from "@/lib/messages/rules";
 import type {
   ChatMember,
@@ -1312,6 +1314,256 @@ export function AddMemberDialog({
           </Button>
         </div>
       </form>
+    </ModalDialog>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Rename or delete a Zone2 Group                                     */
+/* ------------------------------------------------------------------ */
+
+export function GroupSettingsDialog({
+  group,
+  meId,
+  readOnly = false,
+  onClose,
+  onRenamed,
+  onDeleted,
+}: {
+  group: ChatSummary;
+  meId: string;
+  readOnly?: boolean;
+  onClose: () => void;
+  onRenamed: (group: ChatSummary) => void;
+  onDeleted: (group: ChatSummary) => void;
+}) {
+  const nameId = useId();
+  const nameErrorId = useId();
+  const isCreator = group.createdBy !== null && group.createdBy === meId;
+  const canManage = isCreator && !readOnly;
+  const [name, setName] = useState(group.name);
+  const [nameError, setNameError] = useState<string | undefined>();
+  const [formError, setFormError] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const busy = renaming || deleting;
+
+  const cleaned = name.replace(/\s+/g, " ").trim();
+  const dirty = cleaned !== group.name;
+
+  async function handleRename(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !canManage) return;
+    setFormError(null);
+    setNameError(undefined);
+    const parsed = groupNameSchema.safeParse(name);
+    if (!parsed.success) {
+      setNameError(
+        parsed.error.issues[0]?.message ?? "Check the group name.",
+      );
+      return;
+    }
+    setRenaming(true);
+    try {
+      const data = await apiJson<{ ok: true; group: ChatSummary }>(
+        "/api/messages/mytempo",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            action: "rename_group",
+            groupId: group.id,
+            name: parsed.data,
+          }),
+        },
+      );
+      onRenamed(data.group);
+    } catch (caught) {
+      setFormError(
+        caught instanceof ApiClientError
+          ? caught.message
+          : "Could not rename the group. Try again.",
+      );
+    } finally {
+      setRenaming(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (busy || !canManage) return;
+    setFormError(null);
+    setDeleting(true);
+    try {
+      await apiJson<{ ok: true; deleted: true; groupId: string }>(
+        "/api/messages/mytempo",
+        {
+          method: "POST",
+          body: JSON.stringify({ action: "delete_group", groupId: group.id }),
+        },
+      );
+      onDeleted(group);
+    } catch (caught) {
+      setFormError(
+        caught instanceof ApiClientError
+          ? caught.message
+          : "Could not delete the group. Try again.",
+      );
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <ModalDialog
+      eyebrow="Zone2 Group"
+      title="Group settings"
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+        {!isCreator ? (
+          <InlineAlert tone="info" className="mb-4 text-xs">
+            Only the group creator can rename or delete this group.
+          </InlineAlert>
+        ) : readOnly ? (
+          <InlineAlert tone="info" className="mb-4 text-xs">
+            Demo mode is read-only. Renaming and deleting are off.
+          </InlineAlert>
+        ) : null}
+
+        <form onSubmit={handleRename} noValidate>
+          <label
+            htmlFor={nameId}
+            className="block text-sm font-medium text-on-surface"
+          >
+            Group name
+          </label>
+          <input
+            id={nameId}
+            name="groupName"
+            type="text"
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              setNameError(undefined);
+              setFormError(null);
+            }}
+            maxLength={GROUP_NAME_MAX_CHARS}
+            autoComplete="off"
+            disabled={!canManage || busy}
+            aria-invalid={nameError ? true : undefined}
+            aria-describedby={nameError ? nameErrorId : `${nameId}-hint`}
+            className={inputClassName(Boolean(nameError), "mt-1.5")}
+          />
+          {nameError ? (
+            <p id={nameErrorId} role="alert" className="mt-1.5 text-sm text-error">
+              {nameError}
+            </p>
+          ) : (
+            <p id={`${nameId}-hint`} className="mt-1.5 text-xs text-muted">
+              Use 2 to {GROUP_NAME_MAX_CHARS} characters. Everyone in the group
+              sees the new name.
+            </p>
+          )}
+          <div className="mt-3 flex justify-end">
+            <Button
+              type="submit"
+              disabled={!canManage || busy || !dirty}
+            >
+              {renaming ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-4 animate-spin motion-reduce:animate-none"
+                  strokeWidth={1.9}
+                />
+              ) : null}
+              {renaming ? "Saving..." : "Save name"}
+            </Button>
+          </div>
+        </form>
+
+        {formError ? (
+          <InlineAlert tone="error" className="mt-4">
+            {formError}
+          </InlineAlert>
+        ) : null}
+
+        <div className="mt-6 border-t border-outline pt-5">
+          <h3 className="text-sm font-semibold text-on-surface">
+            Delete group
+          </h3>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            This removes the group, its members, and every message in it for
+            everyone. This cannot be undone.
+          </p>
+          {confirmDelete ? (
+            <div className="mt-3 rounded-xl border border-error/35 bg-error-container/50 px-3.5 py-3">
+              <p className="text-sm font-medium text-on-error-container">
+                Delete “{group.name}” and all of its messages?
+              </p>
+              <div className="mt-3 flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  Keep group
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  disabled={!canManage || busy}
+                  onClick={() => void handleDelete()}
+                >
+                  {deleting ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-4 animate-spin motion-reduce:animate-none"
+                      strokeWidth={1.9}
+                    />
+                  ) : (
+                    <Trash2
+                      aria-hidden="true"
+                      className="size-4"
+                      strokeWidth={1.9}
+                    />
+                  )}
+                  {deleting ? "Deleting..." : "Delete permanently"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              disabled={!canManage || busy}
+              onClick={() => {
+                setConfirmDelete(true);
+                setFormError(null);
+              }}
+            >
+              <Trash2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+              Delete group
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center justify-end border-t border-outline px-5 py-3.5 sm:px-6">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onClose}
+          disabled={busy}
+        >
+          Close
+        </Button>
+      </div>
     </ModalDialog>
   );
 }

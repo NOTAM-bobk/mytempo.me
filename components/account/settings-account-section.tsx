@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
-import { Check, LoaderCircle, RefreshCw } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Check, LoaderCircle, RefreshCw, Trash2, X } from "lucide-react";
 import { useAccountSync } from "@/components/account/account-sync-provider";
 import { CopyPublicIdButton } from "@/components/account/copy-public-id";
 import { CollapsibleSection } from "@/components/settings/collapsible-section";
@@ -12,6 +12,7 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { inputClassName } from "@/components/ui/secret-input";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { DISPLAY_NAME_MAX, type AccountInfo } from "@/lib/account/rules";
+import { clearAccountLocalData } from "@/lib/account/local";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 
 function SyncStatusLine() {
@@ -87,6 +88,13 @@ export function SettingsAccountSection({
   const [formError, setFormError] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
+  const deleteInputRef = useRef<HTMLInputElement>(null);
+  const deleteTitleId = useId();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const cleaned = displayName.replace(/\s+/g, " ").trim();
   const dirty =
@@ -134,6 +142,53 @@ export function SettingsAccountSection({
       }
     } finally {
       setSaving(false);
+    }
+  }
+
+  useEffect(() => {
+    const dialog = deleteDialogRef.current;
+    if (!deleteOpen || !dialog) return;
+    if (!dialog.open) dialog.showModal();
+    const previousOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    deleteInputRef.current?.focus();
+    return () => {
+      if (dialog.open) dialog.close();
+      document.documentElement.style.overflow = previousOverflow;
+    };
+  }, [deleteOpen]);
+
+  function closeDeleteDialog() {
+    if (deleting) return;
+    setDeleteOpen(false);
+    setDeleteConfirm("");
+    setDeleteError(null);
+  }
+
+  async function handleDeleteAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (deleting || deleteConfirm.trim() !== "DELETE") return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await apiJson<{ ok: true }>("/api/account", {
+        method: "DELETE",
+        body: JSON.stringify({ confirm: "DELETE" }),
+      });
+      clearAccountLocalData();
+      try {
+        window.localStorage.removeItem("zone2:workout-library:v1");
+      } catch {
+        // Storage may be blocked; the account is already deleted.
+      }
+      window.location.assign("/");
+    } catch (caught) {
+      setDeleteError(
+        caught instanceof ApiClientError
+          ? caught.message
+          : "Could not delete your account. Try again.",
+      );
+      setDeleting(false);
     }
   }
 
@@ -270,7 +325,132 @@ export function SettingsAccountSection({
             <SyncStatusLine />
           </div>
         </div>
+
+        <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-on-surface">Delete account</p>
+            <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
+              Permanently deletes your profile, saved connection keys, synced
+              data, added calendar events, and Zone2 Group chats you created.
+              Your data at intervals.icu, Garmin, and Strava is not touched.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg border border-error/40 px-3 text-xs font-semibold text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:self-auto"
+          >
+            <Trash2 aria-hidden="true" className="size-3.5" />
+            Delete account
+          </button>
+        </div>
       </div>
+
+      {deleteOpen ? (
+        <dialog
+          ref={deleteDialogRef}
+          className="sheet-dialog"
+          aria-labelledby={deleteTitleId}
+          onCancel={(event) => {
+            event.preventDefault();
+            closeDeleteDialog();
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeDeleteDialog();
+          }}
+        >
+          <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
+            <div className="sheet-panel pointer-events-auto w-full max-w-md overflow-hidden rounded-xl border border-outline bg-surface text-on-surface shadow-panel">
+              <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
+                <div className="min-w-0">
+                  <h2
+                    id={deleteTitleId}
+                    className="display-title text-[1.35rem] text-on-surface"
+                  >
+                    Delete account
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    This cannot be undone.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeDeleteDialog}
+                  disabled={deleting}
+                  aria-label="Close delete account dialog"
+                  className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface disabled:opacity-50"
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </button>
+              </div>
+              <form onSubmit={handleDeleteAccount}>
+                <div className="space-y-3 px-5 py-4 sm:px-6">
+                  <p className="text-sm leading-relaxed text-muted">
+                    Your profile, saved connection keys, synced Progress,
+                    Athlete Brain, Automation, settings, added calendar events,
+                    and Zone2 Group chats you created are removed. Your
+                    intervals.icu, Garmin, and Strava data stays with those
+                    services.
+                  </p>
+                  <div>
+                    <label
+                      htmlFor={`${deleteTitleId}-confirm`}
+                      className="block text-sm font-medium text-on-surface"
+                    >
+                      Type DELETE to confirm
+                    </label>
+                    <input
+                      ref={deleteInputRef}
+                      id={`${deleteTitleId}-confirm`}
+                      name="confirm"
+                      type="text"
+                      value={deleteConfirm}
+                      onChange={(event) => {
+                        setDeleteConfirm(event.target.value);
+                        setDeleteError(null);
+                      }}
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      placeholder="DELETE"
+                      disabled={deleting}
+                      className={inputClassName(Boolean(deleteError), "mt-1.5")}
+                    />
+                  </div>
+                  {deleteError ? (
+                    <InlineAlert tone="error">{deleteError}</InlineAlert>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-outline bg-surface px-5 py-4 sm:px-6">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={closeDeleteDialog}
+                    disabled={deleting}
+                  >
+                    Cancel
+                  </Button>
+                  <button
+                    type="submit"
+                    disabled={deleting || deleteConfirm.trim() !== "DELETE"}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-error px-4 text-sm font-semibold text-on-error transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                  >
+                    {deleting ? (
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-4 animate-spin motion-reduce:animate-none"
+                      />
+                    ) : (
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    )}
+                    {deleting ? "Deleting..." : "Delete account forever"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </dialog>
+      ) : null}
     </CollapsibleSection>
   );
 }

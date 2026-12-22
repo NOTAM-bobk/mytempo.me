@@ -12,6 +12,29 @@ import type {
 } from "@/lib/intervals/types";
 import { apiRetryDelay, shouldRetryApiQuery } from "@/lib/query-retry";
 
+/** True only when the date is strictly after today. Unknown today is not future. */
+export function isFutureDateKey(
+  dateKey: string,
+  todayKey: string | null,
+): boolean {
+  return todayKey !== null && dateKey > todayKey;
+}
+
+/**
+ * Drop day metrics for future dates so future calendar cards, agenda rows,
+ * and day sheets stay empty until the day arrives. Passing null keeps all.
+ */
+export function withoutFutureDayMetrics<T>(
+  metricsByDate: ReadonlyMap<string, T>,
+  todayKey: string | null,
+): Map<string, T> {
+  const result = new Map<string, T>();
+  for (const [dateKey, value] of metricsByDate) {
+    if (!isFutureDateKey(dateKey, todayKey)) result.set(dateKey, value);
+  }
+  return result;
+}
+
 export type CalendarData = {
   /** The fetch window this data covers, kept with the data for coverage checks. */
   range: DateRange;

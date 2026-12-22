@@ -45,7 +45,7 @@ export function sessionHomePath(
   hasAccount = false,
 ): string {
   if (providers.intervals) return "/calendar";
-  if (providers.garmin) return "/insights";
+  if (providers.garmin) return "/fitness";
   if (providers.strava) return "/automation";
   if (hasAccount) return "/settings";
   return "/";

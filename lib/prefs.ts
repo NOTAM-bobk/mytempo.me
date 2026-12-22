@@ -24,6 +24,8 @@ export const NAV_ITEM_IDS = [
   "calendar",
   "activities",
   "fitness",
+  // Legacy id kept only so older saved preferences stay valid. Recovery now
+  // lives on Fitness & wellness and has no sidebar item.
   "recovery",
   "tools",
   "progress",

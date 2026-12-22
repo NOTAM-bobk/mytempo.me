@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { persistConnectionKeys } from "@/lib/account/connections";
 import { readSessionFromCookies } from "@/lib/session-server";
 import {
   SESSION_COOKIE_NAME,
@@ -109,6 +110,7 @@ export async function GET(request: NextRequest) {
       delete nextCredentials.stravaScope;
     }
 
+    await persistConnectionKeys(session, nextCredentials);
     const token = await createSessionToken(nextCredentials);
     const response = finish(request, returnTo, { strava: "connected" }, true);
     response.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());

@@ -11,7 +11,6 @@ import {
   ClipboardList,
   Ellipsis,
   Footprints,
-  HeartPulse,
   MessagesSquare,
   PanelLeftClose,
   PanelLeftOpen,
@@ -51,7 +50,7 @@ type ShellNavItem = {
   /** Extra text shown in the collapsed sidebar tooltip. */
   description?: string;
   /** Data the page needs before it can show in the sidebar. */
-  requires?: "intervals" | "garmin" | "progress" | "messages";
+  requires?: "intervals" | "activities" | "garmin" | "progress" | "messages";
   /** Shown in the phone bottom bar. Other items sit in the phone More sheet. */
   phoneBar?: boolean;
 };
@@ -75,7 +74,7 @@ const SHELL_NAV: readonly ShellNavItem[] = [
     href: "/activities",
     label: "Activities",
     icon: Footprints,
-    requires: "intervals",
+    requires: "activities",
     phoneBar: true,
   },
   {
@@ -91,15 +90,7 @@ const SHELL_NAV: readonly ShellNavItem[] = [
     label: "Fitness & wellness",
     shortLabel: "Fitness",
     icon: TrendingUp,
-    requires: "intervals",
-    phoneBar: true,
-  },
-  {
-    id: "recovery",
-    href: "/insights",
-    label: "Recovery",
-    icon: HeartPulse,
-    requires: "garmin",
+    requires: "activities",
     phoneBar: true,
   },
   {
@@ -167,7 +158,7 @@ export function AppShell({
   const homeHref = providers.intervals
     ? "/calendar"
     : providers.garmin
-      ? "/insights"
+      ? "/fitness"
       : providers.strava
         ? "/automation"
         : account
@@ -189,6 +180,8 @@ export function AppShell({
     switch (item.requires) {
       case "intervals":
         return providers.intervals;
+      case "activities":
+        return providers.intervals || providers.garmin;
       case "garmin":
         return providers.garmin;
       case "progress":

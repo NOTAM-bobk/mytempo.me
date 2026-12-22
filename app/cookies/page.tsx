@@ -52,8 +52,15 @@ export default function CookiesPage() {
           key, your Garmin MCP server URL and access token, and your AI
           provider API key, base URL, and model name, plus Strava tokens when
           connected. Demo mode uses this cookie too. The cookie is set and read
-          by zone2.fyi&apos;s server; browser code cannot read it. Wearable
-          keys are not saved in the Supabase database.
+          by zone2.fyi&apos;s server; browser code cannot read it. Connection
+          keys are saved to your zone2 account by default, encrypted with
+          AES-256-GCM, in the Supabase table{" "}
+          <code className="font-mono text-[0.9em]">
+            mytempo_account_connections
+          </code>
+          ; choosing &ldquo;Only this device&rdquo; in Settings deletes that
+          account copy. Only keys are saved there, never activities or fitness
+          data.
         </p>
       </LegalSection>
 
@@ -121,9 +128,11 @@ export default function CookiesPage() {
           the synced local copy, and any saved offline snapshot from this
           device. Data saved to your zone2 account stays in the backend. You can
           also clear zone2.fyi&apos;s cookies, local storage, and site data from
-          your browser settings. Wearable keys live only in the encrypted
-          session cookie, so clearing it signs you out and you will need to
-          connect each wearable again.
+          your browser settings. If connection keys are saved to your zone2
+          account, logging back in restores them. With &ldquo;Only this
+          device&rdquo; selected, clearing the encrypted session cookie signs
+          you out and you will need to connect each service again. You can
+          delete saved keys and delete your whole account in Settings.
         </p>
       </LegalSection>
     </LegalPage>

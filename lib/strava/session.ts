@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { persistConnectionKeys } from "@/lib/account/connections";
 import { jsonError } from "@/lib/http";
 import { providersFromSession } from "@/lib/providers";
 import {
@@ -100,6 +101,7 @@ export async function setRefreshedStravaSession(
 ): Promise<void> {
   const next = withRefreshedTokens(sessionCredentials(session), refreshed);
   try {
+    await persistConnectionKeys(session, next);
     const token = await createSessionToken(next);
     response.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());
   } catch {
@@ -131,6 +133,7 @@ export async function clearStravaConnection(
     return;
   }
   try {
+    await persistConnectionKeys(session, next);
     const token = await createSessionToken(next);
     response.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());
   } catch {

@@ -400,8 +400,21 @@ export const mytempoSendSchema = z.object({
   content: messageContentSchema,
 });
 
+export const mytempoRenameGroupSchema = z.object({
+  action: z.literal("rename_group"),
+  groupId: groupIdSchema,
+  name: groupNameSchema,
+});
+
+export const mytempoDeleteGroupSchema = z.object({
+  action: z.literal("delete_group"),
+  groupId: groupIdSchema,
+});
+
 export const mytempoActionSchema = z.discriminatedUnion("action", [
   mytempoCreateGroupSchema,
   mytempoAddMemberSchema,
   mytempoSendSchema,
+  mytempoRenameGroupSchema,
+  mytempoDeleteGroupSchema,
 ]);

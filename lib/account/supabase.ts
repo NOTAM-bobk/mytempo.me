@@ -618,3 +618,71 @@ export async function listAccountEvents(
   }
   return events;
 }
+
+
+/* -------------------------------------------------------------------------- */
+/* Connection keys and account deletion                                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Encrypted connection keys saved to an account. The app encrypts the keys
+ * before calling this, so the database stores ciphertext only. Only keys are
+ * stored here, never activities, wellness, streams, or other fitness data.
+ */
+export async function getAccountConnections(
+  accountId: string,
+): Promise<string | null> {
+  const rows = await rest<{ ciphertext?: unknown }[]>(
+    "mytempo_account_connections",
+    {
+      query: {
+        select: "ciphertext",
+        account_id: `eq.${accountId}`,
+        limit: "1",
+      },
+    },
+  );
+  const ciphertext = Array.isArray(rows) ? rows[0]?.ciphertext : null;
+  return typeof ciphertext === "string" && ciphertext.length > 0
+    ? ciphertext
+    : null;
+}
+
+export async function saveAccountConnections(
+  accountId: string,
+  ciphertext: string,
+): Promise<void> {
+  await rest<null>("mytempo_account_connections", {
+    method: "POST",
+    query: { on_conflict: "account_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: {
+      account_id: accountId,
+      ciphertext,
+      updated_at: new Date().toISOString(),
+    },
+  });
+}
+
+export async function deleteAccountConnections(
+  accountId: string,
+): Promise<void> {
+  await rest<null>("mytempo_account_connections", {
+    method: "DELETE",
+    query: { account_id: `eq.${accountId}` },
+    prefer: "return=minimal",
+  });
+}
+
+/**
+ * Delete the app profile row. Synced data and added calendar events cascade
+ * through their foreign keys. Connection keys are removed separately (and by
+ * the Better Auth user foreign key when the auth user is deleted).
+ */
+export async function deleteStoredAccount(accountId: string): Promise<void> {
+  await rest<null>("mytempo_accounts", {
+    method: "DELETE",
+    query: { id: `eq.${accountId}` },
+    prefer: "return=minimal",
+  });
+}

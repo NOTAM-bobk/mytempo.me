@@ -6,6 +6,17 @@ import {
 } from "@/lib/account/supabase";
 import { buildDemoProxyPayload, demoTodayKey } from "@/lib/demo/data";
 import { jsonError } from "@/lib/http";
+import {
+  fetchGarminActivities,
+  fetchGarminActivitiesAround,
+  fetchGarminActivityDetail,
+  fetchGarminActivityIntervals,
+  fetchGarminActivityStreams,
+  fetchGarminWellnessDay,
+  fetchGarminWellnessRange,
+} from "@/lib/garmin/activity-adapter";
+import { garminProxyFailure } from "@/lib/garmin/errors";
+import { GarminRequestError } from "@/lib/garmin/server";
 import { proxyFailure } from "@/lib/intervals/errors";
 import {
   clearIntervalsSessionCache,
@@ -73,14 +84,34 @@ type RouteContext = {
 type RouteSession = SessionPayload & { apiKey: string; athleteId: string };
 
 type AuthResult =
-  | { ok: true; session: RouteSession }
+  | { ok: true; kind: "intervals"; session: RouteSession }
+  | {
+      ok: true;
+      kind: "garmin";
+      session: SessionPayload & { garminApiKey: string };
+    }
   | { ok: false; response: NextResponse };
 
 const MAX_WRITE_BODY_LENGTH = 16_384;
 /** Multipart overhead on top of the largest accepted activity file. */
 const MAX_UPLOAD_BODY_LENGTH = ACTIVITY_UPLOAD_MAX_BYTES + 64 * 1024;
 
-async function authenticate(request: NextRequest): Promise<AuthResult> {
+type IntervalsAuthResult =
+  | { ok: true; kind: "intervals"; session: RouteSession }
+  | { ok: false; response: NextResponse };
+
+async function authenticate(
+  request: NextRequest,
+  options: { allowGarminOnly: true },
+): Promise<AuthResult>;
+async function authenticate(
+  request: NextRequest,
+  options?: { allowGarminOnly?: false },
+): Promise<IntervalsAuthResult>;
+async function authenticate(
+  request: NextRequest,
+  options: { allowGarminOnly?: boolean } = {},
+): Promise<AuthResult> {
   let session: SessionPayload | null;
 
   try {
@@ -110,11 +141,20 @@ async function authenticate(request: NextRequest): Promise<AuthResult> {
   if (session.demo) {
     return {
       ok: true,
+      kind: "intervals",
       session: { ...session, apiKey: "demo-mode", athleteId: "i0" },
     };
   }
 
   if (!session.apiKey || !session.athleteId) {
+    // Read routes accept a Garmin-only session and answer from Garmin Connect.
+    if (options.allowGarminOnly && session.garminApiKey) {
+      return {
+        ok: true,
+        kind: "garmin",
+        session: { ...session, garminApiKey: session.garminApiKey },
+      };
+    }
     return {
       ok: false,
       response: jsonError(
@@ -125,7 +165,137 @@ async function authenticate(request: NextRequest): Promise<AuthResult> {
     };
   }
 
-  return { ok: true, session: session as RouteSession };
+  return { ok: true, kind: "intervals", session: session as RouteSession };
+}
+
+/**
+ * Build a Garmin-only read response using the same public payload shapes as
+ * the intervals.icu routes. Returns null for resources that only make sense
+ * with intervals.icu connected.
+ */
+async function buildGarminPayload(
+  target: NonNullable<ReturnType<typeof resolveProxyTarget>>,
+  path: readonly string[],
+  apiKey: string,
+): Promise<Record<string, unknown> | null> {
+  switch (target.resource) {
+    case "activities": {
+      const activities = await fetchGarminActivities(
+        apiKey,
+        target.query?.oldest,
+        target.query?.newest,
+      );
+      return { activities };
+    }
+    case "activitiesAround": {
+      const activities = await fetchGarminActivitiesAround(
+        apiKey,
+        path[3] ?? "",
+      );
+      return { activities };
+    }
+    case "wellness": {
+      const wellness = await fetchGarminWellnessDay(apiKey, path[3] ?? "");
+      return { wellness };
+    }
+    case "wellnessRange": {
+      const wellness = await fetchGarminWellnessRange(
+        apiKey,
+        target.query?.oldest ?? "",
+        target.query?.newest ?? "",
+      );
+      return { wellness };
+    }
+    case "activityDetail": {
+      const activity = await fetchGarminActivityDetail(
+        apiKey,
+        path[1] ?? "",
+      );
+      return { activity };
+    }
+    case "activityStreams": {
+      const streams = await fetchGarminActivityStreams(
+        apiKey,
+        path[1] ?? "",
+      );
+      return { streams };
+    }
+    case "activityIntervals": {
+      const intervals = await fetchGarminActivityIntervals(
+        apiKey,
+        path[1] ?? "",
+      );
+      return { intervals };
+    }
+    case "activityZones":
+      // Garmin does not expose zone-time summaries in this adapter.
+      return { activities: [] };
+    default:
+      return null;
+  }
+}
+
+async function handleGarminRead(
+  request: NextRequest,
+  context: RouteContext,
+  session: SessionPayload & { garminApiKey: string },
+): Promise<NextResponse> {
+  const { path } = await context.params;
+  const target = resolveProxyTarget(
+    request.method,
+    path,
+    { athleteId: "0" },
+    request.nextUrl.searchParams,
+  );
+  if (!target) {
+    return jsonError(404, "not_found", "This endpoint is not available.");
+  }
+  if (
+    target.resource === "athlete" ||
+    target.resource === "events" ||
+    target.resource === "sportSettings" ||
+    target.resource === "athleteCurves"
+  ) {
+    return jsonError(
+      409,
+      "intervals_not_connected",
+      "Connect intervals.icu to use this page.",
+    );
+  }
+  try {
+    const loadPayload = async () => {
+      const payload = await buildGarminPayload(
+        target,
+        path,
+        session.garminApiKey,
+      );
+      if (!payload) throw new GarminRequestError("invalid_response");
+      return payload;
+    };
+    const payload = isServerCacheEnabled()
+      ? await intervalsResponseCache.getOrLoad(
+          `garmin\0${session.sid}\0${target.resource}\0${path.join("/")}\0${request.nextUrl.searchParams.toString()}`,
+          intervalsCacheTtlMs(target.resource),
+          loadPayload,
+          { bypass: wantsFreshData(request) },
+        )
+      : await loadPayload();
+    const response = NextResponse.json(payload);
+    response.headers.set(
+      "Cache-Control",
+      "private, max-age=60, stale-while-revalidate=300",
+    );
+    response.headers.set("Vary", "Cookie");
+    return response;
+  } catch (error) {
+    const failure = garminProxyFailure(error);
+    return jsonError(failure.status, failure.code, failure.message, {
+      headers:
+        failure.retryAfterSeconds !== undefined
+          ? { "Retry-After": String(failure.retryAfterSeconds) }
+          : undefined,
+    });
+  }
 }
 
 function proxyErrorResponse(error: unknown): NextResponse {
@@ -234,12 +404,16 @@ function noStoreJson(payload: unknown): NextResponse {
 }
 
 export async function GET(request: NextRequest, context: RouteContext) {
-  const auth = await authenticate(request);
+  const auth = await authenticate(request, { allowGarminOnly: true });
   if (!auth.ok) return auth.response;
-  const { session } = auth;
 
-  const limit = proxyRateLimiter.check(session.sid);
+  const limit = proxyRateLimiter.check(auth.session.sid);
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
+
+  if (auth.kind === "garmin") {
+    return handleGarminRead(request, context, auth.session);
+  }
+  const { session } = auth;
 
   const { path } = await context.params;
   const target = resolveProxyTarget(

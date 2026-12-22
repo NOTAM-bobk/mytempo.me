@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { persistConnectionKeys } from "@/lib/account/connections";
 import { GarminMcpError } from "@/lib/garmin-mcp/client";
 import {
   exchangeGarminMcpOAuthCode,
@@ -102,6 +103,7 @@ export async function GET(request: NextRequest) {
     const nextCredentials = sessionCredentials(session);
     nextCredentials.garminMcpUrl = pending.mcpUrl;
     nextCredentials.garminMcpToken = accessToken;
+    await persistConnectionKeys(session, nextCredentials);
     const token = await createSessionToken(nextCredentials);
 
     const response = finish(request, { garminMcp: "connected" }, true);

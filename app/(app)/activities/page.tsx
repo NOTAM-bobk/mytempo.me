@@ -5,7 +5,7 @@ import {
   MAX_DATE_KEY,
   MIN_DATE_KEY,
 } from "@/lib/date-keys";
-import { requireIntervalsSession } from "@/lib/session-server";
+import { requireActivitySession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
   title: "Activities",
@@ -20,7 +20,7 @@ export default async function ActivitiesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireIntervalsSession();
+  await requireActivitySession();
   const params = await searchParams;
   const rawFrom = firstParam(params.from);
   const rawTo = firstParam(params.to);

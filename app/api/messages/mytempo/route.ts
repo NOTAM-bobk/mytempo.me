@@ -25,9 +25,11 @@ import {
 import {
   addMyTempoMember,
   createMyTempoGroup,
+  deleteMyTempoGroup,
   isMyTempoChatConfigured,
   listMyTempoGroups,
   listMyTempoMessages,
+  renameMyTempoGroup,
   sendMyTempoMessage,
 } from "@/lib/messages/supabase";
 import type {
@@ -204,7 +206,8 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/messages/mytempo
- * Actions: create_group, add_member, send. All require membership checks.
+ * Actions: create_group, add_member, send, rename_group, delete_group.
+ * All require membership checks; group settings require the creator.
  */
 export async function POST(request: NextRequest) {
   const auth = await authorizeMessageRequest(request, {
@@ -275,6 +278,23 @@ export async function POST(request: NextRequest) {
         member,
       });
       return noStoreJson({ ok: true, member: added });
+    }
+
+    if (action.action === "rename_group") {
+      const group = await renameMyTempoGroup({
+        groupId: action.groupId,
+        actorId: me.id,
+        name: action.name,
+      });
+      return noStoreJson({ ok: true, group });
+    }
+
+    if (action.action === "delete_group") {
+      await deleteMyTempoGroup({
+        groupId: action.groupId,
+        actorId: me.id,
+      });
+      return noStoreJson({ ok: true, deleted: true, groupId: action.groupId });
     }
 
     const message = await sendMyTempoMessage({

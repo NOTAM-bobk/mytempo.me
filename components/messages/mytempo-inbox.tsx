@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, RefreshCw, UserPlus, UsersRound } from "lucide-react";
+import { Plus, RefreshCw, Settings2, UserPlus, UsersRound } from "lucide-react";
 import {
   ChatAvatar,
   Composer,
@@ -15,6 +15,7 @@ import {
 } from "@/components/messages/chat-ui";
 import {
   AddMemberDialog,
+  GroupSettingsDialog,
   NewGroupDialog,
 } from "@/components/messages/message-dialogs";
 import { Button } from "@/components/ui/button";
@@ -173,10 +174,13 @@ export function MyTempoInbox({
   onBack,
   onSwitch,
   intervalsConnected = true,
+  showRootBack = true,
 }: {
   onBack: () => void;
   onSwitch: (source: MessageSource) => void;
   intervalsConnected?: boolean;
+  /** False when Zone2 Group is the only source, so there is no screen behind it. */
+  showRootBack?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
@@ -185,12 +189,19 @@ export function MyTempoInbox({
     PendingMyTempoMessage[]
   >([]);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [sentTick, setSentTick] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const [dialog, setDialog] = useState<"new-group" | "add-member" | null>(
-    null,
-  );
+  const [dialog, setDialog] = useState<
+    "new-group" | "add-member" | "group-settings" | null
+  >(null);
   const selectedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 5_000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const overviewQuery = useQuery<MyTempoOverview, Error>({
     queryKey: MYTEMPO_OVERVIEW_KEY,
@@ -389,9 +400,49 @@ export function MyTempoInbox({
     );
   }
 
+  function handleGroupRenamed(group: ChatSummary) {
+    setDialog(null);
+    setNotice(`Group renamed to “${group.name}”.`);
+    queryClient.setQueryData<MyTempoOverview>(
+      MYTEMPO_OVERVIEW_KEY,
+      (previous) => {
+        if (!previous) return previous;
+        return {
+          ...previous,
+          groups: previous.groups.map((item) =>
+            item.id === group.id ? { ...item, ...group } : item,
+          ),
+        };
+      },
+    );
+  }
+
+  function handleGroupDeleted(group: ChatSummary) {
+    setDialog(null);
+    setNotice(`Deleted “${group.name}”.`);
+    queryClient.removeQueries({ queryKey: mytempoThreadKey(group.id), exact: true });
+    queryClient.setQueryData<MyTempoOverview>(
+      MYTEMPO_OVERVIEW_KEY,
+      (previous) => {
+        if (!previous) return previous;
+        return {
+          ...previous,
+          groups: previous.groups.filter((item) => item.id !== group.id),
+        };
+      },
+    );
+    if (selectedRef.current === group.id) openChat(null);
+  }
+
   const selectedGroup = useMemo(
     () => overview?.groups.find((group) => group.id === selectedId) ?? null,
     [overview, selectedId],
+  );
+  const selectedIsCreator = Boolean(
+    overview &&
+      selectedGroup &&
+      selectedGroup.createdBy !== null &&
+      selectedGroup.createdBy === overview.me.id,
   );
 
   const filteredGroups = useMemo(() => {
@@ -425,6 +476,7 @@ export function MyTempoInbox({
           if (selectedId) openChat(null);
           else onBack();
         }}
+        hideBack={!selectedId && !showRootBack}
         backLabel={
           selectedId ? "Back to groups" : "Back to messaging options"
         }
@@ -450,6 +502,14 @@ export function MyTempoInbox({
             : undefined
         }
       />
+
+      {notice ? (
+        <div className="relative mx-3 mb-2 sm:mx-6">
+          <InlineAlert tone="success" role="status" className="text-xs">
+            {notice}
+          </InlineAlert>
+        </div>
+      ) : null}
 
       {loadingOverview ? (
         <ListSkeleton />
@@ -650,6 +710,27 @@ export function MyTempoInbox({
                     />
                     <span className="hidden sm:inline">Add member</span>
                   </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDialog("group-settings")}
+                    disabled={readOnly || !selectedIsCreator}
+                    title={
+                      readOnly
+                        ? "Demo mode is read-only. Group settings are off."
+                        : selectedIsCreator
+                          ? "Group settings"
+                          : "Only the group creator can rename or delete this group."
+                    }
+                    aria-label="Group settings"
+                  >
+                    <Settings2
+                      aria-hidden="true"
+                      className="size-3.5"
+                      strokeWidth={1.8}
+                    />
+                    <span className="hidden sm:inline">Settings</span>
+                  </Button>
                 </div>
 
                 <MessageThread
@@ -732,6 +813,17 @@ export function MyTempoInbox({
           people={overview.people}
           onClose={() => setDialog(null)}
           onAdded={handleMemberAdded}
+        />
+      ) : null}
+
+      {dialog === "group-settings" && overview && selectedGroup ? (
+        <GroupSettingsDialog
+          group={selectedGroup}
+          meId={overview.me.id}
+          readOnly={readOnly}
+          onClose={() => setDialog(null)}
+          onRenamed={handleGroupRenamed}
+          onDeleted={handleGroupDeleted}
         />
       ) : null}
     </div>

@@ -249,6 +249,19 @@ describe("message request validation", () => {
         action: "delete_group",
         groupId,
       }).success,
+    ).toBe(true);
+    expect(
+      mytempoActionSchema.safeParse({
+        action: "rename_group",
+        groupId,
+        name: "Track club",
+      }).success,
+    ).toBe(true);
+    expect(
+      mytempoActionSchema.safeParse({
+        action: "delete_message",
+        groupId,
+      }).success,
     ).toBe(false);
     expect(
       mytempoActionSchema.safeParse({

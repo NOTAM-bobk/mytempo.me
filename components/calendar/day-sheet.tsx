@@ -22,7 +22,11 @@ import {
   SportTile,
 } from "@/components/ui/sport-mark";
 import { getSecondaryMetric } from "@/lib/activities";
-import { useWellnessDay } from "@/hooks/use-calendar-data";
+import {
+  isFutureDateKey,
+  useWellnessDay,
+} from "@/hooks/use-calendar-data";
+import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
   formatDayLong,
@@ -418,6 +422,11 @@ export function DaySheet({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const unitSystem = useUnitSystem();
+  const todayKey = useTodayKey();
+  // Future days have no wellness readings yet. Hide the whole block so
+  // projected Fitness, Fatigue, and Form stats never show for them.
+  const isFutureDay = isFutureDateKey(dateKey, todayKey);
+  const showWellnessSection = showWellness && !isFutureDay;
   const {
     data: wellness,
     isPending: wellnessPending,
@@ -425,7 +434,7 @@ export function DaySheet({
     error: wellnessError,
     refetch: refetchWellness,
     isFetching: wellnessFetching,
-  } = useWellnessDay(dateKey);
+  } = useWellnessDay(showWellnessSection ? dateKey : null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -438,14 +447,12 @@ export function DaySheet({
     };
   }, []);
 
-  const wellnessItems = buildWellnessItems(
-    wellness ?? null,
-    metrics ?? null,
-    unitSystem,
-  );
-  const hasMetrics = Boolean(metrics);
-  const wellnessSkeleton = wellnessPending && !hasMetrics;
-  const wellnessBlocked = wellnessIsError && !hasMetrics;
+  const wellnessItems = showWellnessSection
+    ? buildWellnessItems(wellness ?? null, metrics ?? null, unitSystem)
+    : [];
+  const hasMetrics = showWellnessSection && Boolean(metrics);
+  const wellnessSkeleton = showWellnessSection && wellnessPending && !hasMetrics;
+  const wellnessBlocked = showWellnessSection && wellnessIsError && !hasMetrics;
   const hasContent = activities.length > 0 || events.length > 0;
   const summaryBits = [
     activities.length > 0
@@ -496,7 +503,7 @@ export function DaySheet({
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
-            {showWellness ? (
+            {showWellnessSection ? (
             <section aria-labelledby="day-sheet-wellness">
               <div className="flex items-center gap-2">
                 <HeartPulse
