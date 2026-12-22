@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CalendarDays,
+  CircleAlert,
   Clock,
   Download,
   FileText,
@@ -13,6 +14,7 @@ import {
   HeartPulse,
   LoaderCircle,
   RefreshCw,
+  RotateCcw,
   Trash2,
   TrendingUp,
   Zap,
@@ -30,6 +32,7 @@ import {
   useActivityFileStreams,
   useActivityFileSummary,
   useDeleteActivityFile,
+  useRetryActivityFile,
 } from "@/hooks/use-activity-files";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
@@ -41,6 +44,7 @@ import {
 } from "@/lib/activity-analysis";
 import {
   activityFileFormatLabel,
+  activityFileStatusLabel,
   formatBytes,
   trainingLoadSourceLabel,
 } from "@/lib/activity-files/format";
@@ -156,7 +160,8 @@ function buildStatGroups(
     { label: "Original size", value: formatBytes(file.fileSizeBytes) },
     {
       label: "Stream samples",
-      value: numberFormat.format(file.sampleCount),
+      value:
+        file.sampleCount !== null ? numberFormat.format(file.sampleCount) : "—",
     },
     {
       label: "Stream blob",
@@ -263,8 +268,12 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
   const unitSystem = useUnitSystem(false);
   const todayKey = useTodayKey();
   const summaryQuery = useActivityFileSummary(fileId);
-  const streamsQuery = useActivityFileStreams(fileId, summaryQuery.isSuccess);
+  const streamsQuery = useActivityFileStreams(
+    fileId,
+    summaryQuery.data?.status === "ready",
+  );
   const deleteMutation = useDeleteActivityFile();
+  const retryMutation = useRetryActivityFile();
 
   const [cursorIndex, setCursorIndex] = useState<number | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -314,13 +323,16 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
     return <NotFoundPanel />;
   }
 
-  const day = file.startedAtLocal.slice(0, 10);
-  const dateLabel = isValidDateKey(day)
-    ? todayKey
-      ? formatActivityDate(day, todayKey)
-      : formatDayLong(day)
+  const day = file.startedAtLocal ? file.startedAtLocal.slice(0, 10) : null;
+  const dateLabel =
+    day && isValidDateKey(day)
+      ? todayKey
+        ? formatActivityDate(day, todayKey)
+        : formatDayLong(day)
+      : null;
+  const timeLabel = file.startedAtLocal
+    ? getLocalTimeLabel(file.startedAtLocal)
     : null;
-  const timeLabel = getLocalTimeLabel(file.startedAtLocal);
   const group = getSportGroup(file.sport);
   const downloadHref = `/api/activity-files/${encodeURIComponent(fileId)}/original`;
 
@@ -334,6 +346,11 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
         setConfirmingDelete(false);
       },
     });
+  }
+
+  function handleRetry() {
+    if (retryMutation.isPending) return;
+    retryMutation.mutate(fileId);
   }
 
   return (
@@ -411,7 +428,9 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-sm font-semibold text-on-surface">
-                  {getSportLabel(file.sport)}
+                  {file.sport
+                    ? getSportLabel(file.sport)
+                    : activityFileStatusLabel(file.status)}
                 </p>
                 <span className="rounded-md border border-outline bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-muted">
                   {activityFileFormatLabel(file)}
@@ -449,6 +468,83 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
         </div>
       </header>
 
+      {retryMutation.isError ? (
+        <InlineAlert tone="error">{retryMutation.error.message}</InlineAlert>
+      ) : null}
+
+      {file.status !== "ready" ? (
+        <section
+          aria-labelledby="activity-file-status-heading"
+          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+        >
+          {file.status === "failed" ? (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-error-container/60 text-on-error-container">
+                  <CircleAlert aria-hidden="true" className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <h2
+                    id="activity-file-status-heading"
+                    className="display-title text-[1.35rem] text-on-surface"
+                  >
+                    Processing failed
+                  </h2>
+                  <p className="mt-1 max-w-2xl text-sm leading-relaxed text-on-surface">
+                    {file.errorMessage ?? "The file could not be processed."}
+                  </p>
+                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+                    The original file is kept. Fix the file and upload it
+                    again, or delete this file.
+                  </p>
+                </div>
+              </div>
+              <Button
+                onClick={handleRetry}
+                disabled={retryMutation.isPending}
+                className="shrink-0"
+              >
+                {retryMutation.isPending ? (
+                  <LoaderCircle
+                    aria-hidden="true"
+                    className="size-4 animate-spin"
+                  />
+                ) : (
+                  <RotateCcw aria-hidden="true" className="size-4" />
+                )}
+                {retryMutation.isPending ? "Retrying..." : "Retry processing"}
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-muted text-secondary">
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-5 animate-spin"
+                />
+              </span>
+              <div className="min-w-0">
+                <h2
+                  id="activity-file-status-heading"
+                  className="display-title text-[1.35rem] text-on-surface"
+                >
+                  {file.status === "pending"
+                    ? "Queued for processing"
+                    : "Processing your file"}
+                </h2>
+                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+                  Reading the file and building second-by-second streams. Large
+                  files can take a few minutes. This page updates on its own;
+                  you can close it and come back later.
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {file.status === "ready" ? (
+        <>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {heroStats.map((stat) => (
           <div
@@ -527,8 +623,10 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
           })}
         </div>
       </section>
+        </>
+      ) : null}
 
-      {streamsQuery.isPending ? (
+      {file.status !== "ready" ? null : streamsQuery.isPending ? (
         <StreamsSkeleton />
       ) : streamsQuery.isError ? (
         <section

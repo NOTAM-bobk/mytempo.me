@@ -5,9 +5,11 @@ import {
   libraryAvailability,
   noStoreJson,
 } from "@/lib/activity-files/http";
+import { startActivityFileJob } from "@/lib/activity-files/jobs";
 import {
+  createActivityFileUpload,
   loadActivityFileLibrary,
-  storeActivityFile,
+  summaryFromStoredFile,
 } from "@/lib/activity-files/service";
 import {
   ACTIVITY_FILE_LIBRARY_MAX_BYTES,
@@ -140,9 +142,9 @@ export async function GET() {
 /**
  * POST /api/activity-files
  * Multipart body with `file` (FIT, GPX, or TCX, optionally .gz) and an
- * optional `title`. Parses the file, saves the original and a compressed
- * stream blob to object storage, writes the summary to Postgres, and returns
- * the summary.
+ * optional `title`. Saves the original file and a pending summary row, then
+ * starts parsing and stream encoding in a background job. Returns 202 with
+ * the file in "processing" state right away.
  */
 export async function POST(request: NextRequest) {
   if (!isSameOriginRequest(request)) {
@@ -262,13 +264,24 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const file = await storeActivityFile({
+    const created = await createActivityFileUpload({
       accountId: availability.accountId,
       fileName: fileEntry.name,
       bytes,
       title: title.value,
     });
-    return noStoreJson({ file }, 201);
+    let file = created;
+    try {
+      const claimed = await startActivityFileJob({
+        accountId: availability.accountId,
+        fileId: created.id,
+        mode: "pending",
+      });
+      if (claimed) file = summaryFromStoredFile(claimed);
+    } catch {
+      // The row is already saved as pending. The cron worker picks it up.
+    }
+    return noStoreJson({ file }, 202);
   } catch (error) {
     return activityFileErrorResponse(error);
   }

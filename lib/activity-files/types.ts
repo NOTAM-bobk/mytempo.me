@@ -10,10 +10,17 @@ import type { ActivityStreams } from "@/lib/intervals/types";
  *    with daily fitness scores in `mytempo_activity_daily`.
  * 3. The second-by-second arrays live in object storage as one gzip JSON
  *    blob per file and are only loaded when a chart opens.
+ *
+ * Parsing and stream encoding run in a background job. Until the job finishes
+ * the summary has status "pending" or "processing" and its workout fields are
+ * null.
  */
 
 export const ACTIVITY_FILE_FORMATS = ["fit", "gpx", "tcx"] as const;
 export type ActivityFileFormat = (typeof ACTIVITY_FILE_FORMATS)[number];
+
+/** Background processing state of an uploaded file. */
+export type ActivityFileStatus = "pending" | "processing" | "ready" | "failed";
 
 /** Where a training load number came from. */
 export type TrainingLoadSource = "device" | "heart_rate" | "power";
@@ -21,17 +28,49 @@ export type TrainingLoadSource = "device" | "heart_rate" | "power";
 /** Lightweight workout summary shown in lists. Never includes raw streams. */
 export type ActivityFileSummary = {
   id: string;
+  /** Job state. Only "ready" files have stats and charts. */
+  status: ActivityFileStatus;
+  /** User title or parsed title; falls back to the file name while processing. */
   title: string;
-  /** App sport type, such as Run, TrailRun, Ride, VirtualRide, Swim. */
-  sport: string;
+  /** App sport type, such as Run, TrailRun, Ride, VirtualRide, Swim. Null until parsed. */
+  sport: string | null;
   format: ActivityFileFormat;
   fileName: string;
   fileSizeBytes: number;
   /** True when the uploaded file was gzip-compressed (.fit.gz and so on). */
   gzip: boolean;
-  /** ISO instant of the activity start (UTC). */
+  /** ISO instant of the activity start (UTC). Null until parsed. */
+  startedAt: string | null;
+  /** Start as local wall time in YYYY-MM-DDTHH:mm:ss form. Null until parsed. */
+  startedAtLocal: string | null;
+  durationSeconds: number | null;
+  movingTimeSeconds: number | null;
+  distanceMeters: number | null;
+  averageHeartRate: number | null;
+  maxHeartRate: number | null;
+  averagePowerWatts: number | null;
+  maxPowerWatts: number | null;
+  averageSpeedMps: number | null;
+  elevationGainMeters: number | null;
+  calories: number | null;
+  trainingLoad: number | null;
+  trainingLoadSource: TrainingLoadSource | null;
+  /** Number of samples stored in the full-resolution stream blob. */
+  sampleCount: number | null;
+  /** Size of the compressed stream blob in bytes. */
+  streamBytes: number | null;
+  createdAt: string;
+  /** Why processing failed. Set only when status is "failed". */
+  errorMessage: string | null;
+};
+
+/** Workout fields filled in by the background job after parsing. */
+export type ParsedActivityFileFields = {
+  title: string;
+  sport: string;
+  format: ActivityFileFormat;
+  gzip: boolean;
   startedAt: string;
-  /** Start as local wall time in YYYY-MM-DDTHH:mm:ss form. */
   startedAtLocal: string;
   durationSeconds: number;
   movingTimeSeconds: number;
@@ -45,15 +84,16 @@ export type ActivityFileSummary = {
   calories: number | null;
   trainingLoad: number | null;
   trainingLoadSource: TrainingLoadSource | null;
-  /** Number of samples stored in the full-resolution stream blob. */
   sampleCount: number;
-  /** Size of the compressed stream blob in bytes. */
   streamBytes: number;
-  createdAt: string;
 };
 
-/** Summary plus the private object paths, kept server-side only. */
+/** Summary plus server-only fields. Never send this object to the browser. */
 export type StoredActivityFile = ActivityFileSummary & {
+  /** Title sent with the upload, before the parser fills in a fallback. */
+  submittedTitle: string | null;
+  /** ISO instant when the current processing run started, or null. */
+  processingStartedAt: string | null;
   rawObjectPath: string;
   streamsObjectPath: string;
 };

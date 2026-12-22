@@ -9,6 +9,7 @@ import {
 import Link from "next/link";
 import {
   ArrowUpRight,
+  CircleAlert,
   FileUp,
   HardDrive,
   LoaderCircle,
@@ -32,6 +33,7 @@ import { useUnitSystem } from "@/hooks/use-unit-system";
 import { buildDailyFitnessSeries } from "@/lib/activity-files/fitness";
 import {
   activityFileFormatLabel,
+  activityFileStatusLabel,
   formatBytes,
   formatSignedOne,
 } from "@/lib/activity-files/format";
@@ -188,15 +190,20 @@ function FileRow({
   onCancelDelete: () => void;
   onConfirmDelete: () => void;
 }) {
-  const day = file.startedAtLocal.slice(0, 10);
-  const dateLabel = isValidDateKey(day)
-    ? todayKey
-      ? formatActivityDate(day, todayKey)
-      : formatDayLong(day)
-    : "Date unavailable";
-  const timeLabel = getLocalTimeLabel(file.startedAtLocal);
+  const active = file.status === "pending" || file.status === "processing";
+  const failed = file.status === "failed";
+  const day = file.startedAtLocal ? file.startedAtLocal.slice(0, 10) : null;
+  const dateLabel =
+    day && isValidDateKey(day)
+      ? todayKey
+        ? formatActivityDate(day, todayKey)
+        : formatDayLong(day)
+      : null;
+  const timeLabel = file.startedAtLocal
+    ? getLocalTimeLabel(file.startedAtLocal)
+    : null;
   const meta = [
-    getSportLabel(file.sport),
+    file.sport ? getSportLabel(file.sport) : null,
     dateLabel,
     timeLabel,
     activityFileFormatLabel(file),
@@ -245,9 +252,31 @@ function FileRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <p className="min-w-0 break-words text-[0.97rem] font-semibold leading-snug text-on-surface transition-colors duration-150 group-hover:text-primary">
-              {file.title}
-            </p>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="min-w-0 break-words text-[0.97rem] font-semibold leading-snug text-on-surface transition-colors duration-150 group-hover:text-primary">
+                {file.title}
+              </p>
+              {file.status !== "ready" ? (
+                <span
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[0.68rem] font-medium leading-none",
+                    failed
+                      ? "border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-error-container/60 text-on-error-container"
+                      : "border-outline bg-surface-muted text-muted",
+                  )}
+                >
+                  {active ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-3 animate-spin"
+                    />
+                  ) : (
+                    <CircleAlert aria-hidden="true" className="size-3" />
+                  )}
+                  {activityFileStatusLabel(file.status)}
+                </span>
+              ) : null}
+            </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
               {meta.map((part, index) => (
                 <span
@@ -310,18 +339,33 @@ function FileRow({
           </div>
         </div>
 
-        <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-outline/70 pt-3 sm:grid-cols-4 sm:gap-3">
-          {metrics.map((metric) => (
-            <div key={metric.label} className="min-w-0">
-              <dt className="truncate text-[0.7rem] font-medium text-muted">
-                {metric.label}
-              </dt>
-              <dd className="tnum mt-0.5 truncate text-xs font-semibold text-on-surface sm:text-sm">
-                {metric.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        {active ? (
+          <p className="mt-3 border-t border-outline/70 pt-3 text-xs leading-relaxed text-muted">
+            {file.status === "pending"
+              ? "Waiting to start. "
+              : "Parsing the file and building charts. "}
+            This list updates on its own.
+          </p>
+        ) : failed ? (
+          <p className="mt-3 border-t border-outline/70 pt-3 text-xs leading-relaxed text-on-error-container">
+            <span className="font-semibold">Processing failed.</span>{" "}
+            {file.errorMessage ?? "The file could not be processed."} Open the
+            file to retry or delete it.
+          </p>
+        ) : (
+          <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-outline/70 pt-3 sm:grid-cols-4 sm:gap-3">
+            {metrics.map((metric) => (
+              <div key={metric.label} className="min-w-0">
+                <dt className="truncate text-[0.7rem] font-medium text-muted">
+                  {metric.label}
+                </dt>
+                <dd className="tnum mt-0.5 truncate text-xs font-semibold text-on-surface sm:text-sm">
+                  {metric.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
     </li>
   );
@@ -401,7 +445,9 @@ export function ActivityFilesView() {
         onSuccess: (created) => {
           setSelectedFile(null);
           setTitle("");
-          setSuccessMessage(`Uploaded ${created.title}.`);
+          setSuccessMessage(
+            `Uploaded ${created.title}. Processing has started.`,
+          );
           if (fileInputRef.current) fileInputRef.current.value = "";
         },
       },
@@ -559,6 +605,8 @@ export function ActivityFilesView() {
             >
               FIT, GPX, or TCX, optionally .gz compressed. Up to{" "}
               {ACTIVITY_FILE_LIBRARY_MAX_LABEL}. Unzip ZIP archives first.
+              Processing runs in the background, so you can keep using the
+              page.
             </p>
             {selectedFile ? (
               <p className="tnum mt-3 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-lg border border-outline bg-surface px-3 py-1.5 text-xs font-medium text-on-surface">
@@ -710,6 +758,10 @@ function StorageNote() {
             <li>
               Second-by-second streams live in one gzip blob per file and load
               only when you open its charts.
+            </li>
+            <li>
+              Parsing and chart encoding run in a background job. Fix failed
+              files with Retry or delete them; the original stays available.
             </li>
           </ul>
           <Link

@@ -1,4 +1,5 @@
 import type {
+  ActivityFileStatus,
   ActivityFileSummary,
   TrainingLoadSource,
 } from "@/lib/activity-files/types";
@@ -31,6 +32,31 @@ export function activityFileFormatLabel(
   file: Pick<ActivityFileSummary, "format" | "gzip">,
 ): string {
   return `${file.format.toUpperCase()}${file.gzip ? " · gzip" : ""}`;
+}
+
+/** Short label for a job state, shown next to file rows. */
+export function activityFileStatusLabel(status: ActivityFileStatus): string {
+  switch (status) {
+    case "pending":
+      return "Queued";
+    case "processing":
+      return "Processing";
+    case "failed":
+      return "Failed";
+    default:
+      return "Ready";
+  }
+}
+
+/** Title shown while a file waits for parsing and has no title yet. */
+export function displayTitleFromFileName(fileName: string): string {
+  const base = fileName
+    .replace(/\.gz$/i, "")
+    .replace(/\.(fit|gpx|tcx)$/i, "")
+    .replace(/[_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return base.length > 0 ? base.slice(0, 160) : "Activity file";
 }
 
 export function trainingLoadSourceLabel(

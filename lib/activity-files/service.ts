@@ -2,43 +2,41 @@ import { dateKeyFromLocalDate } from "@/lib/date-keys";
 import {
   deleteActivityFileRow,
   getActivityFileRow,
-  insertActivityFileRow,
+  insertPendingActivityFileRow,
   listActivityFileRows,
-  listActivityLoads,
   listDailyFitnessRows,
-  replaceDailyFitnessRows,
 } from "@/lib/activity-files/db";
+import { recomputeDailyFitness } from "@/lib/activity-files/daily";
+import { displayTitleFromFileName } from "@/lib/activity-files/format";
+import { extendDailyFitnessRows } from "@/lib/activity-files/fitness";
+import { ActivityFileParseError } from "@/lib/activity-files/normalize";
 import {
-  computeDailyFitness,
-  extendDailyFitnessRows,
-} from "@/lib/activity-files/fitness";
-import {
+  ActivityStorageError,
   deleteStorageObjects,
   ensureActivityBucket,
   getStorageObject,
   putStorageObject,
 } from "@/lib/activity-files/object-storage";
+import { formatFromFileName, originalFileContentType } from "@/lib/activity-files/parse";
 import {
-  originalFileContentType,
-  parseActivityFile,
-} from "@/lib/activity-files/parse";
-import { encodeStreamsBlob, toChartStreams, decodeStreamsBlob } from "@/lib/activity-files/streams";
-import {
-  ACTIVITY_FILE_STREAMS_VERSION,
-  type ActivityFileStreamsResponse,
-  type ActivityFileSummary,
-  type DailyFitnessRow,
-  type StoredActivityFile,
+  decodeStreamsBlob,
+  toChartStreams,
+} from "@/lib/activity-files/streams";
+import type {
+  ActivityFileStreamsResponse,
+  ActivityFileSummary,
+  DailyFitnessRow,
+  StoredActivityFile,
 } from "@/lib/activity-files/types";
 import { sanitizeActivityFileName } from "@/lib/activity-files/upload-rules";
-import { ActivityStorageError } from "@/lib/activity-files/object-storage";
 
 /**
  * Orchestration for the three-layer activity file library.
  *
- * Upload: parse the file once, save the untouched original in object storage,
- * save the gzip stream blob in object storage, write the summary to Postgres,
- * then refresh daily fitness scores.
+ * Upload: validate the file name, save the untouched original in object
+ * storage, and insert a "pending" summary row. Parsing and stream encoding
+ * run later in a background job (see `jobs.ts`), which fills in the summary
+ * and marks the file "ready" or "failed".
  *
  * Read: lists and detail pages touch only Postgres. Streams and originals are
  * fetched from object storage only when asked for.
@@ -47,22 +45,25 @@ import { ActivityStorageError } from "@/lib/activity-files/object-storage";
 export function summaryFromStoredFile(
   file: StoredActivityFile,
 ): ActivityFileSummary {
-  const { rawObjectPath, streamsObjectPath, ...summary } = file;
+  const {
+    rawObjectPath,
+    streamsObjectPath,
+    submittedTitle,
+    processingStartedAt,
+    ...summary
+  } = file;
   void rawObjectPath;
   void streamsObjectPath;
+  void submittedTitle;
+  void processingStartedAt;
   return summary;
 }
 
-/** Rebuild and store daily fitness scores from the stored per-file loads. */
-export async function recomputeDailyFitness(accountId: string): Promise<void> {
-  const loads = await listActivityLoads(accountId);
-  const todayKey = dateKeyFromLocalDate(new Date());
-  const rows = computeDailyFitness(loads, todayKey);
-  await replaceDailyFitnessRows(accountId, rows);
-}
-
-/** Parse, store, and summarize one uploaded activity file. */
-export async function storeActivityFile(input: {
+/**
+ * Save one uploaded original and insert its pending summary row. This does
+ * not parse the file; the caller starts the background job afterwards.
+ */
+export async function createActivityFileUpload(input: {
   accountId: string;
   fileName: string;
   bytes: Uint8Array;
@@ -70,83 +71,68 @@ export async function storeActivityFile(input: {
   title: string | null;
 }): Promise<ActivityFileSummary> {
   const fileName = sanitizeActivityFileName(input.fileName);
-  const parsed = await parseActivityFile({
-    bytes: input.bytes,
-    fileName: input.fileName,
-  });
+  const format = formatFromFileName(fileName);
+  if (!format) {
+    throw new ActivityFileParseError(
+      "unsupported_format",
+      "Use a FIT, GPX, or TCX file, optionally compressed with .gz.",
+    );
+  }
+  // Gzip files start with the magic bytes 1f 8b. Format sniffing and the
+  // gzip integrity check happen in the background job.
+  const gzip = input.bytes.byteLength >= 2 && input.bytes[0] === 0x1f && input.bytes[1] === 0x8b;
 
   const fileId = crypto.randomUUID();
-  const extension = `${parsed.format}${parsed.compressed ? ".gz" : ""}`;
+  const extension = `${format}${gzip ? ".gz" : ""}`;
   const rawObjectPath = `${input.accountId}/${fileId}/original.${extension}`;
   const streamsObjectPath = `${input.accountId}/${fileId}/streams.json.gz`;
+  const createdAt = new Date().toISOString();
 
-  const streamsBlob = await encodeStreamsBlob({
-    version: ACTIVITY_FILE_STREAMS_VERSION,
-    originalLength: parsed.streams.time.length,
-    streams: parsed.streams,
-  });
+  const file: StoredActivityFile = {
+    id: fileId,
+    status: "pending",
+    title: input.title ?? displayTitleFromFileName(fileName),
+    submittedTitle: input.title,
+    sport: null,
+    format,
+    fileName,
+    fileSizeBytes: input.bytes.byteLength,
+    gzip,
+    startedAt: null,
+    startedAtLocal: null,
+    durationSeconds: null,
+    movingTimeSeconds: null,
+    distanceMeters: null,
+    averageHeartRate: null,
+    maxHeartRate: null,
+    averagePowerWatts: null,
+    maxPowerWatts: null,
+    averageSpeedMps: null,
+    elevationGainMeters: null,
+    calories: null,
+    trainingLoad: null,
+    trainingLoadSource: null,
+    sampleCount: null,
+    streamBytes: null,
+    createdAt,
+    errorMessage: null,
+    processingStartedAt: null,
+    rawObjectPath,
+    streamsObjectPath,
+  };
 
   await ensureActivityBucket();
   await putStorageObject({
     path: rawObjectPath,
     bytes: input.bytes,
-    contentType: originalFileContentType(parsed.format, parsed.compressed),
+    contentType: originalFileContentType(format, gzip),
   });
   try {
-    await putStorageObject({
-      path: streamsObjectPath,
-      bytes: streamsBlob,
-      contentType: "application/gzip",
-    });
+    await insertPendingActivityFileRow(input.accountId, file);
   } catch (error) {
     await deleteStorageObjects([rawObjectPath]);
     throw error;
   }
-
-  const file: StoredActivityFile = {
-    id: fileId,
-    title: input.title ?? parsed.title,
-    sport: parsed.sport,
-    format: parsed.format,
-    fileName,
-    fileSizeBytes: input.bytes.byteLength,
-    gzip: parsed.compressed,
-    startedAt: parsed.startedAt,
-    startedAtLocal: parsed.startedAtLocal,
-    durationSeconds: parsed.durationSeconds,
-    movingTimeSeconds: parsed.movingTimeSeconds,
-    distanceMeters: parsed.distanceMeters,
-    averageHeartRate: parsed.averageHeartRate,
-    maxHeartRate: parsed.maxHeartRate,
-    averagePowerWatts: parsed.averagePowerWatts,
-    maxPowerWatts: parsed.maxPowerWatts,
-    averageSpeedMps: parsed.averageSpeedMps,
-    elevationGainMeters: parsed.elevationGainMeters,
-    calories: parsed.calories,
-    trainingLoad: parsed.trainingLoad,
-    trainingLoadSource: parsed.trainingLoadSource,
-    sampleCount: parsed.sampleCount,
-    streamBytes: streamsBlob.byteLength,
-    createdAt: new Date().toISOString(),
-    rawObjectPath,
-    streamsObjectPath,
-  };
-
-  try {
-    await insertActivityFileRow(input.accountId, file);
-  } catch (error) {
-    await deleteStorageObjects([rawObjectPath, streamsObjectPath]);
-    throw error;
-  }
-
-  // Daily scores are derived data. If this refresh fails, the upload still
-  // succeeded and the next upload or delete rebuilds the series.
-  try {
-    await recomputeDailyFitness(input.accountId);
-  } catch {
-    // Ignore: the summary row and both objects are already saved.
-  }
-
   return summaryFromStoredFile(file);
 }
 
@@ -191,6 +177,15 @@ export async function getActivityFileStreams(
 ): Promise<ActivityFileStreamsResponse | null> {
   const row = await getActivityFileRow(accountId, fileId);
   if (!row) return null;
+  if (row.status !== "ready") {
+    throw new ActivityStorageError(
+      409,
+      "file_not_ready",
+      row.status === "failed"
+        ? "This file could not be processed, so it has no chart data."
+        : "This activity file is still processing. Try again when it is ready.",
+    );
+  }
   const blob = await getStorageObject(row.streamsObjectPath);
   if (!blob) {
     throw missingObject(

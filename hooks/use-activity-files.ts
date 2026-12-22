@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiJson } from "@/lib/api-client";
 import type {
   ActivityFileDetailResponse,
+  ActivityFileStatus,
   ActivityFileStreamsResponse,
   ActivityFileSummary,
   ActivityFilesOverview,
@@ -13,6 +14,12 @@ import { apiRetryDelay, shouldRetryApiQuery } from "@/lib/query-retry";
 const OVERVIEW_STALE_MS = 30 * 1_000;
 const DETAIL_STALE_MS = 5 * 60 * 1_000;
 const STREAMS_STALE_MS = 30 * 60 * 1_000;
+/** Poll at this interval while a background job is pending or running. */
+const ACTIVE_POLL_MS = 2 * 1_000;
+
+function isActiveStatus(status: ActivityFileStatus | undefined): boolean {
+  return status === "pending" || status === "processing";
+}
 
 export function activityFilesQueryKey() {
   return ["activity-files"] as const;
@@ -34,6 +41,14 @@ export function useActivityFilesOverview() {
     staleTime: OVERVIEW_STALE_MS,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,
+    // Keep the list fresh until every upload is ready or failed.
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return data?.available &&
+        data.files.some((file) => isActiveStatus(file.status))
+        ? ACTIVE_POLL_MS
+        : false;
+    },
   });
 }
 
@@ -50,6 +65,8 @@ export function useActivityFileSummary(fileId: string) {
     staleTime: DETAIL_STALE_MS,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,
+    refetchInterval: (query) =>
+      isActiveStatus(query.state.data?.status) ? ACTIVE_POLL_MS : false,
   });
 }
 
@@ -83,6 +100,27 @@ export function useUploadActivityFile() {
       const data = await apiJson<{ file: ActivityFileSummary }>(
         "/api/activity-files",
         { method: "POST", body: form },
+      );
+      return data.file;
+    },
+    onSuccess: (file) => {
+      queryClient.setQueryData(activityFileQueryKey(file.id), file);
+      void queryClient.invalidateQueries({
+        queryKey: activityFilesQueryKey(),
+        exact: true,
+      });
+    },
+  });
+}
+
+/** Re-run processing for a failed or stalled file. */
+export function useRetryActivityFile() {
+  const queryClient = useQueryClient();
+  return useMutation<ActivityFileSummary, Error, string>({
+    mutationFn: async (fileId) => {
+      const data = await apiJson<{ file: ActivityFileSummary }>(
+        `/api/activity-files/${encodeURIComponent(fileId)}/retry`,
+        { method: "POST" },
       );
       return data.file;
     },
