@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { AuthDialogButton } from "@/components/marketing/auth-dialog-button";
 import {
   Breadcrumbs,
   ContentBlocks,
@@ -147,10 +146,10 @@ export default async function BlogArticlePage({ params }: PageProps) {
 
             <div className="ed-inline-cta">
               <p>Plan the week, read the session, and follow your form.</p>
-              <AuthDialogButton mode="signup" className="ed-btn">
+              <Link href="/signup" className="ed-btn">
                 Create a zone2 account
                 <ArrowRight aria-hidden="true" strokeWidth={1.9} />
-              </AuthDialogButton>
+              </Link>
             </div>
           </div>
         </div>

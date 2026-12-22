@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowRight, Menu } from "lucide-react";
-import { AuthDialogButton } from "@/components/marketing/auth-dialog-button";
 
 const NAV_LINKS = [
   { href: "/blog", label: "Blog" },
@@ -35,12 +34,12 @@ export function ContentHeader() {
         </nav>
 
         <div className="lp-header-cta">
-          <AuthDialogButton mode="signup" className="lp-nav-cta">
+          <Link href="/signup" className="lp-nav-cta">
             Sign up
             <span className="lp-nav-cta-icon" aria-hidden="true">
               <ArrowRight strokeWidth={1.9} />
             </span>
-          </AuthDialogButton>
+          </Link>
         </div>
 
         <details className="lp-mobile-menu">
@@ -57,10 +56,10 @@ export function ContentHeader() {
                 {link.label}
               </Link>
             ))}
-            <AuthDialogButton mode="signup" className="lp-mobile-cta">
+            <Link href="/signup" className="lp-mobile-cta">
               Sign up
               <ArrowRight aria-hidden="true" strokeWidth={1.9} />
-            </AuthDialogButton>
+            </Link>
           </nav>
         </details>
       </div>

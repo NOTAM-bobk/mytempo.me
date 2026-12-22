@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { AuthDialogButton } from "@/components/marketing/auth-dialog-button";
 import {
   Breadcrumbs,
   FaqList,
@@ -206,10 +205,10 @@ export default async function ComparisonPage({ params }: PageProps) {
                 </p>
               </div>
               <div className="ed-cta-actions">
-                <AuthDialogButton mode="signup" className="ed-btn">
+                <Link href="/signup" className="ed-btn">
                   Create an account
                   <ArrowRight aria-hidden="true" strokeWidth={1.9} />
-                </AuthDialogButton>
+                </Link>
                 <Link href="/compare" className="ed-btn ed-btn-quiet">
                   Compare another tool
                 </Link>

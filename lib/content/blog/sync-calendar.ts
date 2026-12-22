@@ -91,7 +91,7 @@ export const syncCalendarArticle: Article = {
       blocks: [
         {
           type: "paragraph",
-          text: "Create a zone2.fyi account with email and password. The onboarding flow opens after sign-up. Choose intervals.icu and paste two things from intervals.icu Settings under Developer Settings: your API key and your athlete ID. The athlete ID starts with an i, such as i12345.",
+          text: "Create a zone2.fyi account with email and password or Gmail. The onboarding flow opens after sign-up. Choose intervals.icu and paste two things from intervals.icu Settings under Developer Settings: your API key and your athlete ID. The athlete ID starts with an i, such as i12345.",
         },
         {
           type: "paragraph",
