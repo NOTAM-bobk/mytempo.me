@@ -1,14 +1,15 @@
 /**
- * Weather for activities from the US National Weather Service (NWS) API at
- * api.weather.gov. It is a free US government service with no API key.
+ * Weather for activities from Open-Meteo at open-meteo.com. It is a free
+ * service with global coverage and no API key. Data is licensed CC BY 4.0,
+ * so the activity weather card credits Open-Meteo.
  *
- * NWS coverage is the United States and its territories. Station
- * observations cover about the last 7 days. The hourly forecast covers about
- * the next 7 days. Older activities outside that window return a clear
- * "no data" result instead of a guess.
+ * The forecast endpoint covers about the last 90 days and the next 15 days.
+ * Older activity times use Open-Meteo's historical archive endpoint. When
+ * no hourly data exists for the place and time, the lookup returns a short
+ * note instead of a guess.
  */
 
-export type WeatherSource = "observation" | "hourly";
+export type WeatherSource = "hourly" | "archive";
 
 export type ActivityWeather = {
   temperatureC: number;
@@ -22,15 +23,9 @@ export type ActivityWeather = {
   summary: string;
   observedAt: string;
   source: WeatherSource;
-  stationName: string | null;
-  place: string | null;
 };
 
-export type WeatherUnavailableReason =
-  | "outside_coverage"
-  | "no_data"
-  | "too_old"
-  | "in_future";
+export type WeatherUnavailableReason = "no_data" | "too_old" | "in_future";
 
 export type WeatherLookupResult =
   | { ok: true; weather: ActivityWeather }
@@ -48,16 +43,24 @@ export class WeatherRequestError extends Error {
   }
 }
 
-const NWS_BASE_URL = "https://api.weather.gov";
-const NWS_USER_AGENT = "zone2.fyi weather (https://zone2.fyi)";
-const NWS_TIMEOUT_MS = 9_000;
-/** NWS station observations are kept for about a week. */
-export const OBSERVATION_RETENTION_MS = 7 * 24 * 60 * 60 * 1_000;
-/** NWS hourly forecasts run about 156 hours ahead. */
-export const HOURLY_FORECAST_WINDOW_MS = 168 * 60 * 60 * 1_000;
-const OBSERVATION_LOOKAROUND_MS = 2 * 60 * 60 * 1_000;
-const MAX_OBSERVATION_GAP_MS = 3 * 60 * 60 * 1_000;
-const MAX_STATIONS_TO_TRY = 2;
+const OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
+const OPEN_METEO_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive";
+const OPEN_METEO_USER_AGENT = "zone2.fyi weather (https://zone2.fyi)";
+const OPEN_METEO_TIMEOUT_MS = 9_000;
+export const FORECAST_PAST_WINDOW_MS = 90 * 24 * 60 * 60 * 1_000;
+export const FORECAST_FUTURE_WINDOW_MS = 15 * 24 * 60 * 60 * 1_000;
+const MAX_HOURLY_GAP_MS = 90 * 60 * 1_000;
+const HOURLY_FIELDS = [
+  "temperature_2m",
+  "apparent_temperature",
+  "relative_humidity_2m",
+  "precipitation",
+  "precipitation_probability",
+  "wind_speed_10m",
+  "wind_gusts_10m",
+  "wind_direction_10m",
+  "weather_code",
+].join(",");
 
 type FetchLike = typeof fetch;
 
@@ -74,15 +77,6 @@ function finiteOrNull(value: unknown): number | null {
   return null;
 }
 
-/** Read a NWS measurement object such as `{ value: 12.3, unitCode: "wmoUnit:degC" }`. */
-function measurement(value: unknown): { value: number | null; unitCode: string } {
-  if (!isRecord(value)) return { value: finiteOrNull(value), unitCode: "" };
-  return {
-    value: finiteOrNull(value.value),
-    unitCode: typeof value.unitCode === "string" ? value.unitCode : "",
-  };
-}
-
 export function isValidCoordinate(latitude: number, longitude: number): boolean {
   return (
     Number.isFinite(latitude) &&
@@ -96,45 +90,6 @@ export function isValidCoordinate(latitude: number, longitude: number): boolean 
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
-}
-
-export function toCelsius(
-  value: number,
-  unit: string | null | undefined,
-): number {
-  const normalized = (unit ?? "").toLowerCase();
-  const isFahrenheit =
-    normalized === "f" ||
-    normalized === "degf" ||
-    normalized.includes("degf") ||
-    normalized.includes("fahrenheit");
-  return isFahrenheit ? ((value - 32) * 5) / 9 : value;
-}
-
-const COMPASS_TO_DEGREES: Record<string, number> = {
-  N: 0,
-  NNE: 22.5,
-  NE: 45,
-  ENE: 67.5,
-  E: 90,
-  ESE: 112.5,
-  SE: 135,
-  SSE: 157.5,
-  S: 180,
-  SSW: 202.5,
-  SW: 225,
-  WSW: 247.5,
-  W: 270,
-  WNW: 292.5,
-  NW: 315,
-  NNW: 337.5,
-};
-
-export function compassToDegrees(direction: string | null | undefined): number | null {
-  const key = (direction ?? "").trim().toUpperCase();
-  if (!key) return null;
-  const degrees = COMPASS_TO_DEGREES[key];
-  return degrees === undefined ? null : degrees;
 }
 
 const COMPASS_POINTS = [
@@ -155,238 +110,119 @@ export function windDirectionLabel(degrees: number | null): string | null {
   return COMPASS_POINTS[Math.round(normalized / 45) % 8] ?? null;
 }
 
-/** Parse an NWS wind speed string like "10 mph", "5 to 10 mph", or "15 km/h" into m/s. */
-export function parseWindSpeedMps(value: unknown): number | null {
+const WEATHER_CODE_SUMMARIES: Record<number, string> = {
+  0: "Clear sky",
+  1: "Mainly clear",
+  2: "Partly cloudy",
+  3: "Overcast",
+  45: "Fog",
+  48: "Freezing fog",
+  51: "Light drizzle",
+  53: "Drizzle",
+  55: "Heavy drizzle",
+  56: "Light freezing drizzle",
+  57: "Freezing drizzle",
+  61: "Light rain",
+  63: "Rain",
+  65: "Heavy rain",
+  66: "Light freezing rain",
+  67: "Freezing rain",
+  71: "Light snow",
+  73: "Snow",
+  75: "Heavy snow",
+  77: "Snow grains",
+  80: "Light rain showers",
+  81: "Rain showers",
+  82: "Heavy rain showers",
+  85: "Light snow showers",
+  86: "Snow showers",
+  95: "Thunderstorm",
+  96: "Thunderstorm with hail",
+  99: "Thunderstorm with heavy hail",
+};
+
+/** Short condition text from an Open-Meteo WMO weather code. */
+export function summaryFromWeatherCode(code: unknown): string {
+  if (typeof code === "number" && Number.isFinite(code)) {
+    return WEATHER_CODE_SUMMARIES[Math.round(code)] ?? "Hourly weather";
+  }
+  return "Hourly weather";
+}
+
+function timestampMs(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) {
-    return round1(value / 3.6);
+    return value * 1_000;
   }
-  if (typeof value !== "string") return null;
-  const match =
-    /(-?\d+(?:\.\d+)?)\s*(mph|km\/h|kph|kt|kts|m\/s)?/i.exec(value.trim());
-  if (!match) return null;
-  const amount = Number(match[1]);
-  if (!Number.isFinite(amount)) return null;
-  const unit = (match[2] ?? "mph").toLowerCase();
-  if (unit === "mph") return round1(amount * 0.44704);
-  if (unit === "km/h" || unit === "kph") return round1(amount / 3.6);
-  if (unit === "kt" || unit === "kts") return round1(amount * 0.514444);
-  return round1(amount);
-}
-
-const ICON_SUMMARIES: Record<string, string> = {
-  skc: "Clear",
-  clear: "Clear",
-  few: "Mostly clear",
-  sct: "Partly cloudy",
-  bkn: "Mostly cloudy",
-  ovc: "Cloudy",
-  cloudy: "Cloudy",
-  rain: "Rain",
-  showers: "Showers",
-  rain_showers: "Rain showers",
-  tstorm: "Thunderstorms",
-  snow: "Snow",
-  sleet: "Sleet",
-  fog: "Fog",
-  wind: "Windy",
-  windy: "Windy",
-  haze: "Haze",
-  smoke: "Smoke",
-};
-
-/** Short condition text from a NWS icon URL when no text description is given. */
-export function summaryFromIcon(icon: string | null | undefined): string | null {
-  if (!icon) return null;
-  const path = icon.split("?")[0] ?? "";
-  const parts = path.split("/").filter(Boolean);
-  // Icons look like .../icons/land/day/sct, with optional ",rain" combos.
-  const last = parts[parts.length - 1];
-  if (!last) return null;
-  const labels = last
-    .split(",")
-    .map((code) => ICON_SUMMARIES[code.toLowerCase()] ?? null)
-    .filter((label): label is string => label !== null);
-  if (labels.length === 0) return null;
-  return labels.join(", ");
-}
-
-function readValue(value: unknown): number | null {
-  if (isRecord(value)) return finiteOrNull(value.value);
-  return finiteOrNull(value);
-}
-
-/** Parse one NWS station observation feature into activity weather. */
-export function parseNwsObservation(
-  feature: unknown,
-): ActivityWeather | null {
-  if (!isRecord(feature) || !isRecord(feature.properties)) return null;
-  const props = feature.properties;
-  const timestamp = typeof props.timestamp === "string" ? props.timestamp : null;
-  if (!timestamp) return null;
-
-  const temperature = measurement(props.temperature);
-  if (temperature.value === null) return null;
-  const temperatureC = round1(toCelsius(temperature.value, temperature.unitCode));
-
-  const windKmh = measurement(props.windSpeed).value;
-  const gustKmh = measurement(props.windGust).value;
-  const heatIndex = measurement(props.heatIndex).value;
-  const windChill = measurement(props.windChill).value;
-
-  let feelsLikeC: number | null = null;
-  if (heatIndex !== null && temperatureC >= 26.7) {
-    feelsLikeC = round1(toCelsius(heatIndex, temperature.unitCode));
-  } else if (windChill !== null && temperatureC <= 10) {
-    feelsLikeC = round1(toCelsius(windChill, temperature.unitCode));
+  if (typeof value === "string" && value.trim() !== "") {
+    const numeric = Number(value);
+    if (Number.isFinite(numeric)) return numeric * 1_000;
+    const parsed = Date.parse(value);
+    if (Number.isFinite(parsed)) return parsed;
   }
-
-  const summary =
-    (typeof props.textDescription === "string" && props.textDescription.trim()) ||
-    summaryFromIcon(typeof props.icon === "string" ? props.icon : null) ||
-    "Observed conditions";
-
-  const precipChance = readValue(props.precipitationLastHour);
-
-  return {
-    temperatureC,
-    feelsLikeC,
-    windSpeedMps: windKmh !== null ? round1(windKmh / 3.6) : null,
-    windGustMps: gustKmh !== null ? round1(gustKmh / 3.6) : null,
-    windDirectionDeg: finiteOrNull(readValue(props.windDirection)),
-    humidityPercent: finiteOrNull(readValue(props.relativeHumidity)),
-    precipitationChancePercent: null,
-    precipitationMm: precipChance,
-    summary,
-    observedAt: timestamp,
-    source: "observation",
-    stationName: null,
-    place: null,
-  };
+  return null;
 }
 
-type NwsHourlyPeriod = {
-  startTime?: unknown;
-  temperature?: unknown;
-  temperatureUnit?: unknown;
-  windSpeed?: unknown;
-  windDirection?: unknown;
-  shortForecast?: unknown;
-  probabilityOfPrecipitation?: unknown;
-  relativeHumidity?: unknown;
-};
-
-/** Parse one NWS hourly forecast period into activity weather. */
-export function parseNwsHourlyPeriod(period: unknown): ActivityWeather | null {
-  if (!isRecord(period)) return null;
-  const value = period as NwsHourlyPeriod;
-  const startTime =
-    typeof value.startTime === "string" ? value.startTime : null;
-  const rawTemperature = finiteOrNull(value.temperature);
-  if (!startTime || rawTemperature === null) return null;
-  const unit =
-    typeof value.temperatureUnit === "string" ? value.temperatureUnit : null;
-  const temperatureC = round1(toCelsius(rawTemperature, unit ?? "F"));
-
-  const chance = readValue(value.probabilityOfPrecipitation);
-  const humidity = readValue(value.relativeHumidity);
-  const direction =
-    typeof value.windDirection === "string" ? value.windDirection : null;
-  const summary =
-    (typeof value.shortForecast === "string" && value.shortForecast.trim()) ||
-    "Hourly forecast";
-
-  return {
-    temperatureC,
-    feelsLikeC: null,
-    windSpeedMps: parseWindSpeedMps(value.windSpeed),
-    windGustMps: null,
-    windDirectionDeg: compassToDegrees(direction),
-    humidityPercent: humidity,
-    precipitationChancePercent: chance,
-    precipitationMm: null,
-    summary,
-    observedAt: startTime,
-    source: "hourly",
-    stationName: null,
-    place: null,
-  };
-}
-
-function timeOf(value: string): number | null {
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) ? ms : null;
-}
-
-/** Choose the observation closest to the activity start time. */
-export function pickNearestObservation(
-  features: readonly unknown[],
+/**
+ * Parse an Open-Meteo hourly response into the activity weather closest to
+ * the activity start time. Returns null when no nearby hour has a value.
+ */
+export function parseOpenMeteoResponse(
+  body: unknown,
   atMs: number,
+  source: WeatherSource = "hourly",
 ): ActivityWeather | null {
-  let best: ActivityWeather | null = null;
-  let bestGap = MAX_OBSERVATION_GAP_MS;
-  for (const feature of features) {
-    const weather = parseNwsObservation(feature);
-    if (!weather) continue;
-    const stamp = timeOf(weather.observedAt);
-    if (stamp === null) continue;
+  if (!isRecord(body) || !isRecord(body.hourly)) return null;
+  const hourly = body.hourly;
+  const times = Array.isArray(hourly.time) ? hourly.time : null;
+  const temperatures = Array.isArray(hourly.temperature_2m)
+    ? hourly.temperature_2m
+    : null;
+  if (!times || !temperatures) return null;
+
+  let bestIndex = -1;
+  let bestTimeMs: number | null = null;
+  let bestGap = Number.POSITIVE_INFINITY;
+  for (let index = 0; index < times.length; index += 1) {
+    const stamp = timestampMs(times[index]);
+    const temperature = finiteOrNull(temperatures[index]);
+    if (stamp === null || temperature === null) continue;
     const gap = Math.abs(stamp - atMs);
-    if (gap <= bestGap) {
-      best = weather;
+    if (gap <= MAX_HOURLY_GAP_MS && gap < bestGap) {
+      bestIndex = index;
+      bestTimeMs = stamp;
       bestGap = gap;
     }
   }
-  return best;
-}
+  if (bestIndex < 0 || bestTimeMs === null) return null;
 
-/** Choose the hourly forecast period that starts closest to the activity time. */
-export function pickNearestHourlyPeriod(
-  periods: readonly unknown[],
-  atMs: number,
-  nowMs: number,
-): ActivityWeather | null {
-  let best: ActivityWeather | null = null;
-  let bestGap = 90 * 60 * 1_000;
-  for (const period of periods) {
-    const weather = parseNwsHourlyPeriod(period);
-    if (!weather) continue;
-    const stamp = timeOf(weather.observedAt);
-    if (stamp === null || stamp > nowMs + HOURLY_FORECAST_WINDOW_MS) continue;
-    const gap = Math.abs(stamp - atMs);
-    if (gap <= bestGap) {
-      best = weather;
-      bestGap = gap;
-    }
-  }
-  return best;
-}
+  const valueAt = (key: string): number | null => {
+    const values = hourly[key];
+    return Array.isArray(values) ? finiteOrNull(values[bestIndex]) : null;
+  };
 
-type PointsInfo = {
-  forecastHourly: string | null;
-  observationStations: string | null;
-  place: string | null;
-};
+  const temperature = finiteOrNull(temperatures[bestIndex]);
+  if (temperature === null) return null;
+  const feelsLike = valueAt("apparent_temperature");
+  const windSpeed = valueAt("wind_speed_10m");
+  const windGust = valueAt("wind_gusts_10m");
+  const windDirection = valueAt("wind_direction_10m");
+  const humidity = valueAt("relative_humidity_2m");
+  const precipitation = valueAt("precipitation");
+  const precipitationChance = valueAt("precipitation_probability");
 
-function parsePoints(body: unknown): PointsInfo | null {
-  if (!isRecord(body) || !isRecord(body.properties)) return null;
-  const props = body.properties;
-  const relative =
-    isRecord(props.relativeLocation) &&
-    isRecord(props.relativeLocation.properties)
-      ? props.relativeLocation.properties
-      : null;
-  const city =
-    relative && typeof relative.city === "string" ? relative.city.trim() : "";
-  const state =
-    relative && typeof relative.state === "string" ? relative.state.trim() : "";
-  const place = [city, state].filter(Boolean).join(", ") || null;
   return {
-    forecastHourly:
-      typeof props.forecastHourly === "string" ? props.forecastHourly : null,
-    observationStations:
-      typeof props.observationStations === "string"
-        ? props.observationStations
-        : null,
-    place,
+    temperatureC: round1(temperature),
+    feelsLikeC: feelsLike === null ? null : round1(feelsLike),
+    windSpeedMps: windSpeed === null ? null : round1(windSpeed),
+    windGustMps: windGust === null ? null : round1(windGust),
+    windDirectionDeg: windDirection === null ? null : round1(windDirection),
+    humidityPercent: humidity === null ? null : round1(humidity),
+    precipitationChancePercent:
+      precipitationChance === null ? null : round1(precipitationChance),
+    precipitationMm: precipitation === null ? null : round1(precipitation),
+    summary: summaryFromWeatherCode(valueAt("weather_code")),
+    observedAt: new Date(bestTimeMs).toISOString(),
+    source,
   };
 }
 
@@ -394,29 +230,35 @@ type JsonFetchResult =
   | { ok: true; body: unknown }
   | { ok: false; status: number };
 
-function isNwsUrl(value: string): boolean {
+function isOpenMeteoUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && url.hostname === "api.weather.gov";
+    if (url.protocol !== "https:") return false;
+    return (
+      (url.hostname === "api.open-meteo.com" &&
+        url.pathname === "/v1/forecast") ||
+      (url.hostname === "archive-api.open-meteo.com" &&
+        url.pathname === "/v1/archive")
+    );
   } catch {
     return false;
   }
 }
 
-async function fetchNwsJson(
+async function fetchOpenMeteoJson(
   fetchImpl: FetchLike,
   url: string,
 ): Promise<JsonFetchResult> {
-  if (!isNwsUrl(url)) {
+  if (!isOpenMeteoUrl(url)) {
     throw new WeatherRequestError("upstream", 502);
   }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), NWS_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), OPEN_METEO_TIMEOUT_MS);
   try {
     const response = await fetchImpl(url, {
       headers: {
-        Accept: "application/geo+json, application/json",
-        "User-Agent": NWS_USER_AGENT,
+        Accept: "application/json",
+        "User-Agent": OPEN_METEO_USER_AGENT,
       },
       cache: "no-store",
       redirect: "error",
@@ -439,18 +281,24 @@ async function fetchNwsJson(
   }
 }
 
-function stationIdFromUrl(url: string): string | null {
-  if (!isNwsUrl(url)) return null;
-  const parts = new URL(url).pathname.split("/").filter(Boolean);
-  const stationsIndex = parts.indexOf("stations");
-  const id = stationsIndex >= 0 ? parts[stationsIndex + 1] : null;
-  return id && /^[A-Za-z0-9]{2,10}$/.test(id) ? id.toUpperCase() : null;
-}
-
-function stationNameFromFeature(feature: unknown): string | null {
-  if (!isRecord(feature) || !isRecord(feature.properties)) return null;
-  const name = feature.properties.name;
-  return typeof name === "string" && name.trim() ? name.trim() : null;
+function buildOpenMeteoUrl(
+  input: WeatherLookupInput,
+  atMs: number,
+  archive: boolean,
+): string {
+  const url = new URL(
+    archive ? OPEN_METEO_ARCHIVE_URL : OPEN_METEO_FORECAST_URL,
+  );
+  const date = new Date(atMs).toISOString().slice(0, 10);
+  url.searchParams.set("latitude", input.latitude.toFixed(4));
+  url.searchParams.set("longitude", input.longitude.toFixed(4));
+  url.searchParams.set("hourly", HOURLY_FIELDS);
+  url.searchParams.set("wind_speed_unit", "ms");
+  url.searchParams.set("timezone", "UTC");
+  url.searchParams.set("timeformat", "unixtime");
+  url.searchParams.set("start_date", date);
+  url.searchParams.set("end_date", date);
+  return url.toString();
 }
 
 export type WeatherLookupInput = {
@@ -467,10 +315,10 @@ export type WeatherLookupOptions = {
 };
 
 /**
- * Look up weather for one place and time from the National Weather Service.
- * Returns an observation when one exists near the time, then the hourly
- * forecast when the time is near or ahead. Throws WeatherRequestError when
- * NWS cannot be reached or returns an unexpected response.
+ * Look up weather for one place and time from Open-Meteo. Recent activity
+ * times use the hourly forecast endpoint. Older times use the historical
+ * archive endpoint. Throws WeatherRequestError when Open-Meteo cannot be
+ * reached or returns an unexpected response.
  */
 export async function fetchActivityWeather(
   input: WeatherLookupInput,
@@ -486,112 +334,67 @@ export async function fetchActivityWeather(
   const fetchImpl = options.fetchImpl ?? fetch;
   const nowMs = options.nowMs ?? Date.now();
 
-  const pointsUrl = `${NWS_BASE_URL}/points/${input.latitude.toFixed(4)},${input.longitude.toFixed(4)}`;
-  const pointsResult = await fetchNwsJson(fetchImpl, pointsUrl);
-  if (!pointsResult.ok) {
-    if (pointsResult.status === 404) {
-      return {
-        ok: false,
-        reason: "outside_coverage",
-        message:
-          "Weather data comes from the US National Weather Service. This place is outside its coverage area.",
-      };
-    }
-    throw new WeatherRequestError("upstream", 502);
-  }
-  const points = parsePoints(pointsResult.body);
-  if (!points) throw new WeatherRequestError("invalid_response", 502);
-
-  // 1. Station observations near the activity start (recent activities).
-  const canUseObservations =
-    atMs <= nowMs + 10 * 60 * 1_000 &&
-    atMs >= nowMs - OBSERVATION_RETENTION_MS;
-  if (canUseObservations && points.observationStations) {
-    const stationsResult = await fetchNwsJson(
-      fetchImpl,
-      points.observationStations,
-    );
-    if (stationsResult.ok && isRecord(stationsResult.body)) {
-      const features = Array.isArray(stationsResult.body.features)
-        ? stationsResult.body.features
-        : [];
-      let best: ActivityWeather | null = null;
-      let bestGap = Number.POSITIVE_INFINITY;
-      for (const station of features.slice(0, MAX_STATIONS_TO_TRY)) {
-        if (!isRecord(station) || typeof station.id !== "string") continue;
-        const stationId = stationIdFromUrl(station.id);
-        if (!stationId) continue;
-        const startMs = Math.max(
-          nowMs - OBSERVATION_RETENTION_MS,
-          atMs - OBSERVATION_LOOKAROUND_MS,
-        );
-        const endMs = Math.min(nowMs, atMs + 60 * 60 * 1_000);
-        if (endMs <= startMs) continue;
-        const query = new URLSearchParams({
-          start: new Date(startMs).toISOString(),
-          end: new Date(endMs).toISOString(),
-        });
-        const obsResult = await fetchNwsJson(
-          fetchImpl,
-          `${NWS_BASE_URL}/stations/${stationId}/observations?${query.toString()}`,
-        );
-        if (!obsResult.ok || !isRecord(obsResult.body)) continue;
-        const obsFeatures = Array.isArray(obsResult.body.features)
-          ? obsResult.body.features
-          : [];
-        const found = pickNearestObservation(obsFeatures, atMs);
-        if (!found) continue;
-        const stamp = timeOf(found.observedAt);
-        const gap = stamp === null ? Number.POSITIVE_INFINITY : Math.abs(stamp - atMs);
-        if (gap < bestGap) {
-          const stationName =
-            found.stationName ?? stationNameFromFeature(station);
-          best = {
-            ...found,
-            stationName,
-            place: points.place,
-          };
-          bestGap = gap;
-        }
-      }
-      if (best) return { ok: true, weather: best };
-    }
-  }
-
-  // 2. Hourly forecast for the current or near-future activity time.
-  const canUseHourly =
-    atMs >= nowMs - 60 * 60 * 1_000 &&
-    atMs <= nowMs + HOURLY_FORECAST_WINDOW_MS;
-  if (canUseHourly && points.forecastHourly) {
-    const hourlyResult = await fetchNwsJson(fetchImpl, points.forecastHourly);
-    if (hourlyResult.ok && isRecord(hourlyResult.body)) {
-      const props = isRecord(hourlyResult.body.properties)
-        ? hourlyResult.body.properties
-        : null;
-      const periods =
-        props && Array.isArray(props.periods) ? props.periods : [];
-      const found = pickNearestHourlyPeriod(periods, atMs, nowMs);
-      if (found) {
-        return {
-          ok: true,
-          weather: { ...found, place: points.place },
-        };
-      }
-    }
-  }
-
-  if (atMs > nowMs + HOURLY_FORECAST_WINDOW_MS) {
+  if (atMs > nowMs + FORECAST_FUTURE_WINDOW_MS) {
     return {
       ok: false,
       reason: "in_future",
       message:
-        "The National Weather Service hourly forecast covers about the next 7 days. This activity is further ahead.",
+        "Weather forecasts cover about the next 15 days. This activity is further ahead.",
     };
   }
-  return {
-    ok: false,
-    reason: "too_old",
-    message:
-      "Station observations cover about the last 7 days. The National Weather Service has no weather for this activity time.",
-  };
+
+  let archive = atMs < nowMs - FORECAST_PAST_WINDOW_MS;
+  let result = await fetchOpenMeteoJson(
+    fetchImpl,
+    buildOpenMeteoUrl(input, atMs, archive),
+  );
+
+  // A date near the forecast window edge can fail there. Older dates can
+  // still have values in the historical archive, so try it before giving up.
+  if (!result.ok && !archive && result.status === 400 && atMs < nowMs) {
+    archive = true;
+    result = await fetchOpenMeteoJson(
+      fetchImpl,
+      buildOpenMeteoUrl(input, atMs, true),
+    );
+  }
+
+  if (!result.ok) {
+    if (result.status === 400) {
+      return archive
+        ? {
+            ok: false,
+            reason: "too_old",
+            message:
+              "Historical weather data is not available for this activity time.",
+          }
+        : {
+            ok: false,
+            reason: "no_data",
+            message: "Weather data is not available for this activity time.",
+          };
+    }
+    throw new WeatherRequestError("upstream", 502);
+  }
+
+  const weather = parseOpenMeteoResponse(
+    result.body,
+    atMs,
+    archive ? "archive" : "hourly",
+  );
+  if (!weather) {
+    return archive
+      ? {
+          ok: false,
+          reason: "too_old",
+          message:
+            "Historical weather data is not available for this activity time.",
+        }
+      : {
+          ok: false,
+          reason: "no_data",
+          message: "Weather data is not available for this activity time.",
+        };
+  }
+  return { ok: true, weather };
 }

@@ -452,8 +452,8 @@ export function LandingPage() {
                 </h2>
                 <p className="lp-card-sub">
                   Sign up with email and password. You get a public ID right
-                  away, and you can connect a wearable from Settings after your
-                  account is ready. Gmail sign-in is coming soon.
+                  away, then a short setup flow helps you connect a wearable
+                  and choose your main settings. Gmail sign-in is coming soon.
                 </p>
 
                 <div className="lp-auth-actions">
@@ -506,10 +506,10 @@ export function LandingPage() {
                     <div>
                       <h3>Connect a wearable</h3>
                       <p>
-                        Add Garmin, intervals.icu, or Strava in Settings. Keys
-                        stay in the encrypted session cookie for this browser.
-                        Background automation keeps an encrypted copy with
-                        your rules.
+                        Add intervals.icu or Garmin during setup, or connect
+                        Strava and more later in Settings. Keys stay in the
+                        encrypted session cookie for this browser. Background
+                        automation keeps an encrypted copy with your rules.
                       </p>
                     </div>
                   </li>

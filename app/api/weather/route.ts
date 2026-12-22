@@ -14,10 +14,9 @@ const MIN_TIME_MS = Date.UTC(2000, 0, 1);
 const MAX_TIME_MS = Date.UTC(2100, 11, 31, 23, 59, 59);
 
 /**
- * Weather for one activity start time from the US National Weather Service.
- * Requires a signed-in session so the endpoint cannot be used as an open
- * proxy. Returns 200 with `{ ok: false, message }` when NWS has no data for
- * the place or time.
+ * Weather for one activity start time from Open-Meteo. Requires a signed-in
+ * session so the endpoint cannot be used as an open proxy. Returns 200 with
+ * `{ ok: false, message }` when Open-Meteo has no data for the place or time.
  */
 export async function GET(request: NextRequest) {
   const session = await readSessionFromCookies();

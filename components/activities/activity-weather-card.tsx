@@ -24,7 +24,7 @@ type WeatherStat = {
   value: string;
 };
 
-/** Weather at the activity start from the US National Weather Service. */
+/** Weather at the activity start from Open-Meteo. */
 export function ActivityWeatherCard({
   activityId,
   latitude,
@@ -57,7 +57,7 @@ export function ActivityWeatherCard({
     content = (
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-muted/60 px-3.5 py-3">
         <p className="text-sm text-muted">
-          Weather could not load from the National Weather Service.
+          Weather could not load from Open-Meteo.
         </p>
         <button
           type="button"
@@ -133,9 +133,9 @@ export function ActivityWeatherCard({
 
     const clock = formatClock(weather.observedAt);
     const sourceText =
-      weather.source === "observation"
-        ? `Station observation${weather.stationName ? ` · ${weather.stationName}` : ""}${clock ? ` · ${clock}` : ""}`
-        : `Hourly forecast${clock ? ` for ${clock}` : ""}`;
+      weather.source === "archive"
+        ? `Historical weather${clock ? ` · ${clock}` : ""}`
+        : `Hourly weather${clock ? ` · ${clock}` : ""}`;
 
     content = (
       <>
@@ -143,9 +143,6 @@ export function ActivityWeatherCard({
           <p className="text-sm font-semibold text-on-surface">
             {weather.summary}
           </p>
-          {weather.place ? (
-            <p className="text-xs text-muted">{weather.place}</p>
-          ) : null}
         </div>
         {stats.length > 0 ? (
           <dl className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
@@ -178,7 +175,15 @@ export function ActivityWeatherCard({
           </dl>
         ) : null}
         <p className="mt-2.5 text-[0.68rem] text-muted">
-          {sourceText} · US National Weather Service
+          {sourceText} · Weather data by{" "}
+          <a
+            href="https://open-meteo.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-outline-strong underline-offset-2 transition-colors hover:text-on-surface"
+          >
+            Open-Meteo.com
+          </a>
         </p>
       </>
     );

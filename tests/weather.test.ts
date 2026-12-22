@@ -1,13 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  compassToDegrees,
   fetchActivityWeather,
-  parseNwsHourlyPeriod,
-  parseNwsObservation,
-  parseWindSpeedMps,
-  pickNearestHourlyPeriod,
-  pickNearestObservation,
-  toCelsius,
+  parseOpenMeteoResponse,
+  summaryFromWeatherCode,
   windDirectionLabel,
 } from "@/lib/weather";
 
@@ -18,273 +13,307 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-const POINTS = {
-  properties: {
-    forecastHourly: "https://api.weather.gov/gridpoints/OKX/33,35/forecast/hourly",
-    observationStations:
-      "https://api.weather.gov/gridpoints/OKX/33,35/stations",
-    relativeLocation: {
-      properties: { city: "New York", state: "NY" },
-    },
-  },
-};
+function unix(iso: string): number {
+  return Math.floor(Date.parse(iso) / 1_000);
+}
 
-const STATIONS = {
-  features: [
-    {
-      id: "https://api.weather.gov/stations/KJFK",
-      properties: { name: "John F. Kennedy International Airport" },
-    },
-  ],
-};
-
-function observation(timestamp: string, temperatureC: number) {
+function openMeteoBody({
+  times,
+  temperatures,
+  apparent = temperatures,
+  humidity = temperatures.map(() => 64),
+  precipitation = temperatures.map(() => 0.4),
+  precipitationChance = temperatures.map(() => 40),
+  windSpeed = temperatures.map(() => 5),
+  windGust = temperatures.map(() => 10),
+  windDirection = temperatures.map(() => 270),
+  weatherCode = temperatures.map(() => 2),
+}: {
+  times: string[];
+  temperatures: (number | null)[];
+  apparent?: (number | null)[];
+  humidity?: (number | null)[];
+  precipitation?: (number | null)[];
+  precipitationChance?: (number | null)[];
+  windSpeed?: (number | null)[];
+  windGust?: (number | null)[];
+  windDirection?: (number | null)[];
+  weatherCode?: (number | null)[];
+}) {
   return {
-    properties: {
-      timestamp,
-      textDescription: "Partly Cloudy",
-      temperature: { value: temperatureC, unitCode: "wmoUnit:degC" },
-      windSpeed: { value: 18, unitCode: "wmoUnit:km_h-1" },
-      windGust: { value: 36, unitCode: "wmoUnit:km_h-1" },
-      windDirection: { value: 270, unitCode: "wmoUnit:degree_(angle)" },
-      relativeHumidity: { value: 64, unitCode: "wmoUnit:percent" },
-      windChill: { value: temperatureC - 3, unitCode: "wmoUnit:degC" },
-      heatIndex: { value: null, unitCode: "wmoUnit:degC" },
-      precipitationLastHour: { value: 0.4, unitCode: "wmoUnit:mm" },
+    latitude: 51.5072,
+    longitude: -0.1276,
+    timezone: "GMT",
+    hourly: {
+      time: times.map(unix),
+      temperature_2m: temperatures,
+      apparent_temperature: apparent,
+      relative_humidity_2m: humidity,
+      precipitation,
+      precipitation_probability: precipitationChance,
+      wind_speed_10m: windSpeed,
+      wind_gusts_10m: windGust,
+      wind_direction_10m: windDirection,
+      weather_code: weatherCode,
     },
   };
 }
 
 describe("weather helpers", () => {
-  it("converts temperatures and wind speeds", () => {
-    expect(toCelsius(50, "F")).toBeCloseTo(10, 5);
-    expect(toCelsius(68, "wmoUnit:degF")).toBeCloseTo(20, 5);
-    expect(toCelsius(20, "wmoUnit:degC")).toBe(20);
-    expect(parseWindSpeedMps("10 mph")).toBeCloseTo(4.5, 1);
-    expect(parseWindSpeedMps("5 to 10 mph")).toBeCloseTo(2.2, 1);
-    expect(parseWindSpeedMps("18 km/h")).toBeCloseTo(5, 1);
-    expect(parseWindSpeedMps("10 kt")).toBeCloseTo(5.1, 1);
-    expect(parseWindSpeedMps("calm")).toBeNull();
-  });
-
-  it("maps compass directions", () => {
-    expect(compassToDegrees("NW")).toBe(315);
-    expect(compassToDegrees("s")).toBe(180);
-    expect(compassToDegrees("sideways")).toBeNull();
+  it("maps wind directions and WMO weather codes", () => {
     expect(windDirectionLabel(350)).toBe("N");
     expect(windDirectionLabel(135)).toBe("SE");
+    expect(windDirectionLabel(225)).toBe("SW");
     expect(windDirectionLabel(null)).toBeNull();
+    expect(summaryFromWeatherCode(0)).toBe("Clear sky");
+    expect(summaryFromWeatherCode(2)).toBe("Partly cloudy");
+    expect(summaryFromWeatherCode(61)).toBe("Light rain");
+    expect(summaryFromWeatherCode(95)).toBe("Thunderstorm");
+    expect(summaryFromWeatherCode(null)).toBe("Hourly weather");
   });
 
-  it("parses an observation with wind and feels-like temperature", () => {
-    const weather = parseNwsObservation(
-      observation("2026-12-21T10:00:00+00:00", 8),
+  it("parses the closest hourly value with all weather fields", () => {
+    const body = openMeteoBody({
+      times: [
+        "2026-12-22T09:00:00Z",
+        "2026-12-22T10:00:00Z",
+        "2026-12-22T11:00:00Z",
+      ],
+      temperatures: [6, 7.2, 8],
+      apparent: [5, 6.1, 7],
+      humidity: [70, 64, 60],
+      precipitation: [0, 0.4, 0],
+      precipitationChance: [10, 40, 20],
+      windSpeed: [4, 5, 6],
+      windGust: [8, 10, 11],
+      windDirection: [180, 270, 315],
+      weatherCode: [1, 2, 3],
+    });
+    const weather = parseOpenMeteoResponse(
+      body,
+      Date.parse("2026-12-22T10:05:00Z"),
     );
     expect(weather).not.toBeNull();
-    expect(weather!.temperatureC).toBe(8);
-    expect(weather!.feelsLikeC).toBe(5);
+    expect(weather!.temperatureC).toBe(7.2);
+    expect(weather!.feelsLikeC).toBe(6.1);
     expect(weather!.windSpeedMps).toBe(5);
     expect(weather!.windGustMps).toBe(10);
     expect(weather!.windDirectionDeg).toBe(270);
     expect(weather!.humidityPercent).toBe(64);
-    expect(weather!.summary).toBe("Partly Cloudy");
-    expect(weather!.source).toBe("observation");
-    expect(weather!.precipitationMm).toBe(0.4);
-  });
-
-  it("returns null when an observation has no temperature", () => {
-    const feature = observation("2026-12-21T10:00:00+00:00", 8);
-    feature.properties.temperature.value = null as unknown as number;
-    expect(parseNwsObservation(feature)).toBeNull();
-  });
-
-  it("parses an hourly forecast period in Fahrenheit", () => {
-    const weather = parseNwsHourlyPeriod({
-      startTime: "2026-12-21T11:00:00-05:00",
-      temperature: 68,
-      temperatureUnit: "F",
-      windSpeed: "10 mph",
-      windDirection: "SW",
-      shortForecast: "Mostly Sunny",
-      probabilityOfPrecipitation: { value: 40 },
-      relativeHumidity: { value: 55 },
-    });
-    expect(weather).not.toBeNull();
-    expect(weather!.temperatureC).toBe(20);
-    expect(weather!.windSpeedMps).toBeCloseTo(4.5, 1);
-    expect(weather!.windDirectionDeg).toBe(225);
     expect(weather!.precipitationChancePercent).toBe(40);
-    expect(weather!.humidityPercent).toBe(55);
-    expect(weather!.summary).toBe("Mostly Sunny");
+    expect(weather!.precipitationMm).toBe(0.4);
+    expect(weather!.summary).toBe("Partly cloudy");
+    expect(weather!.observedAt).toBe("2026-12-22T10:00:00.000Z");
     expect(weather!.source).toBe("hourly");
   });
 
-  it("picks the closest observation within the time window", () => {
-    const atMs = Date.parse("2026-12-21T10:05:00Z");
-    const features = [
-      observation("2026-12-21T04:00:00Z", 2),
-      observation("2026-12-21T09:00:00Z", 6),
-      observation("2026-12-21T10:00:00Z", 8),
-    ];
-    const picked = pickNearestObservation(features, atMs);
+  it("skips hours without a temperature and rejects far-away times", () => {
+    const body = openMeteoBody({
+      times: [
+        "2026-12-22T09:00:00Z",
+        "2026-12-22T10:00:00Z",
+        "2026-12-22T11:00:00Z",
+      ],
+      temperatures: [6, null, 8],
+    });
+    const picked = parseOpenMeteoResponse(
+      body,
+      Date.parse("2026-12-22T10:05:00Z"),
+    );
     expect(picked?.temperatureC).toBe(8);
+    expect(picked?.observedAt).toBe("2026-12-22T11:00:00.000Z");
     expect(
-      pickNearestObservation(
-        [observation("2026-12-20T20:00:00Z", 2)],
-        atMs,
-      ),
+      parseOpenMeteoResponse(body, Date.parse("2026-12-23T10:00:00Z")),
     ).toBeNull();
+    expect(parseOpenMeteoResponse({}, Date.now())).toBeNull();
   });
 
-  it("picks the closest hourly forecast period", () => {
-    const atMs = Date.parse("2026-12-21T11:10:00Z");
-    const nowMs = Date.parse("2026-12-21T10:00:00Z");
-    const periods = [
-      { startTime: "2026-12-21T10:00:00Z", temperature: 50, temperatureUnit: "F" },
-      { startTime: "2026-12-21T11:00:00Z", temperature: 54, temperatureUnit: "F" },
-      { startTime: "2026-12-21T12:00:00Z", temperature: 57, temperatureUnit: "F" },
-    ];
-    const picked = pickNearestHourlyPeriod(periods, atMs, nowMs);
-    expect(picked?.temperatureC).toBeCloseTo(12.2, 0);
-    expect(picked?.observedAt).toBe("2026-12-21T11:00:00Z");
+  it("keeps null fields from the historical archive", () => {
+    const body = openMeteoBody({
+      times: ["2026-08-01T10:00:00Z"],
+      temperatures: [21.4],
+      apparent: [null],
+      precipitationChance: [null],
+      weatherCode: [null],
+    });
+    const weather = parseOpenMeteoResponse(
+      body,
+      Date.parse("2026-08-01T10:10:00Z"),
+      "archive",
+    );
+    expect(weather).not.toBeNull();
+    expect(weather!.source).toBe("archive");
+    expect(weather!.feelsLikeC).toBeNull();
+    expect(weather!.precipitationChancePercent).toBeNull();
+    expect(weather!.summary).toBe("Hourly weather");
   });
 });
 
 describe("fetchActivityWeather", () => {
-  const nowMs = Date.parse("2026-12-21T12:00:00Z");
+  const nowMs = Date.parse("2026-12-22T12:00:00Z");
 
-  it("returns the nearest station observation for a recent activity", async () => {
-    const requests: string[] = [];
+  it("loads recent weather anywhere in the world from the hourly forecast", async () => {
+    const requests: URL[] = [];
     const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
+      const url = new URL(String(input));
       requests.push(url);
-      if (url.includes("/points/")) return json(POINTS);
-      if (url.endsWith("/stations")) return json(STATIONS);
-      if (url.includes("/stations/KJFK/observations")) {
-        return json({
-          features: [
-            observation("2026-12-21T09:00:00Z", 6),
-            observation("2026-12-21T10:00:00Z", 8),
+      return json(
+        openMeteoBody({
+          times: [
+            "2026-12-22T09:00:00Z",
+            "2026-12-22T10:00:00Z",
+            "2026-12-22T11:00:00Z",
           ],
-        });
-      }
-      return json({}, 404);
+          temperatures: [6, 7.2, 8.4],
+        }),
+      );
     });
 
-    const result = await fetchActivityWeather(
-      {
-        latitude: 40.6413,
-        longitude: -73.7781,
-        at: new Date("2026-12-21T10:05:00Z"),
-      },
-      { fetchImpl: fetchImpl as unknown as typeof fetch, nowMs },
-    );
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.weather.source).toBe("observation");
-    expect(result.weather.temperatureC).toBe(8);
-    expect(result.weather.stationName).toBe(
-      "John F. Kennedy International Airport",
-    );
-    expect(result.weather.place).toBe("New York, NY");
-    expect(requests.some((url) => url.includes("/observations?"))).toBe(true);
-  });
-
-  it("falls back to the hourly forecast when no observation exists", async () => {
-    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("/points/")) return json(POINTS);
-      if (url.endsWith("/stations")) return json({ features: [] });
-      if (url.includes("/forecast/hourly")) {
-        return json({
-          properties: {
-            periods: [
-              {
-                startTime: "2026-12-21T10:00:00Z",
-                temperature: 46,
-                temperatureUnit: "F",
-                windSpeed: "8 mph",
-                windDirection: "N",
-                shortForecast: "Sunny",
-                probabilityOfPrecipitation: { value: 10 },
-                relativeHumidity: { value: 50 },
-              },
-            ],
-          },
-        });
-      }
-      return json({}, 404);
-    });
-
-    const result = await fetchActivityWeather(
-      {
-        latitude: 40.6413,
-        longitude: -73.7781,
-        at: new Date("2026-12-21T10:00:00Z"),
-      },
-      {
-        fetchImpl: fetchImpl as unknown as typeof fetch,
-        nowMs: Date.parse("2026-12-21T10:30:00Z"),
-      },
-    );
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.weather.source).toBe("hourly");
-    expect(result.weather.summary).toBe("Sunny");
-    expect(result.weather.temperatureC).toBeCloseTo(7.8, 1);
-    expect(result.weather.place).toBe("New York, NY");
-  });
-
-  it("reports places outside National Weather Service coverage", async () => {
-    const fetchImpl = vi.fn(async () => json({}, 404));
     const result = await fetchActivityWeather(
       {
         latitude: 51.5072,
         longitude: -0.1276,
-        at: new Date(nowMs),
+        at: new Date("2026-12-22T10:05:00Z"),
       },
       { fetchImpl: fetchImpl as unknown as typeof fetch, nowMs },
     );
-    expect(result).toEqual({
-      ok: false,
-      reason: "outside_coverage",
-      message: expect.stringContaining("National Weather Service"),
-    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.weather.temperatureC).toBe(7.2);
+    expect(result.weather.windDirectionDeg).toBe(270);
+    expect(result.weather.summary).toBe("Partly cloudy");
+    expect(result.weather.source).toBe("hourly");
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.origin).toBe("https://api.open-meteo.com");
+    expect(requests[0]!.pathname).toBe("/v1/forecast");
+    expect(requests[0]!.searchParams.get("latitude")).toBe("51.5072");
+    expect(requests[0]!.searchParams.get("longitude")).toBe("-0.1276");
+    expect(requests[0]!.searchParams.get("start_date")).toBe("2026-12-22");
+    expect(requests[0]!.searchParams.get("end_date")).toBe("2026-12-22");
+    expect(requests[0]!.searchParams.get("timezone")).toBe("UTC");
+    expect(requests[0]!.searchParams.get("timeformat")).toBe("unixtime");
+    expect(requests[0]!.searchParams.get("wind_speed_unit")).toBe("ms");
   });
 
-  it("reports older activities without calling stations", async () => {
-    const fetchImpl = vi.fn(async () => json(POINTS));
+  it("uses the historical archive for older activities", async () => {
+    const requests: URL[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      requests.push(url);
+      return json(
+        openMeteoBody({
+          times: ["2026-08-01T10:00:00Z"],
+          temperatures: [21.4],
+          precipitationChance: [null],
+          weatherCode: [0],
+        }),
+      );
+    });
     const result = await fetchActivityWeather(
       {
-        latitude: 40.6413,
-        longitude: -73.7781,
-        at: new Date("2026-11-01T10:00:00Z"),
+        latitude: 51.5072,
+        longitude: -0.1276,
+        at: new Date("2026-08-01T10:10:00Z"),
       },
       { fetchImpl: fetchImpl as unknown as typeof fetch, nowMs },
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.reason).toBe("too_old");
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.weather.source).toBe("archive");
+    expect(result.weather.summary).toBe("Clear sky");
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.origin).toBe("https://archive-api.open-meteo.com");
+    expect(requests[0]!.pathname).toBe("/v1/archive");
+  });
+
+  it("falls back to the archive when the forecast rejects an older date", async () => {
+    const hosts: string[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      hosts.push(url.origin);
+      if (url.origin === "https://api.open-meteo.com") {
+        return json({ error: true, reason: "out of range" }, 400);
+      }
+      return json(
+        openMeteoBody({
+          times: ["2026-10-20T10:00:00Z"],
+          temperatures: [15],
+        }),
+      );
+    });
+    const result = await fetchActivityWeather(
+      {
+        latitude: 40.7128,
+        longitude: -74.006,
+        at: new Date("2026-10-20T10:05:00Z"),
+      },
+      { fetchImpl: fetchImpl as unknown as typeof fetch, nowMs },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.weather.temperatureC).toBe(15);
+    expect(result.weather.source).toBe("archive");
+    expect(hosts).toEqual([
+      "https://api.open-meteo.com",
+      "https://archive-api.open-meteo.com",
+    ]);
   });
 
   it("reports activities beyond the forecast window", async () => {
-    const fetchImpl = vi.fn(async () => json(POINTS));
+    const fetchImpl = vi.fn(async () => json({}));
     const result = await fetchActivityWeather(
       {
         latitude: 40.6413,
         longitude: -73.7781,
-        at: new Date("2027-01-15T10:00:00Z"),
+        at: new Date("2027-01-20T10:00:00Z"),
       },
       { fetchImpl: fetchImpl as unknown as typeof fetch, nowMs },
     );
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.reason).toBe("in_future");
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it("throws a safe error when NWS is unreachable", async () => {
-    const fetchImpl = vi.fn(async () => {
+  it("returns no_data when the forecast has no usable hour", async () => {
+    const fetchImpl = vi.fn(async () =>
+      json(
+        openMeteoBody({
+          times: ["2026-12-22T10:00:00Z"],
+          temperatures: [null],
+        }),
+      ),
+    );
+    const result = await fetchActivityWeather(
+      {
+        latitude: 40.6413,
+        longitude: -73.7781,
+        at: new Date("2026-12-22T10:00:00Z"),
+      },
+      { fetchImpl: fetchImpl as unknown as typeof fetch, nowMs },
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe("no_data");
+  });
+
+  it("reports too_old when the archive rejects the date", async () => {
+    const fetchImpl = vi.fn(async () => json({ error: true }, 400));
+    const result = await fetchActivityWeather(
+      {
+        latitude: 40.6413,
+        longitude: -73.7781,
+        at: new Date("2026-06-01T10:00:00Z"),
+      },
+      { fetchImpl: fetchImpl as unknown as typeof fetch, nowMs: Date.parse("2026-12-22T12:00:00Z") },
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe("too_old");
+  });
+
+  it("throws safe errors when Open-Meteo is unreachable or returns 5xx", async () => {
+    const offline = vi.fn(async () => {
       throw new TypeError("network down");
     });
     await expect(
@@ -294,8 +323,30 @@ describe("fetchActivityWeather", () => {
           longitude: -73.7781,
           at: new Date(nowMs),
         },
-        { fetchImpl: fetchImpl as unknown as typeof fetch, nowMs },
+        { fetchImpl: offline as unknown as typeof fetch, nowMs },
       ),
     ).rejects.toMatchObject({ code: "network", status: 502 });
+
+    const failing = vi.fn(async () => json({ error: true }, 503));
+    await expect(
+      fetchActivityWeather(
+        {
+          latitude: 40.6413,
+          longitude: -73.7781,
+          at: new Date(nowMs),
+        },
+        { fetchImpl: failing as unknown as typeof fetch, nowMs },
+      ),
+    ).rejects.toMatchObject({ code: "upstream", status: 502 });
+  });
+
+  it("rejects invalid coordinates", async () => {
+    await expect(
+      fetchActivityWeather({
+        latitude: 91,
+        longitude: 0,
+        at: new Date(nowMs),
+      }),
+    ).rejects.toMatchObject({ code: "invalid_query", status: 400 });
   });
 });

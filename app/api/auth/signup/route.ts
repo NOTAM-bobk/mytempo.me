@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
     const token = await createSessionToken({ account: accountInfo });
     const response = noStoreJson({
       ok: true,
-      home: "/settings?welcome=1",
+      home: "/onboarding",
       account: {
         publicId: accountInfo.publicId,
         email: accountInfo.email,

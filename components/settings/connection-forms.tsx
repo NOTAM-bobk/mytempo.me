@@ -98,8 +98,11 @@ function serverFieldToLocal(
 
 export function AddConnectionForm({
   provider,
+  onConnected,
 }: {
   provider: AddableProviderId;
+  /** Called after the server saves the connection and the session is updated. */
+  onConnected?: () => void;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -298,6 +301,7 @@ export function AddConnectionForm({
       });
       queryClient.clear();
       router.refresh();
+      onConnected?.();
     } catch (error) {
       if (error instanceof ApiClientError) {
         const localField = serverFieldToLocal(provider, error.field);

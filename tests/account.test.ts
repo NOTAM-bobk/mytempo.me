@@ -395,7 +395,7 @@ describe("account signup and login routes", () => {
     const payload = await response.json();
     expect(payload).toMatchObject({
       ok: true,
-      home: "/settings?welcome=1",
+      home: "/onboarding",
       account: {
         email: "sam@example.com",
         displayName: "",

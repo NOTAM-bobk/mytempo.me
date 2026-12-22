@@ -179,8 +179,8 @@ export default function PrivacyPage() {
           the browser. Activity route maps load tiles from OpenStreetMap&apos;s
           tile server, which sees your IP address and the map area, but no key
           or account data. When you open an activity, its start coordinates and
-          start time are sent to the US National Weather Service
-          (api.weather.gov) to load the weather at that time.
+          start time are sent to Open-Meteo (open-meteo.com) to load the
+          weather at that time.
         </p>
       </LegalSection>
 
