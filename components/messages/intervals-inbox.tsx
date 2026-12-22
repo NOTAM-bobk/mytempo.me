@@ -50,7 +50,7 @@ function ListSkeleton() {
     <div
       aria-label="Loading intervals.icu chats"
       aria-busy="true"
-      className="mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5"
+      className="mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface sm:mx-6 sm:mb-5"
     >
       <aside className="flex w-full flex-col border-outline md:w-[21rem] md:border-r lg:w-[23rem]">
         <div className="border-b border-outline p-4">
@@ -383,11 +383,6 @@ export function IntervalsInbox({
 
   return (
     <div className="relative mx-auto flex h-full min-h-0 w-full max-w-[1500px] flex-col">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(70%_100%_at_20%_0%,color-mix(in_oklab,var(--data)_12%,transparent),transparent_75%)]"
-      />
-
       <MessagesTopBar
         onBack={() => {
           if (selectedId) openChat(null);
@@ -421,7 +416,7 @@ export function IntervalsInbox({
       {loadingOverview ? (
         <ListSkeleton />
       ) : overviewError && !overview ? (
-        <div className="relative mx-3 mb-3 flex min-h-0 flex-1 items-center justify-center overflow-y-auto rounded-2xl border border-outline bg-surface p-6 shadow-panel sm:mx-6 sm:mb-5">
+        <div className="relative mx-3 mb-3 flex min-h-0 flex-1 items-center justify-center overflow-y-auto rounded-2xl border border-outline bg-surface p-6 sm:mx-6 sm:mb-5">
           <div className="w-full max-w-sm text-center">
             <MascotBadge pose="oops" size={64} className="mx-auto" />
             <h2 className="display-title mt-4 text-xl text-on-surface">
@@ -444,7 +439,7 @@ export function IntervalsInbox({
           </div>
         </div>
       ) : overview ? (
-        <div className="relative mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5">
+        <div className="relative mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface sm:mx-6 sm:mb-5">
           <aside
             aria-label="intervals.icu chats"
             className={cn(
@@ -454,7 +449,7 @@ export function IntervalsInbox({
           >
             <div className="shrink-0 border-b border-outline p-3 sm:p-4">
               <div className="flex items-center justify-between gap-2 pb-2">
-                <p className="pl-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                <p className="pl-1 text-sm font-semibold text-on-surface">
                   Conversations
                 </p>
                 <Button

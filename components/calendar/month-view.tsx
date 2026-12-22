@@ -28,7 +28,7 @@ import {
   type ComplianceState,
   type EventCompliance,
 } from "@/lib/planning";
-import { SPORT_GROUPS, getSportGroup } from "@/lib/sports";
+import { getSportGroup } from "@/lib/sports";
 import {
   formatDistanceShort,
   formatDurationShort,
@@ -46,9 +46,9 @@ const WEEKDAY_NAMES = [
   "Sat",
 ] as const;
 
-/** Items shown in a month cell on wide screens; small screens show two. */
+/** Items shown in a month cell on wide screens; phones show dots. */
 const DESKTOP_VISIBLE_ITEMS = 4;
-const MOBILE_VISIBLE_ITEMS = 2;
+const MOBILE_DOT_LIMIT = 4;
 
 type SportStyle = CSSProperties & { "--sport": string };
 
@@ -98,32 +98,7 @@ function MonthActivityBar({
       <span
         aria-hidden="true"
         className={cn(
-          "flex min-w-0 items-center gap-0.5 overflow-hidden rounded-[5px] py-0.5 pl-0.5 pr-1 sm:hidden",
-          limited
-            ? "border border-dashed border-[color:color-mix(in_oklab,var(--sport)_60%,transparent)] bg-transparent"
-            : "bg-[color:color-mix(in_oklab,var(--sport)_16%,transparent)]",
-        )}
-      >
-        <span
-          className={cn(
-            "h-3 w-1 shrink-0 rounded-full",
-            limited
-              ? "bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]"
-              : "bg-[color:var(--sport)]",
-          )}
-        />
-        <span className="truncate text-[0.55rem] font-semibold leading-tight text-on-surface">
-          {limited
-            ? "Limited"
-            : group === "other"
-              ? activity.name
-              : SPORT_GROUPS[group].shortLabel}
-        </span>
-      </span>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "hidden min-w-0 overflow-hidden rounded-md border sm:flex",
+          "flex min-w-0 overflow-hidden rounded-md border",
           limited
             ? "border-dashed border-[color:color-mix(in_oklab,var(--sport)_50%,transparent)] bg-transparent"
             : "border-[color:color-mix(in_oklab,var(--sport)_24%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_15%,var(--surface))]",
@@ -213,18 +188,7 @@ function MonthEventBar({
     >
       <span
         aria-hidden="true"
-        className="flex min-w-0 items-center gap-0.5 overflow-hidden rounded-[5px] border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] py-0.5 pl-0.5 pr-1 sm:hidden"
-      >
-        <span className="h-3 w-1 shrink-0 rounded-full bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
-        <span className="truncate text-[0.55rem] font-semibold leading-tight text-on-surface">
-          {isNote || group === "other"
-            ? event.name
-            : SPORT_GROUPS[group].shortLabel}
-        </span>
-      </span>
-      <span
-        aria-hidden="true"
-        className="hidden min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_7%,var(--surface))] sm:flex"
+        className="flex min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_7%,var(--surface))]"
       >
         <span className="w-1 shrink-0 bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
         <span className="min-w-0 flex-1 px-2 py-1.5">
@@ -279,7 +243,7 @@ function MonthDayCell({
   const open = () => onSelectDay(day);
   const shown = items.slice(0, DESKTOP_VISIBLE_ITEMS);
   const hiddenDesktop = items.length - shown.length;
-  const hiddenMobile = Math.max(0, items.length - MOBILE_VISIBLE_ITEMS);
+  const mobileDots = items.slice(0, MOBILE_DOT_LIMIT);
 
   return (
     <section
@@ -287,7 +251,7 @@ function MonthDayCell({
       data-calendar-day={day}
       aria-label={formatDayLong(day)}
       className={cn(
-        "relative flex min-h-[6.75rem] min-w-0 flex-col rounded-lg border transition-colors sm:min-h-[12.5rem]",
+        "relative flex min-h-[5rem] min-w-0 flex-col rounded-lg border transition-colors sm:min-h-[12.5rem]",
         inMonth
           ? isWeekend
             ? "border-outline bg-surface-muted/70"
@@ -323,7 +287,7 @@ function MonthDayCell({
         {isToday ? (
           <span
             aria-hidden="true"
-            className="hidden text-[0.62rem] font-semibold uppercase tracking-[0.08em] text-primary sm:inline"
+            className="hidden text-[0.68rem] font-medium text-primary sm:inline"
           >
             Today
           </span>
@@ -331,59 +295,92 @@ function MonthDayCell({
       </div>
 
       {items.length > 0 ? (
-        <div className="pointer-events-none relative z-0 mt-1 flex min-w-0 flex-1 flex-col gap-1 px-1 pb-1.5 sm:gap-1.5 sm:px-2 sm:pb-2.5">
-          {shown.map((item, index) => (
-            <div
-              key={
-                item.kind === "activity"
-                  ? `activity-${item.activity.id}`
-                  : `event-${item.event.id}`
+        <>
+          {/* Phones: quiet dots keep each day cell readable. Tap opens the day. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none relative z-0 mt-1 flex min-w-0 flex-wrap content-start items-center gap-1 px-1.5 pb-1.5 sm:hidden"
+          >
+            {mobileDots.map((item) => {
+              if (item.kind === "activity") {
+                const group = getSportGroup(item.activity.type);
+                return (
+                  <span
+                    key={`activity-${item.activity.id}`}
+                    style={sportStyle(SPORT_COLORS[group])}
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full bg-[color:var(--sport)]",
+                      item.activity.limited && "opacity-50",
+                    )}
+                  />
+                );
               }
-              className={cn("min-w-0", index >= MOBILE_VISIBLE_ITEMS && "hidden sm:block")}
-            >
-              {item.kind === "activity" ? (
-                <MonthActivityBar
-                  activity={item.activity}
-                  unitSystem={unitSystem}
+              const isNote = item.event.category === "NOTE";
+              const isImported = item.event.category === "IMPORTED";
+              const group = getSportGroup(item.event.type);
+              return (
+                <span
+                  key={`event-${item.event.id}`}
+                  style={sportStyle(
+                    isNote || isImported
+                      ? "var(--sport-other)"
+                      : SPORT_COLORS[group],
+                  )}
+                  className="size-1.5 shrink-0 rounded-full border border-dashed border-[color:var(--sport)]"
                 />
-              ) : isManageableEvent(item.event) ? (
-                <DraggableEventItem event={item.event} day={day}>
+              );
+            })}
+            {items.length > mobileDots.length ? (
+              <span className="tnum text-[0.6rem] font-medium leading-none text-muted">
+                +{items.length - mobileDots.length}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="pointer-events-none relative z-0 mt-1 hidden min-w-0 flex-1 flex-col gap-1.5 px-2 pb-2.5 sm:flex">
+            {shown.map((item) => (
+              <div
+                key={
+                  item.kind === "activity"
+                    ? `activity-${item.activity.id}`
+                    : `event-${item.event.id}`
+                }
+                className="min-w-0"
+              >
+                {item.kind === "activity" ? (
+                  <MonthActivityBar
+                    activity={item.activity}
+                    unitSystem={unitSystem}
+                  />
+                ) : isManageableEvent(item.event) ? (
+                  <DraggableEventItem event={item.event} day={day}>
+                    <MonthEventBar
+                      event={item.event}
+                      compliance={complianceByEvent.get(item.event.id)}
+                      onOpen={open}
+                    />
+                  </DraggableEventItem>
+                ) : (
                   <MonthEventBar
                     event={item.event}
                     compliance={complianceByEvent.get(item.event.id)}
                     onOpen={open}
                   />
-                </DraggableEventItem>
-              ) : (
-                <MonthEventBar
-                  event={item.event}
-                  compliance={complianceByEvent.get(item.event.id)}
-                  onOpen={open}
-                />
-              )}
-            </div>
-          ))}
-          {hiddenMobile > 0 ? (
-            <button
-              type="button"
-              onClick={open}
-              aria-label={`Show all ${items.length} items on ${formatDayLong(day)}`}
-              className={cn(
-                "pointer-events-auto relative z-10 w-fit rounded-sm px-0.5 text-left text-[0.66rem] font-medium leading-tight text-muted transition-colors hover:text-on-surface",
-                hiddenDesktop === 0 && "sm:hidden",
-              )}
-            >
-              {hiddenDesktop > 0 ? (
-                <span aria-hidden="true" className="hidden sm:inline">
-                  +{hiddenDesktop} more
-                </span>
-              ) : null}
-              <span aria-hidden="true" className="sm:hidden">
-                +{hiddenMobile}
-              </span>
-            </button>
-          ) : null}
-        </div>
+                )}
+              </div>
+            ))}
+            {hiddenDesktop > 0 ? (
+              <button
+                type="button"
+                onClick={open}
+                aria-label={`Show all ${items.length} items on ${formatDayLong(day)}`}
+                className="pointer-events-auto relative z-10 w-fit rounded-sm px-0.5 text-left text-[0.68rem] font-medium leading-tight text-muted transition-colors hover:text-on-surface"
+              >
+                +{hiddenDesktop} more
+              </button>
+            ) : null}
+          </div>
+        </>
       ) : null}
 
       {metrics ? (
@@ -474,7 +471,7 @@ export function MonthView({
         {weekdayLabels.map((label) => (
           <span
             key={label}
-            className="py-1.5 text-center text-[0.66rem] font-semibold uppercase tracking-[0.09em] text-muted"
+            className="py-1.5 text-center text-xs font-medium text-muted"
           >
             {label}
           </span>

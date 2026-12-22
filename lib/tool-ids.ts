@@ -3,6 +3,7 @@ export const TOOL_IDS = [
   "zones",
   "insta",
   "curves",
+  "heatmap",
   "predictor",
   "splits",
   "gear",

@@ -280,7 +280,7 @@ export function MessagesTopBar({
                       className={cn(
                         "h-7 rounded-md px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-8 sm:px-2.5 sm:text-xs",
                         active
-                          ? "bg-surface text-on-surface shadow-panel"
+                          ? "bg-surface text-on-surface"
                           : "text-muted hover:text-on-surface",
                       )}
                     >
@@ -507,7 +507,7 @@ export function MessageThread({
                         ) : null}
                         <div
                           className={cn(
-                            "rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-panel",
+                            "rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
                             mine
                               ? "rounded-br-md bg-primary text-on-primary"
                               : "rounded-bl-md border border-outline bg-surface text-on-surface",

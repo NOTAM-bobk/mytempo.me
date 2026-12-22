@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   DndContext,
@@ -20,7 +19,6 @@ import {
   ChevronLeft,
   ChevronRight,
   LoaderCircle,
-  Map as MapIcon,
   RefreshCw,
   X,
 } from "lucide-react";
@@ -29,15 +27,12 @@ import {
   useTopBarLeadingSlot,
   useTopBarSlot,
 } from "@/components/app/top-bar-slot";
-import { ActivityHeatmap } from "@/components/calendar/activity-heatmap";
 import { ActivityUploadDialog } from "@/components/calendar/activity-upload-dialog";
 import { AgendaView } from "@/components/calendar/agenda-view";
 import { CalendarSearchDialog } from "@/components/calendar/calendar-search-dialog";
 import {
-  CalendarModeSwitcher,
-  CalendarMoreMenu,
-  CalendarTopBar,
-  type CalendarScreenMode,
+  CalendarAddButton,
+  CalendarLeadingActions,
 } from "@/components/calendar/calendar-top-bar";
 import { SportDropdown } from "@/components/calendar/sport-dropdown";
 import { EventDragPreview } from "@/components/calendar/calendar-dnd";
@@ -49,13 +44,11 @@ import {
 import { MonthView } from "@/components/calendar/month-view";
 import { WeekView } from "@/components/calendar/week-view";
 import { ProgressWeekPill } from "@/components/progress/progress-week-pill";
-import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { useCalendarState } from "@/hooks/use-calendar-state";
 import { useImportedCalendar } from "@/hooks/use-imported-calendar";
 import { toImportedCalendarEvent } from "@/lib/calendar-import";
 import { saveCalendarOfflineSnapshot } from "@/lib/offline-snapshot";
-import { buttonClassName } from "@/components/ui/button";
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -66,21 +59,12 @@ import {
   fetchCalendarData,
   useCalendarData,
   useCalendarGarminDays,
-  useHeatmapActivities,
   withoutFutureDayMetrics,
 } from "@/hooks/use-calendar-data";
 import { useCoachCalendarEvents } from "@/hooks/use-coach";
 import { useEventMutations } from "@/hooks/use-planning";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
-import {
-  allHeatmapStart,
-  countHeatmapCandidates,
-  olderHeatmapStart,
-  selectAllHeatmapActivities,
-  selectHeatmapActivities,
-  selectHeatmapActivitiesWithOlder,
-} from "@/lib/activity-heatmap";
 import {
   collectSportGroups,
   filterActivitiesBySports,
@@ -94,7 +78,6 @@ import {
 } from "@/lib/calendar";
 import {
   formatCalendarTitle,
-  formatDateRange,
   formatDayLong,
   formatDayShort,
 } from "@/lib/calendar-format";
@@ -284,7 +267,6 @@ export function CalendarView({
 
   const view = savedCalendarState.view ?? preferences.defaultCalendarView;
   const anchorKey = savedCalendarState.anchor ?? todayKey;
-  const screenMode = savedCalendarState.screenMode;
   const [selectedSports, setSelectedSports] = useState<Set<SportGroupId>>(
     () => new Set(),
   );
@@ -294,8 +276,6 @@ export function CalendarView({
     initialUploadOpen && providers.intervals,
   );
   const [searchOpen, setSearchOpen] = useState(false);
-  const [mapOlderFrom, setMapOlderFrom] = useState<DateKey | null>(null);
-  const [mapAll, setMapAll] = useState(false);
   const topBarSlot = useTopBarSlot();
   const topBarLeadingSlot = useTopBarLeadingSlot();
   const [notice, setNotice] = useState<{
@@ -552,109 +532,6 @@ export function CalendarView({
     [metricsByDate, showMetrics, todayKey],
   );
 
-  const allRange = useMemo<DateRange | null>(() => {
-    if (
-      !intervalsConnected ||
-      screenMode !== "map" ||
-      !showActivities ||
-      !mapAll ||
-      !calendarWindow
-    ) {
-      return null;
-    }
-    return {
-      from: allHeatmapStart(calendarWindow.visibleEnd),
-      to: calendarWindow.visibleEnd,
-    };
-  }, [calendarWindow, intervalsConnected, mapAll, screenMode, showActivities]);
-
-  const olderRange = useMemo<DateRange | null>(() => {
-    if (
-      !intervalsConnected ||
-      screenMode !== "map" ||
-      !showActivities ||
-      mapAll ||
-      !mapOlderFrom ||
-      !calendarWindow ||
-      mapOlderFrom >= calendarWindow.visibleStart
-    ) {
-      return null;
-    }
-    return { from: mapOlderFrom, to: calendarWindow.visibleEnd };
-  }, [
-    calendarWindow,
-    intervalsConnected,
-    mapAll,
-    mapOlderFrom,
-    screenMode,
-    showActivities,
-  ]);
-
-  const extendedMapRange = allRange ?? olderRange;
-
-  const {
-    data: olderActivities,
-    isFetching: olderFetching,
-    isError: olderIsError,
-  } = useHeatmapActivities(extendedMapRange);
-
-  const mapSourceActivities =
-    extendedMapRange && olderActivities ? olderActivities : activities;
-  const mapRangeStart = allRange
-    ? allRange.from
-    : olderRange
-      ? olderRange.from
-      : (calendarWindow?.visibleStart ?? null);
-  const mapFilteredSource = useMemo(
-    () =>
-      showActivities
-        ? filterActivitiesBySports(mapSourceActivities, selectedSports)
-        : [],
-    [mapSourceActivities, selectedSports, showActivities],
-  );
-  const mapActivities = useMemo(() => {
-    if (!calendarWindow || !showActivities) return [];
-    if (allRange) {
-      return selectAllHeatmapActivities(
-        mapFilteredSource,
-        allRange.from,
-        calendarWindow.visibleEnd,
-      );
-    }
-    if (olderRange) {
-      return selectHeatmapActivitiesWithOlder(
-        mapFilteredSource,
-        calendarWindow.visibleStart,
-        calendarWindow.visibleEnd,
-        olderRange.from,
-      );
-    }
-    return selectHeatmapActivities(
-      mapFilteredSource,
-      calendarWindow.visibleStart,
-      calendarWindow.visibleEnd,
-    );
-  }, [
-    allRange,
-    calendarWindow,
-    mapFilteredSource,
-    olderRange,
-    showActivities,
-  ]);
-  const mapCandidateCount = useMemo(() => {
-    if (!calendarWindow || !showActivities) return 0;
-    const start = allRange
-      ? allRange.from
-      : olderRange
-        ? olderRange.from
-        : calendarWindow.visibleStart;
-    return countHeatmapCandidates(
-      mapFilteredSource,
-      start,
-      calendarWindow.visibleEnd,
-    );
-  }, [allRange, calendarWindow, mapFilteredSource, olderRange, showActivities]);
-
   const activitiesByDate = useMemo(
     () => groupActivitiesByDate(visibleActivities),
     [visibleActivities],
@@ -684,18 +561,6 @@ export function CalendarView({
     anchorKey && calendarWindow
       ? formatCalendarTitle(view, anchorKey, weekStartsOn)
       : "";
-  const mapPeriodLabel = mapAll
-    ? "All activities"
-    : olderRange && calendarWindow
-      ? formatDateRange(olderRange.from, calendarWindow.visibleEnd)
-      : periodTitle;
-  const mapDownloadName = calendarWindow
-    ? mapAll
-      ? `zone2-map-all-${calendarWindow.visibleEnd}.png`
-      : `zone2-map-${
-          olderRange ? olderRange.from : calendarWindow.visibleStart
-        }-to-${calendarWindow.visibleEnd}.png`
-    : "zone2-map.png";
   const periodUnit = view === "week" ? "week" : "month";
   const periodControls = [
     { direction: -1 as const, label: `Previous ${periodUnit}`, Icon: ChevronLeft },
@@ -704,6 +569,7 @@ export function CalendarView({
   const orderedPeriodControls = inverted
     ? [...periodControls].reverse()
     : periodControls;
+  const [firstPeriodStep, secondPeriodStep] = orderedPeriodControls;
   const todayInView = Boolean(
     todayKey &&
       calendarWindow &&
@@ -717,24 +583,31 @@ export function CalendarView({
     !showBodyError &&
     (!covered || (intervalsConnected && (isPending || !data)));
 
-  function resetMapRange() {
-    setMapAll(false);
-    setMapOlderFrom(null);
+  function renderPeriodStep(control: {
+    direction: -1 | 1;
+    label: string;
+    Icon: typeof ChevronLeft;
+  }) {
+    const Icon = control.Icon;
+    return (
+      <button
+        key={control.direction}
+        type="button"
+        onClick={() => shiftPeriod(control.direction)}
+        aria-label={control.label}
+        className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface md:size-8"
+      >
+        <Icon aria-hidden="true" className="size-4" />
+      </button>
+    );
   }
 
   function changeView(next: CalendarViewMode) {
     setCalendarState({ view: next });
-    resetMapRange();
-  }
-
-  function changeScreenMode(next: CalendarScreenMode) {
-    setCalendarState({ screenMode: next });
-    if (next === "map") setSelectedDay(null);
   }
 
   function shiftPeriod(direction: -1 | 1) {
     if (!anchorKey) return;
-    resetMapRange();
     const next = shiftCalendarAnchor(view, anchorKey, direction);
     if (next < MIN_DATE_KEY) setCalendarState({ anchor: MIN_DATE_KEY });
     else if (next > MAX_DATE_KEY) setCalendarState({ anchor: MAX_DATE_KEY });
@@ -742,13 +615,11 @@ export function CalendarView({
   }
 
   function goToToday() {
-    resetMapRange();
     if (todayKey) setCalendarState({ anchor: todayKey });
   }
 
   function handlePickDate(value: string) {
     if (!isValidDateKey(value)) return;
-    resetMapRange();
     if (value < MIN_DATE_KEY) setCalendarState({ anchor: MIN_DATE_KEY });
     else if (value > MAX_DATE_KEY) setCalendarState({ anchor: MAX_DATE_KEY });
     else setCalendarState({ anchor: value });
@@ -759,7 +630,6 @@ export function CalendarView({
   }
 
   function openWeek(weekStart: DateKey) {
-    resetMapRange();
     setCalendarState({ anchor: weekStart, view: "week" });
   }
 
@@ -768,34 +638,13 @@ export function CalendarView({
     void queryClient.invalidateQueries({ queryKey: ["calendar"] });
     void queryClient.invalidateQueries({ queryKey: ["coach", "calendar"] });
     void queryClient.invalidateQueries({ queryKey: ["garmin", "calendar"] });
-    void queryClient.invalidateQueries({ queryKey: ["heatmap", "activities"] });
     void queryClient.invalidateQueries({ queryKey: ["wellness"] });
-  }
-
-  function handleLoadOlder() {
-    if (!calendarWindow) return;
-    setMapAll(false);
-    const base =
-      mapOlderFrom && mapOlderFrom < calendarWindow.visibleStart
-        ? mapOlderFrom
-        : calendarWindow.visibleStart;
-    setMapOlderFrom(olderHeatmapStart(base));
-  }
-
-  function handleLoadAll() {
-    setMapOlderFrom(null);
-    setMapAll(true);
-  }
-
-  function handleShowPeriod() {
-    resetMapRange();
   }
 
   function handleUploadDone(message: string) {
     setUploadOpen(false);
     showNotice("success", message);
     void queryClient.invalidateQueries({ queryKey: ["calendar"] });
-    void queryClient.invalidateQueries({ queryKey: ["heatmap", "activities"] });
     void queryClient.invalidateQueries({ queryKey: ["strava"] });
   }
 
@@ -945,28 +794,27 @@ export function CalendarView({
         </div>
       ) : null}
 
-      {topBarLeadingSlot && todayKey && anchorKey && calendarWindow
+      {topBarLeadingSlot
         ? createPortal(
-            <CalendarModeSwitcher
-              screenMode={screenMode}
-              onScreenModeChange={changeScreenMode}
+            <CalendarLeadingActions
+              onUpload={() => setUploadOpen(true)}
+              onSearch={() => setSearchOpen(true)}
+              onRefresh={handleRefresh}
+              refreshing={isFetching}
+              showUpload={intervalsConnected}
             />,
             topBarLeadingSlot,
           )
         : null}
 
-      {topBarSlot && todayKey && anchorKey && calendarWindow
+      {topBarSlot && intervalsConnected
         ? createPortal(
-            <CalendarTopBar
-              onUpload={() => setUploadOpen(true)}
-              onSearch={() => setSearchOpen(true)}
-              onRefresh={handleRefresh}
-              onAddEvent={() => openCreateEditor(anchorKey)}
-              refreshing={isFetching || olderFetching}
-              addDisabled={!anchorKey}
-              addEventButtonRef={addEventButtonRef}
-              showUpload={intervalsConnected}
-              showAddEvent={intervalsConnected}
+            <CalendarAddButton
+              onAddEvent={() => {
+                if (anchorKey) openCreateEditor(anchorKey);
+              }}
+              disabled={!anchorKey}
+              buttonRef={addEventButtonRef}
             />,
             topBarSlot,
           )
@@ -981,23 +829,13 @@ export function CalendarView({
             className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
           >
             <div className="border-b border-outline">
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2.5 px-3 py-3 md:flex md:flex-wrap md:gap-2 md:px-4 md:py-2">
-                <div className="col-span-2 flex min-w-0 items-center gap-1 md:order-1 md:col-span-1 md:flex-none">
-                  {orderedPeriodControls.map(({ direction, label, Icon }) => (
-                    <button
-                      key={direction}
-                      type="button"
-                      onClick={() => shiftPeriod(direction)}
-                      aria-label={label}
-                      className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-95 md:size-8"
-                    >
-                      <Icon aria-hidden="true" className="size-4" />
-                    </button>
-                  ))}
+              <div className="flex flex-col gap-2 px-3 py-2.5 md:flex-row md:flex-wrap md:items-center md:gap-2 md:px-4 md:py-2">
+                <div className="flex min-w-0 items-center gap-1 md:flex-none">
+                  {firstPeriodStep ? renderPeriodStep(firstPeriodStep) : null}
                   <h2 aria-live="polite" className="sr-only">
                     {periodTitle}
                   </h2>
-                  <label className="relative inline-flex min-w-0 flex-1 items-center md:ml-1 md:flex-none">
+                  <label className="relative inline-flex min-w-0 flex-1 items-center md:flex-none">
                     <span className="sr-only">Jump to date</span>
                     <CalendarDays
                       aria-hidden="true"
@@ -1013,12 +851,13 @@ export function CalendarView({
                       className="tnum h-9 w-full min-w-0 rounded-lg border border-outline bg-transparent pl-8 pr-2 text-base font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:h-8 md:w-[10.5rem] md:text-xs"
                     />
                   </label>
+                  {secondPeriodStep ? renderPeriodStep(secondPeriodStep) : null}
                   <button
                     type="button"
                     onClick={goToToday}
                     disabled={todayInView}
                     className={cn(
-                      "inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-[13px] font-medium text-on-surface transition-[background-color,transform] duration-150 hover:bg-surface-muted active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 md:h-8 md:text-xs",
+                      "inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-[13px] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-40 md:h-8 md:text-xs",
                       todayInView && "hidden md:inline-flex",
                     )}
                   >
@@ -1029,28 +868,7 @@ export function CalendarView({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 md:order-3 md:ml-auto">
-                  {preferences.progressEnabled ? (
-                    <span className="hidden sm:inline-flex">
-                      <ProgressWeekPill providers={providers} />
-                    </span>
-                  ) : null}
-                  {screenMode === "calendar" ? (
-                    <SegmentedControl
-                      name="calendarView"
-                      value={view}
-                      options={VIEW_OPTIONS}
-                      onChange={changeView}
-                      size="md"
-                    />
-                  ) : (
-                    <p className="tnum text-[13px] font-medium text-muted md:text-xs">
-                      {mapPeriodLabel}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-end gap-1 md:order-2 md:ml-1">
+                <div className="flex min-w-0 items-center justify-between gap-2 md:ml-auto md:justify-end">
                   {sportGroups.length > 0 ? (
                     <SportDropdown
                       groups={sportGroups}
@@ -1058,13 +876,20 @@ export function CalendarView({
                       onChange={setSelectedSports}
                     />
                   ) : null}
-                  <CalendarMoreMenu
-                    onUpload={() => setUploadOpen(true)}
-                    onSearch={() => setSearchOpen(true)}
-                    onRefresh={handleRefresh}
-                    refreshing={isFetching || olderFetching}
-                    showUpload={intervalsConnected}
-                  />
+                  <div className="ml-auto flex items-center gap-2">
+                    {preferences.progressEnabled ? (
+                      <span className="hidden sm:inline-flex">
+                        <ProgressWeekPill providers={providers} />
+                      </span>
+                    ) : null}
+                    <SegmentedControl
+                      name="calendarView"
+                      value={view}
+                      options={VIEW_OPTIONS}
+                      onChange={changeView}
+                      size="md"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -1094,80 +919,7 @@ export function CalendarView({
               </div>
             ) : null}
 
-            {screenMode === "map" ? (
-              showBodyError ? (
-                <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-                  <DataError
-                    title="Could not load your activities for the map"
-                    error={error}
-                    onRetry={() => void refetch()}
-                    isRetrying={isFetching}
-                  />
-                </div>
-              ) : showBodySkeleton ? (
-                <div
-                  aria-busy="true"
-                  aria-label="Loading activity map"
-                  className="min-h-0 flex-1 p-3 sm:p-4"
-                >
-                  <span className="sr-only">Loading map data...</span>
-                  <Skeleton
-                    className="h-[420px] w-full sm:h-[520px]"
-                    rounded="2xl"
-                  />
-                </div>
-              ) : (
-                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-                  {showActivities ? (
-                    <ActivityHeatmap
-                      key={mapAll ? "all" : "period"}
-                      activities={mapActivities}
-                      totalCandidates={mapCandidateCount}
-                      unitSystem={unitSystem}
-                      periodLabel={mapPeriodLabel}
-                      onLoadOlder={handleLoadOlder}
-                      loadingOlder={olderFetching && olderRange !== null}
-                      onLoadAll={handleLoadAll}
-                      loadingAll={olderFetching && allRange !== null}
-                      allLoaded={mapAll}
-                      onShowPeriod={
-                        mapAll || mapOlderFrom !== null
-                          ? handleShowPeriod
-                          : undefined
-                      }
-                      olderError={olderIsError}
-                      canLoadOlder={
-                        !mapAll &&
-                        Boolean(
-                          mapRangeStart && mapRangeStart > MIN_DATE_KEY,
-                        )
-                      }
-                      canLoadAll={!mapAll}
-                      downloadFilename={mapDownloadName}
-                    />
-                  ) : (
-                    <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/50 p-4">
-                      <EmptyPanel
-                        pose="stretch"
-                        icon={MapIcon}
-                        title="Activities are hidden"
-                        body="Turn activities on in Settings → Calendar display to see your routes and heatmap."
-                      >
-                        <Link
-                          href="/settings"
-                          className={buttonClassName({
-                            variant: "outline",
-                            size: "sm",
-                          })}
-                        >
-                          Open settings
-                        </Link>
-                      </EmptyPanel>
-                    </div>
-                  )}
-                </div>
-              )
-            ) : showBodyError ? (
+            {showBodyError ? (
               <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
                 <DataError
                   title="Could not load your calendar"

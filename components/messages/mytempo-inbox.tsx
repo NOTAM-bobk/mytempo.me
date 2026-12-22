@@ -129,12 +129,10 @@ function SetupState({
   ];
 
   return (
-    <div className="relative mx-3 mb-3 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5">
+    <div className="relative mx-3 mb-3 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-outline bg-surface sm:mx-6 sm:mb-5">
       <div className="mx-auto flex max-w-xl flex-col items-center px-5 py-8 text-center sm:px-8 sm:py-10">
         <MascotBadge pose="plan" size={72} />
-        <p className="mt-4 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-          Zone2 Group
-        </p>
+        <p className="mt-4 text-xs font-medium text-muted">Zone2 Group</p>
         <h2 className="display-title mt-1 text-2xl text-on-surface">
           Group chat needs a small database
         </h2>
@@ -189,7 +187,7 @@ function ListSkeleton() {
     <div
       aria-label="Loading Zone2 Group chats"
       aria-busy="true"
-      className="mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5"
+      className="mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface sm:mx-6 sm:mb-5"
     >
       <aside className="flex w-full flex-col border-outline md:w-[21rem] md:border-r lg:w-[23rem]">
         <div className="border-b border-outline p-4">
@@ -600,11 +598,6 @@ export function MyTempoInbox({
 
   return (
     <div className="relative mx-auto flex h-full min-h-0 w-full max-w-[1500px] flex-col">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(70%_100%_at_20%_0%,color-mix(in_oklab,var(--primary)_12%,transparent),transparent_75%)]"
-      />
-
       <MessagesTopBar
         onBack={() => {
           if (selected) openChat(null);
@@ -652,7 +645,7 @@ export function MyTempoInbox({
       {loadingOverview ? (
         <ListSkeleton />
       ) : overviewError && !overview ? (
-        <div className="relative mx-3 mb-3 flex min-h-0 flex-1 items-center justify-center overflow-y-auto rounded-2xl border border-outline bg-surface p-6 shadow-panel sm:mx-6 sm:mb-5">
+        <div className="relative mx-3 mb-3 flex min-h-0 flex-1 items-center justify-center overflow-y-auto rounded-2xl border border-outline bg-surface p-6 sm:mx-6 sm:mb-5">
           <div className="w-full max-w-sm text-center">
             <MascotBadge pose="oops" size={64} className="mx-auto" />
             <h2 className="display-title mt-4 text-xl text-on-surface">
@@ -684,7 +677,7 @@ export function MyTempoInbox({
           intervalsConnected={intervalsConnected}
         />
       ) : overview ? (
-        <div className="relative mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5">
+        <div className="relative mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface sm:mx-6 sm:mb-5">
           <aside
             aria-label="Zone2 conversations"
             className={cn(
@@ -694,7 +687,7 @@ export function MyTempoInbox({
           >
             <div className="shrink-0 border-b border-outline p-3 sm:p-4">
               <div className="flex items-center justify-between gap-2 pb-2">
-                <p className="pl-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                <p className="pl-1 text-sm font-semibold text-on-surface">
                   Chats
                 </p>
                 <Button
@@ -726,7 +719,7 @@ export function MyTempoInbox({
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
               {hasContacts && filteredContacts.length > 0 ? (
                 <section aria-label="Coaches and athletes" className="mb-2">
-                  <p className="px-2 pb-1.5 pt-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                  <p className="px-2 pb-1.5 pt-1 text-xs font-medium text-muted">
                     Contacts
                   </p>
                   <ul className="space-y-1">
@@ -786,7 +779,7 @@ export function MyTempoInbox({
                 </section>
               ) : null}
               {hasGroups ? (
-                <p className="px-2 pb-1.5 pt-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                <p className="px-2 pb-1.5 pt-1 text-xs font-medium text-muted">
                   Groups
                 </p>
               ) : null}
