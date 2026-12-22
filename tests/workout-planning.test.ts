@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { GarminWorkoutPlan } from "@/lib/garmin-mcp/workout-spec";
 import {
+  WORKOUT_REPEAT_WEEKDAY_OPTIONS,
   buildIntervalsWorkoutText,
+  buildRepeatedWorkoutEventInputs,
   buildWorkoutEventInput,
   buildZwoWorkout,
   describeWorkoutForCalendar,
@@ -212,5 +214,67 @@ describe("workout planning helpers", () => {
     expect(
       workoutExportFilename({ ...PLAN, name: "  " }),
     ).toBe("workout.zwo");
+  });
+
+  it("repeats a workout on chosen weekdays for a number of weeks", () => {
+    const single = buildRepeatedWorkoutEventInputs(PLAN, [], "4", "metric");
+    expect(single.ok).toBe(true);
+    if (single.ok) expect(single.inputs).toHaveLength(1);
+
+    // 2026-12-22 is a Tuesday. Weekday 1 = Monday, 3 = Wednesday, 5 = Friday.
+    const repeated = buildRepeatedWorkoutEventInputs(
+      PLAN,
+      [1, 3, 5],
+      "2",
+      "metric",
+    );
+    expect(repeated.ok).toBe(true);
+    if (!repeated.ok) return;
+    expect(repeated.inputs.map((input) => input.startDateLocal)).toEqual([
+      "2026-12-23",
+      "2026-12-25",
+      "2026-12-28",
+      "2026-12-30",
+      "2027-01-01",
+    ]);
+    expect(repeated.inputs.every((input) => input.category === "WORKOUT")).toBe(
+      true,
+    );
+    expect(repeated.inputs[0]?.type).toBe("Run");
+    expect(
+      WORKOUT_REPEAT_WEEKDAY_OPTIONS.map((option) => option.label),
+    ).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
+  });
+
+  it("validates workout repeat settings and the 20 workout limit", () => {
+    const missingDate = buildRepeatedWorkoutEventInputs(
+      { ...PLAN, scheduleDate: null },
+      [1],
+      "4",
+      "metric",
+    );
+    expect(missingDate.ok).toBe(false);
+    if (!missingDate.ok) {
+      expect(missingDate.errors.scheduleDate).toContain("Choose a date");
+    }
+
+    const noWeeks = buildRepeatedWorkoutEventInputs(PLAN, [1], "0", "metric");
+    expect(noWeeks.ok).toBe(false);
+    if (!noWeeks.ok) expect(noWeeks.errors.repeatWeeks).toContain("1 to 12");
+
+    const badDay = buildRepeatedWorkoutEventInputs(PLAN, [9], "2", "metric");
+    expect(badDay.ok).toBe(false);
+    if (!badDay.ok) expect(badDay.errors.repeatDays).toBeTruthy();
+
+    const tooMany = buildRepeatedWorkoutEventInputs(
+      PLAN,
+      [1, 2, 3, 4, 5],
+      "5",
+      "metric",
+    );
+    expect(tooMany.ok).toBe(false);
+    if (!tooMany.ok) {
+      expect(tooMany.errors.repeatWeeks).toContain("20");
+    }
   });
 });

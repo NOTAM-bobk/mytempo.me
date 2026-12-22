@@ -25,8 +25,13 @@ import {
   buildRepeatedEventInputs,
   defaultEventForm,
   defaultRepeatUntil,
+  eventCategorySupportsEndDate,
+  eventCategorySupportsSport,
+  eventCategorySupportsTargets,
   eventToFormValues,
   getEventSportOptions,
+  isMarkerEventCategory,
+  isWritableEventCategory,
   type EventFormErrors,
   type EventFormField,
   type EventFormValues,
@@ -155,9 +160,9 @@ export function EventEditor({
   }, []);
 
   const isNote = values.category === "NOTE";
-  const isRace = values.category.startsWith("RACE_");
-  const showsEndDate = isNote || isRace;
-  const showsTargets = !isNote;
+  const showsSport = eventCategorySupportsSport(values.category);
+  const showsEndDate = eventCategorySupportsEndDate(values.category);
+  const showsTargets = eventCategorySupportsTargets(values.category);
   const sportOptions = getEventSportOptions(values.type);
   const endMax =
     values.startDate && isValidDateKey(values.startDate)
@@ -166,9 +171,7 @@ export function EventEditor({
   const canDelete =
     isEdit &&
     target.event.canEdit !== false &&
-    (target.event.category === "WORKOUT" ||
-      target.event.category === "NOTE" ||
-      target.event.category.startsWith("RACE_"));
+    isWritableEventCategory(target.event.category);
 
   function errorId(field: EventFormField): string {
     return `${formId}-${field}-error`;
@@ -230,18 +233,18 @@ export function EventEditor({
 
   function handleCategoryChange(next: EventFormValues["category"]) {
     setValues((previous) => {
-      if (next === "NOTE") {
+      if (isMarkerEventCategory(next)) {
         return {
           ...previous,
           category: next,
           allDay: true,
-          endDate: "",
+          endDate: next === "NOTE" ? "" : previous.endDate,
           durationMinutes: "",
           distance: "",
           load: "",
         };
       }
-      if (next === "WORKOUT") {
+      if (next === "WORKOUT" || next === "TARGET") {
         return {
           ...previous,
           category: next,
@@ -480,9 +483,9 @@ export function EventEditor({
                   </select>
                 </Field>
 
-                {!isNote ? (
+                {showsSport ? (
                   <Field
-                    label="Sport"
+                    label="Sport / activity"
                     htmlFor={`${formId}-type`}
                     error={errors.type}
                     errorId={errorId("type")}
@@ -528,9 +531,19 @@ export function EventEditor({
                     placeholder={
                       isNote
                         ? "e.g. Travel week"
-                        : isRace
-                          ? "e.g. Autumn half marathon"
-                          : "e.g. Easy run"
+                        : values.category === "HOLIDAY"
+                          ? "e.g. Family holiday"
+                          : values.category === "SICK"
+                            ? "e.g. Flu"
+                            : values.category === "INJURED"
+                              ? "e.g. Shin pain"
+                              : values.category === "TARGET"
+                                ? "e.g. Sub-3:30 marathon"
+                                : values.category === "PLAN"
+                                  ? "e.g. Base phase"
+                                  : values.category.startsWith("RACE_")
+                                    ? "e.g. Autumn half marathon"
+                                    : "e.g. Easy run"
                     }
                     aria-invalid={errors.name ? true : undefined}
                     aria-describedby={describedBy("name")}

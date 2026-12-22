@@ -7,7 +7,17 @@ import {
   type GarminWorkoutStep,
   type GarminWorkoutTarget,
 } from "@/lib/garmin-mcp/workout-spec";
-import { eventWriteSchema, type EventWriteInput } from "@/lib/planning";
+import {
+  addDays,
+  dateKeyFromDateTime,
+  startOfWeekKey,
+  weekdayOfKey,
+} from "@/lib/date-keys";
+import {
+  MAX_REPEAT_EVENTS,
+  eventWriteSchema,
+  type EventWriteInput,
+} from "@/lib/planning";
 import type { UnitSystem } from "@/lib/units";
 
 const SPORT_EVENT_TYPES: Record<GarminWorkoutSport, string> = {
@@ -401,4 +411,103 @@ export function buildWorkoutEventInput(
     };
   }
   return { ok: true, input: parsed.data };
+}
+
+/** Weekday choices for repeat scheduling, in Monday-first order. */
+export const WORKOUT_REPEAT_WEEKDAY_OPTIONS = [
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+  { value: 0, label: "Sun" },
+] as const;
+
+export type WorkoutRepeatErrorField =
+  | "name"
+  | "scheduleDate"
+  | "steps"
+  | "repeatDays"
+  | "repeatWeeks";
+
+export type WorkoutRepeatResult =
+  | { ok: true; inputs: EventWriteInput[] }
+  | { ok: false; errors: Partial<Record<WorkoutRepeatErrorField, string>> };
+
+/**
+ * Build one workout calendar event, or repeated copies on chosen weekdays for
+ * a number of weeks. The first day is the week of the schedule date and the
+ * schedule date starts the range. The API allows 30 writes a minute, so one
+ * repeat adds at most 20 workouts.
+ */
+export function buildRepeatedWorkoutEventInputs(
+  plan: GarminWorkoutPlan,
+  weekdays: readonly number[],
+  weeksValue: string | number,
+  unitSystem: UnitSystem,
+): WorkoutRepeatResult {
+  const first = buildWorkoutEventInput(plan, unitSystem);
+  if (!first.ok) {
+    return {
+      ok: false,
+      errors: { [first.field ?? "steps"]: first.message },
+    };
+  }
+  if (weekdays.length === 0) return { ok: true, inputs: [first.input] };
+
+  const validDays = weekdays.every(
+    (day) => Number.isInteger(day) && day >= 0 && day <= 6,
+  );
+  if (!validDays) {
+    return {
+      ok: false,
+      errors: { repeatDays: "Choose days from Monday to Sunday." },
+    };
+  }
+  const selected = new Set(weekdays);
+  const weeksText = String(weeksValue).trim();
+  const weeks = Number(weeksText);
+  if (!weeksText || !Number.isInteger(weeks) || weeks < 1 || weeks > 12) {
+    return {
+      ok: false,
+      errors: { repeatWeeks: "Enter 1 to 12 weeks." },
+    };
+  }
+
+  const startDate = dateKeyFromDateTime(first.input.startDateLocal);
+  if (!startDate) {
+    return {
+      ok: false,
+      errors: { scheduleDate: "Choose a valid date." },
+    };
+  }
+  const weekStart = startOfWeekKey(startDate, 1);
+  const lastDay = addDays(weekStart, weeks * 7 - 1);
+  const inputs: EventWriteInput[] = [];
+
+  for (let offset = 0; offset < weeks * 7; offset += 1) {
+    const day = addDays(weekStart, offset);
+    if (day < startDate || day > lastDay) continue;
+    if (!selected.has(weekdayOfKey(day))) continue;
+    if (inputs.length >= MAX_REPEAT_EVENTS) {
+      return {
+        ok: false,
+        errors: {
+          repeatWeeks: `Repeat can add up to ${MAX_REPEAT_EVENTS} workouts. Choose fewer days or weeks.`,
+        },
+      };
+    }
+    inputs.push({ ...first.input, startDateLocal: day, endDateLocal: null });
+  }
+
+  if (inputs.length === 0) {
+    return {
+      ok: false,
+      errors: {
+        repeatDays: "No chosen weekday falls in this date range. Add a day or move the date earlier.",
+      },
+    };
+  }
+  return { ok: true, inputs };
 }

@@ -412,7 +412,7 @@ export function BrainCanvas({
       onPointerMove={handlePointerMove}
       onPointerUp={(event) => endDrag(event, true)}
       onPointerCancel={(event) => endDrag(event, false)}
-      className="relative h-[clamp(27rem,62vh,38rem)] w-full touch-none select-none overflow-hidden rounded-2xl border border-outline bg-[radial-gradient(75%_85%_at_50%_45%,color-mix(in_oklab,var(--primary)_11%,var(--surface))_0%,var(--surface)_70%)]"
+      className="relative h-[clamp(31rem,68vh,48rem)] w-full touch-none select-none overflow-hidden rounded-2xl border border-outline bg-[radial-gradient(75%_85%_at_50%_45%,color-mix(in_oklab,var(--primary)_11%,var(--surface))_0%,var(--surface)_70%)] lg:h-[clamp(36rem,74vh,54rem)]"
     >
       <div
         aria-hidden="true"
@@ -575,8 +575,8 @@ export function BrainCanvas({
               Your brain is empty for now
             </p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              Add a detail about yourself below, connect intervals.icu to
-              collect activity facts, or ask the AI to remember something.
+              Use Add detail at the top, connect intervals.icu to collect
+              activity facts, or ask the AI to remember something.
             </p>
           </div>
         </div>

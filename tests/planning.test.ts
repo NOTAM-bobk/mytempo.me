@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  EVENT_CATEGORY_OPTIONS,
+  EVENT_SPORT_OPTIONS,
+  eventCategorySupportsEndDate,
   eventRescheduleSchema,
   eventWriteSchema,
   buildComplianceMap,
@@ -9,11 +12,13 @@ import {
   eventTouchesRange,
   eventToFormValues,
   getComplianceDetail,
+  getEventCategoryLabel,
   getEventSportOptions,
   getEventStartParts,
   hideCompletedEvents,
   isComplianceEvent,
   isManageableEvent,
+  isMarkerEventCategory,
   shiftEventToDay,
   toUpstreamEventPayload,
   toUpstreamReschedulePayload,
@@ -445,7 +450,9 @@ describe("event form and payload validation", () => {
 
     expect(isManageableEvent(makeEvent({ id: "5" }))).toBe(true);
     expect(isManageableEvent(makeEvent({ id: "6", canEdit: false }))).toBe(false);
-    expect(isManageableEvent(makeEvent({ id: "7", category: "TARGET" }))).toBe(false);
+    expect(isManageableEvent(makeEvent({ id: "7", category: "TARGET" }))).toBe(true);
+    expect(isManageableEvent(makeEvent({ id: "8", category: "HOLIDAY" }))).toBe(true);
+    expect(isManageableEvent(makeEvent({ id: "9", category: "GOAL" }))).toBe(false);
   });
 });
 
@@ -783,3 +790,168 @@ describe("hideCompletedEvents", () => {
     expect(hideCompletedEvents(events, new Map())).toEqual(events);
   });
 });
+
+describe("expanded event types", () => {
+  it("lists intervals.icu categories and many sport types", () => {
+    expect(EVENT_CATEGORY_OPTIONS.map((option) => option.value)).toEqual([
+      "WORKOUT",
+      "RACE_A",
+      "RACE_B",
+      "RACE_C",
+      "TARGET",
+      "PLAN",
+      "HOLIDAY",
+      "SICK",
+      "INJURED",
+      "NOTE",
+    ]);
+    expect(getEventCategoryLabel("TARGET")).toBe("Goal");
+    expect(getEventCategoryLabel("PLAN")).toBe("Training phase");
+    expect(getEventCategoryLabel("HOLIDAY")).toBe("Holiday");
+    expect(getEventCategoryLabel("SICK")).toBe("Sick");
+    expect(getEventCategoryLabel("INJURED")).toBe("Injured");
+
+    const sportValues = EVENT_SPORT_OPTIONS.map((option) => option.value);
+    expect(sportValues.length).toBeGreaterThan(40);
+    expect(new Set(sportValues).size).toBe(sportValues.length);
+    for (const value of [
+      "Run",
+      "TrailRun",
+      "GravelRide",
+      "MountainBikeRide",
+      "VirtualRun",
+      "Rowing",
+      "Yoga",
+      "WeightTraining",
+      "AlpineSki",
+      "Other",
+    ]) {
+      expect(sportValues).toContain(value);
+    }
+
+    expect(isMarkerEventCategory("HOLIDAY")).toBe(true);
+    expect(isMarkerEventCategory("WORKOUT")).toBe(false);
+    expect(eventCategorySupportsEndDate("RACE_A")).toBe(true);
+    expect(eventCategorySupportsEndDate("PLAN")).toBe(true);
+    expect(eventCategorySupportsEndDate("HOLIDAY")).toBe(true);
+    expect(eventCategorySupportsEndDate("TARGET")).toBe(false);
+    expect(eventCategorySupportsEndDate("WORKOUT")).toBe(false);
+  });
+
+  it("handles marker categories without sport or targets", () => {
+    const holiday = defaultEventForm("2026-12-24", "HOLIDAY");
+    expect(holiday.allDay).toBe(true);
+    const result = buildEventWriteInput(
+      { ...holiday, name: "Family holiday", endDate: "2026-12-27" },
+      "metric",
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.input).toMatchObject({
+      category: "HOLIDAY",
+      type: null,
+      startDateLocal: "2026-12-24",
+      endDateLocal: "2026-12-28T00:00:00",
+      plannedTimeSeconds: null,
+      plannedDistanceMeters: null,
+      plannedLoad: null,
+    });
+
+    expect(
+      eventWriteSchema.safeParse({
+        category: "HOLIDAY",
+        type: null,
+        name: "Family holiday",
+        description: null,
+        startDateLocal: "2026-12-24",
+        endDateLocal: "2026-12-28T00:00:00",
+        plannedTimeSeconds: null,
+        plannedDistanceMeters: null,
+        plannedLoad: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      eventWriteSchema.safeParse({
+        category: "INJURED",
+        type: "Run",
+        name: "Shin pain",
+        description: null,
+        startDateLocal: "2026-12-24",
+        endDateLocal: null,
+        plannedTimeSeconds: null,
+        plannedDistanceMeters: null,
+        plannedLoad: null,
+      }).success,
+    ).toBe(false);
+
+    const edit = eventToFormValues(
+      makeEvent({
+        id: "h1",
+        category: "HOLIDAY",
+        type: null,
+        name: "Family holiday",
+        startDateLocal: "2026-12-24",
+        endDateLocal: "2026-12-28T00:00:00",
+        plannedLoad: 20,
+      }),
+      "metric",
+    );
+    expect(edit).toMatchObject({
+      category: "HOLIDAY",
+      allDay: true,
+      endDate: "2026-12-27",
+      load: "",
+      durationMinutes: "",
+    });
+  });
+
+  it("accepts goal and training phase events with sport and targets", () => {
+    const goal = buildEventWriteInput(
+      {
+        ...defaultEventForm("2026-12-24", "TARGET"),
+        name: "Sub-3:30 marathon",
+        endDate: "2026-12-27",
+        durationMinutes: "30",
+        load: "45",
+      },
+      "metric",
+    );
+    expect(goal.ok).toBe(true);
+    if (!goal.ok) return;
+    expect(goal.input).toMatchObject({
+      category: "TARGET",
+      type: "Run",
+      endDateLocal: null,
+      plannedTimeSeconds: 1800,
+      plannedLoad: 45,
+    });
+
+    expect(
+      eventWriteSchema.safeParse({
+        category: "PLAN",
+        type: "Ride",
+        name: "Base phase",
+        description: null,
+        startDateLocal: "2026-12-24",
+        endDateLocal: "2027-01-21T00:00:00",
+        plannedTimeSeconds: null,
+        plannedDistanceMeters: null,
+        plannedLoad: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      eventWriteSchema.safeParse({
+        category: "PLAN",
+        type: null,
+        name: "Base phase",
+        description: null,
+        startDateLocal: "2026-12-24",
+        endDateLocal: null,
+        plannedTimeSeconds: null,
+        plannedDistanceMeters: null,
+        plannedLoad: null,
+      }).success,
+    ).toBe(false);
+  });
+});
+

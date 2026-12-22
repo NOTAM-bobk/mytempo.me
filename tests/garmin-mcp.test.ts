@@ -498,6 +498,66 @@ describe("Workout spec", () => {
     expect(workoutPlanSchema.safeParse(basePlan).success).toBe(true);
   });
 
+  it("adds notes, warm-up and cool-down pace targets, and a recovery zone", () => {
+    const built = buildGarminWorkoutPlan(
+      {
+        ...defaultWorkoutForm(),
+        name: "Paced session",
+        description: "Keep it relaxed.",
+        warmupZone: "2",
+        warmupPaceFast: "5:40",
+        warmupPaceSlow: "6:00",
+        repeats: "4",
+        recoveryZone: "1",
+        cooldownPaceFast: "5:45",
+        cooldownPaceSlow: "6:10",
+      },
+      "metric",
+    );
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.plan.description).toBe("Keep it relaxed.");
+    expect(workoutPlanSchema.safeParse(built.plan).success).toBe(true);
+    expect(built.plan.steps[0]).toMatchObject({
+      kind: "warmup",
+      target: { type: "pace", fastest: "5:40", slowest: "6:00" },
+    });
+    const repeat = built.plan.steps.find((step) => step.kind === "repeat");
+    expect(repeat).toMatchObject({
+      kind: "repeat",
+      times: 4,
+      steps: [
+        { kind: "interval" },
+        { kind: "recovery", target: { type: "heart_rate_zone", zone: 1 } },
+      ],
+    });
+    expect(built.plan.steps.at(-1)).toMatchObject({
+      kind: "cooldown",
+      target: { type: "pace", fastest: "5:45", slowest: "6:10" },
+    });
+
+    const partial = buildGarminWorkoutPlan(
+      { ...defaultWorkoutForm(), name: "Test", warmupPaceFast: "5:30" },
+      "metric",
+    );
+    expect(partial.ok).toBe(false);
+    if (!partial.ok) expect(partial.errors.warmupPaceSlow).toBeTruthy();
+
+    const badZone = buildGarminWorkoutPlan(
+      { ...defaultWorkoutForm(), name: "Test", recoveryZone: "8" },
+      "metric",
+    );
+    expect(badZone.ok).toBe(false);
+    if (!badZone.ok) expect(badZone.errors.recoveryZone).toBeTruthy();
+
+    const longNotes = buildGarminWorkoutPlan(
+      { ...defaultWorkoutForm(), name: "Test", description: "x".repeat(501) },
+      "metric",
+    );
+    expect(longNotes.ok).toBe(false);
+    if (!longNotes.ok) expect(longNotes.errors.description).toBeTruthy();
+  });
+
   it("matches create and schedule tool schemas", () => {
     const createTool = tool("create_workout", {
       inputSchema: {

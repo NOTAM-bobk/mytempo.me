@@ -4,16 +4,23 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import {
   CalendarClock,
   Dumbbell,
+  Library,
   WandSparkles,
   type LucideIcon,
 } from "lucide-react";
 import { AiPlanBuilder } from "@/components/planning/ai-plan-builder";
 import { PlanBuilder } from "@/components/planning/plan-builder";
-import { WorkoutBuilder } from "@/components/planning/workout-builder";
+import {
+  WorkoutBuilder,
+  type WorkoutBuilderLoadRequest,
+} from "@/components/planning/workout-builder";
+import { WorkoutLibrary } from "@/components/planning/workout-library";
+import { useWorkoutLibrary } from "@/hooks/use-workout-library";
 import type { ProviderStatus } from "@/lib/providers";
+import type { WorkoutLibraryEntry } from "@/lib/workout-library";
 import { cn } from "@/lib/utils";
 
-type PlanningMode = "race" | "ai" | "workout";
+type PlanningMode = "race" | "ai" | "workout" | "library";
 
 const PLANNING_MODES: readonly {
   id: PlanningMode;
@@ -36,23 +43,35 @@ const PLANNING_MODES: readonly {
   {
     id: "workout",
     label: "Workout builder",
-    description: "Create one structured session.",
+    description: "Create one structured session and save it for later.",
     icon: Dumbbell,
+  },
+  {
+    id: "library",
+    label: "Workout library",
+    description: "Reuse saved workouts in the builder or on your calendar.",
+    icon: Library,
   },
 ];
 
 /**
- * Planning hub with three clear modes: a race plan template, an AI plan from
- * a prompt, and a single structured workout for intervals.icu or Garmin.
- * All panels stay mounted, so a generated plan survives switching tabs.
+ * Planning hub with four clear modes: a race plan template, an AI plan from
+ * a prompt, a structured workout for intervals.icu or Garmin, and a library
+ * of saved workouts. All panels stay mounted, so a generated plan survives
+ * switching tabs.
  */
 export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
   const canUseCalendar = providers.intervals;
   const [mode, setMode] = useState<PlanningMode>("race");
+  const { entries, saveWorkout, removeWorkout } = useWorkoutLibrary();
+  const [loadedWorkout, setLoadedWorkout] =
+    useState<WorkoutBuilderLoadRequest | null>(null);
+  const loadTokenRef = useRef(0);
   const tabRefs = useRef<Record<PlanningMode, HTMLButtonElement | null>>({
     race: null,
     ai: null,
     workout: null,
+    library: null,
   });
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -71,12 +90,18 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
     tabRefs.current[nextMode]?.focus();
   }
 
+  function handleLoadWorkout(entry: WorkoutLibraryEntry) {
+    loadTokenRef.current += 1;
+    setLoadedWorkout({ form: entry.form, token: loadTokenRef.current });
+    setMode("workout");
+  }
+
   return (
     <div className="space-y-5 sm:space-y-6">
       <div
         role="tablist"
         aria-label="Planning tools"
-        className="grid gap-2 sm:grid-cols-3"
+        className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
       >
         {PLANNING_MODES.map((item) => {
           const active = item.id === mode;
@@ -156,7 +181,29 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
         hidden={mode !== "workout"}
         className="focus-visible:outline-none"
       >
-        <WorkoutBuilder providers={providers} />
+        <WorkoutBuilder
+          key={loadedWorkout ? `loaded-${loadedWorkout.token}` : "builder"}
+          providers={providers}
+          loadedWorkout={loadedWorkout}
+          onSaveToLibrary={saveWorkout}
+        />
+      </div>
+
+      <div
+        id="planning-panel-library"
+        role="tabpanel"
+        aria-labelledby="planning-tab-library"
+        tabIndex={0}
+        hidden={mode !== "library"}
+        className="focus-visible:outline-none"
+      >
+        <WorkoutLibrary
+          workouts={entries}
+          canUseCalendar={canUseCalendar}
+          onLoad={handleLoadWorkout}
+          onDelete={removeWorkout}
+          onOpenBuilder={() => setMode("workout")}
+        />
       </div>
     </div>
   );

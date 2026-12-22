@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
+  BookmarkPlus,
   Copy,
   Download,
   Dumbbell,
@@ -43,8 +44,9 @@ import {
 import type { ProviderStatus } from "@/lib/providers";
 import { distanceUnitLabel } from "@/lib/units";
 import {
+  WORKOUT_REPEAT_WEEKDAY_OPTIONS,
   buildIntervalsWorkoutText,
-  buildWorkoutEventInput,
+  buildRepeatedWorkoutEventInputs,
   buildZwoWorkout,
   workoutExportFilename,
 } from "@/lib/workout-planning";
@@ -88,7 +90,10 @@ const NONE_ZONE_OPTIONS: readonly { value: string; label: string }[] = [
 const FORM_FIELDS = [
   "name",
   "scheduleDate",
+  "description",
   "warmupMinutes",
+  "warmupPaceFast",
+  "warmupPaceSlow",
   "repeats",
   "intervalMinutes",
   "intervalDistance",
@@ -96,7 +101,12 @@ const FORM_FIELDS = [
   "paceFast",
   "paceSlow",
   "recoveryMinutes",
+  "recoveryZone",
   "cooldownMinutes",
+  "cooldownPaceFast",
+  "cooldownPaceSlow",
+  "repeatDays",
+  "repeatWeeks",
 ] as const satisfies readonly WorkoutFormField[];
 
 function isWorkoutFormField(value: string): value is WorkoutFormField {
@@ -105,7 +115,20 @@ function isWorkoutFormField(value: string): value is WorkoutFormField {
 
 type ResultMessage = { tone: "success" | "error"; message: string };
 
-export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
+export type WorkoutBuilderLoadRequest = {
+  form: WorkoutFormValues;
+  token: number;
+};
+
+export function WorkoutBuilder({
+  providers,
+  loadedWorkout = null,
+  onSaveToLibrary,
+}: {
+  providers: ProviderStatus;
+  loadedWorkout?: WorkoutBuilderLoadRequest | null;
+  onSaveToLibrary?: (form: WorkoutFormValues) => void;
+}) {
   const unitSystem = useUnitSystem();
   const distanceUnit = distanceUnitLabel(unitSystem);
   const { createEvent } = useEventMutations();
@@ -131,10 +154,25 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
       : defaultTarget;
 
   const [form, setForm] = useState<WorkoutFormValues>(() =>
-    defaultWorkoutForm(),
+    loadedWorkout
+      ? {
+          ...defaultWorkoutForm(),
+          ...loadedWorkout.form,
+          scheduleDate: "",
+          repeatDays: [],
+          repeatWeeks: "4",
+        }
+      : defaultWorkoutForm(),
   );
   const [errors, setErrors] = useState<WorkoutFormErrors>({});
-  const [result, setResult] = useState<ResultMessage | null>(null);
+  const [result, setResult] = useState<ResultMessage | null>(() =>
+    loadedWorkout
+      ? {
+          tone: "success",
+          message: `Loaded "${loadedWorkout.form.name}" from your workout library.`,
+        }
+      : null,
+  );
   const [lastPlan, setLastPlan] = useState<GarminWorkoutPlan | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -178,6 +216,12 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
 
   function focusField(field: WorkoutFormField) {
     window.requestAnimationFrame(() => {
+      if (field === "repeatDays") {
+        formRef.current
+          ?.querySelector<HTMLElement>("#workout-repeatDays button")
+          ?.focus();
+        return;
+      }
       const element = formRef.current?.elements.namedItem(field);
       if (element instanceof HTMLElement) element.focus();
     });
@@ -212,32 +256,71 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
     setErrors({});
 
     if (target === "calendar") {
-      const eventInput = buildWorkoutEventInput(built.plan, unitSystem);
-      if (!eventInput.ok) {
-        if (eventInput.field === "name" || eventInput.field === "scheduleDate") {
-          setErrors({ [eventInput.field]: eventInput.message });
-          focusField(eventInput.field);
+      const repeated = buildRepeatedWorkoutEventInputs(
+        built.plan,
+        form.repeatDays,
+        form.repeatWeeks,
+        unitSystem,
+      );
+      if (!repeated.ok) {
+        const { name, scheduleDate, repeatDays, repeatWeeks, steps } =
+          repeated.errors;
+        const nextErrors: WorkoutFormErrors = {
+          ...(name ? { name } : {}),
+          ...(scheduleDate ? { scheduleDate } : {}),
+          ...(repeatDays ? { repeatDays } : {}),
+          ...(repeatWeeks ? { repeatWeeks } : {}),
+        };
+        if (Object.keys(nextErrors).length > 0) {
+          setErrors(nextErrors);
+          const firstField = FORM_FIELDS.find((field) => nextErrors[field]);
+          if (firstField) focusField(firstField);
         } else {
-          setResult({ tone: "error", message: eventInput.message });
+          setResult({
+            tone: "error",
+            message: steps ?? "Check the workout details and try again.",
+          });
         }
         return;
       }
       setIsBusy(true);
+      let created = 0;
       try {
-        await createEvent({ input: eventInput.input });
+        for (const input of repeated.inputs) {
+          await createEvent({ input });
+          created += 1;
+        }
         setLastPlan(built.plan);
+        const count = repeated.inputs.length;
         setResult({
           tone: "success",
-          message: `Added "${built.plan.name}" to your calendar for ${formatDayShort(
-            built.plan.scheduleDate!,
-          )}.`,
+          message:
+            count === 1
+              ? `Added "${built.plan.name}" to your calendar for ${formatDayShort(
+                  built.plan.scheduleDate!,
+                )}.`
+              : `Added ${count} workouts for "${built.plan.name}" to your calendar.`,
         });
-        setForm((previous) => ({ ...previous, name: "", scheduleDate: "" }));
+        setForm((previous) => ({
+          ...previous,
+          name: "",
+          scheduleDate: "",
+          repeatDays: [],
+        }));
       } catch (caught) {
-        handleSubmitError(
-          caught,
-          "Could not add the workout to your calendar. Try again.",
-        );
+        if (created > 0) {
+          const detail =
+            caught instanceof ApiClientError ? ` ${caught.message}` : "";
+          setResult({
+            tone: "error",
+            message: `Added ${created} of ${repeated.inputs.length} workouts, then stopped.${detail}`,
+          });
+        } else {
+          handleSubmitError(
+            caught,
+            "Could not add the workout to your calendar. Try again.",
+          );
+        }
       } finally {
         setIsBusy(false);
       }
@@ -269,6 +352,23 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
       : target === "garmin"
         ? "Leave empty to save it in Garmin Connect without a date."
         : "Optional. Add a date so the workout lands on that day when imported.";
+
+  let repeatHint: string | undefined;
+  if (target === "calendar" && preview.ok && form.repeatDays.length > 0) {
+    const repeated = buildRepeatedWorkoutEventInputs(
+      preview.plan,
+      form.repeatDays,
+      form.repeatWeeks,
+      unitSystem,
+    );
+    if (repeated.ok) {
+      repeatHint = `Adds ${repeated.inputs.length} workout${
+        repeated.inputs.length === 1 ? "" : "s"
+      } to your calendar. Each copy can be edited or deleted on its own.`;
+    } else if (repeated.errors.repeatWeeks) {
+      repeatHint = repeated.errors.repeatWeeks;
+    }
+  }
 
   function handleExportZwo(plan: GarminWorkoutPlan) {
     try {
@@ -479,6 +579,144 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
                           )}
                         />
                       </PlanningField>
+
+                      {target === "calendar" ? (
+                        <>
+                          <div id="workout-repeatDays" className="sm:col-span-2">
+                            <span
+                              id="workout-repeatDays-label"
+                              className="flex items-baseline justify-between gap-2 text-xs font-semibold text-on-surface"
+                            >
+                              <span>Repeat on days</span>
+                              <span className="text-[0.68rem] font-normal text-muted">
+                                Optional
+                              </span>
+                            </span>
+                            <div
+                              role="group"
+                              aria-labelledby="workout-repeatDays-label"
+                              className="mt-1.5 flex flex-wrap gap-1.5"
+                            >
+                              {WORKOUT_REPEAT_WEEKDAY_OPTIONS.map((option) => {
+                                const active = form.repeatDays.includes(
+                                  option.value,
+                                );
+                                return (
+                                  <button
+                                    key={option.value}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() =>
+                                      updateField(
+                                        "repeatDays",
+                                        active
+                                          ? form.repeatDays.filter(
+                                              (day) => day !== option.value,
+                                            )
+                                          : [...form.repeatDays, option.value],
+                                      )
+                                    }
+                                    disabled={isBusy}
+                                    className={cn(
+                                      "h-9 min-w-11 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+                                      active
+                                        ? "border-primary bg-primary text-on-primary"
+                                        : "border-outline-strong bg-surface text-on-surface hover:bg-surface-muted",
+                                    )}
+                                  >
+                                    {option.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {errors.repeatDays ? (
+                              <p
+                                id={errorId("repeatDays")}
+                                className="mt-1.5 text-xs font-medium text-error"
+                              >
+                                {errors.repeatDays}
+                              </p>
+                            ) : (
+                              <p
+                                id={errorId("repeatDays")}
+                                className="mt-1.5 text-[0.68rem] leading-relaxed text-muted"
+                              >
+                                The date above starts the plan. Leave all days
+                                off to add one workout.
+                              </p>
+                            )}
+                          </div>
+
+                          {form.repeatDays.length > 0 ? (
+                            <PlanningField
+                              label="Repeat for weeks"
+                              htmlFor="workout-repeatWeeks"
+                              error={errors.repeatWeeks}
+                              errorId={errorId("repeatWeeks")}
+                              hint={repeatHint}
+                              className="sm:col-span-2"
+                            >
+                              <input
+                                id="workout-repeatWeeks"
+                                name="repeatWeeks"
+                                type="number"
+                                inputMode="numeric"
+                                min="1"
+                                max="12"
+                                step="1"
+                                value={form.repeatWeeks}
+                                onChange={(event) =>
+                                  updateField("repeatWeeks", event.target.value)
+                                }
+                                disabled={isBusy}
+                                placeholder="4"
+                                aria-invalid={
+                                  errors.repeatWeeks ? true : undefined
+                                }
+                                aria-describedby={describedBy(
+                                  "repeatWeeks",
+                                  repeatHint,
+                                )}
+                                className={cn(
+                                  inputClassName(Boolean(errors.repeatWeeks)),
+                                  "tnum",
+                                )}
+                              />
+                            </PlanningField>
+                          ) : null}
+                        </>
+                      ) : null}
+
+                      <PlanningField
+                        label="Notes"
+                        htmlFor="workout-description"
+                        error={errors.description}
+                        errorId={errorId("description")}
+                        hint={`${form.description.length}/500 characters.`}
+                        optional
+                        className="sm:col-span-2"
+                      >
+                        <textarea
+                          id="workout-description"
+                          name="description"
+                          rows={2}
+                          value={form.description}
+                          onChange={(event) =>
+                            updateField("description", event.target.value)
+                          }
+                          maxLength={500}
+                          disabled={isBusy}
+                          placeholder="Session notes, cues, or reminders."
+                          aria-invalid={errors.description ? true : undefined}
+                          aria-describedby={describedBy("description")}
+                          className={cn(
+                            "min-h-20 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+                            errors.description
+                              ? "border-error"
+                              : "border-outline",
+                          )}
+                        />
+                      </PlanningField>
                     </div>
                   </PlanningStep>
 
@@ -531,6 +769,7 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
                       <PlanningField
                         label="Heart rate zone"
                         htmlFor="workout-warmupZone"
+                        hint="Used when no warm-up pace is set."
                       >
                         <select
                           id="workout-warmupZone"
@@ -548,6 +787,86 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
                             </option>
                           ))}
                         </select>
+                      </PlanningField>
+
+                      <PlanningField
+                        label="Fastest pace"
+                        htmlFor="workout-warmupPaceFast"
+                        error={errors.warmupPaceFast}
+                        errorId={errorId("warmupPaceFast")}
+                        hint="Optional. A pace pair replaces the heart rate zone."
+                        optional
+                      >
+                        <div className="relative">
+                          <input
+                            id="workout-warmupPaceFast"
+                            name="warmupPaceFast"
+                            type="text"
+                            inputMode="numeric"
+                            value={form.warmupPaceFast}
+                            onChange={(event) =>
+                              updateField(
+                                "warmupPaceFast",
+                                event.target.value,
+                              )
+                            }
+                            disabled={isBusy}
+                            autoComplete="off"
+                            placeholder="5:30"
+                            aria-invalid={
+                              errors.warmupPaceFast ? true : undefined
+                            }
+                            aria-describedby={describedBy(
+                              "warmupPaceFast",
+                              "Optional. A pace pair replaces the heart rate zone.",
+                            )}
+                            className={cn(
+                              inputClassName(Boolean(errors.warmupPaceFast)),
+                              "tnum pr-12",
+                            )}
+                          />
+                          <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
+                            /km
+                          </span>
+                        </div>
+                      </PlanningField>
+
+                      <PlanningField
+                        label="Slowest pace"
+                        htmlFor="workout-warmupPaceSlow"
+                        error={errors.warmupPaceSlow}
+                        errorId={errorId("warmupPaceSlow")}
+                        optional
+                      >
+                        <div className="relative">
+                          <input
+                            id="workout-warmupPaceSlow"
+                            name="warmupPaceSlow"
+                            type="text"
+                            inputMode="numeric"
+                            value={form.warmupPaceSlow}
+                            onChange={(event) =>
+                              updateField(
+                                "warmupPaceSlow",
+                                event.target.value,
+                              )
+                            }
+                            disabled={isBusy}
+                            autoComplete="off"
+                            placeholder="6:00"
+                            aria-invalid={
+                              errors.warmupPaceSlow ? true : undefined
+                            }
+                            aria-describedby={describedBy("warmupPaceSlow")}
+                            className={cn(
+                              inputClassName(Boolean(errors.warmupPaceSlow)),
+                              "tnum pr-12",
+                            )}
+                          />
+                          <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
+                            /km
+                          </span>
+                        </div>
                       </PlanningField>
                     </div>
                   </PlanningStep>
@@ -864,6 +1183,34 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
                           </span>
                         </div>
                       </PlanningField>
+
+                      <PlanningField
+                        label="Recovery heart rate zone"
+                        htmlFor="workout-recoveryZone"
+                        error={errors.recoveryZone}
+                        errorId={errorId("recoveryZone")}
+                        hint="Used when repeats are more than 1 and recovery is not a lap button."
+                        optional
+                      >
+                        <select
+                          id="workout-recoveryZone"
+                          name="recoveryZone"
+                          value={form.recoveryZone}
+                          onChange={(event) =>
+                            updateField("recoveryZone", event.target.value)
+                          }
+                          disabled={isBusy}
+                          aria-invalid={errors.recoveryZone ? true : undefined}
+                          aria-describedby={describedBy("recoveryZone")}
+                          className={inputClassName(Boolean(errors.recoveryZone))}
+                        >
+                          {NONE_ZONE_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </PlanningField>
                     </div>
                   </PlanningStep>
 
@@ -916,6 +1263,7 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
                       <PlanningField
                         label="Heart rate zone"
                         htmlFor="workout-cooldownZone"
+                        hint="Used when no cool-down pace is set."
                       >
                         <select
                           id="workout-cooldownZone"
@@ -933,6 +1281,86 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
                             </option>
                           ))}
                         </select>
+                      </PlanningField>
+
+                      <PlanningField
+                        label="Fastest pace"
+                        htmlFor="workout-cooldownPaceFast"
+                        error={errors.cooldownPaceFast}
+                        errorId={errorId("cooldownPaceFast")}
+                        hint="Optional. A pace pair replaces the heart rate zone."
+                        optional
+                      >
+                        <div className="relative">
+                          <input
+                            id="workout-cooldownPaceFast"
+                            name="cooldownPaceFast"
+                            type="text"
+                            inputMode="numeric"
+                            value={form.cooldownPaceFast}
+                            onChange={(event) =>
+                              updateField(
+                                "cooldownPaceFast",
+                                event.target.value,
+                              )
+                            }
+                            disabled={isBusy}
+                            autoComplete="off"
+                            placeholder="5:45"
+                            aria-invalid={
+                              errors.cooldownPaceFast ? true : undefined
+                            }
+                            aria-describedby={describedBy(
+                              "cooldownPaceFast",
+                              "Optional. A pace pair replaces the heart rate zone.",
+                            )}
+                            className={cn(
+                              inputClassName(Boolean(errors.cooldownPaceFast)),
+                              "tnum pr-12",
+                            )}
+                          />
+                          <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
+                            /km
+                          </span>
+                        </div>
+                      </PlanningField>
+
+                      <PlanningField
+                        label="Slowest pace"
+                        htmlFor="workout-cooldownPaceSlow"
+                        error={errors.cooldownPaceSlow}
+                        errorId={errorId("cooldownPaceSlow")}
+                        optional
+                      >
+                        <div className="relative">
+                          <input
+                            id="workout-cooldownPaceSlow"
+                            name="cooldownPaceSlow"
+                            type="text"
+                            inputMode="numeric"
+                            value={form.cooldownPaceSlow}
+                            onChange={(event) =>
+                              updateField(
+                                "cooldownPaceSlow",
+                                event.target.value,
+                              )
+                            }
+                            disabled={isBusy}
+                            autoComplete="off"
+                            placeholder="6:15"
+                            aria-invalid={
+                              errors.cooldownPaceSlow ? true : undefined
+                            }
+                            aria-describedby={describedBy("cooldownPaceSlow")}
+                            className={cn(
+                              inputClassName(Boolean(errors.cooldownPaceSlow)),
+                              "tnum pr-12",
+                            )}
+                          />
+                          <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
+                            /km
+                          </span>
+                        </div>
                       </PlanningField>
                     </div>
                   </PlanningStep>
@@ -953,10 +1381,14 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
                         ) : null}
                         {isBusy
                           ? target === "calendar"
-                            ? "Saving workout..."
+                            ? form.repeatDays.length > 0
+                              ? "Saving workouts..."
+                              : "Saving workout..."
                             : "Creating workout..."
                           : target === "calendar"
-                            ? "Add to calendar"
+                            ? form.repeatDays.length > 0
+                              ? "Add workouts to calendar"
+                              : "Add to calendar"
                             : "Create workout"}
                       </Button>
                     ) : (
@@ -1040,6 +1472,31 @@ export function WorkoutBuilder({ providers }: { providers: ProviderStatus }) {
                             />
                             Copy steps
                           </button>
+                          {onSaveToLibrary ? (
+                            <button
+                              type="button"
+                              disabled={!preview.ok}
+                              onClick={() => {
+                                if (!preview.ok) return;
+                                onSaveToLibrary(form);
+                                setResult({
+                                  tone: "success",
+                                  message: `Saved "${preview.plan.name}" to your workout library.`,
+                                });
+                              }}
+                              className={buttonClassName({
+                                variant: "outline",
+                                size: "sm",
+                              })}
+                            >
+                              <BookmarkPlus
+                                aria-hidden="true"
+                                className="size-3.5"
+                                strokeWidth={1.9}
+                              />
+                              Save to library
+                            </button>
+                          ) : null}
                         </div>
                         <p className="mt-2 text-[0.68rem] leading-relaxed text-muted">
                           .zwo imports into intervals.icu and Zwift (bike and

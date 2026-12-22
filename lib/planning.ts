@@ -35,6 +35,11 @@ export const WRITABLE_EVENT_CATEGORIES = [
   "RACE_A",
   "RACE_B",
   "RACE_C",
+  "TARGET",
+  "PLAN",
+  "HOLIDAY",
+  "SICK",
+  "INJURED",
   "NOTE",
 ] as const;
 
@@ -48,22 +53,104 @@ export const EVENT_CATEGORY_OPTIONS: readonly {
   { value: "RACE_A", label: "Race A" },
   { value: "RACE_B", label: "Race B" },
   { value: "RACE_C", label: "Race C" },
+  { value: "TARGET", label: "Goal" },
+  { value: "PLAN", label: "Training phase" },
+  { value: "HOLIDAY", label: "Holiday" },
+  { value: "SICK", label: "Sick" },
+  { value: "INJURED", label: "Injured" },
   { value: "NOTE", label: "Note" },
 ];
 
+/** Many activity types from intervals.icu, shown in the event editor. */
 export const EVENT_SPORT_OPTIONS: readonly {
   value: string;
   label: string;
 }[] = [
   { value: "Run", label: "Run" },
   { value: "TrailRun", label: "Trail run" },
+  { value: "VirtualRun", label: "Virtual run" },
   { value: "Ride", label: "Ride" },
   { value: "VirtualRide", label: "Virtual ride" },
+  { value: "GravelRide", label: "Gravel ride" },
+  { value: "MountainBikeRide", label: "Mountain bike ride" },
+  { value: "EMountainBikeRide", label: "E-mountain bike ride" },
+  { value: "EBikeRide", label: "E-bike ride" },
+  { value: "TrackRide", label: "Track ride" },
+  { value: "Handcycle", label: "Handcycle" },
+  { value: "Velomobile", label: "Velomobile" },
   { value: "Swim", label: "Swim" },
+  { value: "Rowing", label: "Rowing" },
+  { value: "VirtualRow", label: "Virtual row" },
+  { value: "Kayaking", label: "Kayaking" },
+  { value: "Canoeing", label: "Canoeing" },
+  { value: "StandUpPaddling", label: "Stand-up paddling" },
+  { value: "Surfing", label: "Surfing" },
+  { value: "Windsurf", label: "Windsurf" },
+  { value: "Kitesurf", label: "Kitesurf" },
+  { value: "Sail", label: "Sail" },
   { value: "WeightTraining", label: "Strength" },
+  { value: "HighIntensityIntervalTraining", label: "HIIT" },
+  { value: "CrossFit", label: "CrossFit" },
+  { value: "Workout", label: "Workout" },
+  { value: "Yoga", label: "Yoga" },
+  { value: "Pilates", label: "Pilates" },
+  { value: "Elliptical", label: "Elliptical" },
+  { value: "StairStepper", label: "Stair stepper" },
   { value: "Hike", label: "Hike" },
+  { value: "Walk", label: "Walk" },
+  { value: "Golf", label: "Golf" },
+  { value: "Tennis", label: "Tennis" },
+  { value: "TableTennis", label: "Table tennis" },
+  { value: "Badminton", label: "Badminton" },
+  { value: "Squash", label: "Squash" },
+  { value: "Racquetball", label: "Racquetball" },
+  { value: "Pickleball", label: "Pickleball" },
+  { value: "Soccer", label: "Soccer" },
+  { value: "Cricket", label: "Cricket" },
+  { value: "RockClimbing", label: "Rock climbing" },
+  { value: "IceSkate", label: "Ice skate" },
+  { value: "InlineSkate", label: "Inline skate" },
+  { value: "RollerSki", label: "Roller ski" },
+  { value: "NordicSki", label: "Nordic ski" },
+  { value: "AlpineSki", label: "Alpine ski" },
+  { value: "BackcountrySki", label: "Backcountry ski" },
+  { value: "Snowboard", label: "Snowboard" },
+  { value: "Snowshoe", label: "Snowshoe" },
+  { value: "Skateboard", label: "Skateboard" },
+  { value: "Wheelchair", label: "Wheelchair" },
   { value: "Other", label: "Other" },
 ];
+
+const EVENT_MARKER_CATEGORIES: readonly string[] = [
+  "NOTE",
+  "HOLIDAY",
+  "SICK",
+  "INJURED",
+];
+
+/** Notes and calendar markers have no sport or target values. */
+export function isMarkerEventCategory(category: string): boolean {
+  return EVENT_MARKER_CATEGORIES.includes(category);
+}
+
+export function eventCategorySupportsSport(category: string): boolean {
+  return !isMarkerEventCategory(category);
+}
+
+export function eventCategorySupportsTargets(category: string): boolean {
+  return !isMarkerEventCategory(category);
+}
+
+export function eventCategorySupportsEndDate(category: string): boolean {
+  return (
+    category.startsWith("RACE_") ||
+    category === "PLAN" ||
+    category === "NOTE" ||
+    category === "HOLIDAY" ||
+    category === "SICK" ||
+    category === "INJURED"
+  );
+}
 
 export const EVENT_REPEAT_OPTIONS = [
   { value: "none", label: "Does not repeat" },
@@ -90,7 +177,7 @@ export function getEventCategoryLabel(category: string): string {
     (item) => item.value === category,
   );
   if (option) return option.label;
-  if (category === "GOAL" || category === "TARGET") return "Goal";
+  if (category === "GOAL") return "Goal";
   if (category === "NOTE") return "Note";
   if (category.startsWith("RACE")) return "Race";
   return category
@@ -630,12 +717,12 @@ export const eventWriteSchema = eventWriteBaseSchema
     }
 
     const type = cleanedText(value.type);
-    if (value.category === "NOTE") {
+    if (isMarkerEventCategory(value.category)) {
       if (type !== null) {
         ctx.addIssue({
           code: "custom",
           path: ["type"],
-          message: "Notes do not have a sport.",
+          message: "Notes and calendar markers do not have a sport.",
         });
       }
       if (
@@ -646,7 +733,7 @@ export const eventWriteSchema = eventWriteBaseSchema
         ctx.addIssue({
           code: "custom",
           path: ["plannedLoad"],
-          message: "Notes do not have target values.",
+          message: "Notes and calendar markers do not have target values.",
         });
       }
     } else if (type === null) {
@@ -699,20 +786,23 @@ export const eventWriteSchema = eventWriteBaseSchema
 
     validateStartAndEnd(value.startDateLocal, value.endDateLocal, ctx);
   })
-  .transform((value): EventWriteInput => ({
-    category: value.category,
-    type: value.category === "NOTE" ? null : cleanedText(value.type),
-    name: value.name.trim(),
-    description: cleanedText(value.description),
-    startDateLocal: normalizeLocalDateTimeValue(value.startDateLocal)!,
-    endDateLocal:
-      value.endDateLocal === null
-        ? null
-        : normalizeLocalDateTimeValue(value.endDateLocal)!,
-    plannedTimeSeconds: value.plannedTimeSeconds,
-    plannedDistanceMeters: value.plannedDistanceMeters,
-    plannedLoad: value.plannedLoad,
-  }));
+  .transform((value): EventWriteInput => {
+    const marker = isMarkerEventCategory(value.category);
+    return {
+      category: value.category,
+      type: marker ? null : cleanedText(value.type),
+      name: value.name.trim(),
+      description: cleanedText(value.description),
+      startDateLocal: normalizeLocalDateTimeValue(value.startDateLocal)!,
+      endDateLocal:
+        value.endDateLocal === null
+          ? null
+          : normalizeLocalDateTimeValue(value.endDateLocal)!,
+      plannedTimeSeconds: marker ? null : value.plannedTimeSeconds,
+      plannedDistanceMeters: marker ? null : value.plannedDistanceMeters,
+      plannedLoad: marker ? null : value.plannedLoad,
+    };
+  });
 
 const eventRescheduleBaseSchema = z
   .object({
@@ -843,7 +933,7 @@ export function defaultEventForm(
     description: "",
     startDate: date,
     startTime: "07:00",
-    allDay: category === "NOTE",
+    allDay: isAllDayEventCategory(category),
     endDate: "",
     durationMinutes: "",
     distance: "",
@@ -851,6 +941,11 @@ export function defaultEventForm(
     repeat: "none",
     repeatUntil: "",
   };
+}
+
+/** Default form values for a marker category: all day and no targets. */
+export function isAllDayEventCategory(category: string): boolean {
+  return isMarkerEventCategory(category);
 }
 
 /** Suggested last repeat date: four weeks, six days, or three months ahead. */
@@ -895,6 +990,7 @@ export function eventToFormValues(
           ) / 100,
         )
       : "";
+  const marker = isMarkerEventCategory(category);
   return {
     category,
     type: event.type?.trim() || "Run",
@@ -903,11 +999,11 @@ export function eventToFormValues(
     startDate,
     startTime: parts?.time ?? "07:00",
     allDay: parts?.time === null,
-    endDate: category === "WORKOUT" ? "" : inclusiveEnd,
-    durationMinutes: category === "NOTE" ? "" : minutesValue,
-    distance: category === "NOTE" ? "" : distanceValue,
+    endDate: eventCategorySupportsEndDate(category) ? inclusiveEnd : "",
+    durationMinutes: marker ? "" : minutesValue,
+    distance: marker ? "" : distanceValue,
     load:
-      category === "NOTE"
+      marker
         ? ""
         : event.plannedLoad !== null && event.plannedLoad > 0
           ? String(Math.round(event.plannedLoad))
@@ -933,8 +1029,7 @@ export function buildEventWriteInput(
   unitSystem: UnitSystem,
 ): EventFormResult {
   const errors: EventFormErrors = {};
-  const isNote = form.category === "NOTE";
-  const isRace = form.category.startsWith("RACE_");
+  const isNote = isMarkerEventCategory(form.category);
   const name = form.name.trim();
   if (name.length === 0) errors.name = "Add a name for this event.";
   else if (name.length > 160) {
@@ -970,8 +1065,9 @@ export function buildEventWriteInput(
     startTime = "07:00";
   }
 
-  let endDate: string | null =
-    isNote || isRace ? form.endDate.trim() : "";
+  let endDate: string | null = eventCategorySupportsEndDate(form.category)
+    ? form.endDate.trim()
+    : "";
   if (endDate) {
     if (!isValidDateKey(endDate)) {
       errors.endDate = "Choose a valid end date.";

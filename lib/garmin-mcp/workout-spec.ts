@@ -211,9 +211,14 @@ export type WorkoutFormValues = {
   name: string;
   sport: GarminWorkoutSport;
   scheduleDate: string;
+  /** Optional session notes, up to 500 characters. */
+  description: string;
   warmupMinutes: string;
   /** "0" means no target; "1" to "5" is a heart rate zone. */
   warmupZone: string;
+  /** Optional pace target; replaces the zone when set. */
+  warmupPaceFast: string;
+  warmupPaceSlow: string;
   repeats: string;
   intervalMode: WorkoutIntervalMode;
   intervalMinutes: string;
@@ -225,14 +230,25 @@ export type WorkoutFormValues = {
   paceFast: string;
   paceSlow: string;
   recoveryMinutes: string;
+  /** "0" means no target; "1" to "5" is a heart rate zone. */
+  recoveryZone: string;
   cooldownMinutes: string;
   cooldownZone: string;
+  /** Optional pace target; replaces the zone when set. */
+  cooldownPaceFast: string;
+  cooldownPaceSlow: string;
+  /** 0 = Sunday, 1 = Monday, ... 6 = Saturday. Empty adds one event. */
+  repeatDays: number[];
+  repeatWeeks: string;
 };
 
 export type WorkoutFormField =
   | "name"
   | "scheduleDate"
+  | "description"
   | "warmupMinutes"
+  | "warmupPaceFast"
+  | "warmupPaceSlow"
   | "repeats"
   | "intervalMinutes"
   | "intervalDistance"
@@ -240,7 +256,12 @@ export type WorkoutFormField =
   | "paceFast"
   | "paceSlow"
   | "recoveryMinutes"
-  | "cooldownMinutes";
+  | "recoveryZone"
+  | "cooldownMinutes"
+  | "cooldownPaceFast"
+  | "cooldownPaceSlow"
+  | "repeatDays"
+  | "repeatWeeks";
 
 export type WorkoutFormErrors = Partial<Record<WorkoutFormField, string>>;
 
@@ -253,8 +274,11 @@ export function defaultWorkoutForm(): WorkoutFormValues {
     name: "",
     sport: "running",
     scheduleDate: "",
+    description: "",
     warmupMinutes: "10",
     warmupZone: "0",
+    warmupPaceFast: "",
+    warmupPaceSlow: "",
     repeats: "5",
     intervalMode: "distance",
     intervalMinutes: "5",
@@ -264,8 +288,13 @@ export function defaultWorkoutForm(): WorkoutFormValues {
     paceFast: "4:30",
     paceSlow: "4:45",
     recoveryMinutes: "2",
+    recoveryZone: "0",
     cooldownMinutes: "10",
     cooldownZone: "0",
+    cooldownPaceFast: "",
+    cooldownPaceSlow: "",
+    repeatDays: [],
+    repeatWeeks: "4",
   };
 }
 
@@ -280,6 +309,43 @@ function zoneTarget(value: string): GarminWorkoutTarget | undefined {
   const zone = Number(value);
   if (!Number.isInteger(zone) || zone < 1 || zone > 5) return undefined;
   return { type: "heart_rate_zone", zone };
+}
+
+/** Validate optional fast/slow pace fields and return a pace target when both are set. */
+function optionalPaceTarget(
+  fastValue: string,
+  slowValue: string,
+  fastField: WorkoutFormField,
+  slowField: WorkoutFormField,
+  errors: WorkoutFormErrors,
+): GarminWorkoutTarget | undefined {
+  const fastText = fastValue.trim();
+  const slowText = slowValue.trim();
+  if (!fastText && !slowText) return undefined;
+  if (!fastText) {
+    errors[fastField] = "Enter the fastest pace.";
+    return undefined;
+  }
+  if (!slowText) {
+    errors[slowField] = "Enter the slowest pace.";
+    return undefined;
+  }
+  const fastest = parsePace(fastText);
+  const slowest = parsePace(slowText);
+  if (fastest === null) errors[fastField] = "Enter pace like 4:30.";
+  if (slowest === null) errors[slowField] = "Enter pace like 4:45.";
+  if (fastest !== null && slowest !== null) {
+    if (fastest > slowest) {
+      errors[slowField] = "Use a slower time than the fastest pace.";
+      return undefined;
+    }
+    return {
+      type: "pace",
+      fastest: normalizePace(fastText),
+      slowest: normalizePace(slowText),
+    };
+  }
+  return undefined;
 }
 
 /**
@@ -309,6 +375,11 @@ export function buildGarminWorkoutPlan(
     errors.scheduleDate = "Choose a valid date.";
   }
 
+  const description = form.description.trim();
+  if (description.length > 500) {
+    errors.description = "Keep the notes to 500 characters or fewer.";
+  }
+
   const steps: GarminWorkoutStep[] = [];
 
   const warmup = parseNumber(form.warmupMinutes);
@@ -318,7 +389,14 @@ export function buildGarminWorkoutPlan(
     if (warmup < 1 || warmup > 300) {
       errors.warmupMinutes = "Enter 1 to 300 minutes, or 0 to skip.";
     } else {
-      const target = zoneTarget(form.warmupZone);
+      const paceTarget = optionalPaceTarget(
+        form.warmupPaceFast,
+        form.warmupPaceSlow,
+        "warmupPaceFast",
+        "warmupPaceSlow",
+        errors,
+      );
+      const target = paceTarget ?? zoneTarget(form.warmupZone);
       steps.push({
         kind: "warmup",
         duration: { type: "time", seconds: Math.round(warmup * 60) },
@@ -400,7 +478,7 @@ export function buildGarminWorkoutPlan(
     }
   }
 
-  let recoveryStep: GarminWorkoutSimpleStep | null = null;
+    let recoveryStep: GarminWorkoutSimpleStep | null = null;
   if (repeatCount !== null && repeatCount > 1) {
     const recovery = parseNumber(form.recoveryMinutes);
     if (recovery === "invalid" || recovery === null) {
@@ -410,14 +488,26 @@ export function buildGarminWorkoutPlan(
     } else if (recovery === 0) {
       recoveryStep = { kind: "recovery", duration: { type: "lap_button" } };
     } else {
+      let recoveryTarget: GarminWorkoutTarget | undefined;
+      const recoveryZone = form.recoveryZone.trim();
+      if (recoveryZone && recoveryZone !== "0") {
+        const zone = Number(recoveryZone);
+        if (!Number.isInteger(zone) || zone < 1 || zone > 5) {
+          errors.recoveryZone = "Choose a heart rate zone from 1 to 5.";
+        } else {
+          recoveryTarget = { type: "heart_rate_zone", zone };
+        }
+      }
       recoveryStep = {
         kind: "recovery",
         duration: { type: "time", seconds: Math.round(recovery * 60) },
+        ...(recoveryTarget ? { target: recoveryTarget } : {}),
       };
     }
   }
 
   let cooldownStep: GarminWorkoutSimpleStep | null = null;
+
   const cooldown = parseNumber(form.cooldownMinutes);
   if (cooldown === "invalid") {
     errors.cooldownMinutes = "Enter minutes as a number.";
@@ -425,7 +515,14 @@ export function buildGarminWorkoutPlan(
     if (cooldown < 1 || cooldown > 300) {
       errors.cooldownMinutes = "Enter 1 to 300 minutes, or 0 to skip.";
     } else {
-      const target = zoneTarget(form.cooldownZone);
+      const paceTarget = optionalPaceTarget(
+        form.cooldownPaceFast,
+        form.cooldownPaceSlow,
+        "cooldownPaceFast",
+        "cooldownPaceSlow",
+        errors,
+      );
+      const target = paceTarget ?? zoneTarget(form.cooldownZone);
       cooldownStep = {
         kind: "cooldown",
         duration: { type: "time", seconds: Math.round(cooldown * 60) },
@@ -469,6 +566,7 @@ export function buildGarminWorkoutPlan(
     plan: {
       name,
       sport: form.sport,
+      ...(description ? { description } : {}),
       scheduleDate: scheduleDate || null,
       steps,
     },

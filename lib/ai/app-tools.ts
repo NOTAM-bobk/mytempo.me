@@ -31,6 +31,7 @@ import {
 } from "@/lib/intervals/server";
 import {
   eventWriteSchema,
+  isMarkerEventCategory,
   normalizeLocalDateTimeValue,
   toUpstreamEventPayload,
   WRITABLE_EVENT_CATEGORIES,
@@ -272,23 +273,37 @@ function buildEventWriteInput(
       error: "Use a valid date (YYYY-MM-DD) or date and time (YYYY-MM-DDTHH:mm).",
     };
   }
-  const isNote = args.category === "NOTE";
+  const marker = isMarkerEventCategory(args.category);
+  if (
+    marker &&
+    (args.sport !== undefined ||
+      args.durationMinutes !== undefined ||
+      args.distanceKm !== undefined ||
+      args.load !== undefined)
+  ) {
+    return {
+      ok: false,
+      error: "Notes and calendar markers do not have a sport or target values.",
+    };
+  }
   const parsed = eventWriteSchema.safeParse({
     category: args.category,
-    type: isNote ? null : (args.sport?.trim() || "Run"),
+    type: marker ? null : (args.sport?.trim() || "Run"),
     name: args.name,
     description: args.description ?? null,
     startDateLocal,
     endDateLocal: null,
-    plannedTimeSeconds:
-      args.durationMinutes !== undefined
+    plannedTimeSeconds: marker
+      ? null
+      : args.durationMinutes !== undefined
         ? Math.round(args.durationMinutes * 60)
         : null,
-    plannedDistanceMeters:
-      args.distanceKm !== undefined
+    plannedDistanceMeters: marker
+      ? null
+      : args.distanceKm !== undefined
         ? Math.round(args.distanceKm * 1000 * 100) / 100
         : null,
-    plannedLoad: args.load ?? null,
+    plannedLoad: marker ? null : (args.load ?? null),
   });
   if (!parsed.success) {
     return {
@@ -487,12 +502,12 @@ const EVENT_FIELD_PROPERTIES = {
     type: "string",
     enum: [...WRITABLE_EVENT_CATEGORIES],
     description:
-      "WORKOUT for training sessions, RACE_A/B/C for races, NOTE for notes.",
+      "WORKOUT for training sessions, RACE_A/B/C for races, TARGET for goals, PLAN for training phases, HOLIDAY/SICK/INJURED for calendar markers, NOTE for notes.",
   },
   sport: {
     type: "string",
     description:
-      'Sport name for workouts and races: "Run", "TrailRun", "Ride", "VirtualRide", "Swim", "WeightTraining", "Hike", or "Other". Defaults to "Run". Do not set for notes.',
+      'Activity type for workouts, races, goals, and phases: for example "Run", "TrailRun", "Ride", "VirtualRide", "GravelRide", "Swim", "WeightTraining", "Hike", or "Other". Defaults to "Run". Do not set for notes or calendar markers.',
   },
   description: {
     type: "string",
