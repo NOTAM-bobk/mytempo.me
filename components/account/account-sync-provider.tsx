@@ -244,7 +244,7 @@ export function AccountSyncProvider({
         }
         const value = readSectionValue(section, latest);
         void pushSection(section, value, serializeValue(section, value));
-      }, 500);
+      }, 1200);
       timersRef.current.set(section, timer);
     };
 

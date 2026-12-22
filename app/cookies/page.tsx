@@ -16,26 +16,44 @@ export default function CookiesPage() {
         <>
           zone2.fyi keeps browser storage small. It sets only the necessary
           cookies described below. When configured, Supabase stores zone2
-          accounts, synced app data, calendar event copies, and Zone2 Group
-          chat. There are no analytics, advertising, or tracking cookies.
+          accounts and sign-in records, synced app data, calendar event copies,
+          and Zone2 Group chat. There are no analytics, advertising, or
+          tracking cookies.
         </>
       }
     >
-      <LegalSection title="The session cookie">
+      <LegalSection title="The sign-in cookies">
         <p>
-          When you create a zone2 account or connect a provider, zone2.fyi sets
-          a necessary cookie named{" "}
+          When you create a zone2 account or sign in, Better Auth sets two
+          necessary, signed cookies named{" "}
+          <code className="font-mono text-[0.9em]">zone2.session_token</code>{" "}
+          and{" "}
+          <code className="font-mono text-[0.9em]">zone2.session_data</code>{" "}
+          (prefixed with <code className="font-mono text-[0.9em]">__Secure-</code>{" "}
+          in production). Both are httpOnly, SameSite=Lax, and Secure in
+          production. The session cookie lasts up to 30 days or until you sign
+          out. The data cookie holds a signed cache of your account profile
+          (account ID, email, public ID, display name, and name-search setting)
+          for up to 12 hours, so most page views do not need a database read.
+          Starting Gmail sign-in also sets a short-lived cookie that holds the
+          pending OAuth state. All of these cookies are set and read by
+          zone2.fyi&apos;s server; browser code cannot read them.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="The encrypted session cookie">
+        <p>
+          When you connect a provider, zone2.fyi sets a necessary cookie named{" "}
           <code className="font-mono text-[0.9em]">splitline_session</code>. It
           is encrypted with AES-256-GCM and marked httpOnly, SameSite=Lax, and
           Secure in production. It expires after 30 days or when you sign out.
-          It holds your signed-in account details (account ID, email, public
-          ID, display name, and name-search setting). If you connect wearables
-          or AI, it also holds the credentials you enter: your intervals.icu
-          API key and athlete ID, your Garmin Personal API key, your Garmin MCP
-          server URL and access token, and your AI provider API key, base URL,
-          and model name, plus Strava tokens when connected. The cookie is set
-          and read by zone2.fyi&apos;s server; browser code cannot read it.
-          Wearable keys are not saved in the Supabase database.
+          If you connect wearables or AI, it holds the credentials you enter:
+          your intervals.icu API key and athlete ID, your Garmin Personal API
+          key, your Garmin MCP server URL and access token, and your AI
+          provider API key, base URL, and model name, plus Strava tokens when
+          connected. Demo mode uses this cookie too. The cookie is set and read
+          by zone2.fyi&apos;s server; browser code cannot read it. Wearable
+          keys are not saved in the Supabase database.
         </p>
       </LegalSection>
 
@@ -99,12 +117,13 @@ export default function CookiesPage() {
 
       <LegalSection title="Managing cookies">
         <p>
-          Sign out to remove the session cookie, the synced local copy, and any
-          saved offline snapshot from this device. Data saved to your zone2
-          account stays in the backend. You can also clear zone2.fyi&apos;s
-          cookies, local storage, and site data from your browser settings.
-          Wearable keys live only in the session cookie, so clearing it signs
-          you out and you will need to connect each wearable again.
+          Sign out to remove the sign-in cookies, the encrypted session cookie,
+          the synced local copy, and any saved offline snapshot from this
+          device. Data saved to your zone2 account stays in the backend. You can
+          also clear zone2.fyi&apos;s cookies, local storage, and site data from
+          your browser settings. Wearable keys live only in the encrypted
+          session cookie, so clearing it signs you out and you will need to
+          connect each wearable again.
         </p>
       </LegalSection>
     </LegalPage>

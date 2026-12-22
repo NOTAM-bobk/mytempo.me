@@ -36,6 +36,18 @@ const nextConfig: NextConfig = {
   ...(process.env.NODE_ENV === "development" && devOrigins.length > 0
     ? { allowedDevOrigins: devOrigins }
     : {}),
+  // zone2.fyi is the canonical host. Send www.zone2.fyi visitors there so
+  // sign-in cookies, Google OAuth callbacks, and links stay on one origin.
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.zone2.fyi" }],
+        destination: "https://zone2.fyi/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

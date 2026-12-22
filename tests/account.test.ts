@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { POST as signup } from "@/app/api/auth/signup/route";
-import { POST as login } from "@/app/api/auth/login/route";
 import { GET as getAccount, PATCH as patchAccount } from "@/app/api/account/route";
 import { PUT as putAccountData } from "@/app/api/account/data/route";
 import { GET as getMytempo } from "@/app/api/messages/mytempo/route";
@@ -46,6 +44,12 @@ const NOW_ISO = "2026-12-22T09:00:00.000Z";
 const PASSWORD = "correct horse battery";
 
 let mockSession: SessionPayload | null = null;
+
+const updateUserMock = vi.hoisted(() => vi.fn(async () => ({ status: true })));
+
+vi.mock("@/lib/auth", () => ({
+  getAuth: () => ({ api: { updateUser: updateUserMock } }),
+}));
 
 vi.mock("@/lib/session-server", () => ({
   readSessionFromCookies: vi.fn(async () => mockSession),
@@ -180,6 +184,7 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_URL", SUPABASE_URL);
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key");
   mockSession = null;
+  updateUserMock.mockClear();
 });
 
 afterEach(() => {
@@ -350,229 +355,6 @@ describe("account storage privacy and lookup", () => {
   });
 });
 
-describe("account signup and login routes", () => {
-  it("creates an account with a public ID, password hash, defaults, and session cookie", async () => {
-    let createdBody: Record<string, unknown> | null = null;
-    let dataBody: Record<string, unknown> | null = null;
-    installFetch((call) => {
-      if (call.url.pathname.endsWith("/mytempo_accounts") && call.method === "GET") {
-        return json([]);
-      }
-      if (call.url.pathname.endsWith("/mytempo_accounts") && call.method === "POST") {
-        createdBody = call.body as Record<string, unknown>;
-        return json(
-          [
-            {
-              id: ACCOUNT_ID,
-              email: createdBody.email,
-              password_hash: createdBody.password_hash,
-              public_id: createdBody.public_id,
-              display_name: "",
-              name_is_public: false,
-              created_at: NOW_ISO,
-              updated_at: NOW_ISO,
-            },
-          ],
-          201,
-        );
-      }
-      if (call.url.pathname.endsWith("/mytempo_account_data") && call.method === "POST") {
-        dataBody = call.body as Record<string, unknown>;
-        return new Response("", { status: 201 });
-      }
-      throw new Error(`Unexpected ${call.method} ${call.url}`);
-    });
-
-    const response = await signup(
-      makeRequest("/api/auth/signup", {
-        method: "POST",
-        body: { email: " Sam@Example.COM ", password: PASSWORD },
-        ip: "198.51.100.31",
-      }),
-    );
-
-    expect(response.status).toBe(200);
-    const payload = await response.json();
-    expect(payload).toMatchObject({
-      ok: true,
-      home: "/onboarding",
-      account: {
-        email: "sam@example.com",
-        displayName: "",
-        namePublic: false,
-      },
-    });
-    expect(payload.account.publicId).toMatch(PUBLIC_ID_PATTERN);
-    expect(createdBody).not.toBeNull();
-    expect(createdBody!.email).toBe("sam@example.com");
-    expect(createdBody!.public_id).toBe(payload.account.publicId);
-    expect(String(createdBody!.password_hash).startsWith("scrypt$32768$8$1$")).toBe(true);
-    expect(JSON.stringify(createdBody)).not.toContain(PASSWORD);
-    expect(dataBody).not.toBeNull();
-    expect(dataBody!.account_id).toBe(ACCOUNT_ID);
-    expect(dataBody!.settings).toMatchObject({ theme: DEFAULT_PREFERENCES.theme });
-    expect(dataBody!.automation).toEqual([]);
-    expect(dataBody!.progress).toBeTruthy();
-    expect(dataBody!.brain).toBeTruthy();
-
-    const token = response.cookies.get(SESSION_COOKIE_NAME)?.value;
-    expect(token).toBeTruthy();
-    const session = await readSessionToken(token);
-    expect(session?.account).toMatchObject({
-      id: ACCOUNT_ID,
-      email: "sam@example.com",
-      publicId: payload.account.publicId,
-      displayName: "",
-      namePublic: false,
-    });
-    expect(session?.apiKey).toBeUndefined();
-    expect(session?.athleteId).toBeUndefined();
-  });
-
-  it("rejects duplicate email, bad passwords, cross-origin requests, and missing storage", async () => {
-    const duplicateFetch = installFetch((call) => {
-      if (call.method === "GET") return json([accountRow()]);
-      throw new Error("Should not create a duplicate");
-    });
-    const duplicate = await signup(
-      makeRequest("/api/auth/signup", {
-        method: "POST",
-        body: { email: "sam@example.com", password: PASSWORD },
-        ip: "198.51.100.32",
-      }),
-    );
-    expect(duplicate.status).toBe(409);
-    expect(await duplicate.json()).toMatchObject({
-      error: { code: "email_taken", field: "email" },
-    });
-    expect(duplicateFetch.fetchMock).toHaveBeenCalledTimes(1);
-    expect(duplicate.cookies.get(SESSION_COOKIE_NAME)).toBeUndefined();
-
-    const noFetch = installFetch(() => {
-      throw new Error("Validation should run first");
-    });
-    const short = await signup(
-      makeRequest("/api/auth/signup", {
-        method: "POST",
-        body: { email: "new@example.com", password: "short" },
-        ip: "198.51.100.33",
-      }),
-    );
-    expect(short.status).toBe(400);
-    expect(await short.json()).toMatchObject({
-      error: { code: "validation_error", field: "password" },
-    });
-
-    const crossOrigin = await signup(
-      makeRequest("/api/auth/signup", {
-        method: "POST",
-        body: { email: "new@example.com", password: PASSWORD },
-        origin: "https://evil.example",
-        ip: "198.51.100.34",
-      }),
-    );
-    expect(crossOrigin.status).toBe(403);
-    expect(noFetch.fetchMock).not.toHaveBeenCalled();
-
-    vi.stubEnv("SUPABASE_URL", "");
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
-    const unconfiguredFetch = installFetch(() => {
-      throw new Error("Storage is not configured");
-    });
-    const unconfigured = await signup(
-      makeRequest("/api/auth/signup", {
-        method: "POST",
-        body: { email: "new@example.com", password: PASSWORD },
-        ip: "198.51.100.35",
-      }),
-    );
-    expect(unconfigured.status).toBe(503);
-    expect(await unconfigured.json()).toMatchObject({
-      error: { code: "account_store_not_configured" },
-    });
-    expect(unconfiguredFetch.fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("signs in with the right password and hides which field was wrong", async () => {
-    const passwordHash = await hashPassword(PASSWORD);
-    const fetchState = installFetch((call) => {
-      const email = call.url.searchParams.get("email");
-      if (call.method !== "GET" || !call.url.pathname.endsWith("/mytempo_accounts")) {
-        throw new Error(`Unexpected ${call.method} ${call.url}`);
-      }
-      if (email === "eq.sam@example.com") {
-        return json([accountRow({ password_hash: passwordHash })]);
-      }
-      return json([]);
-    });
-
-    const wrong = await login(
-      makeRequest("/api/auth/login", {
-        method: "POST",
-        body: { email: "sam@example.com", password: "wrong password" },
-        ip: "198.51.100.41",
-      }),
-    );
-    expect(wrong.status).toBe(401);
-    expect(await wrong.json()).toEqual({
-      error: { code: "invalid_credentials", message: "Email or password is wrong." },
-    });
-    expect(wrong.cookies.get(SESSION_COOKIE_NAME)).toBeUndefined();
-
-    const unknown = await login(
-      makeRequest("/api/auth/login", {
-        method: "POST",
-        body: { email: "missing@example.com", password: PASSWORD },
-        ip: "198.51.100.42",
-      }),
-    );
-    expect(unknown.status).toBe(401);
-    expect(await unknown.json()).toEqual({
-      error: { code: "invalid_credentials", message: "Email or password is wrong." },
-    });
-
-    const good = await login(
-      makeRequest("/api/auth/login", {
-        method: "POST",
-        body: { email: "SAM@example.com", password: PASSWORD },
-        ip: "198.51.100.43",
-      }),
-    );
-    expect(good.status).toBe(200);
-    const goodText = await good.text();
-    expect(goodText).not.toContain(passwordHash);
-    expect(goodText).not.toContain(PASSWORD);
-    const payload = JSON.parse(goodText) as {
-      ok: boolean;
-      home: string;
-      account: { publicId: string; email: string };
-    };
-    expect(payload).toMatchObject({
-      ok: true,
-      home: "/settings",
-      account: { publicId: PUBLIC_ID, email: "sam@example.com" },
-    });
-    const session = await readSessionToken(good.cookies.get(SESSION_COOKIE_NAME)?.value);
-    expect(session?.account).toMatchObject({
-      id: ACCOUNT_ID,
-      publicId: PUBLIC_ID,
-      displayName: "Sam Lee",
-      namePublic: true,
-    });
-
-    const crossOrigin = await login(
-      makeRequest("/api/auth/login", {
-        method: "POST",
-        body: { email: "sam@example.com", password: PASSWORD },
-        origin: "https://evil.example",
-        ip: "198.51.100.44",
-      }),
-    );
-    expect(crossOrigin.status).toBe(403);
-    expect(fetchState.calls.length).toBe(3);
-  });
-});
-
 describe("account profile, sync data, and sessions", () => {
   it("updates the profile, reissues the cookie, and keeps providers", async () => {
     mockSession = await readSessionToken(
@@ -616,6 +398,11 @@ describe("account profile, sync data, and sessions", () => {
     const patchCall = calls.find((call) => call.method === "PATCH");
     expect(patchCall?.url.searchParams.get("id")).toBe(`eq.${ACCOUNT_ID}`);
     expect(patchCall?.body).toMatchObject({ display_name: "Sam Lee", name_is_public: true });
+    expect(updateUserMock).toHaveBeenCalledTimes(1);
+    expect(updateUserMock).toHaveBeenCalledWith({
+      body: { displayName: "Sam Lee", namePublic: true },
+      headers: expect.any(Headers),
+    });
 
     const session = await readSessionToken(
       response.cookies.get(SESSION_COOKIE_NAME)?.value,
@@ -627,6 +414,59 @@ describe("account profile, sync data, and sessions", () => {
     });
     expect(session?.apiKey).toBe("test-api-key-123456");
     expect(session?.athleteId).toBe("i12345");
+  });
+
+  it("recreates a missing app profile row before retrying a profile update", async () => {
+    mockSession = await readSessionToken(
+      await createSessionToken({ account: { ...ACCOUNT, displayName: "Old Name" } }),
+    );
+    let patches = 0;
+    let created: Record<string, unknown> | null = null;
+    const { calls } = installFetch((call) => {
+      if (call.url.pathname.endsWith("/mytempo_accounts") && call.method === "POST") {
+        created = call.body as Record<string, unknown>;
+        return new Response("", { status: 201 });
+      }
+      if (call.url.pathname.endsWith("/mytempo_accounts") && call.method === "PATCH") {
+        patches += 1;
+        if (patches === 1) return json([], 200);
+        const body = call.body as Record<string, unknown>;
+        return json([
+          accountRow({
+            display_name: body.display_name,
+            name_is_public: body.name_is_public,
+          }),
+        ]);
+      }
+      throw new Error(`Unexpected ${call.method} ${call.url}`);
+    });
+
+    const response = await patchAccount(
+      makeRequest("/api/account", {
+        method: "PATCH",
+        cookie: await accountCookie(),
+        body: { displayName: "Sam Lee", namePublic: true },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      ok: true,
+      account: { id: ACCOUNT_ID, displayName: "Sam Lee", namePublic: true },
+    });
+    expect(patches).toBe(2);
+    expect(created).not.toBeNull();
+    expect(created).toMatchObject({
+      id: ACCOUNT_ID,
+      email: "sam@example.com",
+      public_id: PUBLIC_ID,
+      display_name: "Old Name",
+      name_is_public: true,
+      password_hash: "better-auth-managed-account",
+    });
+    const insert = calls.find((call) => call.method === "POST");
+    expect(insert?.url.searchParams.get("on_conflict")).toBe("id");
+    expect(insert?.headers.prefer).toContain("resolution=ignore-duplicates");
   });
 
   it("rejects name search without a display name before calling storage", async () => {
@@ -646,14 +486,12 @@ describe("account profile, sync data, and sessions", () => {
       error: { code: "validation_error", field: "displayName" },
     });
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(updateUserMock).not.toHaveBeenCalled();
   });
 
-  it("reads the profile and saves one synced data section", async () => {
+  it("reads the cached profile without storage and saves one synced data section", async () => {
     mockSession = await readSessionToken(await createSessionToken({ account: ACCOUNT }));
     const fetchState = installFetch((call) => {
-      if (call.method === "GET" && call.url.pathname.endsWith("/mytempo_accounts")) {
-        return json([accountRow()]);
-      }
       if (call.method === "POST" && call.url.pathname.endsWith("/mytempo_account_data")) {
         return json([{ account_id: ACCOUNT_ID, updated_at: NOW_ISO }], 201);
       }
@@ -667,8 +505,16 @@ describe("account profile, sync data, and sessions", () => {
     expect(profileText).not.toContain("scrypt$");
     expect(JSON.parse(profileText)).toMatchObject({
       ok: true,
-      account: { email: "sam@example.com", publicId: PUBLIC_ID, displayName: "Sam Lee" },
+      account: {
+        id: ACCOUNT_ID,
+        email: "sam@example.com",
+        publicId: PUBLIC_ID,
+        displayName: "Sam Lee",
+        namePublic: true,
+      },
     });
+    // The profile rides in the signed Better Auth session cookie cache.
+    expect(fetchState.calls.length).toBe(0);
 
     const save = await putAccountData(
       makeRequest("/api/account/data", {

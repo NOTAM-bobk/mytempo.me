@@ -18,7 +18,6 @@ import {
   Watch,
   type LucideIcon,
 } from "lucide-react";
-import { AuthDialogButton } from "@/components/marketing/auth-dialog-button";
 import { DemoButton } from "@/components/marketing/demo-button";
 import { Dots } from "@/components/marketing/dots";
 import {
@@ -329,7 +328,7 @@ const SOURCE_LINKS = [
 const SIGNUP_STEPS = [
   {
     title: "Create your account",
-    body: "Email and password. You get a public ID right away.",
+    body: "Use Gmail, or an email and password. You get a public ID right away.",
   },
   {
     title: "Connect a wearable",
@@ -352,7 +351,7 @@ const PRIVACY_POINTS = [
   },
   {
     title: "Saved behind row-level security",
-    body: "Progress, notes, settings, and added events sync to Supabase under row-level security. Passwords are stored only as scrypt hashes.",
+    body: "Sign in with Gmail, or email and password. Progress, notes, settings, and added events sync to Supabase under row-level security. Passwords are stored only as scrypt hashes.",
   },
   {
     title: "Private by default",
@@ -360,8 +359,16 @@ const PRIVACY_POINTS = [
   },
 ] as const;
 
+const FOOTER_LEARN_LINKS: readonly LandingLink[] = [
+  { href: "/blog", label: "Training blog" },
+  { href: "/compare", label: "Compare tools" },
+  { href: "/compare/intervals-icu", label: "vs intervals.icu" },
+  { href: "/compare/trainingpeaks", label: "vs TrainingPeaks" },
+];
+
 const FOOTER_STARTED_LINKS: readonly LandingLink[] = [
-  { href: "#connect", label: "Create an account" },
+  { href: "/signup", label: "Create an account" },
+  { href: "/login", label: "Sign in" },
   { href: "#privacy", label: "Privacy by design" },
 ];
 
@@ -443,17 +450,14 @@ export function LandingPage() {
                 recovery together.
               </p>
               <div className="lp-actions">
-                <AuthDialogButton
-                  mode="signup"
-                  className="lp-btn lp-btn-primary"
-                >
+                <Link href="/signup" className="lp-btn lp-btn-primary">
                   Create your account
                   <ArrowRight
                     aria-hidden="true"
                     className="lp-btn-icon"
                     strokeWidth={1.75}
                   />
-                </AuthDialogButton>
+                </Link>
                 <DemoButton className="lp-btn-outline" />
               </div>
               <p className="lp-hero-note">
@@ -626,10 +630,10 @@ export function LandingPage() {
                 Start with an account. Connect a source when you are ready.
               </h2>
               <p className="lp-serif-lead">
-                Sign up with email and password. Your account saves Progress,
-                Athlete Brain, Automation, settings, and added calendar events.
-                Wearable and AI keys stay in an encrypted cookie for this
-                browser, never in your synced account data.
+                Sign up with Gmail, or email and password. Your account saves
+                Progress, Athlete Brain, Automation, settings, and added
+                calendar events. Wearable and AI keys stay in an encrypted
+                cookie for this browser, never in your synced account data.
               </p>
 
               <div className="lp-key-links">
@@ -678,27 +682,28 @@ export function LandingPage() {
                 Create your zone2 account
               </h2>
               <p className="lp-signup-sub">
-                Email and password today. Gmail sign-in is not ready yet.
+                Gmail, or email and password. A short setup flow helps you
+                connect a wearable and pick your basics.
               </p>
 
               <div className="lp-signup-actions">
-                <AuthDialogButton
-                  mode="signup"
+                <Link
+                  href="/signup"
                   className="lp-btn lp-btn-primary lp-btn-block"
                 >
-                  Sign up with email
+                  Create an account
                   <ArrowRight
                     aria-hidden="true"
                     className="lp-btn-icon"
                     strokeWidth={1.75}
                   />
-                </AuthDialogButton>
-                <AuthDialogButton
-                  mode="login"
+                </Link>
+                <Link
+                  href="/login"
                   className="lp-btn lp-btn-outline lp-btn-block"
                 >
                   I already have an account
-                </AuthDialogButton>
+                </Link>
               </div>
 
               <ol className="lp-steps">
@@ -780,17 +785,14 @@ export function LandingPage() {
                   Create an account, or open the demo and look around first.
                 </p>
                 <div className="lp-actions">
-                  <AuthDialogButton
-                    mode="signup"
-                    className="lp-btn lp-btn-cream"
-                  >
+                  <Link href="/signup" className="lp-btn lp-btn-cream">
                     Create your account
                     <ArrowRight
                       aria-hidden="true"
                       className="lp-btn-icon"
                       strokeWidth={1.75}
                     />
-                  </AuthDialogButton>
+                  </Link>
                   <DemoButton className="lp-btn-ghost" />
                 </div>
               </div>
@@ -840,6 +842,16 @@ export function LandingPage() {
                 </ul>
               </div>
               <div className="lp-footer-col">
+                <h2>Learn</h2>
+                <ul role="list">
+                  {FOOTER_LEARN_LINKS.map((link) => (
+                    <li key={link.href}>
+                      <FooterLinkItem {...link} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="lp-footer-col">
                 <h2>Get started</h2>
                 <ul role="list">
                   {FOOTER_STARTED_LINKS.map((link) => (
@@ -864,7 +876,10 @@ export function LandingPage() {
 
           <div className="lp-footer-bottom">
             <p>© 2026 zone2.fyi</p>
-            <p>Independent app. Not affiliated with intervals.icu or Garmin.</p>
+            <p>
+              Independent app. Not affiliated with intervals.icu, TrainingPeaks,
+              Strava, Garmin, or Final Surge.
+            </p>
           </div>
         </div>
       </footer>

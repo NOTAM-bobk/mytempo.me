@@ -10,7 +10,7 @@ import { readSessionFromCookies } from "@/lib/session-server";
 
 export type AccountSession = SessionPayload & { account: AccountInfo };
 
-/** A signed-in email/password account, never a demo or legacy cookie. */
+/** A signed-in zone2 account from Better Auth, never a demo or provider-only session. */
 export async function readAccountSession(): Promise<AccountSession | null> {
   const session = await readSessionFromCookies();
   if (!session || session.demo === true || !session.account) return null;

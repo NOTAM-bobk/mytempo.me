@@ -11,7 +11,6 @@ import {
 } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, Menu } from "lucide-react";
-import { AuthDialogButton } from "@/components/marketing/auth-dialog-button";
 import {
   INSIDE_LINKS,
   type InsideLink,
@@ -191,21 +190,27 @@ export function LandingNav() {
 
         <nav aria-label="Primary" className="lp-nav">
           <NavDropdown label="The app" links={INSIDE_LINKS} />
+          <Link href="/blog" className="lp-nav-link">
+            Blog
+          </Link>
+          <Link href="/compare" className="lp-nav-link">
+            Compare
+          </Link>
           <a href="#privacy" className="lp-nav-link">
             Privacy
           </a>
         </nav>
 
         <div className="lp-header-actions">
-          <AuthDialogButton mode="login" className="lp-nav-link">
+          <Link href="/login" className="lp-nav-link">
             Sign in
-          </AuthDialogButton>
-          <AuthDialogButton mode="signup" className="lp-nav-cta">
+          </Link>
+          <Link href="/signup" className="lp-nav-cta">
             Sign up
             <span className="lp-nav-cta-icon" aria-hidden="true">
               <ArrowRight strokeWidth={1.9} />
             </span>
-          </AuthDialogButton>
+          </Link>
         </div>
 
         <details
@@ -234,27 +239,31 @@ export function LandingNav() {
                 />
               ))}
             </MobileGroup>
+            <Link href="/blog" onClick={closeMenu} className="lp-mobile-link">
+              Blog
+            </Link>
+            <Link href="/compare" onClick={closeMenu} className="lp-mobile-link">
+              Compare
+            </Link>
             <a href="#privacy" onClick={closeMenu} className="lp-mobile-link">
               Privacy
             </a>
             <div className="lp-mobile-actions">
-              <AuthDialogButton
-                mode="signup"
-                onOpen={closeMenu}
-                onNavigate={closeMenu}
+              <Link
+                href="/signup"
+                onClick={closeMenu}
                 className="lp-mobile-cta"
               >
                 Sign up
                 <ArrowRight aria-hidden="true" strokeWidth={1.9} />
-              </AuthDialogButton>
-              <AuthDialogButton
-                mode="login"
-                onOpen={closeMenu}
-                onNavigate={closeMenu}
+              </Link>
+              <Link
+                href="/login"
+                onClick={closeMenu}
                 className="lp-mobile-signin"
               >
                 Sign in
-              </AuthDialogButton>
+              </Link>
             </div>
           </nav>
         </details>

@@ -31,18 +31,29 @@ export default function SecurityPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="Encrypted session cookies">
+      <LegalSection title="Signed-in sessions and cookies">
         <p>
-          The <code className="font-mono text-[0.9em]">splitline_session</code>{" "}
-          cookie is encrypted with AES-256-GCM and marked httpOnly,
-          SameSite=Lax, and Secure in production. It expires after 30 days or
-          when you sign out. The short-lived{" "}
+          Account sign-in uses Better Auth. Its session and profile-cache
+          cookies, <code className="font-mono text-[0.9em]">zone2.session_token</code>{" "}
+          and{" "}
+          <code className="font-mono text-[0.9em]">zone2.session_data</code>{" "}
+          (prefixed with <code className="font-mono text-[0.9em]">__Secure-</code>{" "}
+          in production), are signed, httpOnly, SameSite=Lax, and Secure in
+          production. Passwords are hashed with scrypt before storage, and
+          Google sign-in tokens stay server-side in Supabase. Signing out
+          deletes your session record and clears these cookies in that browser
+          right away; another browser that still holds a cached session can
+          stay signed in for up to 12 hours until the cache expires. The{" "}
+          <code className="font-mono text-[0.9em]">splitline_session</code>{" "}
+          cookie that holds wearable credentials is encrypted with AES-256-GCM
+          and marked httpOnly, SameSite=Lax, and Secure in production. It
+          expires after 30 days or when you sign out. The short-lived{" "}
           <code className="font-mono text-[0.9em]">splitline_mcp_oauth</code>{" "}
           cookie uses the same encryption and flags, expires after 10 minutes,
           and is scoped to the Garmin MCP OAuth routes. In production,
-          encryption uses a private session secret of at least 32 characters.
-          Changing that secret invalidates existing sessions, so you will need
-          to reconnect.
+          encryption and signing use secrets of at least 32 characters.
+          Changing a secret invalidates existing sessions, so you will need to
+          sign in or reconnect again.
         </p>
       </LegalSection>
 
@@ -74,19 +85,22 @@ export default function SecurityPage() {
 
       <LegalSection title="Backend storage and no tracking">
         <p>
-          When configured, Supabase stores zone2 accounts (email, scrypt
-          password hash, public ID, optional display name and name-search
-          setting), synced settings, Progress, Athlete Brain, Automation,
-          copies of calendar events you add or edit, and Zone2 Group chat.
-          Those tables have row-level security with no public policies and are
-          reached only by the server using a service role key that never
-          reaches the browser. Wearable keys stay in the encrypted session
-          cookie, not in your synced account data, and full activity and
-          wellness history is not copied there. If you turn on background
-          automation, an encrypted session copy is stored with your automation
-          rules. There are no analytics, trackers, ads, or third-party
-          scripts. Passwords, API keys, credentials, and health data are not
-          logged.
+          When configured, Supabase stores zone2 accounts and sign-in records
+          (Better Auth users, active sessions, and linked email/password or
+          Google sign-in methods; email accounts keep only a scrypt password
+          hash), the app profile table{" "}
+          <code className="font-mono text-[0.9em]">mytempo_accounts</code> (email,
+          public ID, optional display name and name-search setting), synced
+          settings, Progress, Athlete Brain, Automation, copies of calendar
+          events you add or edit, and Zone2 Group chat. Those tables have
+          row-level security with no public policies and are reached only by
+          the server using a service role key that never reaches the browser.
+          Wearable keys stay in the encrypted session cookie, not in your
+          synced account data, and full activity and wellness history is not
+          copied there. If you turn on background automation, an encrypted
+          session copy is stored with your automation rules. There are no
+          analytics, trackers, ads, or third-party scripts. Passwords, API
+          keys, credentials, and health data are not logged.
         </p>
       </LegalSection>
 
