@@ -2,10 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { ZodError } from "zod";
 import {
   deleteAccountEvent,
+  listAccountEvents,
   saveAccountEvent,
 } from "@/lib/account/supabase";
 import { buildDemoProxyPayload, demoTodayKey } from "@/lib/demo/data";
+import { garminProxyFailure } from "@/lib/garmin/errors";
+import { buildGarminProxyPayload } from "@/lib/garmin/proxy";
 import { jsonError } from "@/lib/http";
+import type { CalendarEventSummary } from "@/lib/intervals/types";
 import { proxyFailure } from "@/lib/intervals/errors";
 import {
   clearIntervalsSessionCache,
@@ -70,7 +74,15 @@ type RouteContext = {
   params: Promise<{ path: string[] }>;
 };
 
-type RouteSession = SessionPayload & { apiKey: string; athleteId: string };
+type RouteSession = SessionPayload & {
+  apiKey: string;
+  athleteId: string;
+  /**
+   * Set when intervals.icu is not connected but Garmin is. Reads are then
+   * answered from Garmin and calendar events are kept in the account.
+   */
+  garminOnly?: boolean;
+};
 
 type AuthResult =
   | { ok: true; session: RouteSession }
@@ -111,6 +123,18 @@ async function authenticate(request: NextRequest): Promise<AuthResult> {
     return {
       ok: true,
       session: { ...session, apiKey: "demo-mode", athleteId: "i0" },
+    };
+  }
+
+  if ((!session.apiKey || !session.athleteId) && session.garminApiKey) {
+    return {
+      ok: true,
+      session: {
+        ...session,
+        apiKey: "",
+        athleteId: "garmin",
+        garminOnly: true,
+      },
     };
   }
 
@@ -158,6 +182,14 @@ function demoReadOnlyResponse(): NextResponse {
     403,
     "demo_read_only",
     "Demo mode is read-only. Connect your account to make changes.",
+  );
+}
+
+function garminUploadResponse(): NextResponse {
+  return jsonError(
+    409,
+    "intervals_not_connected",
+    "Garmin adds activities from your watch automatically. Connect intervals.icu to upload or add activities by hand.",
   );
 }
 
@@ -233,6 +265,128 @@ function noStoreJson(payload: unknown): NextResponse {
   return response;
 }
 
+function garminErrorResponse(error: unknown): NextResponse {
+  const failure = garminProxyFailure(error);
+  return jsonError(failure.status, failure.code, failure.message, {
+    headers: failure.retryAfterSeconds
+      ? { "Retry-After": String(failure.retryAfterSeconds) }
+      : undefined,
+  });
+}
+
+async function garminRead(
+  request: NextRequest,
+  session: RouteSession,
+  target: NonNullable<ReturnType<typeof resolveProxyTarget>>,
+  path: string[],
+): Promise<NextResponse> {
+  const garminApiKey = session.garminApiKey;
+  if (!garminApiKey) {
+    return jsonError(409, "intervals_not_connected", "Connect a data source to use this page.");
+  }
+  const account = session.account;
+  const load = () =>
+    buildGarminProxyPayload(
+      target,
+      path,
+      {
+        apiKey: garminApiKey,
+        accountName: account?.displayName ?? null,
+        loadAccountEvents: account
+          ? () => listAccountEvents(account.id, 1_000)
+          : undefined,
+      },
+      { signal: request.signal },
+    );
+  try {
+    // Saved account events change on every edit, so they are never cached.
+    const cacheable = isServerCacheEnabled() && target.resource !== "events";
+    const payload = cacheable
+      ? await intervalsResponseCache.getOrLoad(
+          intervalsCacheKey(session.sid, `garmin:${path.join("/")}`, target.query),
+          intervalsCacheTtlMs(target.resource),
+          load,
+          { bypass: wantsFreshData(request) },
+        )
+      : await load();
+    if (!payload) {
+      return jsonError(404, "not_found", "Garmin has no data for this item.");
+    }
+    const response = NextResponse.json(payload);
+    response.headers.set(
+      "Cache-Control",
+      target.resource === "events"
+        ? "no-store"
+        : "private, max-age=60, stale-while-revalidate=300",
+    );
+    response.headers.set("Vary", "Cookie");
+    return response;
+  } catch (error) {
+    return garminErrorResponse(error);
+  }
+}
+
+/** Calendar events for Garmin-only sessions live in the signed-in account. */
+async function handleAccountEventMutation(
+  session: RouteSession,
+  target: NonNullable<ReturnType<typeof resolveEventMutationTarget>>,
+  input:
+    | { kind: "full"; data: EventWriteInput }
+    | { kind: "reschedule"; data: EventRescheduleInput }
+    | null,
+): Promise<NextResponse> {
+  const account = session.account;
+  if (!account) {
+    return jsonError(
+      409,
+      "intervals_not_connected",
+      "Sign in to a zone2 account to save calendar events, or connect intervals.icu.",
+    );
+  }
+  try {
+    if (target.method === "DELETE") {
+      if (target.eventId) await deleteAccountEvent(account.id, target.eventId);
+      return noStoreJson({ ok: true });
+    }
+    if (!input) throw new IntervalsRequestError("invalid_response");
+
+    let existing: CalendarEventSummary | null = null;
+    if (target.eventId) {
+      const events = await listAccountEvents(account.id, 1_000);
+      existing = events.find((event) => event.id === target.eventId) ?? null;
+      if (!existing) {
+        return jsonError(404, "not_found", "This event no longer exists.");
+      }
+    }
+    const id =
+      target.eventId ??
+      String(Date.now() * 100 + Math.floor(Math.random() * 100));
+    const upstream =
+      input.kind === "full"
+        ? toUpstreamEventPayload(input.data, existing ? "update" : "create")
+        : toUpstreamReschedulePayload(input.data);
+    const base: Record<string, unknown> = existing
+      ? {
+          start_date_local: existing.startDateLocal,
+          end_date_local: existing.endDateLocal,
+          category: existing.category,
+          type: existing.type,
+          name: existing.name,
+          description: existing.description,
+          moving_time: existing.plannedTimeSeconds,
+          distance: existing.plannedDistanceMeters,
+          icu_training_load: existing.plannedLoad,
+        }
+      : {};
+    const event = toPublicEvent({ ...base, ...upstream, id });
+    if (!event) throw new IntervalsRequestError("invalid_response");
+    await saveAccountEvent(account.id, event);
+    return noStoreJson({ event });
+  } catch (error) {
+    return proxyErrorResponse(error);
+  }
+}
+
 export async function GET(request: NextRequest, context: RouteContext) {
   const auth = await authenticate(request);
   if (!auth.ok) return auth.response;
@@ -261,6 +415,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
       return jsonError(404, "not_found", "This endpoint is not available.");
     }
     return noStoreJson(payload);
+  }
+
+  if (session.garminOnly) {
+    return garminRead(request, session, target, path);
   }
 
   try {
@@ -437,6 +595,10 @@ async function handleEventMutation(
     }
   }
 
+  if (session.garminOnly) {
+    return handleAccountEventMutation(session, target, input);
+  }
+
   try {
     if (target.method === "DELETE") {
       await intervalsWrite("DELETE", target.upstreamPath, session.apiKey, {
@@ -603,6 +765,7 @@ async function handleActivityUpload(
   if ("response" in authorized) return authorized.response;
   const { session } = authorized;
   if (session.demo) return demoReadOnlyResponse();
+  if (session.garminOnly) return garminUploadResponse();
 
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.startsWith("multipart/form-data")) {
@@ -710,6 +873,7 @@ async function handleManualActivity(
   if ("response" in authorized) return authorized.response;
   const { session } = authorized;
   if (session.demo) return demoReadOnlyResponse();
+  if (session.garminOnly) return garminUploadResponse();
 
   const parsedBody = await readJsonBody(request);
   if (!parsedBody.ok) return parsedBody.response;

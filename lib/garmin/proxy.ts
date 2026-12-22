@@ -1,0 +1,757 @@
+/**
+ * Garmin-backed answers for the intervals.icu proxy routes. When a session has
+ * Garmin but not intervals.icu, the Calendar, Activities, Activity detail and
+ * Fitness pages read the same allowlisted shapes, built from Garmin data.
+ */
+import type { CalendarEventSummary } from "@/lib/intervals/types";
+import type {
+  ActivityDetail,
+  ActivityInterval,
+  ActivityStreams,
+  ActivitySummary,
+  ActivityZoneSummary,
+  AthleteProfile,
+  WellnessDay,
+} from "@/lib/intervals/types";
+import type { ProxyTarget } from "@/lib/intervals/proxy-policy";
+import { addDays, isValidDateKey } from "@/lib/date-keys";
+import { GarminRequestError, garminGet } from "./server";
+import {
+  GARMIN_MAX_RANGE_DAYS,
+  normalizeGarminHrv,
+  normalizeGarminSleep,
+  normalizeGarminSummary,
+} from "./insights";
+import type { GarminDay } from "./types";
+
+const PAGE_SIZE = 100;
+const MAX_ACTIVITY_PAGES = 20;
+/** Daily Garmin health data is read for at most the last year of a range. */
+const MAX_WELLNESS_DAYS = 366;
+/** Days of activities read before a range so fitness and fatigue warm up. */
+const LOAD_WARMUP_DAYS = 84;
+const CHUNK_CONCURRENCY = 3;
+const GARMIN_ACTIVITY_ID = /^g(\d{1,20})$/;
+
+type Options = { signal?: AbortSignal };
+
+export type GarminProxyContext = {
+  apiKey: string;
+  accountName?: string | null;
+  loadAccountEvents?: () => Promise<CalendarEventSummary[]>;
+};
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function num(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function pos(value: unknown): number | null {
+  const n = num(value);
+  return n !== null && n > 0 ? n : null;
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function round(value: number | null, digits = 0): number | null {
+  if (value === null) return null;
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+
+/** Garmin uses "2024-05-01 07:12:33" or "2024-05-01T07:12:33.0". */
+function toLocalIso(value: unknown): string | null {
+  const raw = text(value);
+  if (!raw) return null;
+  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/.exec(raw);
+  return match ? `${match[1]}T${match[2]}` : null;
+}
+
+function toUtcIso(value: unknown): string | null {
+  const local = toLocalIso(value);
+  return local ? `${local}Z` : null;
+}
+
+function dateOf(value: string | null): string | null {
+  return value ? value.slice(0, 10) : null;
+}
+
+/** Map Garmin activity type keys to the intervals.icu type names the app uses. */
+export function garminTypeToIntervals(typeKey: string | null): string {
+  const key = (typeKey ?? "").toLowerCase();
+  const exact: Record<string, string> = {
+    running: "Run",
+    street_running: "Run",
+    track_running: "Run",
+    treadmill_running: "Run",
+    indoor_running: "Run",
+    trail_running: "TrailRun",
+    ultra_run: "Run",
+    virtual_run: "VirtualRun",
+    cycling: "Ride",
+    road_biking: "Ride",
+    gravel_cycling: "GravelRide",
+    mountain_biking: "MountainBikeRide",
+    indoor_cycling: "VirtualRide",
+    virtual_ride: "VirtualRide",
+    e_bike_fitness: "EBikeRide",
+    e_bike_mountain: "EMountainBikeRide",
+    lap_swimming: "Swim",
+    open_water_swimming: "OpenWaterSwim",
+    swimming: "Swim",
+    walking: "Walk",
+    casual_walking: "Walk",
+    speed_walking: "Walk",
+    hiking: "Hike",
+    strength_training: "WeightTraining",
+    yoga: "Yoga",
+    pilates: "Pilates",
+    rowing: "Rowing",
+    indoor_rowing: "Rowing",
+    elliptical: "Elliptical",
+    stair_climbing: "StairStepper",
+    resort_skiing_snowboarding_ws: "AlpineSki",
+    backcountry_skiing: "BackcountrySki",
+    cross_country_skiing_ws: "NordicSki",
+    skate_skiing_ws: "NordicSki",
+    hiit: "HighIntensityIntervalTraining",
+    cardio: "Workout",
+    fitness_equipment: "Workout",
+  };
+  if (exact[key]) return exact[key]!;
+  if (key.includes("run")) return "Run";
+  if (key.includes("bik") || key.includes("cycl") || key.includes("ride")) {
+    return "Ride";
+  }
+  if (key.includes("swim")) return "Swim";
+  if (key.includes("walk")) return "Walk";
+  if (key.includes("hik")) return "Hike";
+  if (key.includes("strength")) return "WeightTraining";
+  return "Workout";
+}
+
+function fallbackName(typeKey: string | null): string {
+  return (typeKey ?? "activity")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function rawId(record: Record<string, unknown>): string | null {
+  const id = record.activityId;
+  if (typeof id === "number" && Number.isSafeInteger(id) && id > 0) {
+    return String(id);
+  }
+  return typeof id === "string" && /^\d{1,20}$/.test(id) ? id : null;
+}
+
+export function toGarminActivitySummary(raw: unknown): ActivitySummary | null {
+  const record = asRecord(raw);
+  if (!record) return null;
+  const id = rawId(record);
+  const startDateLocal = toLocalIso(record.startTimeLocal);
+  if (!id || !startDateLocal) return null;
+  const typeKey = text(asRecord(record.activityType)?.typeKey);
+  const distance = pos(record.distance);
+  const moving = pos(record.movingDuration) ?? pos(record.duration);
+  return {
+    id: `g${id}`,
+    name: text(record.activityName) ?? fallbackName(typeKey),
+    startDateLocal,
+    startDate: toUtcIso(record.startTimeGMT),
+    type: garminTypeToIntervals(typeKey),
+    distanceMeters: distance,
+    movingTimeSeconds: round(moving),
+    elevationGainMeters: pos(record.elevationGain),
+    averageSpeedMps:
+      pos(record.averageSpeed) ??
+      (distance && moving ? distance / moving : null),
+    averageHeartRate: pos(record.averageHR),
+    averageWatts: pos(record.avgPower),
+    trainingLoad: round(pos(record.activityTrainingLoad)),
+    limited: false,
+  };
+}
+
+function zoneSummary(raw: unknown): ActivityZoneSummary | null {
+  const record = asRecord(raw);
+  const summary = toGarminActivitySummary(raw);
+  if (!record || !summary) return null;
+  const buckets = [1, 2, 3, 4, 5]
+    .map((zone) => ({
+      zone,
+      seconds: Math.round(num(record[`hrTimeInZone_${zone}`]) ?? 0),
+      lower: null,
+      upper: null,
+    }));
+  const totalSeconds = buckets.reduce((sum, bucket) => sum + bucket.seconds, 0);
+  return {
+    id: summary.id,
+    date: dateOf(summary.startDateLocal),
+    type: summary.type,
+    zoneSets:
+      totalSeconds > 0
+        ? [{ kind: "heartRate", totalSeconds, buckets }]
+        : [],
+  };
+}
+
+function extractArray(raw: unknown, key?: string): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  const record = asRecord(raw);
+  if (!record) return [];
+  const value = key ? record[key] : record.data;
+  return Array.isArray(value) ? value : [];
+}
+
+/** Raw Garmin activities between two local dates, newest first. */
+async function searchActivities(
+  apiKey: string,
+  oldest: string,
+  newest: string,
+  options: Options,
+): Promise<unknown[]> {
+  const items: unknown[] = [];
+  for (let page = 0; page < MAX_ACTIVITY_PAGES; page += 1) {
+    const raw = await garminGet(
+      "/activitylist-service/activities/search/activities",
+      apiKey,
+      {
+        signal: options.signal,
+        query: {
+          start: String(page * PAGE_SIZE),
+          limit: String(PAGE_SIZE),
+          startDate: oldest,
+          endDate: newest,
+        },
+      },
+    );
+    const batch = extractArray(raw);
+    items.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+  }
+  return items;
+}
+
+function summariesFrom(raw: unknown[]): ActivitySummary[] {
+  const seen = new Set<string>();
+  const result: ActivitySummary[] = [];
+  for (const item of raw) {
+    const summary = toGarminActivitySummary(item);
+    if (!summary || seen.has(summary.id)) continue;
+    seen.add(summary.id);
+    result.push(summary);
+  }
+  return result.sort((a, b) =>
+    (a.startDateLocal ?? "").localeCompare(b.startDateLocal ?? ""),
+  );
+}
+
+function clampStart(oldest: string, newest: string, maxDays: number): string {
+  const earliest = addDays(newest, -(maxDays - 1));
+  return oldest < earliest ? earliest : oldest;
+}
+
+function chunkRange(oldest: string, newest: string): [string, string][] {
+  const chunks: [string, string][] = [];
+  let start = oldest;
+  while (start <= newest) {
+    const candidate = addDays(start, GARMIN_MAX_RANGE_DAYS - 1);
+    const end = candidate > newest ? newest : candidate;
+    chunks.push([start, end]);
+    start = addDays(end, 1);
+  }
+  return chunks;
+}
+
+async function mapLimited<T, R>(
+  items: T[],
+  limit: number,
+  run: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await run(items[index]!);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+async function settled(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    return await promise;
+  } catch (error) {
+    if (error instanceof GarminRequestError && error.kind === "not_found") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function garminDays(
+  apiKey: string,
+  oldest: string,
+  newest: string,
+  options: Options,
+): Promise<Map<string, Partial<GarminDay>>> {
+  const days = new Map<string, Partial<GarminDay>>();
+  const merge = (partial: Partial<GarminDay> | null) => {
+    if (!partial?.date || partial.date < oldest || partial.date > newest) return;
+    days.set(partial.date, { ...days.get(partial.date), ...partial });
+  };
+  await mapLimited(chunkRange(oldest, newest), CHUNK_CONCURRENCY, async ([start, end]) => {
+    const query = { startDate: start, endDate: end };
+    const [summary, sleep, hrv] = await Promise.all([
+      settled(
+        garminGet("/usersummary-service/v2/dailysummaries", apiKey, {
+          signal: options.signal,
+          query,
+        }),
+      ),
+      settled(
+        garminGet("/sleep-service/sleep/dailySleepSummariesByDate", apiKey, {
+          signal: options.signal,
+          query,
+        }),
+      ),
+      settled(
+        garminGet(`/hrv-service/hrv/daily/${start}/${end}`, apiKey, {
+          signal: options.signal,
+        }),
+      ),
+    ]);
+    for (const item of extractArray(summary)) merge(normalizeGarminSummary(item));
+    for (const item of extractArray(sleep)) merge(normalizeGarminSleep(item));
+    for (const item of extractArray(hrv, "hrvSummaries")) merge(normalizeGarminHrv(item));
+  });
+  return days;
+}
+
+/**
+ * Fitness (42-day) and fatigue (7-day) load averages from Garmin training
+ * load, the same exponential model intervals.icu uses for CTL and ATL.
+ */
+function loadSeries(
+  activities: ActivitySummary[],
+  oldest: string,
+  newest: string,
+): Map<string, { ctl: number; atl: number; rampRate: number | null }> {
+  const daily = new Map<string, number>();
+  let first: string | null = null;
+  for (const activity of activities) {
+    const date = dateOf(activity.startDateLocal);
+    if (!date || date > newest || !activity.trainingLoad) continue;
+    daily.set(date, (daily.get(date) ?? 0) + activity.trainingLoad);
+    if (!first || date < first) first = date;
+  }
+  const result = new Map<string, { ctl: number; atl: number; rampRate: number | null }>();
+  if (!first) return result;
+  const history: number[] = [];
+  let ctl = 0;
+  let atl = 0;
+  for (let day = first < oldest ? first : oldest; day <= newest; day = addDays(day, 1)) {
+    const load = daily.get(day) ?? 0;
+    ctl += (load - ctl) / 42;
+    atl += (load - atl) / 7;
+    history.push(ctl);
+    if (day >= oldest) {
+      const weekAgo = history.length > 7 ? history[history.length - 8]! : null;
+      result.set(day, {
+        ctl: round(ctl, 1)!,
+        atl: round(atl, 1)!,
+        rampRate: weekAgo === null ? null : round(ctl - weekAgo, 1),
+      });
+    }
+  }
+  return result;
+}
+
+async function wellnessRange(
+  apiKey: string,
+  oldest: string,
+  newest: string,
+  options: Options,
+): Promise<WellnessDay[]> {
+  const start = clampStart(oldest, newest, MAX_WELLNESS_DAYS);
+  const [days, activities] = await Promise.all([
+    garminDays(apiKey, start, newest, options),
+    searchActivities(apiKey, addDays(start, -LOAD_WARMUP_DAYS), newest, options)
+      .then(summariesFrom)
+      .catch(() => [] as ActivitySummary[]),
+  ]);
+  const loads = loadSeries(activities, start, newest);
+  const result: WellnessDay[] = [];
+  for (let day = start; day <= newest; day = addDays(day, 1)) {
+    const garmin = days.get(day);
+    const load = loads.get(day);
+    if (!garmin && !load) continue;
+    result.push({
+      date: day,
+      restingHeartRate: garmin?.restingHeartRate ?? null,
+      hrv: garmin?.hrv ?? null,
+      sleepSeconds: garmin?.sleepSeconds ?? null,
+      sleepScore: garmin?.sleepScore ?? null,
+      steps: garmin?.steps ?? null,
+      weightKg: null,
+      ctl: load?.ctl ?? null,
+      atl: load?.atl ?? null,
+      rampRate: load?.rampRate ?? null,
+      readiness: garmin?.bodyBattery ?? null,
+    });
+  }
+  return result;
+}
+
+async function athleteProfile(
+  context: GarminProxyContext,
+  options: Options,
+): Promise<AthleteProfile> {
+  const raw = asRecord(
+    await settled(
+      garminGet("/userprofile-service/userprofile/settings", context.apiKey, options),
+    ),
+  );
+  const userData = asRecord(raw?.userData);
+  const grams = pos(userData?.weight);
+  const system = text(userData?.measurementSystem)?.toLowerCase() ?? null;
+  const imperial = system ? system.includes("statute") : false;
+  const name =
+    context.accountName?.trim() || text(raw?.displayName) || "Garmin athlete";
+  const [firstName, ...rest] = name.split(/\s+/);
+  return {
+    id: "garmin",
+    name,
+    firstName: firstName ?? null,
+    lastName: rest.length > 0 ? rest.join(" ") : null,
+    measurementPreference: system ? (imperial ? "feet" : "meters") : null,
+    weightKg: grams ? round(grams / 1000, 1) : null,
+    weightPrefLb: system ? imperial : null,
+    fahrenheit: system ? imperial : null,
+    timezone: null,
+  };
+}
+
+function parseGarminActivityId(id: string | undefined): string | null {
+  const match = id ? GARMIN_ACTIVITY_ID.exec(id) : null;
+  return match ? match[1]! : null;
+}
+
+async function activityDetail(
+  apiKey: string,
+  garminId: string,
+  options: Options,
+): Promise<ActivityDetail | null> {
+  const raw = asRecord(
+    await settled(garminGet(`/activity-service/activity/${garminId}`, apiKey, options)),
+  );
+  if (!raw) return null;
+  const s = asRecord(raw.summaryDTO) ?? {};
+  const typeKey = text(asRecord(raw.activityTypeDTO)?.typeKey);
+  const device = asRecord(asRecord(raw.metadataDTO)?.deviceMetaDataDTO);
+  const distance = pos(s.distance);
+  const moving = pos(s.movingDuration) ?? pos(s.duration);
+  const cm = (value: unknown) => {
+    const n = pos(value);
+    return n === null ? null : n;
+  };
+  const stride = cm(s.strideLength);
+  const oscillation = cm(s.verticalOscillation);
+  return {
+    id: `g${garminId}`,
+    name: text(raw.activityName) ?? fallbackName(typeKey),
+    description: text(raw.description),
+    startDateLocal: toLocalIso(s.startTimeLocal),
+    startDate: toUtcIso(s.startTimeGMT),
+    type: garminTypeToIntervals(typeKey),
+    subType: null,
+    trainer: typeKey ? /indoor|treadmill|virtual/.test(typeKey) : false,
+    commute: false,
+    race: false,
+    limited: false,
+    deviceName: text(device?.productName) ?? text(device?.deviceName),
+
+    distanceMeters: distance,
+    movingTimeSeconds: round(moving),
+    elapsedTimeSeconds: round(pos(s.elapsedDuration) ?? pos(s.duration)),
+    elevationGainMeters: pos(s.elevationGain),
+    elevationLossMeters: pos(s.elevationLoss),
+    averageSpeedMps:
+      pos(s.averageSpeed) ?? (distance && moving ? distance / moving : null),
+    maxSpeedMps: pos(s.maxSpeed),
+    averageHeartRate: pos(s.averageHR),
+    maxHeartRate: pos(s.maxHR),
+    averageCadence:
+      pos(s.averageRunCadence) ?? pos(s.averageBikeCadence) ?? pos(s.averageSwimCadence),
+    maxCadence: pos(s.maxRunCadence) ?? pos(s.maxBikeCadence),
+    calories: pos(s.calories),
+    averageTempC: num(s.averageTemperature),
+
+    hasWeather: false,
+    averageWeatherTempC: null,
+    averageFeelsLikeC: null,
+    averageWindSpeedMps: null,
+    averageWindGustMps: null,
+    prevailingWindDeg: null,
+    averageClouds: null,
+    headwindPercent: null,
+    tailwindPercent: null,
+    maxRain: null,
+    maxSnow: null,
+
+    averageWatts: pos(s.averagePower),
+    weightedAverageWatts: pos(s.normalizedPower),
+    maxWatts: pos(s.maxPower),
+    trainingLoad: round(pos(s.activityTrainingLoad) ?? pos(s.trainingStressScore)),
+    intensityPercent: (() => {
+      const factor = pos(s.intensityFactor);
+      return factor === null ? null : round(factor * 100, 1);
+    })(),
+    variabilityIndex: null,
+    ftpWatts: pos(s.functionalThresholdPower),
+    joules: null,
+    weightKg: null,
+
+    decouplingPercent: null,
+    efficiencyFactor: null,
+    trimp: null,
+    strainScore: null,
+    powerLoad: null,
+    hrLoad: null,
+    paceLoad: null,
+
+    stanceTimeMs: pos(s.groundContactTime),
+    // Garmin reports vertical oscillation and stride length in centimetres.
+    verticalOscillationMm: oscillation === null ? null : round(oscillation * 10, 1),
+    verticalRatio: pos(s.verticalRatio),
+    strideLengthMeters: stride === null ? null : round(stride / 100, 2),
+    stanceBalancePercent: pos(s.groundContactBalanceLeft),
+    legSpringStiffness: null,
+    impactLoadingRate: null,
+
+    zoneSets: [],
+  };
+}
+
+async function activityIntervals(
+  apiKey: string,
+  garminId: string,
+  options: Options,
+): Promise<ActivityInterval[]> {
+  const raw = asRecord(
+    await settled(
+      garminGet(`/activity-service/activity/${garminId}/splits`, apiKey, options),
+    ),
+  );
+  const laps = extractArray(raw, "lapDTOs");
+  const intervals: ActivityInterval[] = [];
+  let elapsed = 0;
+  laps.forEach((item, index) => {
+    const lap = asRecord(item);
+    if (!lap) return;
+    const duration = pos(lap.elapsedDuration) ?? pos(lap.duration) ?? 0;
+    const start = elapsed;
+    elapsed += duration;
+    intervals.push({
+      id: String(index + 1),
+      type: "WORK",
+      label: `Lap ${index + 1}`,
+      startIndex: null,
+      endIndex: null,
+      startTimeSeconds: round(start),
+      endTimeSeconds: round(elapsed),
+      movingTimeSeconds: round(pos(lap.movingDuration) ?? pos(lap.duration)),
+      elapsedTimeSeconds: round(duration),
+      distanceMeters: pos(lap.distance),
+      averageSpeedMps: pos(lap.averageSpeed),
+      averageWatts: pos(lap.averagePower),
+      weightedAverageWatts: pos(lap.normalizedPower) ?? pos(lap.normPower),
+      averageHeartRate: pos(lap.averageHR),
+      maxHeartRate: pos(lap.maxHR),
+      averageCadence: pos(lap.averageRunCadence) ?? pos(lap.averageBikeCadence),
+    });
+  });
+  return intervals;
+}
+
+async function activityStreams(
+  apiKey: string,
+  garminId: string,
+  options: Options,
+): Promise<ActivityStreams | null> {
+  const raw = asRecord(
+    await settled(
+      garminGet(`/activity-service/activity/${garminId}/details`, apiKey, {
+        signal: options.signal,
+        query: { maxChartSize: "2000", maxPolylineSize: "0" },
+      }),
+    ),
+  );
+  if (!raw) return null;
+  const descriptors = extractArray(raw, "metricDescriptors");
+  const rows = extractArray(raw, "activityDetailMetrics");
+  if (rows.length === 0) return null;
+  const indexOf = new Map<string, number>();
+  for (const item of descriptors) {
+    const descriptor = asRecord(item);
+    const key = text(descriptor?.key);
+    const index = num(descriptor?.metricsIndex);
+    if (key && index !== null) indexOf.set(key, index);
+  }
+  const column = (...keys: string[]): (number | null)[] => {
+    const key = keys.find((candidate) => indexOf.has(candidate));
+    const index = key === undefined ? undefined : indexOf.get(key);
+    return rows.map((row) => {
+      if (index === undefined) return null;
+      const metrics = asRecord(row)?.metrics;
+      return Array.isArray(metrics) ? num(metrics[index]) : null;
+    });
+  };
+  const durations = column("sumDuration", "sumElapsedDuration");
+  const stamps = column("directTimestamp");
+  const firstStamp = stamps.find((value) => value !== null) ?? null;
+  const time = rows.map((_row, index) => {
+    const duration = durations[index];
+    if (duration !== null && duration !== undefined) return Math.round(duration);
+    const stamp = stamps[index];
+    if (stamp !== null && stamp !== undefined && firstStamp !== null) {
+      return Math.round((stamp - firstStamp) / 1000);
+    }
+    return index;
+  });
+  return {
+    originalLength: rows.length,
+    time,
+    distance: column("sumDistance"),
+    watts: column("directPower"),
+    heartrate: column("directHeartRate"),
+    speed: column("directSpeed", "directEnhancedSpeed"),
+    cadence: column("directRunCadence", "directBikeCadence", "directDoubleCadence"),
+    altitude: column("directElevation", "directCorrectedElevation"),
+    temp: column("directAirTemperature"),
+    latitude: column("directLatitude"),
+    longitude: column("directLongitude"),
+  };
+}
+
+function eventsInRange(
+  events: CalendarEventSummary[],
+  oldest: string,
+  newest: string,
+): CalendarEventSummary[] {
+  return events
+    .filter((event) => {
+      const date = dateOf(event.startDateLocal);
+      return date !== null && date >= oldest && date <= newest;
+    })
+    .sort((a, b) => (a.startDateLocal ?? "").localeCompare(b.startDateLocal ?? ""));
+}
+
+function range(target: ProxyTarget): { oldest: string; newest: string } | null {
+  const oldest = target.query?.oldest;
+  const newest = target.query?.newest;
+  if (!oldest || !newest || !isValidDateKey(oldest) || !isValidDateKey(newest)) {
+    return null;
+  }
+  return { oldest, newest };
+}
+
+/**
+ * Build the browser payload for one proxy GET from Garmin. Returns null when
+ * the route has no Garmin equivalent or the item does not exist.
+ */
+export async function buildGarminProxyPayload(
+  target: ProxyTarget,
+  path: readonly string[],
+  context: GarminProxyContext,
+  options: Options = {},
+): Promise<Record<string, unknown> | null> {
+  const { apiKey } = context;
+  switch (target.resource) {
+    case "athlete":
+      return { athlete: await athleteProfile(context, options) };
+    case "activities": {
+      const r = range(target);
+      if (!r) return null;
+      return {
+        activities: summariesFrom(
+          await searchActivities(apiKey, r.oldest, r.newest, options),
+        ),
+      };
+    }
+    case "activityZones": {
+      const r = range(target);
+      if (!r) return null;
+      const raw = await searchActivities(apiKey, r.oldest, r.newest, options);
+      return {
+        activities: raw
+          .map(zoneSummary)
+          .filter((item): item is ActivityZoneSummary => item !== null),
+      };
+    }
+    case "events": {
+      const r = range(target);
+      if (!r) return null;
+      const saved = context.loadAccountEvents
+        ? await context.loadAccountEvents().catch(() => [])
+        : [];
+      return { events: eventsInRange(saved, r.oldest, r.newest) };
+    }
+    case "wellness": {
+      const date = path[3];
+      if (!date || !isValidDateKey(date)) return null;
+      const [day] = await wellnessRange(apiKey, date, date, options);
+      return { wellness: day ?? null };
+    }
+    case "wellnessRange": {
+      const r = range(target);
+      if (!r) return null;
+      return { wellness: await wellnessRange(apiKey, r.oldest, r.newest, options) };
+    }
+    case "sportSettings":
+      return { sportSettings: [] };
+    case "athleteCurves":
+      return { curves: [] };
+    case "activitiesAround": {
+      const id = parseGarminActivityId(target.query?.activity_id);
+      if (!id) return null;
+      const detail = await activityDetail(apiKey, id, options);
+      const date = dateOf(detail?.startDateLocal ?? null);
+      if (!date) return null;
+      const list = summariesFrom(
+        await searchActivities(apiKey, addDays(date, -60), addDays(date, 60), options),
+      );
+      const index = list.findIndex((activity) => activity.id === `g${id}`);
+      const from = Math.max(0, index - 15);
+      return { activities: list.slice(from, from + 30) };
+    }
+    case "activityDetail": {
+      const id = parseGarminActivityId(path[1]);
+      if (!id) return null;
+      const activity = await activityDetail(apiKey, id, options);
+      return activity ? { activity } : null;
+    }
+    case "activityIntervals": {
+      const id = parseGarminActivityId(path[1]);
+      if (!id) return null;
+      return { intervals: await activityIntervals(apiKey, id, options) };
+    }
+    case "activityStreams": {
+      const id = parseGarminActivityId(path[1]);
+      if (!id) return null;
+      const streams = await activityStreams(apiKey, id, options);
+      return streams ? { streams } : null;
+    }
+  }
+  return null;
+}

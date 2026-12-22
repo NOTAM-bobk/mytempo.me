@@ -106,16 +106,16 @@ export type IntervalsSession = SessionPayload & {
 };
 
 /**
- * The intervals.icu session for pages that show a connect prompt instead of
- * redirecting when intervals.icu is missing. Returns null when not connected.
+ * Session for pages that read training data from intervals.icu or Garmin
+ * (Calendar, Activities, Fitness, Tools). Returns null when neither is set.
  */
-export async function readIntervalsSession(): Promise<IntervalsSession | null> {
+export async function readTrainingDataSession(): Promise<SessionPayload | null> {
   const session = await requireSession();
-  if (session.demo) {
-    return { ...session, apiKey: "demo-mode", athleteId: "i0" };
+  if (session.demo) return session;
+  if ((session.apiKey && session.athleteId) || session.garminApiKey) {
+    return session;
   }
-  if (!session.apiKey || !session.athleteId) return null;
-  return session as IntervalsSession;
+  return null;
 }
 
 /**
