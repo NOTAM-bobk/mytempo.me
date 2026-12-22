@@ -207,19 +207,6 @@ export function toPublicAccount(account: StoredAccount): PublicAccount {
   };
 }
 
-export async function findAccountByEmail(
-  email: string,
-): Promise<StoredAccount | null> {
-  const rows = await rest<AccountRow[]>("mytempo_accounts", {
-    query: {
-      select: ACCOUNT_COLUMNS,
-      email: `eq.${email.trim().toLowerCase()}`,
-      limit: "1",
-    },
-  });
-  return toStoredAccount(Array.isArray(rows) ? rows[0] : null);
-}
-
 export async function findAccountById(
   id: string,
 ): Promise<StoredAccount | null> {
@@ -249,32 +236,32 @@ export async function findAccountByPublicId(
   return toPublicRow(Array.isArray(rows) ? rows[0] : null);
 }
 
-export async function createAccount(input: {
+/**
+ * Create the app profile row for a Better Auth user if it is missing. Used
+ * after sign-up and as a repair step on profile saves. Existing rows are left
+ * untouched (resolution=ignore-duplicates), so this is safe to repeat.
+ */
+export async function ensureStoredAccount(input: {
+  id: string;
   email: string;
   passwordHash: string;
   publicId: string;
-}): Promise<StoredAccount> {
-  const rows = await rest<AccountRow[]>("mytempo_accounts", {
+  displayName: string;
+  namePublic: boolean;
+}): Promise<void> {
+  await rest<null>("mytempo_accounts", {
     method: "POST",
-    query: { select: ACCOUNT_COLUMNS },
-    prefer: "return=representation",
+    query: { on_conflict: "id" },
+    prefer: "resolution=ignore-duplicates,return=minimal",
     body: {
+      id: input.id,
       email: input.email,
       password_hash: input.passwordHash,
       public_id: input.publicId,
-      display_name: "",
-      name_is_public: false,
+      display_name: input.displayName,
+      name_is_public: input.namePublic,
     },
   });
-  const account = toStoredAccount(Array.isArray(rows) ? rows[0] : null);
-  if (!account) {
-    throw new AccountStoreError(
-      502,
-      "account_store_error",
-      "Account storage did not create the account. Try again.",
-    );
-  }
-  return account;
 }
 
 export async function updateAccountProfile(
@@ -513,7 +500,11 @@ export async function getAccountData(
   };
 }
 
-export async function createAccountData(
+/**
+ * Create the default synced data row for a new account. Existing rows are
+ * left untouched (resolution=ignore-duplicates), so this is safe to repeat.
+ */
+export async function ensureAccountData(
   accountId: string,
   data: {
     settings: unknown;
@@ -524,7 +515,8 @@ export async function createAccountData(
 ): Promise<void> {
   await rest<null>("mytempo_account_data", {
     method: "POST",
-    prefer: "return=minimal",
+    query: { on_conflict: "account_id" },
+    prefer: "resolution=ignore-duplicates,return=minimal",
     body: {
       account_id: accountId,
       settings: data.settings,

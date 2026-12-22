@@ -18,7 +18,6 @@ import {
   AvailableSources,
   ComingSoonSources,
 } from "@/components/connect/coming-soon-sources";
-import { AuthDialogButton } from "@/components/marketing/auth-dialog-button";
 import { DemoButton } from "@/components/marketing/demo-button";
 import { Dots } from "@/components/marketing/dots";
 import {
@@ -165,7 +164,7 @@ const SOURCE_LINKS = [
 const PRIVACY_POINTS = [
   {
     title: "Account and backend sync",
-    body: "Your zone2 account saves Progress, Athlete Brain, Automation, settings, and added calendar events in Supabase with row-level security. Passwords are stored only as scrypt hashes, never as plain text.",
+    body: "Sign in with email and password or Gmail. Your zone2 account saves Progress, Athlete Brain, Automation, settings, and added calendar events in Supabase with row-level security. Passwords are stored only as scrypt hashes, never as plain text.",
   },
   {
     title: "No trackers or ads",
@@ -195,9 +194,9 @@ const FOOTER_SECTIONS: readonly {
     {
       title: "Get started",
       links: [
-        { href: "#connect", label: "Create an account" },
+        { href: "/signup", label: "Create an account" },
+        { href: "/login", label: "Sign in" },
         { href: "#privacy", label: "Privacy by design" },
-        { href: "/calendar", label: "Open the app" },
       ],
     },
   ];
@@ -305,12 +304,9 @@ export function LandingPage() {
                   first.
                 </p>
                 <div className="lp-hero-actions">
-                  <AuthDialogButton
-                    mode="signup"
-                    className="lp-btn lp-btn-graphite"
-                  >
+                  <Link href="/signup" className="lp-btn lp-btn-graphite">
                     Sign up
-                  </AuthDialogButton>
+                  </Link>
                   <DemoButton />
                 </div>
               </div>
@@ -394,8 +390,8 @@ export function LandingPage() {
                   </span>
                 </h2>
                 <p className="lp-body-serif">
-                  Sign up with email and password. Wearable keys stay in the
-                  encrypted cookie for this browser unless you turn on
+                  Sign up with Gmail, or email and password. Wearable keys stay
+                  in the encrypted cookie for this browser unless you turn on
                   background automation, which keeps an encrypted session copy
                   with your rules. Your account saves Progress, Athlete Brain,
                   Automation, settings, and added calendar events in the
@@ -451,29 +447,29 @@ export function LandingPage() {
                   Create your zone2 account
                 </h2>
                 <p className="lp-card-sub">
-                  Sign up with email and password. You get a public ID right
-                  away, then a short setup flow helps you connect a wearable
-                  and choose your main settings. Gmail sign-in is coming soon.
+                  Sign up with Gmail, or email and password. You get a public ID
+                  right away, then a short setup flow helps you connect a
+                  wearable and choose your main settings.
                 </p>
 
                 <div className="lp-auth-actions">
-                  <AuthDialogButton
-                    mode="signup"
+                  <Link
+                    href="/signup"
                     className="lp-btn lp-btn-graphite lp-btn-block"
                   >
-                    Sign up with email
+                    Create an account
                     <ArrowRight
                       aria-hidden="true"
                       className="lp-btn-icon"
                       strokeWidth={1.75}
                     />
-                  </AuthDialogButton>
-                  <AuthDialogButton
-                    mode="login"
+                  </Link>
+                  <Link
+                    href="/login"
                     className="lp-btn lp-btn-outline lp-btn-block"
                   >
                     I already have an account
-                  </AuthDialogButton>
+                  </Link>
                 </div>
 
                 <ol className="lp-steps">
@@ -483,7 +479,7 @@ export function LandingPage() {
                     </span>
                     <div>
                       <h3>Create your account</h3>
-                      <p>Email and password. Gmail is greyed out for now.</p>
+                      <p>Use Gmail, or an email and password.</p>
                     </div>
                   </li>
                   <li>

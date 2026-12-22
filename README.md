@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/Account_sync-Supabase-0aa98f" alt="Account sync with Supabase" />
 </p>
 
-> **The short version:** zone2.fyi brings your [intervals.icu](https://intervals.icu) training and optional Garmin Connect recovery data into one mobile-friendly dashboard. Create a zone2 account with email and password to get a public ID and save Progress, Athlete Brain, Automation, settings, and added calendar events. Wearable keys stay in an encrypted session cookie for each browser, not in your synced account data; background automation keeps an encrypted session copy with your rules.
+> **The short version:** zone2.fyi brings your [intervals.icu](https://intervals.icu) training and optional Garmin Connect recovery data into one mobile-friendly dashboard. Create a zone2 account with email and password or Gmail (Google sign-in) to get a public ID and save Progress, Athlete Brain, Automation, settings, and added calendar events. Wearable keys stay in an encrypted session cookie for each browser, not in your synced account data; background automation keeps an encrypted session copy with your rules.
 
 > **Meet the mascot:** the golden hare from the app icon sits at the heart of zone2.fyi. It changes pose for each page and state—running on Activities and Fitness, sleeping on Recovery, mapping the route on Planning and Automation, cheering on Progress, waving on Messages and Settings, stretching in Calendar's empty agenda, and scratching its head on errors—and in the AI chat you can pick its pose; the choice is saved with your preferences. In several places—empty states, the landing page, the tools header, and loading screens—the mascot sits directly on the page with no frame or background behind it. Rest days are part of the plan.
 
@@ -88,7 +88,7 @@ The **Progress** page (`/progress`) is an opt-in progression hub for your own tr
 ### What you need
 
 - Node.js **22.19 or newer**
-- A zone2 account, created on the landing page with email and password (no Gmail sign-in yet)
+- A zone2 account, created at `/signup` with Gmail or email and password
 - An [intervals.icu](https://intervals.icu) account for calendar, activity, and fitness data
 - Optionally, a Garmin Personal API key for Garmin wellness and activity data
 - Optionally, a Strava API application for automation of new Strava activities
@@ -104,7 +104,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). For a real deployment, set your own `SESSION_SECRET` before connecting accounts. To turn on account sign-up, backend sync, and Zone2 Group, add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, then run the migrations in `supabase/migrations/`, including `20261222000000_zone2_accounts.sql`. Create a zone2 account, then connect wearables in Settings; wearable keys stay in the encrypted session cookie, and background automation keeps an encrypted session copy with your rules.
+Open [http://localhost:3000](http://localhost:3000). For a real deployment, set your own `SESSION_SECRET` (or `BETTER_AUTH_SECRET`) before connecting accounts. To turn on account sign-up, backend sync, and Zone2 Group, add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, then run the migrations in `supabase/migrations/`, including `20261222000000_zone2_accounts.sql` and `20261223000000_better_auth.sql`. Sign up at `/signup` with email and password, or add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to turn on **Continue with Gmail**. Then connect wearables in Settings; wearable keys stay in the encrypted session cookie, and background automation keeps an encrypted session copy with your rules.
 
 ### Commands
 
@@ -125,13 +125,17 @@ Copy `.env.example` to `.env.local` for Next.js development. Values below are se
 
 | Variable | Purpose |
 | --- | --- |
-| `SESSION_SECRET` | Encrypts the session cookie. Use at least 32 random characters in production; generate one with `openssl rand -base64 32`. If unset, a built-in fallback lets the app start, but set your own before real use. Changing it signs everyone out. |
+| `SESSION_SECRET` | Encrypts the provider-key session cookie and signs Better Auth sessions when `BETTER_AUTH_SECRET` is unset. Use at least 32 random characters in production; generate one with `openssl rand -base64 32`. If unset, a built-in fallback lets the app start, but set your own before real use. Changing it signs everyone out. |
+| `BETTER_AUTH_SECRET` | Optional. Separate 32+ character secret for Better Auth session signing. Falls back to `SESSION_SECRET`, then to a key derived from `SUPABASE_SERVICE_ROLE_KEY`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. Turn on **Continue with Gmail** on `/login` and `/signup` with a Google Cloud OAuth **Web application** client. Add `https://zone2.fyi/api/auth/callback/google` (and `http://localhost:3000/api/auth/callback/google` for local use) as authorized redirect URIs. Without these, the Gmail button stays disabled and email/password works. |
+| `BETTER_AUTH_URL` | Optional. Public base URL for sign-in links and Google callbacks, for example `https://zone2.fyi`. The app already accepts `zone2.fyi`, `www.zone2.fyi`, and localhost automatically and falls back to `https://zone2.fyi`. |
+| `AUTH_ALLOWED_HOSTS` | Optional. Extra comma-separated hostnames or origins allowed to serve sign-in, such as preview deployments (`*.vercel.app` or a fixed preview host). |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Optional. Turn on **Connect with Strava** in Automation and Settings. Create an API application at <https://www.strava.com/settings/api> and set its Authorization Callback Domain to your deployment host (for example `zone2.fyi`). |
 | `STRAVA_REDIRECT_URI` | Optional. Defaults to `https://<request-host>/api/strava/oauth/callback`. If set, the path must be `/api/strava/oauth/callback`. Use `http://localhost:3000/api/strava/oauth/callback` for local testing only. |
 | `AI_PROVIDER`, `AI_API_KEY` | Optional shared AI provider and key. A configured server key enables the assistant by default until an athlete adds their own key in Settings. Providers: `openai`, `google`, `groq`, `openrouter`, `xai`, `mistral`, `deepseek`, `together`, `cerebras`, or `custom`. |
 | `AI_BASE_URL`, `AI_MODEL` | Optional AI endpoint and model overrides. |
 | `GEMINI_API_KEY` | Google AI Studio key. If it is the only AI key configured, Gemini is used with `gemini-2.5-flash` by default. Set `AI_PROVIDER=google` when using it alongside another provider key. `GOOGLE_AI_API_KEY` and `GOOGLE_API_KEY` are also accepted aliases. |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Optional, server-side only. Turn on zone2 account sign-up, backend sync (settings, Progress, Athlete Brain, Automation, added calendar events), Zone2 Group chat, and background automation. Run `supabase/migrations/20261220000000_mytempo_chat.sql`, `supabase/migrations/20261221000000_mytempo_automation.sql`, and `supabase/migrations/20261222000000_zone2_accounts.sql` in the Supabase SQL editor first. The service role key never reaches the browser; never add a `NEXT_PUBLIC_` prefix. The intervals.icu chat tab needs no extra configuration. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Optional, server-side only. Turn on zone2 account sign-up, sign-in, backend sync (settings, Progress, Athlete Brain, Automation, added calendar events), Zone2 Group chat, and background automation. Run `supabase/migrations/20261220000000_mytempo_chat.sql`, `supabase/migrations/20261221000000_mytempo_automation.sql`, `supabase/migrations/20261222000000_zone2_accounts.sql`, and `supabase/migrations/20261223000000_better_auth.sql` in the Supabase SQL editor first. The service role key never reaches the browser; never add a `NEXT_PUBLIC_` prefix. The intervals.icu chat tab needs no extra configuration. |
 | `CRON_SECRET` | Optional. Protects `/api/automations/cron`. On Vercel, `vercel.json` calls the route every hour with `Authorization: Bearer <CRON_SECRET>`. Without Supabase configured the route answers 503. |
 | `STRAVA_WEBHOOK_VERIFY_TOKEN` | Optional. A private word of 8+ characters. When set with a public HTTPS host, saving rules creates the Strava push subscription for `/api/strava/webhook`, so new Strava uploads run rules right away. |
 | `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `TOGETHER_API_KEY`, `CEREBRAS_API_KEY` | Provider-specific server keys. If `AI_PROVIDER` is unset, the first available configured provider is used. |
@@ -141,6 +145,17 @@ Copy `.env.example` to `.env.local` for Next.js development. Values below are se
 | `ALLOWED_DEV_ORIGINS` | **Local testing only:** extra comma-separated hostnames allowed by the development origin check. |
 
 Never put real API keys in a mock server or in `NEXT_PUBLIC_` variables. For local Cloudflare Worker previews, copy `.dev.vars.example` to `.dev.vars`; do not commit `.dev.vars`.
+
+### Account sign-in (email/password and Gmail)
+
+Accounts use [Better Auth](https://www.better-auth.com) with email and password plus optional Google (Gmail) sign-in. `/login` and `/signup` are full pages with just the sign-in options, not popups.
+
+1. Run the account migrations in the Supabase SQL editor: `20261222000000_zone2_accounts.sql`, then `20261223000000_better_auth.sql`. The second migration creates `mytempo_auth_users`, `mytempo_auth_sessions`, `mytempo_auth_accounts`, and `mytempo_auth_verifications` and copies existing email/password accounts over with their scrypt hashes, so the same email and password keep working.
+2. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and a 32+ character `BETTER_AUTH_SECRET` (or reuse `SESSION_SECRET`) in your hosting settings.
+3. For Gmail sign-in, create an OAuth client ID of type **Web application** in Google Cloud Console → APIs & Services → Credentials. Add these Authorized redirect URIs: `https://zone2.fyi/api/auth/callback/google` and `http://localhost:3000/api/auth/callback/google`. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to your hosting settings and redeploy. The Gmail button turns on automatically when both are set; until then it is shown disabled with a short note.
+4. Google users get a public ID and default account rows on first sign-in. Google can also be linked to an existing account with the same email.
+
+Better Auth talks to Supabase through the REST API with the server-only service role key, so it needs no database password, no Postgres connection pool, and works on both Vercel and Cloudflare Workers. To keep free-tier usage low, the signed-in session and profile cache live in signed httpOnly cookies (`zone2.session_token`, `zone2.session_data`, `__Secure-` prefixed in production): profile reads come from the cookie cache, the account profile API route makes no database read, sessions are not rewritten on each visit, OAuth state stays in a cookie instead of a table row, and batches of local edits sync after a short pause. Preview deployments on other hosts need `AUTH_ALLOWED_HOSTS` (or `BETTER_AUTH_URL`).
 
 ### Strava automations (optional)
 
@@ -186,7 +201,7 @@ Activity weather needs no key. It uses the free Open-Meteo API at <https://open-
 
 1. Import the repository in Vercel.
 2. Keep the default Next.js preset; set the install command to `npm ci` and build command to `npm run build`.
-3. Add `SESSION_SECRET` under **Project Settings → Environment Variables** for Production, Preview, and Development. Add server-side AI variables if you want to provide a shared AI key. For AI web search, add one of `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `EXA_API_KEY`, or `SERPER_API_KEY`. For Strava automation, add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` and set the callback domain in your Strava API application. For zone2 accounts, backend sync, Zone2 Group chat, and background automation, also add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` after running the migrations in `supabase/migrations/`. For background automation, add `CRON_SECRET` and `STRAVA_WEBHOOK_VERIFY_TOKEN` too.
+3. Add `SESSION_SECRET` and `BETTER_AUTH_SECRET` (32+ characters each) under **Project Settings → Environment Variables** for Production, Preview, and Development. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to turn on Gmail sign-in; for preview deployments on other hosts, also add `AUTH_ALLOWED_HOSTS`. Add server-side AI variables if you want to provide a shared AI key. For AI web search, add one of `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `EXA_API_KEY`, or `SERPER_API_KEY`. For Strava automation, add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` and set the callback domain in your Strava API application. For zone2 accounts, backend sync, Zone2 Group chat, and background automation, also add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` after running the migrations in `supabase/migrations/` (including `20261223000000_better_auth.sql`). For background automation, add `CRON_SECRET` and `STRAVA_WEBHOOK_VERIFY_TOKEN` too.
 4. Deploy.
 
 ### Cloudflare Workers
@@ -196,21 +211,26 @@ The Worker name in `wrangler.jsonc` is `mytempo`.
 1. Install dependencies with `npm ci`.
 2. Create a KV-free OpenNext Worker in the Cloudflare dashboard, or connect the repository through Workers Builds.
 3. For Workers Builds, use Worker name `mytempo` and production branch `main`. Leave the build command empty: `scripts/workers-ci-build.mjs` runs `opennextjs-cloudflare build` when `WORKERS_CI=1`, and `npx wrangler deploy` runs the OpenNext deploy step. If you set the build command to `npx opennextjs-cloudflare build`, also set build variable `SKIP_WORKERS_CI_BUILD=1` to avoid building twice.
-4. Add `SESSION_SECRET` as a runtime secret in **Settings → Variables and Secrets**. Add any shared AI variables you want, including one web search key (`TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `EXA_API_KEY`, or `SERPER_API_KEY`) for AI web search. For Strava automation, add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET`. For zone2 accounts, backend sync, Zone2 Group chat, and background automation, add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` after running the migrations in `supabase/migrations/`. For Strava webhook runs, add `STRAVA_WEBHOOK_VERIFY_TOKEN`. Scheduled runs do not use Vercel Cron on Workers: call `/api/automations/cron` hourly with `Authorization: Bearer <CRON_SECRET>` from an external scheduler. Redeploy if prompted.
+4. Add `SESSION_SECRET` and `BETTER_AUTH_SECRET` as runtime secrets in **Settings → Variables and Secrets**. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to turn on Gmail sign-in; for preview hosts, add `AUTH_ALLOWED_HOSTS`. Add any shared AI variables you want, including one web search key (`TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `EXA_API_KEY`, or `SERPER_API_KEY`) for AI web search. For Strava automation, add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET`. For zone2 accounts, backend sync, Zone2 Group chat, and background automation, add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` after running the migrations in `supabase/migrations/` (including `20261223000000_better_auth.sql`). For Strava webhook runs, add `STRAVA_WEBHOOK_VERIFY_TOKEN`. Scheduled runs do not use Vercel Cron on Workers: call `/api/automations/cron` hourly with `Authorization: Bearer <CRON_SECRET>` from an external scheduler. Redeploy if prompted.
 5. For local Worker testing, copy `.dev.vars.example` to `.dev.vars`.
 
-`SESSION_SECRET` is read at request time, so it is not required in the build step. Configure it for previews as well.
+`SESSION_SECRET`, `BETTER_AUTH_SECRET`, and the Google sign-in values are read at request time, so they are not required in the build step. Configure them for previews as well.
 
-#### Custom domain
+#### Custom domain (zone2.fyi)
 
-1. Add your domain to Cloudflare and point the registrar to the Cloudflare nameservers.
-2. In the `mytempo` Worker, open **Settings → Domains & Routes → Add → Custom domain**.
+The canonical host is `https://zone2.fyi`. Sign-in, session cookies, and Google OAuth callbacks are set up for it out of the box; `www.zone2.fyi` redirects to the apex, and `localhost:3000` works for local development.
+
+1. Add `zone2.fyi` to Cloudflare and point the registrar to the Cloudflare nameservers.
+2. In the `mytempo` Worker, open **Settings → Domains & Routes → Add → Custom domain** and add `zone2.fyi`. Add `www.zone2.fyi` the same way if you want the redirect handled at the edge, or let `next.config.ts` redirect it to the apex.
 3. Set SSL/TLS to **Full (strict)** and enable **Always Use HTTPS**.
-4. Keep the DNS record proxied; a DNS-only CNAME to `workers.dev` will not provide a certificate for a custom hostname.
-5. Confirm `/manifest.webmanifest`, `/sw.js`, and `/offline.html` return HTTP 200 and that the app can be installed.
+4. Keep the DNS records proxied; a DNS-only CNAME to `workers.dev` will not provide a certificate for a custom hostname.
+5. In Google Cloud Console, make sure the OAuth client has `https://zone2.fyi/api/auth/callback/google` as an authorized redirect URI, and in Strava keep the Authorization Callback Domain as `zone2.fyi`.
+6. Optional: add `AUTH_ALLOWED_HOSTS` for preview hosts such as `*.workers.dev` or `*.vercel.app`.
+7. Confirm `/login` and `/signup` load over HTTPS, `/manifest.webmanifest`, `/sw.js`, and `/offline.html` return HTTP 200, and that the app can be installed.
 
 ## Privacy by design
 
+- **Signed-in account cookies:** Better Auth signs sessions with httpOnly, SameSite=Lax cookies named `zone2.session_token` (up to 30 days) and `zone2.session_data` (signed profile cache, up to 12 hours), prefixed with `__Secure-` in production. Passwords are stored only as scrypt hashes; Google sign-in tokens stay server-side. Signing out deletes the session row and both cookies in that browser right away; another browser with a cached session can stay signed in for up to 12 hours until the cache expires.
 - **Encrypted session cookies:** provider credentials and Strava tokens are stored in an AES-256-GCM token in an httpOnly, SameSite=Lax cookie, Secure in production, and removed on sign-out or after 30 days. Cookie names retain the legacy `splitline_session`, `splitline_mcp_oauth`, and `splitline_strava_oauth` values. The key is derived with HKDF-SHA-256 from `SESSION_SECRET` (or the built-in fallback when unset).
 - **Keys stay server-side:** the browser calls only same-origin `/api/...` routes. Keys are not placed in URLs, `localStorage`, logs, Cache Storage, or `NEXT_PUBLIC_` variables.
 - **Restricted data proxy:** intervals routes permit fixed read paths and validated date ranges, plus schema-checked event writes and activity uploads. Message routes live under `/api/messages/*`, check the session and same-origin on writes, validate every body, and rate-limit writes. Write bodies must be JSON, are limited to 16 KB, and reject unknown fields; other paths return 404.
@@ -221,7 +241,7 @@ The Worker name in `wrangler.jsonc` is `mytempo`.
 - **Offline means read-only:** the opt-in snapshot stores a short calendar and fitness summary in a separate on-device Cache Storage bucket (`zone2-offline-data-v1`), never credentials or session cookies. It is cleared when disabled or when you sign out. The offline page is static HTML with no scripts and a strict CSP.
 - **Automation data:** automation rules, check markers, last run results, saved recaps, and added planned-workout records are kept in your browser's `localStorage` (`mytempo:automation:v1`, `mytempo:strava-automation:v1`, `mytempo:planned-automation:v1`). When Supabase storage is configured, the same rules, run state, athlete IDs, and an encrypted session token (the same AES-256-GCM format as the cookie) are also stored in `mytempo_automation_accounts`, with RLS on and no public policies. That lets Strava webhooks, the hourly check, and upload follow-ups run rules with the site closed. Saved rules sync to this table automatically; disconnecting Strava or intervals.icu removes the stored row. Without Supabase, only the browser runner is active.
 - **AI chat stays on the device:** chat history and attachment names are saved in browser `localStorage`. Attached images and file text are sent to your AI provider with the message and are not saved into the chat history; attached images are downscaled in the browser first.
-- **Accounts and backend sync:** with Supabase configured, `mytempo_accounts` stores email, scrypt password hash, public ID, optional display name, and the name-search flag. `mytempo_account_data` stores settings, Progress, Athlete Brain, and Automation sections as JSONB. `mytempo_account_events` stores copies of calendar events added or edited through zone2.fyi. `mytempo_chat_*` stores Zone2 Group data. All of these tables have row level security on with no public policies; only the server service role key can read or write, and the browser talks only to same-origin `/api` routes. Wearable keys stay in the encrypted session cookie, not in your synced account data; background automation keeps an encrypted session copy with your rules. Demo mode never writes. No analytics, ads, or third-party scripts.
+- **Accounts and backend sync:** with Supabase configured, Better Auth stores users, active sessions, and linked email/password or Google sign-in methods in `mytempo_auth_users`, `mytempo_auth_sessions`, `mytempo_auth_accounts`, and short-lived `mytempo_auth_verifications`. `mytempo_accounts` stores the app profile (email, public ID, optional display name, name-search flag; accounts created through Better Auth keep a placeholder in the old password column while real scrypt hashes live in `mytempo_auth_accounts`). `mytempo_account_data` stores settings, Progress, Athlete Brain, and Automation sections as JSONB. `mytempo_account_events` stores copies of calendar events added or edited through zone2.fyi. `mytempo_chat_*` stores Zone2 Group data. All of these tables have row level security on with no public policies; only the server service role key can read or write, and the browser talks only to same-origin `/api` routes. Wearable keys stay in the encrypted session cookie, not in your synced account data; background automation keeps an encrypted session copy with your rules. Demo mode never writes. No analytics, ads, or third-party scripts.
 
 Read the [Privacy](https://zone2.fyi/privacy), [Cookies](https://zone2.fyi/cookies), [Security](https://zone2.fyi/security), and [Terms](https://zone2.fyi/terms) pages for user-facing details. OpenStreetMap receives map-tile requests with your IP address; AI messages go to the provider you configure; AI web searches go to the search provider you configure; activity weather requests go to Open-Meteo with the activity start point and time; Garmin MCP requests go to the server you add.
 

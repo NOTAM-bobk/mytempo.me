@@ -5,7 +5,7 @@ import { LegalLinks } from "@/components/legal/legal-links";
 import { Brand } from "@/components/ui/brand";
 import { buttonClassName } from "@/components/ui/button";
 
-const LAST_UPDATED = "December 21, 2026";
+const LAST_UPDATED = "December 22, 2026";
 
 /** Stable anchor for deep links such as /privacy#ai-assistant-optional. */
 function sectionId(title: string): string {

@@ -39,14 +39,16 @@ export default function TermsPage() {
 
       <LegalSection title="Your accounts and keys">
         <p>
-          You create a zone2 account with email and password, then connect your
-          own wearable and AI provider accounts to load data. You are
-          responsible for keeping your zone2 password and any keys accurate and
+          You create a zone2 account with email and password or by continuing
+          with Gmail, then connect your own wearable and AI provider accounts
+          to load data. If you continue with Gmail, Google&apos;s own terms and
+          privacy policy apply to your Google account. You are responsible for
+          keeping your zone2 sign-in details and any keys accurate and
           authorized. zone2.fyi does not manage your intervals.icu, Garmin, or
           Strava accounts. If a key is invalid, missing permissions, or
           revoked, requests will fail and you will need to reconnect. Keep your
           zone2 password private; you are responsible for activity under your
-          account. Signing out clears the{" "}
+          account. Signing out clears the zone2 sign-in cookies and the{" "}
           <code className="font-mono text-[0.9em]">splitline_session</code>{" "}
           cookie from your browser.
         </p>
@@ -63,9 +65,10 @@ export default function TermsPage() {
 
       <LegalSection title="Third-party services">
         <p>
-          intervals.icu, Garmin Connect, Strava, OpenStreetMap, Supabase, any
-          Garmin MCP server you add, and any AI provider you configure are
-          separate services with their own terms and privacy practices. zone2.fyi
+          Google (for Gmail sign-in), intervals.icu, Garmin Connect, Strava,
+          OpenStreetMap, Supabase, any Garmin MCP server you add, and any AI
+          provider you configure are separate services with their own terms
+          and privacy practices. zone2.fyi
           sends requests to them only as needed to provide the features you
           use, as described on the Privacy page. Your use of those services is
           between you and them.
@@ -104,7 +107,7 @@ export default function TermsPage() {
       <LegalSection title="Ending use">
         <p>
           You can stop using zone2.fyi at any time by signing out. Signing out
-          removes the session cookie, wearable connections for this browser,
+          removes the sign-in cookies, wearable connections for this browser,
           the synced local copy, and any saved offline snapshot from this
           device. Your zone2 account and the data saved to the backend
           (settings, Progress, Athlete Brain, Automation, added calendar

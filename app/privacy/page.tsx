@@ -15,29 +15,49 @@ export default function PrivacyPage() {
       intro={
         <>
           zone2.fyi uses a zone2 account that you create with email and
-          password. Your account saves Progress, Athlete Brain, Automation,
-          settings, and added calendar events. Wearable keys stay in an
-          encrypted session cookie for this browser, not in the database, and
-          full activity and wellness history is requested from your providers
-          as needed.
+          password or with Gmail (Google sign-in). Your account saves
+          Progress, Athlete Brain, Automation, settings, and added calendar
+          events. Wearable keys stay in an encrypted session cookie for this
+          browser, not in the database, and full activity and wellness history
+          is requested from your providers as needed.
         </>
       }
     >
       <LegalSection title="Your zone2 account">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            To create an account, you enter an email address and password.
-            Google (Gmail) sign-in is not available yet; email and password is
-            the only sign-up option for now.
+            To create an account, continue with Gmail or enter an email
+            address and password. Sign-in is handled by Better Auth. With
+            Gmail, the sign-in happens on Google&apos;s pages and zone2.fyi
+            never sees your Google password.
           </li>
           <li>
-            Your email and a scrypt password hash are stored in the Supabase
-            table{" "}
-            <code className="font-mono text-[0.9em]">mytempo_accounts</code>.
-            Your password is never stored as plain text. Each account also has
-            a unique public ID such as{" "}
-            <code className="font-mono text-[0.9em]">Z2-7K3M9Q2P</code>, an
-            optional display name, and a setting for whether name search is on.
+            Your email, public ID, optional display name, name-search setting,
+            and linked sign-in methods are stored in the Supabase tables{" "}
+            <code className="font-mono text-[0.9em]">mytempo_auth_users</code>{" "}
+            and{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_auth_accounts
+            </code>
+            . For email and password accounts, only a scrypt password hash is
+            stored, never the password itself. For Gmail accounts, the Google
+            account ID, email address, and the tokens needed to keep you signed
+            in are stored there. Active sign-ins are kept in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_auth_sessions
+            </code>{" "}
+            with the browser&apos;s user agent and IP address so sessions can be
+            kept secure for up to 30 days.
+          </li>
+          <li>
+            Your app profile (email, public ID, optional display name, and
+            name-search setting) is also kept in the Supabase table{" "}
+            <code className="font-mono text-[0.9em]">mytempo_accounts</code> so
+            synced data, added events, and messages stay linked to your
+            account. Email and password accounts also keep a placeholder in
+            that table&apos;s old password column instead of the password hash.
+            Each account has a unique public ID such as{" "}
+            <code className="font-mono text-[0.9em]">Z2-7K3M9Q2P</code>.
           </li>
           <li>
             Your public ID appears in the account menu and Settings. People can
@@ -100,16 +120,27 @@ export default function PrivacyPage() {
       <LegalSection title="Session cookies and browser storage">
         <ul className="list-disc space-y-2 pl-5">
           <li>
+            Better Auth signs you in with httpOnly, SameSite=Lax cookies named{" "}
+            <code className="font-mono text-[0.9em]">zone2.session_token</code>{" "}
+            and{" "}
+            <code className="font-mono text-[0.9em]">zone2.session_data</code>{" "}
+            (prefixed with <code className="font-mono text-[0.9em]">__Secure-</code>{" "}
+            in production). The session cookie lasts up to 30 days. The data
+            cookie is a signed cache of your account profile (account ID,
+            email, public ID, display name, and name-search setting) that lasts
+            up to 12 hours, so most page views do not need a database read.
+            Signing out removes both cookies and deletes the session record.
+          </li>
+          <li>
             An encrypted, httpOnly, SameSite=Lax cookie named{" "}
             <code className="font-mono text-[0.9em]">splitline_session</code>{" "}
-            holds your signed-in account details (account ID, email, public ID,
-            display name, and name-search setting). If you connect wearables or
-            AI, the same cookie also holds the credentials you enter: your
-            intervals.icu API key and athlete ID, your Garmin Personal API key,
-            your Garmin MCP server URL and access token, your AI provider API
-            key, base URL, and model name, and, for Strava, the access and
-            refresh tokens, athlete ID and name, granted permissions, and
-            connection time. It expires after 30 days or when you sign out.
+            holds the wearable and AI credentials you enter: your intervals.icu
+            API key and athlete ID, your Garmin Personal API key, your Garmin
+            MCP server URL and access token, your AI provider API key, base
+            URL, and model name, and, for Strava, the access and refresh
+            tokens, athlete ID and name, granted permissions, and connection
+            time. It also marks a read-only demo session. It expires after 30
+            days or when you sign out.
           </li>
           <li>
             Wearable keys stay out of the database. Removing your last wearable
@@ -125,7 +156,9 @@ export default function PrivacyPage() {
               splitline_strava_oauth
             </code>{" "}
             hold pending Garmin MCP and Strava browser sign-in state for up to
-            10 minutes. They are scoped to the matching sign-in routes.
+            10 minutes. They are scoped to the matching sign-in routes. Gmail
+            sign-in keeps its pending OAuth state in a short-lived Better Auth
+            cookie in the same way.
           </li>
           <li>
             Display preferences, Progress history, Athlete Brain notes,

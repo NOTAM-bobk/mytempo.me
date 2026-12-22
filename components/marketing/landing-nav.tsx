@@ -11,7 +11,6 @@ import {
 } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, ExternalLink, Menu } from "lucide-react";
-import { AuthDialogButton } from "@/components/marketing/auth-dialog-button";
 import {
   INSIDE_LINKS,
   LEGAL_LINKS,
@@ -233,12 +232,12 @@ export function LandingNav() {
         </nav>
 
         <div className="lp-header-cta">
-          <AuthDialogButton mode="signup" className="lp-nav-cta">
+          <Link href="/signup" className="lp-nav-cta">
             Sign up
             <span className="lp-nav-cta-icon" aria-hidden="true">
               <ArrowRight strokeWidth={1.9} />
             </span>
-          </AuthDialogButton>
+          </Link>
         </div>
 
         <details
@@ -280,14 +279,14 @@ export function LandingNav() {
                 />
               ))}
             </MobileGroup>
-            <AuthDialogButton
-              mode="signup"
-              onNavigate={closeMenu}
+            <Link
+              href="/signup"
+              onClick={closeMenu}
               className="lp-mobile-cta"
             >
               Sign up
               <ArrowRight aria-hidden="true" strokeWidth={1.9} />
-            </AuthDialogButton>
+            </Link>
           </nav>
         </details>
       </div>
