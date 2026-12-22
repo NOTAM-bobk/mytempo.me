@@ -44,7 +44,7 @@ export function Brand({
     <Link
       href={href}
       onClick={onClick}
-      aria-label="mytempo.me home"
+      aria-label="zone2.fyi home"
       className={cn(
         "inline-flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary",
         className,
@@ -58,7 +58,7 @@ export function Brand({
             compactWordmarkOnMobile && "hidden sm:inline",
           )}
         >
-          mytempo.me
+          zone2.fyi
         </span>
       )}
     </Link>

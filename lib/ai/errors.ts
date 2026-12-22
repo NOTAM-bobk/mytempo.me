@@ -174,7 +174,7 @@ export function aiChatFailure(error: unknown): AiChatFailure {
         return {
           status: 502,
           code: "ai_invalid_response",
-          message: "The AI provider sent an answer mytempo.me could not read. Try again.",
+          message: "The AI provider sent an answer zone2.fyi could not read. Try again.",
         };
     }
   }

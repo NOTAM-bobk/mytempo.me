@@ -30,7 +30,7 @@ import { toPublicAthlete } from "@/lib/intervals/sanitize";
 import { intervalsGet } from "@/lib/intervals/server";
 
 const NOT_CONFIGURED_MESSAGE =
-  "Mytempo Group needs shared chat storage. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to this deployment, then run the chat database migration.";
+  "Zone2 Group needs shared chat storage. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to this deployment, then run the chat database migration.";
 
 /**
  * GET /api/messages/mytempo

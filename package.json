@@ -2,7 +2,7 @@
   "name": "mytempo-me",
   "version": "0.1.0",
   "private": true,
-  "description": "mytempo.me — a mobile-first training dashboard for intervals.icu and Garmin Connect.",
+  "description": "zone2.fyi — a mobile-first training dashboard for intervals.icu and Garmin Connect.",
   "engines": {
     "node": ">=22.19.0"
   },

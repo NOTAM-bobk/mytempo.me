@@ -3,7 +3,7 @@ import { LegalPage, LegalSection } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Privacy",
-  description: "How mytempo.me handles your accounts and training data.",
+  description: "How zone2.fyi handles your accounts and training data.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -14,14 +14,14 @@ export default function PrivacyPage() {
       currentPath="/privacy"
       intro={
         <>
-          mytempo.me reads your training data directly from the accounts you
+          zone2.fyi reads your training data directly from the accounts you
           connect. Only encrypted session cookies, local display preferences,
           and an optional on-device offline snapshot are stored. There is no
-          mytempo.me database.
+          zone2.fyi database.
         </>
       }
     >
-      <LegalSection title="What mytempo.me stores">
+      <LegalSection title="What zone2.fyi stores">
         <ul className="list-disc space-y-2 pl-5">
           <li>
             An encrypted, httpOnly, SameSite=Lax cookie holds the credentials
@@ -66,12 +66,12 @@ export default function PrivacyPage() {
             your latest calendar events, recent activities, and fitness
             summary is saved in your browser&apos;s Cache Storage on this
             device. It is off by default. Turning the setting off or signing
-            out removes it. It is never sent to mytempo.me or another provider.
+            out removes it. It is never sent to zone2.fyi or another provider.
           </li>
         </ul>
       </LegalSection>
 
-      <LegalSection title="What mytempo.me does not do">
+      <LegalSection title="What zone2.fyi does not do">
         <ul className="list-disc space-y-2 pl-5">
           <li>No analytics, trackers, ads, or third-party scripts.</li>
           <li>
@@ -87,7 +87,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="How data moves">
         <p>
-          Your browser calls only mytempo.me&apos;s own API routes. The server
+          Your browser calls only zone2.fyi&apos;s own API routes. The server
           decrypts your session cookie and sends the matching key to
           intervals.icu or Garmin Connect for the requested data, or sends
           your Strava access token to Strava to read gear and activities and
@@ -112,14 +112,14 @@ export default function PrivacyPage() {
           intervals.icu.
         </p>
         <p>
-          If you connect Strava, sign-in happens on strava.com and mytempo.me
-          never sees your Strava password. mytempo.me asks Strava for
+          If you connect Strava, sign-in happens on strava.com and zone2.fyi
+          never sees your Strava password. zone2.fyi asks Strava for
           permission to read your profile, gear, and activities and to update
           your activities. The server reads your Strava gear and recent
           activities, then updates the name, description, and gear of
           activities that match your rules. Strava refresh tokens are stored
           only in your encrypted session cookie. Rules run from your browser
-          when you open the app or select Check now; mytempo.me does not keep
+          when you open the app or select Check now; zone2.fyi does not keep
           a server-side copy of your Strava activities. COROS, WHOOP, and
           Apple Health are shown as coming soon. They are not connected yet,
           and this page will describe each one before it launches.
@@ -128,11 +128,11 @@ export default function PrivacyPage() {
 
       <LegalSection title="Garmin MCP (optional)">
         <p>
-          When you add a Garmin MCP server, mytempo.me sends that server URL and
+          When you add a Garmin MCP server, zone2.fyi sends that server URL and
           access token to the server you choose to list its tools and to create
           or schedule workouts you request. For servers with a browser sign-in,
           such as MissingMCP, the sign-in happens on that server&apos;s own page
-          and mytempo.me stores only the access token it returns. The MCP server
+          and zone2.fyi stores only the access token it returns. The MCP server
           is a separate service with its own privacy practices. Read-only
           servers let the AI assistant read Garmin data. Only tools for the
           athlete&apos;s data, creating workouts, and scheduling workouts are
@@ -143,7 +143,7 @@ export default function PrivacyPage() {
       <LegalSection title="AI assistant (optional)">
         <p>
           When you use the AI assistant, your chat messages and a training
-          snapshot are sent to the AI provider you configure. mytempo.me
+          snapshot are sent to the AI provider you configure. zone2.fyi
           supports OpenAI, Google AI Studio (Gemini), Groq, OpenRouter, xAI,
           Mistral, DeepSeek, Together, Cerebras, and other OpenAI-compatible
           APIs; OpenAI is the default. The snapshot includes up to 21 days of

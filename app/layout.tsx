@@ -7,11 +7,11 @@ import { getThemeInitScript } from "@/lib/prefs";
 
 export const dynamic = "force-dynamic";
 
-const SITE_NAME = "mytempo.me";
-const SITE_URL = "https://mytempo.me";
-const SITE_TITLE = "mytempo.me — Training dashboard";
+const SITE_NAME = "zone2.fyi";
+const SITE_URL = "https://zone2.fyi";
+const SITE_TITLE = "zone2.fyi — Training dashboard";
 const SITE_DESCRIPTION =
-  "mytempo.me is a calm training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, fitness, and recovery in one place.";
+  "zone2.fyi is a calm training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, fitness, and recovery in one place.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -22,8 +22,8 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   keywords: [
-    "mytempo",
-    "mytempo.me",
+    "zone2",
+    "zone2.fyi",
     "training dashboard",
     "intervals.icu",
     "Garmin Connect",
@@ -66,7 +66,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: "mytempo.me",
+    title: "zone2.fyi",
     statusBarStyle: "default",
   },
 };

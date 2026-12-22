@@ -90,13 +90,13 @@ function SetupState({
       <div className="mx-auto flex max-w-xl flex-col items-center px-5 py-8 text-center sm:px-8 sm:py-10">
         <MascotBadge pose="plan" size={72} />
         <p className="mt-4 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-          Mytempo Group
+          Zone2 Group
         </p>
         <h2 className="display-title mt-1 text-2xl text-on-surface">
           Group chat needs a small database
         </h2>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
-          Mytempo Group keeps group chats on the server so every member sees the
+          Zone2 Group keeps group chats on the server so every member sees the
           same messages. Add shared chat storage once, then create groups and
           talk with your crew.
         </p>
@@ -115,8 +115,8 @@ function SetupState({
         </ol>
         <InlineAlert tone="info" className="mt-4 w-full text-left text-xs">
           {intervalsConnected
-            ? "The intervals.icu chat tab works now with your connected account. Mytempo Group turns on after these steps."
-            : "Mytempo Group turns on after these steps."}
+            ? "The intervals.icu chat tab works now with your connected account. Zone2 Group turns on after these steps."
+            : "Zone2 Group turns on after these steps."}
         </InlineAlert>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           {intervalsConnected ? (
@@ -144,7 +144,7 @@ function SetupState({
 function ListSkeleton() {
   return (
     <div
-      aria-label="Loading Mytempo Group chats"
+      aria-label="Loading Zone2 Group chats"
       aria-busy="true"
       className="mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5"
     >
@@ -227,7 +227,7 @@ export function MyTempoInbox({
     overviewQuery.isError && !overview
       ? messageFromError(
           overviewQuery.error,
-          "Could not load Mytempo Group chats. Try again.",
+          "Could not load Zone2 Group chats. Try again.",
         )
       : null;
   const threadLoading = selectedId !== null && threadQuery.isPending;
@@ -434,7 +434,7 @@ export function MyTempoInbox({
             ? readOnly
               ? "Sample data, read only"
               : undefined
-            : `Mytempo Group chats${readOnly ? " · Sample data, read only" : ""}`
+            : `Zone2 Group chats${readOnly ? " · Sample data, read only" : ""}`
         }
         source="mytempo"
         onSwitch={onSwitch}
@@ -458,7 +458,7 @@ export function MyTempoInbox({
           <div className="w-full max-w-sm text-center">
             <MascotBadge pose="oops" size={64} className="mx-auto" />
             <h2 className="display-title mt-4 text-xl text-on-surface">
-              Could not load Mytempo Group
+              Could not load Zone2 Group
             </h2>
             <InlineAlert tone="error" className="mt-3 text-left">
               {overviewError}
@@ -488,7 +488,7 @@ export function MyTempoInbox({
       ) : overview ? (
         <div className="relative mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5">
           <aside
-            aria-label="Mytempo groups"
+            aria-label="Zone2 groups"
             className={cn(
               "w-full shrink-0 flex-col border-outline md:flex md:w-[21rem] md:border-r lg:w-[23rem]",
               selectedGroup ? "hidden md:flex" : "flex",

@@ -549,7 +549,7 @@ function HeatmapCanvas({
           ctx.fillText("More", 120, legendY + 11.5);
 
           // Attribution chip in the bottom-right corner.
-          const credit = "© OpenStreetMap contributors · mytempo.me";
+          const credit = "© OpenStreetMap contributors · zone2.fyi";
           ctx.font =
             "500 11px system-ui, -apple-system, 'Segoe UI', sans-serif";
           const creditWidth = ctx.measureText(credit).width;
@@ -574,7 +574,7 @@ function HeatmapCanvas({
           const url = URL.createObjectURL(blob);
           const link = document.createElement("a");
           link.href = url;
-          link.download = exportFilenameRef.current || "mytempo-map.png";
+          link.download = exportFilenameRef.current || "zone2-map.png";
           document.body.appendChild(link);
           link.click();
           link.remove();
@@ -763,7 +763,7 @@ export function ActivityHeatmap({
   olderError = false,
   canLoadOlder = true,
   canLoadAll = true,
-  downloadFilename = "mytempo-map.png",
+  downloadFilename = "zone2-map.png",
 }: {
   activities: readonly ActivitySummary[];
   /** Route candidates in the loaded source, before the safety cap. */

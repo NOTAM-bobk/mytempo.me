@@ -210,7 +210,7 @@ export function LandingNav() {
   return (
     <header className="lp-header">
       <div className="lp-container lp-header-inner">
-        <Link href="/" className="lp-brand" aria-label="mytempo.me home">
+        <Link href="/" className="lp-brand" aria-label="zone2.fyi home">
           {/* Fixed local icon, so the plain image element stays crisp. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -220,7 +220,7 @@ export function LandingNav() {
             alt=""
             draggable={false}
           />
-          <span>mytempo.me</span>
+          <span>zone2.fyi</span>
         </Link>
 
         <nav aria-label="Primary" className="lp-nav">

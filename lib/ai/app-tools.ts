@@ -49,7 +49,7 @@ import {
 } from "./chat-events";
 
 /**
- * First-party tools the assistant can use for mytempo.me itself: intervals.icu
+ * First-party tools the assistant can use for zone2.fyi itself: intervals.icu
  * calendar events, schedule/activity lookups, and browser-stored app settings.
  * Write tools never run inside the chat loop; they wait for confirmation in
  * /api/ai/confirm.
@@ -633,7 +633,7 @@ const PREFERENCES_TOOL_DEFINITION: AppToolDefinition = {
   function: {
     name: "mytempo_update_preferences",
     description:
-      "Prepare changes to the athlete's mytempo.me app settings stored in their browser: theme, accent color, background color, units, first day of week, default calendar view, sidebar visibility, calendar display, offline snapshot, and progress options. Include only the settings to change. hiddenNavItems replaces the full list of sidebar items to hide, so include every item that should stay hidden. Held for confirmation.",
+      "Prepare changes to the athlete's zone2.fyi app settings stored in their browser: theme, accent color, background color, units, first day of week, default calendar view, sidebar visibility, calendar display, offline snapshot, and progress options. Include only the settings to change. hiddenNavItems replaces the full list of sidebar items to hide, so include every item that should stay hidden. Held for confirmation.",
     parameters: {
       type: "object",
       additionalProperties: false,

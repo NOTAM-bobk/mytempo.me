@@ -24,14 +24,14 @@ export default function NotFound() {
             <MascotBadge pose="oops" size={56} className="mt-0.5" />
           </div>
           <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-muted">
-            The address does not match a page in mytempo.me. Go back to the
+            The address does not match a page in zone2.fyi. Go back to the
             start to keep going.
           </p>
           <Link
             href="/"
             className={buttonClassName({ className: "mt-5" })}
           >
-            Back to mytempo.me
+            Back to zone2.fyi
           </Link>
         </section>
       </main>

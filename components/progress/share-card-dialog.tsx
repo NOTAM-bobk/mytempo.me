@@ -165,7 +165,7 @@ export function renderShareCard(data: ShareCardData): HTMLCanvasElement {
   ctx.textAlign = "left";
   ctx.font = `700 26px ${fontFamily}`;
   ctx.fillStyle = COLORS.papaya;
-  ctx.fillText("MYTEMPO · PROGRESS", 80, 108);
+  ctx.fillText("ZONE2.FYI · PROGRESS", 80, 108);
 
   ctx.font = `600 46px ${fontFamily}`;
   ctx.fillStyle = COLORS.ink;
@@ -245,7 +245,7 @@ export function renderShareCard(data: ShareCardData): HTMLCanvasElement {
   ctx.fillStyle = COLORS.faint;
   ctx.textAlign = "center";
   ctx.fillText(
-    "Calculated on this device · mytempo.me/progress",
+    "Calculated on this device · zone2.fyi/progress",
     CARD_WIDTH / 2,
     1300,
   );
@@ -286,7 +286,7 @@ export function ShareCardDialog({
   function handleDownload() {
     const link = document.createElement("a");
     link.href = canvas.toDataURL("image/png");
-    link.download = "mytempo-progress-card.png";
+    link.download = "zone2-progress-card.png";
     link.click();
     setStatus("Image downloaded.");
   }

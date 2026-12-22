@@ -6,11 +6,11 @@ Owner: NOTAM-bobk
 
 ## 1. Summary
 
-A coach with a mytempo account can ask to join an athlete's training. After the athlete approves, the coach can add planned workouts, notes, and races to the athlete's mytempo calendar. These items are stored in Supabase and show in the mytempo calendar only. They are not sent to intervals.icu or Garmin Connect.
+A coach with a zone2.fyi account can ask to join an athlete's training. After the athlete approves, the coach can add planned workouts, notes, and races to the athlete's zone2.fyi calendar. These items are stored in Supabase and show in the zone2.fyi calendar only. They are not sent to intervals.icu or Garmin Connect.
 
 The athlete stays in control. The athlete can delete any coach item and can remove the coach at any time. Removing the coach also removes that coach's items.
 
-This is the second server-side store in mytempo. The first is Mytempo Group chat, which uses Supabase with the service role key on the server only. This feature uses the same pattern.
+This is the second server-side store in zone2.fyi. The first is Zone2 Group chat, which uses Supabase with the service role key on the server only. This feature uses the same pattern.
 
 ## 2. Goals
 
@@ -22,7 +22,7 @@ This is the second server-side store in mytempo. The first is Mytempo Group chat
 
 ## 3. Non-goals (v1)
 
-- No write to intervals.icu, Garmin Connect, or Strava. Coach items stay in mytempo.
+- No write to intervals.icu, Garmin Connect, or Strava. Coach items stay in zone2.fyi.
 - No editing of coach items by the athlete. The athlete can delete only.
 - No per-item approval. Approval is per coach link only.
 - No coach access to activities, wellness, fitness, or AI data. Coaches see only the calendar items they added and the athlete's display name.
@@ -35,8 +35,8 @@ This is the second server-side store in mytempo. The first is Mytempo Group chat
 
 | Term | Meaning |
 | --- | --- |
-| Athlete | A mytempo user with an intervals.icu connection. Identified by their intervals.icu athlete ID, the same ID used by Mytempo Group chat. |
-| Coach | A mytempo user who is approved on a link for an athlete. Any user can be a coach; there is no separate account type. |
+| Athlete | A zone2.fyi user with an intervals.icu connection. Identified by their intervals.icu athlete ID, the same ID used by Zone2 Group chat. |
+| Coach | A zone2.fyi user who is approved on a link for an athlete. Any user can be a coach; there is no separate account type. |
 | Link | A connection between one coach and one athlete. Status is pending, approved, or declined. |
 | Coach item | A planned workout, note, or race added by a coach through an approved link. |
 
@@ -183,7 +183,7 @@ Rules:
 
 ## 10. Security and privacy
 
-- All coach data is training data. Update the "no training database" claim in `README.md`, `app/privacy/page.tsx`, and `app/security/page.tsx` to list coach items as the second optional server store, next to Mytempo Group chat.
+- All coach data is training data. Update the "no training database" claim in `README.md`, `app/privacy/page.tsx`, and `app/security/page.tsx` to list coach items as the second optional server store, next to Zone2 Group chat.
 - Document the new migration and the existing Supabase variables in `.env.example` and the README configuration table.
 - Athletes see only links and items where they are the athlete. Coaches see only links where they are the coach, plus their own items. Queries always filter by the session athlete ID.
 - No coach reads the athlete's activities, wellness, provider keys, AI chats, or other coaches' items.

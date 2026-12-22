@@ -73,7 +73,7 @@ export type InstaStyleDef = {
   line: string;
 };
 
-/** Ink, chalk, and petrol bases that match the rest of mytempo.me. */
+/** Ink, chalk, and petrol bases that match the rest of zone2.fyi. */
 export const INSTA_STYLES: readonly InstaStyleDef[] = [
   {
     id: "scoreboard",
@@ -206,7 +206,7 @@ export const INSTA_TEXT_TOGGLES: readonly {
   },
   {
     key: "showBrand",
-    label: "mytempo.me",
+    label: "zone2.fyi",
     description: "The small brand line at the bottom.",
   },
 ];
@@ -478,7 +478,7 @@ export function getInstagramPostFilename(
   options: Pick<InstaPostOptions, "format" | "style">,
 ): string {
   const day = data.dateKey ?? "activity";
-  return `mytempo-${options.style}-${options.format}-${day}.png`;
+  return `zone2-${options.style}-${options.format}-${day}.png`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -860,7 +860,7 @@ function planBrand({
   void data;
   ops.push({
     kind: "text",
-    text: "mytempo.me",
+    text: "zone2.fyi",
     x: align === "center" ? B / 2 : 0,
     y,
     font: fontOf(650, 26, family),

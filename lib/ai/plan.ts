@@ -363,7 +363,7 @@ function buildSystemPrompt(args: {
   const unitLabel =
     args.units === "imperial" ? "imperial units (miles, feet)" : "metric units (kilometers, meters)";
   const lines = [
-    "You are mytempo.me's running coach. You build safe, practical training plans for one athlete.",
+    "You are zone2.fyi's running coach. You build safe, practical training plans for one athlete.",
     "Return only one JSON object and no markdown, no code fences, and no extra text.",
     'JSON shape: {"title": string, "summary": string, "raceDate": "YYYY-MM-DD" or null, "notes": string[], "weeks": [{"weekNumber": number, "startDate": "YYYY-MM-DD", "endDate": "YYYY-MM-DD", "focus": string, "sessions": [{"date": "YYYY-MM-DD", "sport": "Run"|"Ride"|"Swim"|"Other", "type": "easy"|"long"|"tempo"|"intervals"|"cross"|"rest"|"strength"|"race", "name": string, "description": string, "durationMinutes": number or null, "distanceMeters": number or null}]}]}',
     `Today is ${args.today}. First day of the week is ${args.weekStartsOn === 1 ? "Monday" : "Sunday"}. Use ${unitLabel} when you write descriptions. Always store distanceMeters in meters and durationMinutes in minutes.`,

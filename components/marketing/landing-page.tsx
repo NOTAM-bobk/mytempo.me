@@ -138,7 +138,7 @@ const RULED: readonly RuledFeature[] = [
     icon: MessagesSquare,
     category: "Share",
     title: "Chat with your crew",
-    body: "Chat with your crew in Mytempo Group, hosted by mytempo.me, or open your intervals.icu chats. Create a group, add athletes by follow or athlete ID, start chats, reply, and keep unread counts in step.",
+    body: "Chat with your crew in Zone2 Group, hosted by zone2.fyi, or open your intervals.icu chats. Create a group, add athletes by follow or athlete ID, start chats, reply, and keep unread counts in step.",
   },
   {
     id: "tools",
@@ -177,7 +177,7 @@ const PRIVACY_POINTS = [
   },
   {
     title: "Group chat only",
-    body: "Mytempo Group is the one optional server store. It keeps group names, athlete IDs, and messages in Supabase with row-level security.",
+    body: "Zone2 Group is the one optional server store. It keeps group names, athlete IDs, and messages in Supabase with row-level security.",
   },
 ] as const;
 
@@ -333,7 +333,7 @@ export function LandingPage() {
                 Everything the week asks for.
               </h2>
               <p className="lp-lead">
-                mytempo.me is more than a calendar. Planning, session analysis,
+                zone2.fyi is more than a calendar. Planning, session analysis,
                 fitness and recovery trends, training tools, and an optional AI
                 assistant share one quiet workspace for endurance athletes.
               </p>
@@ -499,7 +499,7 @@ export function LandingPage() {
                 />
               </Link>
               <p>
-                Everything else runs without a mytempo.me account. An offline
+                Everything else runs without a zone2.fyi account. An offline
                 snapshot is optional and stays on your device.
               </p>
             </div>
@@ -514,7 +514,7 @@ export function LandingPage() {
               <Link
                 href="/"
                 className="lp-brand lp-brand-dark"
-                aria-label="mytempo.me home"
+                aria-label="zone2.fyi home"
               >
                 {/* Fixed local icon, so the plain image element stays crisp. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -525,7 +525,7 @@ export function LandingPage() {
                   alt=""
                   draggable={false}
                 />
-                <span>mytempo.me</span>
+                <span>zone2.fyi</span>
               </Link>
               <p>A calm, private home for the week behind every finish line.</p>
             </div>
@@ -569,7 +569,7 @@ export function LandingPage() {
           </section>
 
           <div className="lp-footer-bottom">
-            <p>© 2026 mytempo.me</p>
+            <p>© 2026 zone2.fyi</p>
             <p>Independent app. Not affiliated with intervals.icu or Garmin.</p>
           </div>
         </div>

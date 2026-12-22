@@ -52,7 +52,7 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
   {
     id: "messages",
     label: "Messages",
-    description: "Mytempo Group and intervals.icu chats.",
+    description: "Zone2 Group and intervals.icu chats.",
     href: "/messages",
   },
   {

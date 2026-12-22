@@ -654,7 +654,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
         throw new ApiClientError(
           response.status,
           "invalid_response",
-          "The assistant sent an answer mytempo.me could not read. Try again.",
+          "The assistant sent an answer zone2.fyi could not read. Try again.",
         );
       }
 

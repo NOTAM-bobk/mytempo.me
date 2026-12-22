@@ -151,8 +151,8 @@ describe("Strava config", () => {
     stubStravaEnv({ STRAVA_CLIENT_ID: "bad id!" });
     expect(getStravaConfig()).toBeNull();
 
-    stubStravaEnv({ STRAVA_REDIRECT_URI: "https://mytempo.me/cb" });
-    expect(getStravaConfig()?.redirectUri).toBe("https://mytempo.me/cb");
+    stubStravaEnv({ STRAVA_REDIRECT_URI: "https://zone2.fyi/cb" });
+    expect(getStravaConfig()?.redirectUri).toBe("https://zone2.fyi/cb");
   });
 
   it("derives the callback URL from the public request host", () => {
@@ -161,49 +161,49 @@ describe("Strava config", () => {
 
     expect(
       resolveStravaRedirectUri(
-        new Request("https://mytempo.me/api/strava/oauth/start"),
+        new Request("https://zone2.fyi/api/strava/oauth/start"),
         config,
       ),
-    ).toBe("https://mytempo.me/api/strava/oauth/callback");
+    ).toBe("https://zone2.fyi/api/strava/oauth/callback");
 
     expect(
       resolveStravaRedirectUri(
         new Request("http://internal:3000/api/strava/oauth/start", {
           headers: {
-            "x-forwarded-host": "mytempo.me, internal",
+            "x-forwarded-host": "zone2.fyi, internal",
             "x-forwarded-proto": "https",
           },
         }),
         config,
       ),
-    ).toBe("https://mytempo.me/api/strava/oauth/callback");
+    ).toBe("https://zone2.fyi/api/strava/oauth/callback");
   });
 
   it("rejects redirect URIs with a different path or protocol", () => {
     const config = {
       clientId: CLIENT_ID,
       clientSecret: CLIENT_SECRET,
-      redirectUri: "https://mytempo.me/other",
+      redirectUri: "https://zone2.fyi/other",
     };
     expect(
       resolveStravaRedirectUri(
-        new Request("https://mytempo.me/api/strava/oauth/start"),
+        new Request("https://zone2.fyi/api/strava/oauth/start"),
         config,
       ),
     ).toBeNull();
 
-    const good = { ...config, redirectUri: "https://mytempo.me/api/strava/oauth/callback" };
+    const good = { ...config, redirectUri: "https://zone2.fyi/api/strava/oauth/callback" };
     expect(
       resolveStravaRedirectUri(
-        new Request("https://mytempo.me/api/strava/oauth/start"),
+        new Request("https://zone2.fyi/api/strava/oauth/start"),
         good,
       ),
-    ).toBe("https://mytempo.me/api/strava/oauth/callback");
+    ).toBe("https://zone2.fyi/api/strava/oauth/callback");
 
-    const insecure = { ...config, redirectUri: "http://mytempo.me/api/strava/oauth/callback" };
+    const insecure = { ...config, redirectUri: "http://zone2.fyi/api/strava/oauth/callback" };
     expect(
       resolveStravaRedirectUri(
-        new Request("https://mytempo.me/api/strava/oauth/start"),
+        new Request("https://zone2.fyi/api/strava/oauth/start"),
         insecure,
       ),
     ).toBeNull();
@@ -213,7 +213,7 @@ describe("Strava config", () => {
     const url = new URL(
       buildStravaAuthorizeUrl({
         clientId: CLIENT_ID,
-        redirectUri: "https://mytempo.me/api/strava/oauth/callback",
+        redirectUri: "https://zone2.fyi/api/strava/oauth/callback",
         state: "state-value-1234567890",
       }),
     );
@@ -222,7 +222,7 @@ describe("Strava config", () => {
     );
     expect(url.searchParams.get("client_id")).toBe(CLIENT_ID);
     expect(url.searchParams.get("redirect_uri")).toBe(
-      "https://mytempo.me/api/strava/oauth/callback",
+      "https://zone2.fyi/api/strava/oauth/callback",
     );
     expect(url.searchParams.get("response_type")).toBe("code");
     expect(url.searchParams.get("approval_prompt")).toBe("auto");

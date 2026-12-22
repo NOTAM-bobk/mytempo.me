@@ -641,11 +641,11 @@ export function CalendarView({
       : periodTitle;
   const mapDownloadName = calendarWindow
     ? mapAll
-      ? `mytempo-map-all-${calendarWindow.visibleEnd}.png`
-      : `mytempo-map-${
+      ? `zone2-map-all-${calendarWindow.visibleEnd}.png`
+      : `zone2-map-${
           olderRange ? olderRange.from : calendarWindow.visibleStart
         }-to-${calendarWindow.visibleEnd}.png`
-    : "mytempo-map.png";
+    : "zone2-map.png";
   const periodUnit = view === "week" ? "week" : "month";
   const periodControls = [
     { direction: -1 as const, label: `Previous ${periodUnit}`, Icon: ChevronLeft },

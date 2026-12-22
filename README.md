@@ -1,9 +1,9 @@
 <div align="center">
-  <img src="./docs/mytempo-mascot.png" alt="mytempo — a golden hare mascot above the teal mytempo.me wordmark" width="320" />
-  <h1>mytempo.me</h1>
+  <img src="./public/icons/brand-mark.png" alt="zone2.fyi — a golden hare mascot" width="120" />
+  <h1>zone2.fyi</h1>
   <p><strong>Your training, your tempo.</strong><br />A calm, private home for the week behind every finish line.</p>
   <p>
-    <a href="https://mytempo.me">Open mytempo.me</a> ·
+    <a href="https://zone2.fyi">Open zone2.fyi</a> ·
     <a href="#get-started">Get started</a> ·
     <a href="#privacy-by-design">Privacy by design</a>
   </p>
@@ -17,9 +17,9 @@
   <img src="https://img.shields.io/badge/Private_by_default-no_training_database-0aa98f" alt="Private by default, no training database" />
 </p>
 
-> **The short version:** mytempo.me brings your [intervals.icu](https://intervals.icu) training and optional Garmin Connect recovery data into one mobile-friendly dashboard. Plan, explore, and understand your training without handing your provider keys to the browser or storing your training in a mytempo.me database.
+> **The short version:** zone2.fyi brings your [intervals.icu](https://intervals.icu) training and optional Garmin Connect recovery data into one mobile-friendly dashboard. Plan, explore, and understand your training without handing your provider keys to the browser or storing your training in a zone2.fyi database.
 
-> **Meet the mascot:** the golden hare from the app icon sits at the heart of mytempo.me. It changes pose for each page and state—running on Activities and Fitness, sleeping on Recovery, mapping the route on Planning and Automation, cheering on Progress, waving on Messages and Settings, stretching in Calendar's empty agenda, and scratching its head on errors—and in the AI chat you can pick its pose; the choice is saved with your preferences. In several places—empty states, the landing page, the tools header, and loading screens—the mascot sits directly on the page with no frame or background behind it. Rest days are part of the plan.
+> **Meet the mascot:** the golden hare from the app icon sits at the heart of zone2.fyi. It changes pose for each page and state—running on Activities and Fitness, sleeping on Recovery, mapping the route on Planning and Automation, cheering on Progress, waving on Messages and Settings, stretching in Calendar's empty agenda, and scratching its head on errors—and in the AI chat you can pick its pose; the choice is saved with your preferences. In several places—empty states, the landing page, the tools header, and loading screens—the mascot sits directly on the page with no frame or background behind it. Rest days are part of the plan.
 
 ## A week at your tempo
 
@@ -38,7 +38,7 @@
 | **Fitness** | Follow fitness (CTL), fatigue (ATL), and form (TSB), ramp rate, training volume, time in zones, and race predictions. See trends by sport and choose a time range from six weeks to all time. |
 | **Wellness & recovery** | Bring in Garmin wellness and activity data to see HRV, resting heart rate, sleep, weight, and readiness alongside training. Wellness trends and adaptive tips add context; metrics without data stay out of the way. |
 | **Planning** | Three clear modes: a **Race plan** template (1 mile, 5K, 10K, 15K, 10 mile, half marathon, marathon, 50K trail, 100 km and 100 mile rides, 1.5 km and 5 km swims, Olympic, sprint, and half-Ironman triathlons), **Plan with AI** from a short prompt, and a **Workout builder** for one structured session you can save as a dated intervals.icu calendar event or send to Garmin Connect through your Garmin MCP server. Race plans also take an optional race name and optional weekly strength and mobility sessions. |
-| **Messages** | Open `/messages` and pick **Mytempo Group** or **intervals.icu**. Mytempo Group is group chat hosted by mytempo.me: create a group, add people you follow or enter an athlete ID, read messages, and reply. The intervals.icu tab lists your chats, opens private, group, and activity conversations, marks unread chats as seen, and starts new chats with people you follow or any athlete ID. Both tabs poll for new messages. |
+| **Messages** | Open `/messages` and pick **Zone2 Group** or **intervals.icu**. Zone2 Group is group chat hosted by zone2.fyi: create a group, add people you follow or enter an athlete ID, read messages, and reply. The intervals.icu tab lists your chats, opens private, group, and activity conversations, marks unread chats as seen, and starts new chats with people you follow or any athlete ID. Both tabs poll for new messages. |
 | **Automation** | Add rules that rename activities, write descriptions, add #hashtags, assign shoes or gear, mark commutes, mark indoor trainers, or change the activity type. Connect Strava with OAuth or connect intervals.icu. Repeat rules write weekly or monthly recaps or add planned workouts to your intervals.icu calendar, with no AI key needed. With Supabase storage configured, rules run in the background when a matching activity is uploaded or a repeat schedule fires (Strava webhook, hourly check, and right after in-app uploads), even when the site is closed. Without Supabase, planned workouts are added while the app is open. Rules, recaps, and added workouts stay in your browser too. |
 | **AI assistant** | A full-screen, minimal chat. Ask about recent training, plans, wellness, or a workout idea; answers stream and can be stopped. Use the plus button to attach images (PNG, JPEG, WebP, GIF, resized in the browser) or text files (TXT, MD, CSV, JSON, and more), and use the microphone button beside Send to dictate a message where the browser supports voice input. Add a free web search key on the server and the AI can search the live web for races, results, gear, and current facts (see [AI web search](#ai-web-search-optional)). Pick the hare pose and it is saved. Optional Garmin MCP tools can read Garmin data and prepare workouts; workout writes wait for your explicit confirmation. The chat API is rate-limited per session: 20 messages a minute, 60 an hour, and 200 a day. |
 | **Training tools** | Explore zones, power and pace curves, race predictions, splits, training paces, track splits, printable pace bands, grade-adjusted pace, running calories, gear mileage for shoes, bikes, and other gear, distance conversions, form, stamina, and age-related calculators. |
@@ -51,7 +51,7 @@
 ```mermaid
 flowchart LR
     athlete[Athlete's browser]
-    tempo[mytempo.me<br/>Next.js app]
+    tempo[zone2.fyi<br/>Next.js app]
     intervals[intervals.icu]
     garmin[Garmin Connect<br/>optional]
     strava[Strava<br/>optional]
@@ -66,7 +66,7 @@ flowchart LR
     tempo <-->|Optional tools and workout writes| mcp
 ```
 
-There is **no mytempo.me training database**: connected-provider data is requested as needed. Your browser calls same-origin app routes; provider credentials stay server-side in an encrypted session cookie. Mytempo Group chat is the one optional server store. It keeps only group names, member athlete IDs and display names, and chat messages in Supabase tables with row level security and no public policies. Leave it unconfigured to use only the intervals.icu chat tab.
+There is **no zone2.fyi training database**: connected-provider data is requested as needed. Your browser calls same-origin app routes; provider credentials stay server-side in an encrypted session cookie. Zone2 Group chat is the one optional server store. It keeps only group names, member athlete IDs and display names, and chat messages in Supabase tables with row level security and no public policies. Leave it unconfigured to use only the intervals.icu chat tab.
 
 ## Progress hub
 
@@ -125,12 +125,12 @@ Copy `.env.example` to `.env.local` for Next.js development. Values below are se
 | Variable | Purpose |
 | --- | --- |
 | `SESSION_SECRET` | Encrypts the session cookie. Use at least 32 random characters in production; generate one with `openssl rand -base64 32`. If unset, a built-in fallback lets the app start, but set your own before real use. Changing it signs everyone out. |
-| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Optional. Turn on **Connect with Strava** in Automation and Settings. Create an API application at <https://www.strava.com/settings/api> and set its Authorization Callback Domain to your deployment host (for example `mytempo.me`). |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Optional. Turn on **Connect with Strava** in Automation and Settings. Create an API application at <https://www.strava.com/settings/api> and set its Authorization Callback Domain to your deployment host (for example `zone2.fyi`). |
 | `STRAVA_REDIRECT_URI` | Optional. Defaults to `https://<request-host>/api/strava/oauth/callback`. If set, the path must be `/api/strava/oauth/callback`. Use `http://localhost:3000/api/strava/oauth/callback` for local testing only. |
 | `AI_PROVIDER`, `AI_API_KEY` | Optional shared AI provider and key. A configured server key enables the assistant by default until an athlete adds their own key in Settings. Providers: `openai`, `google`, `groq`, `openrouter`, `xai`, `mistral`, `deepseek`, `together`, `cerebras`, or `custom`. |
 | `AI_BASE_URL`, `AI_MODEL` | Optional AI endpoint and model overrides. |
 | `GEMINI_API_KEY` | Google AI Studio key. If it is the only AI key configured, Gemini is used with `gemini-2.5-flash` by default. Set `AI_PROVIDER=google` when using it alongside another provider key. `GOOGLE_AI_API_KEY` and `GOOGLE_API_KEY` are also accepted aliases. |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Optional, server-side only. Turn on Mytempo Group chat storage and background automation storage. Run `supabase/migrations/20261220000000_mytempo_chat.sql` and `supabase/migrations/20261221000000_mytempo_automation.sql` in the Supabase SQL editor first. The service role key never reaches the browser; never add a `NEXT_PUBLIC_` prefix. The intervals.icu chat tab needs no extra configuration. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Optional, server-side only. Turn on Zone2 Group chat storage and background automation storage. Run `supabase/migrations/20261220000000_mytempo_chat.sql` and `supabase/migrations/20261221000000_mytempo_automation.sql` in the Supabase SQL editor first. The service role key never reaches the browser; never add a `NEXT_PUBLIC_` prefix. The intervals.icu chat tab needs no extra configuration. |
 | `CRON_SECRET` | Optional. Protects `/api/automations/cron`. On Vercel, `vercel.json` calls the route every hour with `Authorization: Bearer <CRON_SECRET>`. Without Supabase configured the route answers 503. |
 | `STRAVA_WEBHOOK_VERIFY_TOKEN` | Optional. A private word of 8+ characters. When set with a public HTTPS host, saving rules creates the Strava push subscription for `/api/strava/webhook`, so new Strava uploads run rules right away. |
 | `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `TOGETHER_API_KEY`, `CEREBRAS_API_KEY` | Provider-specific server keys. If `AI_PROVIDER` is unset, the first available configured provider is used. |
@@ -144,7 +144,7 @@ Never put real API keys in a mock server or in `NEXT_PUBLIC_` variables. For loc
 ### Strava automations (optional)
 
 1. Create an API application at <https://www.strava.com/settings/api>.
-2. Set **Authorization Callback Domain** to your deployment host, for example `mytempo.me` (use `localhost` for local development). The callback path is always `/api/strava/oauth/callback`.
+2. Set **Authorization Callback Domain** to your deployment host, for example `zone2.fyi` (use `localhost` for local development). The callback path is always `/api/strava/oauth/callback`.
 3. Add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` to your hosting settings. `STRAVA_REDIRECT_URI` is optional when the app is reached at its public HTTPS host. For local testing, set `STRAVA_REDIRECT_URI=http://localhost:3000/api/strava/oauth/callback` and `STRAVA_ALLOW_LOCAL=1`.
 4. Open **Automation** and select **Connect with Strava**. Allow the requested permissions: profile, gear, and activity read access, plus activity write access.
 5. Add rules. New matching activities are checked when you upload in the app, when you open the app, return to the tab, or select **Check now**. A rule never changes an activity that started before the rule was saved.
@@ -177,7 +177,7 @@ Web search is read-only. It is off when no key is set. Without a key the assista
 
 ### Weather
 
-Activity weather needs no key. It uses the free US National Weather Service API at <https://api.weather.gov>. When you open an activity, mytempo.me sends its start coordinates and time to `/api/weather` and then to NWS. NWS covers the United States and its territories. Station observations cover about the last 7 days, and the hourly forecast covers about the next 7 days; older activities show a short note instead of weather.
+Activity weather needs no key. It uses the free US National Weather Service API at <https://api.weather.gov>. When you open an activity, zone2.fyi sends its start coordinates and time to `/api/weather` and then to NWS. NWS covers the United States and its territories. Station observations cover about the last 7 days, and the hourly forecast covers about the next 7 days; older activities show a short note instead of weather.
 
 ## Deploy
 
@@ -185,7 +185,7 @@ Activity weather needs no key. It uses the free US National Weather Service API 
 
 1. Import the repository in Vercel.
 2. Keep the default Next.js preset; set the install command to `npm ci` and build command to `npm run build`.
-3. Add `SESSION_SECRET` under **Project Settings → Environment Variables** for Production, Preview, and Development. Add server-side AI variables if you want to provide a shared AI key. For AI web search, add one of `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `EXA_API_KEY`, or `SERPER_API_KEY`. For Strava automation, add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` and set the callback domain in your Strava API application. For Mytempo Group chat and background automation, also add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` after running the migrations in `supabase/migrations/`. For background automation, add `CRON_SECRET` and `STRAVA_WEBHOOK_VERIFY_TOKEN` too.
+3. Add `SESSION_SECRET` under **Project Settings → Environment Variables** for Production, Preview, and Development. Add server-side AI variables if you want to provide a shared AI key. For AI web search, add one of `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `EXA_API_KEY`, or `SERPER_API_KEY`. For Strava automation, add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` and set the callback domain in your Strava API application. For Zone2 Group chat and background automation, also add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` after running the migrations in `supabase/migrations/`. For background automation, add `CRON_SECRET` and `STRAVA_WEBHOOK_VERIFY_TOKEN` too.
 4. Deploy.
 
 ### Cloudflare Workers
@@ -195,7 +195,7 @@ The Worker name in `wrangler.jsonc` is `mytempo`.
 1. Install dependencies with `npm ci`.
 2. Create a KV-free OpenNext Worker in the Cloudflare dashboard, or connect the repository through Workers Builds.
 3. For Workers Builds, use Worker name `mytempo` and production branch `main`. Leave the build command empty: `scripts/workers-ci-build.mjs` runs `opennextjs-cloudflare build` when `WORKERS_CI=1`, and `npx wrangler deploy` runs the OpenNext deploy step. If you set the build command to `npx opennextjs-cloudflare build`, also set build variable `SKIP_WORKERS_CI_BUILD=1` to avoid building twice.
-4. Add `SESSION_SECRET` as a runtime secret in **Settings → Variables and Secrets**. Add any shared AI variables you want, including one web search key (`TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `EXA_API_KEY`, or `SERPER_API_KEY`) for AI web search. For Strava automation, add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET`. For Mytempo Group chat and background automation, add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` after running the migrations in `supabase/migrations/`. For Strava webhook runs, add `STRAVA_WEBHOOK_VERIFY_TOKEN`. Scheduled runs do not use Vercel Cron on Workers: call `/api/automations/cron` hourly with `Authorization: Bearer <CRON_SECRET>` from an external scheduler. Redeploy if prompted.
+4. Add `SESSION_SECRET` as a runtime secret in **Settings → Variables and Secrets**. Add any shared AI variables you want, including one web search key (`TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `EXA_API_KEY`, or `SERPER_API_KEY`) for AI web search. For Strava automation, add `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET`. For Zone2 Group chat and background automation, add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` after running the migrations in `supabase/migrations/`. For Strava webhook runs, add `STRAVA_WEBHOOK_VERIFY_TOKEN`. Scheduled runs do not use Vercel Cron on Workers: call `/api/automations/cron` hourly with `Authorization: Bearer <CRON_SECRET>` from an external scheduler. Redeploy if prompted.
 5. For local Worker testing, copy `.dev.vars.example` to `.dev.vars`.
 
 `SESSION_SECRET` is read at request time, so it is not required in the build step. Configure it for previews as well.
@@ -217,12 +217,12 @@ The Worker name in `wrangler.jsonc` is `mytempo`.
 - **Response cleaning:** the server creates fresh allowlisted objects from intervals responses. API keys, email addresses, notes, external IDs, raw workout documents, and unrelated wellness fields are stripped before data reaches the browser.
 - **Security headers and rate limits:** production uses a nonce-based Content Security Policy with `strict-dynamic`, HSTS, frame denial, a referrer policy, and a permissions policy. Auth, AI chat and confirmation, Garmin MCP tools, uploads, and plan writes have server-side rate limits. AI chat has three per-session layers—20 messages a minute, 60 an hour, and 200 a day—and the browser shows a live countdown when a limit is reached.
 - **AI writes require a confirmation:** write tools do not run inside the chat loop. The app presents a pending action and calls `/api/ai/confirm` only after you confirm; the server checks the allowlist and session again before execution.
-- **Offline means read-only:** the opt-in snapshot stores a short calendar and fitness summary in a separate on-device Cache Storage bucket (`mytempo-offline-data-v1`), never credentials or session cookies. It is cleared when disabled or when you sign out. The offline page is static HTML with no scripts and a strict CSP.
+- **Offline means read-only:** the opt-in snapshot stores a short calendar and fitness summary in a separate on-device Cache Storage bucket (`zone2-offline-data-v1`), never credentials or session cookies. It is cleared when disabled or when you sign out. The offline page is static HTML with no scripts and a strict CSP.
 - **Automation data:** automation rules, check markers, last run results, saved recaps, and added planned-workout records are kept in your browser's `localStorage` (`mytempo:automation:v1`, `mytempo:strava-automation:v1`, `mytempo:planned-automation:v1`). When Supabase storage is configured, the same rules, run state, athlete IDs, and an encrypted session token (the same AES-256-GCM format as the cookie) are also stored in `mytempo_automation_accounts`, with RLS on and no public policies. That lets Strava webhooks, the hourly check, and upload follow-ups run rules with the site closed. Saved rules sync to this table automatically; disconnecting Strava or intervals.icu removes the stored row. Without Supabase, only the browser runner is active.
 - **AI chat stays on the device:** chat history and attachment names are saved in browser `localStorage`. Attached images and file text are sent to your AI provider with the message and are not saved into the chat history; attached images are downscaled in the browser first.
-- **No training database, analytics, ads, or third-party scripts.** Mytempo Group chat is optional and stores only what group chat needs (group name, member athlete IDs and display names, messages) in Supabase tables. Row level security is on with no public policies; only the server service role key can read or write, and the browser talks only to `/api/messages/mytempo`. Demo mode never writes.
+- **No training database, analytics, ads, or third-party scripts.** Zone2 Group chat is optional and stores only what group chat needs (group name, member athlete IDs and display names, messages) in Supabase tables. Row level security is on with no public policies; only the server service role key can read or write, and the browser talks only to `/api/messages/mytempo`. Demo mode never writes.
 
-Read the [Privacy](https://mytempo.me/privacy), [Cookies](https://mytempo.me/cookies), [Security](https://mytempo.me/security), and [Terms](https://mytempo.me/terms) pages for user-facing details. OpenStreetMap receives map-tile requests with your IP address; AI messages go to the provider you configure; AI web searches go to the search provider you configure; activity weather requests go to the US National Weather Service with the activity start point and time; Garmin MCP requests go to the server you add.
+Read the [Privacy](https://zone2.fyi/privacy), [Cookies](https://zone2.fyi/cookies), [Security](https://zone2.fyi/security), and [Terms](https://zone2.fyi/terms) pages for user-facing details. OpenStreetMap receives map-tile requests with your IP address; AI messages go to the provider you configure; AI web searches go to the search provider you configure; activity weather requests go to the US National Weather Service with the activity start point and time; Garmin MCP requests go to the server you add.
 
 ## Stack & project map
 
@@ -262,9 +262,9 @@ tests/                   Vitest unit tests
 - COROS, WHOOP, and Apple Health are not connected yet.
 - The offline snapshot is a read-only summary, not a fully offline calendar; cached information can be stale.
 - AI output can be wrong or incomplete. It is not medical or coaching advice.
-- Mytempo Group chat needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and the SQL migration in `supabase/migrations/`. Without them, the Mytempo Group tab shows setup steps and the intervals.icu tab still works. Demo mode is read-only for both tabs.
+- Zone2 Group chat needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and the SQL migration in `supabase/migrations/`. Without them, the Zone2 Group tab shows setup steps and the intervals.icu tab still works. Demo mode is read-only for both tabs.
 - Chat pages poll every 12 to 20 seconds while the tab is visible. There is no realtime websocket in this version.
-- mytempo.me is an independent app, not affiliated with intervals.icu, Garmin, or Strava.
+- zone2.fyi is an independent app, not affiliated with intervals.icu, Garmin, or Strava.
 
 <div align="center">
   <sub>Made for the miles, the rest days, and everything in between. 🐇</sub>

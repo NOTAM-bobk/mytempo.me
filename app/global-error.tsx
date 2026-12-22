@@ -10,7 +10,7 @@ export default function GlobalError({
     <html lang="en">
       <body className="min-h-dvh bg-[#051317] font-sans text-[#edf6f3] antialiased">
         <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center px-5 py-12">
-          <p className="wordmark text-xl leading-none">mytempo.me</p>
+          <p className="wordmark text-xl leading-none">zone2.fyi</p>
           <h1 className="mt-4 text-3xl font-semibold tracking-[-0.02em]">
             The app could not start
           </h1>

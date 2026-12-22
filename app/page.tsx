@@ -7,9 +7,9 @@ import {
 } from "@/lib/providers";
 import { readSessionFromCookies } from "@/lib/session-server";
 
-const SITE_TITLE = "mytempo.me — Your training, at your tempo";
+const SITE_TITLE = "zone2.fyi — Your training, at your tempo";
 const SITE_DESCRIPTION =
-  "mytempo.me brings Garmin Connect and intervals.icu into one calm, private training week. Plan sessions, read every activity, and follow fitness and recovery at your own tempo.";
+  "zone2.fyi brings Garmin Connect and intervals.icu into one calm, private training week. Plan sessions, read every activity, and follow fitness and recovery at your own tempo.";
 
 // The landing page always uses the ivory paper surface, so its browser
 // chrome and native controls match it even when the app theme is dark.
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
-    siteName: "mytempo.me",
+    siteName: "zone2.fyi",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     url: "/",

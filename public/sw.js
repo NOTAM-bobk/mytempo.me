@@ -1,7 +1,7 @@
-/* mytempo.me service worker: caches the offline page and static assets only. */
-const CACHE_NAME = "mytempo-shell-v5";
-const DATA_CACHE = "mytempo-offline-data-v1";
-const SNAPSHOT_KEY = "/__mytempo/offline-snapshot.json";
+/* zone2.fyi service worker: caches the offline page and static assets only. */
+const CACHE_NAME = "zone2-shell-v1";
+const DATA_CACHE = "zone2-offline-data-v1";
+const SNAPSHOT_KEY = "/__zone2/offline-snapshot.json";
 const OFFLINE_CSP =
   "default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const SHELL_URLS = [
@@ -41,7 +41,9 @@ self.addEventListener("activate", (event) => {
           keys
             .filter(
               (key) =>
-                (key.startsWith("mytempo-") || key.startsWith("splitline-")) &&
+                (key.startsWith("mytempo-") ||
+                  key.startsWith("splitline-") ||
+                  key.startsWith("zone2-")) &&
                 key !== CACHE_NAME &&
                 key !== DATA_CACHE,
             )
@@ -166,11 +168,11 @@ function renderSnapshotHtml(snapshot) {
     `<!doctype html><html lang="en"><head><meta charset="utf-8" />` +
     `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />` +
     `<meta name="theme-color" content="#0d1e23" />` +
-    `<title>Saved snapshot · mytempo.me</title>` +
+    `<title>Saved snapshot · zone2.fyi</title>` +
     `<link rel="stylesheet" href="/offline.css" /></head><body>` +
     `<main class="shell shell-wide">` +
     `<img class="mark" src="/icons/icon-192.png" width="72" height="72" alt="" />` +
-    `<p class="eyebrow">mytempo.me</p>` +
+    `<p class="eyebrow">zone2.fyi</p>` +
     `<h1>Saved snapshot</h1>` +
     `<p class="body">You are offline. This read-only copy was saved on this device${
       saved ? ` on ${escapeHtml(saved)}` : ""

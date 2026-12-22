@@ -438,7 +438,7 @@ export function IntervalsInbox({
                 {overviewQuery.isFetching ? "Trying again..." : "Try again"}
               </Button>
               <Button variant="outline" onClick={() => onSwitch("mytempo")}>
-                Open Mytempo Group
+                Open Zone2 Group
               </Button>
             </div>
           </div>

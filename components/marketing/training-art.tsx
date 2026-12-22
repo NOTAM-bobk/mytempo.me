@@ -1,7 +1,7 @@
 import { ShotsScroller } from "@/components/marketing/shots-scroller";
 
 /**
- * Real screenshots captured from the mytempo.me demo athlete. Desktop and
+ * Real screenshots captured from the zone2.fyi demo athlete. Desktop and
  * phone captures live in /public/screenshots; the hero band and feature tiles
  * use them in place of drawn artwork.
  */
@@ -27,7 +27,7 @@ export const HERO_SHOTS: readonly Shot[] = [
     width: 1440,
     height: 900,
     lead: true,
-    alt: "mytempo.me calendar in month view for the demo athlete. Planned and finished sessions sit beside daily resting heart rate, HRV, steps, and sleep.",
+    alt: "zone2.fyi calendar in month view for the demo athlete. Planned and finished sessions sit beside daily resting heart rate, HRV, steps, and sleep.",
   },
   {
     id: "fitness",

@@ -472,7 +472,7 @@ export function RuleEditor({
                     className={inputClassName(false, "mt-1.5 max-w-xs")}
                   />
                   <p className={hintClassName}>
-                    Strava has no custom tags, so mytempo.me adds this as a
+                    Strava has no custom tags, so zone2.fyi adds this as a
                     #hashtag in the activity description.
                   </p>
                 </div>

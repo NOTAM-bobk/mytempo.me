@@ -721,7 +721,7 @@ export async function POST(request: NextRequest) {
           accessToken,
           {
             file: new Blob([manualTcx], { type: "application/xml" }),
-            filename: "mytempo-manual.tcx",
+            filename: "zone2-manual.tcx",
             dataType: "tcx",
             name: manualInput.name,
             description: manualInput.description ?? undefined,

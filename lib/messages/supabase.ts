@@ -10,9 +10,9 @@ import type {
 } from "@/lib/messages/types";
 
 /**
- * Server-only storage adapter for Mytempo Group chats.
+ * Server-only storage adapter for Zone2 Group chats.
  *
- * Mytempo has no user database for training data. Group chats need shared
+ * zone2.fyi has no user database for training data. Group chats need shared
  * state, so they use a small Supabase Postgres schema through the REST API.
  * The service role key stays on the server and never reaches the browser.
  * Tables have RLS enabled with no public policies.
@@ -74,7 +74,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new MytempoStoreError(
       503,
       "mytempo_not_configured",
-      "Mytempo Group storage is not configured on this deployment.",
+      "Zone2 Group storage is not configured on this deployment.",
     );
   }
 
@@ -108,7 +108,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new MytempoStoreError(
       502,
       "storage_unreachable",
-      "Mytempo Group storage could not be reached. Try again.",
+      "Zone2 Group storage could not be reached. Try again.",
     );
   } finally {
     clearTimeout(timer);
@@ -123,14 +123,14 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
       throw new MytempoStoreError(
         503,
         "mytempo_not_ready",
-        "Mytempo Group storage is not ready. Run the chat database migration, then try again.",
+        "Zone2 Group storage is not ready. Run the chat database migration, then try again.",
       );
     }
     if (response.status === 401 || response.status === 403) {
       throw new MytempoStoreError(
         503,
         "mytempo_not_ready",
-        "Mytempo Group storage rejected the server key. Check the database settings.",
+        "Zone2 Group storage rejected the server key. Check the database settings.",
       );
     }
     if (response.status === 409) {
@@ -143,7 +143,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new MytempoStoreError(
       502,
       "storage_error",
-      "Mytempo Group storage returned an error. Try again.",
+      "Zone2 Group storage returned an error. Try again.",
     );
   }
 
@@ -154,7 +154,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new MytempoStoreError(
       502,
       "storage_error",
-      "Mytempo Group storage returned an unreadable answer. Try again.",
+      "Zone2 Group storage returned an unreadable answer. Try again.",
     );
   }
 }
@@ -366,7 +366,7 @@ export async function createMyTempoGroup(input: {
     throw new MytempoStoreError(
       502,
       "storage_error",
-      "Mytempo Group storage did not create the group. Try again.",
+      "Zone2 Group storage did not create the group. Try again.",
     );
   }
 
@@ -399,7 +399,7 @@ export async function createMyTempoGroup(input: {
     throw new MytempoStoreError(
       502,
       "storage_error",
-      "Mytempo Group storage returned an unexpected group. Try again.",
+      "Zone2 Group storage returned an unexpected group. Try again.",
     );
   }
   return { ...summary, members: memberRows };
@@ -456,7 +456,7 @@ export async function sendMyTempoMessage(input: {
     throw new MytempoStoreError(
       502,
       "storage_error",
-      "Mytempo Group storage did not save the message. Try again.",
+      "Zone2 Group storage did not save the message. Try again.",
     );
   }
   return message;

@@ -36,7 +36,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   recovery: "garmin sleep hrv resting heart rate steps readiness insights",
   tools: "calculators zones curves predictor splits gear shoes bikes convert stamina age insta paces gap grade track band calories vdot",
   progress: "xp rank badges quests achievements prs streak shop compliance radar",
-  messages: "chat chats mytempo group intervals inbox",
+  messages: "chat chats zone2 group intervals inbox",
   ai: "assistant coach chat plan builder",
   automation: "rules workflows triggers schedule",
   planning: "plans workouts race training plan builder calendar",
@@ -44,11 +44,11 @@ const PAGE_KEYWORDS: Record<string, string> = {
 
 const EXTRA_PAGES: readonly SiteSearchEntry[] = [
   {
-    id: "messages-mytempo",
-    title: "Mytempo Group",
-    subtitle: "Group chats hosted by mytempo.me.",
+    id: "messages-zone2",
+    title: "Zone2 Group",
+    subtitle: "Group chats hosted by zone2.fyi.",
     href: "/messages?source=mytempo",
-    keywords: "messages chat group mytempo crew",
+    keywords: "messages chat group zone2 crew",
     category: "Page",
   },
   {

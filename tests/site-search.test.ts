@@ -73,7 +73,7 @@ describe("searchSite", () => {
       category: "Tool",
     });
 
-    const groups = searchSite(activities, events, "mytempo group");
+    const groups = searchSite(activities, events, "zone2 group");
     expect(groups[0]).toMatchObject({
       kind: "page",
       href: "/messages?source=mytempo",

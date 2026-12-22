@@ -530,7 +530,7 @@ export function NewIntervalsChatDialog({
 }
 
 /* ------------------------------------------------------------------ */
-/* New Mytempo Group                                                   */
+/* New Zone2 Group                                                   */
 /* ------------------------------------------------------------------ */
 
 export function NewGroupDialog({
@@ -685,7 +685,7 @@ export function NewGroupDialog({
 
   return (
     <ModalDialog
-      eyebrow="Mytempo Group"
+      eyebrow="Zone2 Group"
       title="New group"
       onClose={onClose}
     >
@@ -697,7 +697,7 @@ export function NewGroupDialog({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
           <p className="text-sm leading-relaxed text-muted">
             Start a group for a run, a race, or your training crew. Everyone in
-            the group signs in to mytempo.me with intervals.icu.
+            the group signs in to zone2.fyi with intervals.icu.
           </p>
 
           <div className="mt-4">
@@ -867,7 +867,7 @@ export function NewGroupDialog({
 }
 
 /* ------------------------------------------------------------------ */
-/* Add a member to an existing Mytempo Group                           */
+/* Add a member to an existing Zone2 Group                           */
 /* ------------------------------------------------------------------ */
 
 export function AddMemberDialog({
@@ -977,7 +977,7 @@ export function AddMemberDialog({
 
   return (
     <ModalDialog
-      eyebrow="Mytempo Group"
+      eyebrow="Zone2 Group"
       title="Add member"
       onClose={onClose}
     >

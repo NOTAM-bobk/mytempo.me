@@ -854,7 +854,7 @@ export function buildDemoChatReply(
   }
   return {
     reply:
-      'This is the mytempo.me demo. You are looking at sample athlete Alex Morgan. Training data is read-only, and app settings, gear, and automation rules stay in this browser. Ask "what can you do" to see what the assistant can prepare. Connect your own account to use real training data.',
+      'This is the zone2.fyi demo. You are looking at sample athlete Alex Morgan. Training data is read-only, and app settings, gear, and automation rules stay in this browser. Ask "what can you do" to see what the assistant can prepare. Connect your own account to use real training data.',
     actions: [],
     pending: [],
   };

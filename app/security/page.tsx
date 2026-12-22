@@ -3,7 +3,7 @@ import { LegalPage, LegalSection } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Security",
-  description: "How mytempo.me protects your keys and training data.",
+  description: "How zone2.fyi protects your keys and training data.",
   alternates: { canonical: "/security" },
 };
 
@@ -14,7 +14,7 @@ export default function SecurityPage() {
       currentPath="/security"
       intro={
         <>
-          mytempo.me is built to hold as little as possible. Keys stay on the
+          zone2.fyi is built to hold as little as possible. Keys stay on the
           server, and browser storage is limited to encrypted session cookies,
           display preferences, and an optional read-only offline snapshot.
         </>
@@ -22,7 +22,7 @@ export default function SecurityPage() {
     >
       <LegalSection title="Keys stay on the server">
         <p>
-          Your browser calls only mytempo.me&apos;s own same-origin API routes.
+          Your browser calls only zone2.fyi&apos;s own same-origin API routes.
           API keys are kept in an encrypted, httpOnly session cookie; raw keys
           are never sent back to the browser, placed in URLs, or written to
           local storage. Inside those routes, the server decrypts the session
@@ -48,7 +48,7 @@ export default function SecurityPage() {
 
       <LegalSection title="Safe writes and limits">
         <p>
-          Edits to planned events go through mytempo.me&apos;s same-origin proxy
+          Edits to planned events go through zone2.fyi&apos;s same-origin proxy
           with strict request schemas, rate limits, and a 16 KB body limit.
           Responses are sanitized with the same allowlist used for reads. When
           you connect Garmin, the server exchanges your Garmin Personal API key
@@ -74,7 +74,7 @@ export default function SecurityPage() {
 
       <LegalSection title="No database, no tracking">
         <p>
-          mytempo.me has no database and keeps no server-side copy of activities
+          zone2.fyi has no database and keeps no server-side copy of activities
           or wellness data. There are no analytics, trackers, ads, or
           third-party scripts. API keys, credentials, and health data are not
           logged, and display preferences stay in your browser&apos;s local
@@ -96,7 +96,7 @@ export default function SecurityPage() {
 
       <LegalSection title="Scope">
         <p>
-          This page describes how mytempo.me is built, not a guarantee against
+          This page describes how zone2.fyi is built, not a guarantee against
           every risk. Your device, browser extensions, hosting provider, and
           the third-party services you connect also affect your security.
         </p>

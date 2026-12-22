@@ -39,7 +39,7 @@ export type ChatMessage = {
   content: string;
   createdAt: string;
   mine: boolean;
-  /** Provider message type, always "TEXT" for messages typed in mytempo. */
+  /** Provider message type, always "TEXT" for messages typed in zone2.fyi. */
   type: string;
 };
 

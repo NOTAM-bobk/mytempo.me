@@ -23,8 +23,8 @@ import {
  * service worker shell cache. The service worker reads it only when a
  * navigation fails offline and renders plain HTML with no scripts.
  */
-export const OFFLINE_SNAPSHOT_CACHE = "mytempo-offline-data-v1";
-export const OFFLINE_SNAPSHOT_KEY = "/__mytempo/offline-snapshot.json";
+export const OFFLINE_SNAPSHOT_CACHE = "zone2-offline-data-v1";
+export const OFFLINE_SNAPSHOT_KEY = "/__zone2/offline-snapshot.json";
 export const OFFLINE_SNAPSHOT_VERSION = 1;
 
 export const OFFLINE_SNAPSHOT_MAX_UPCOMING = 8;

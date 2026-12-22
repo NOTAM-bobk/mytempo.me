@@ -49,7 +49,7 @@ export class WeatherRequestError extends Error {
 }
 
 const NWS_BASE_URL = "https://api.weather.gov";
-const NWS_USER_AGENT = "mytempo.me weather (https://mytempo.me)";
+const NWS_USER_AGENT = "zone2.fyi weather (https://zone2.fyi)";
 const NWS_TIMEOUT_MS = 9_000;
 /** NWS station observations are kept for about a week. */
 export const OBSERVATION_RETENTION_MS = 7 * 24 * 60 * 60 * 1_000;

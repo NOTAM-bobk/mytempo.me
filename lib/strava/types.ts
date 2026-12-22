@@ -58,7 +58,7 @@ export type StravaActivity = {
   commute: boolean;
 };
 
-/** Fields mytempo.me may change on a Strava activity. */
+/** Fields zone2.fyi may change on a Strava activity. */
 export type StravaActivityUpdate = {
   name?: string;
   description?: string;

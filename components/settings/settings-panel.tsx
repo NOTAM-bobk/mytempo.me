@@ -329,7 +329,7 @@ export function SettingsPanel({
             <p className="max-w-xl text-sm leading-relaxed text-muted">
               Connect your Strava account so automations can rename new
               activities, write descriptions, add tags, and assign shoes.
-              mytempo.me asks Strava for permission to read and update your
+              zone2.fyi asks Strava for permission to read and update your
               activities.
             </p>
             {stravaConfigured ? (
@@ -361,7 +361,7 @@ export function SettingsPanel({
               </InlineAlert>
             )}
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              Strava sign-in opens on strava.com. mytempo.me never sees your
+              Strava sign-in opens on strava.com. zone2.fyi never sees your
               Strava password, and the tokens stay in the encrypted session
               cookie.
             </p>
@@ -404,7 +404,7 @@ export function SettingsPanel({
           <>
             <p className="max-w-xl text-sm leading-relaxed text-muted">
               Choose Garmin Community MCP, MissingMCP, or Garmin MCP for a
-              private link. mytempo.me checks the server before it saves the
+              private link. zone2.fyi checks the server before it saves the
               connection.
             </p>
             <AddConnectionForm provider="garminMcp" />
@@ -435,7 +435,7 @@ export function SettingsPanel({
         <>
           <p className="max-w-xl text-sm leading-relaxed text-muted">
             Use a key from Google AI Studio, Groq, OpenAI, or another provider.
-            When the server has its own AI key, mytempo.me uses it by default
+            When the server has its own AI key, zone2.fyi uses it by default
             and you do not need to add one here.
           </p>
           <AddConnectionForm provider="ai" />
@@ -987,7 +987,7 @@ export function SettingsPanel({
             Source code
           </h2>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-            mytempo.me is open source. Browse the code, report an issue, or run
+            zone2.fyi is open source. Browse the code, report an issue, or run
             your own copy from GitHub.
           </p>
         </div>

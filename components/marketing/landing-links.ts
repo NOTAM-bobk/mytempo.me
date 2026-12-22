@@ -18,8 +18,8 @@ export const LEGAL_LINKS: readonly LandingLink[] = [
   { href: "/terms", label: "Terms of use" },
   { href: "/security", label: "Security" },
   {
-    href: "/privacy#what-mytempo-me-does-not-do",
-    label: "What mytempo.me does not do",
+    href: "/privacy#what-zone2-fyi-does-not-do",
+    label: "What zone2.fyi does not do",
   },
   {
     href: "/privacy#garmin-and-other-providers",

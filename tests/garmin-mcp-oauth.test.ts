@@ -137,7 +137,7 @@ describe("Garmin MCP OAuth discovery and registration", () => {
     );
     expect(registerRequest?.method).toBe("POST");
     expect(JSON.parse(registerRequest?.body ?? "{}")).toEqual({
-      client_name: "mytempo.me",
+      client_name: "zone2.fyi",
       redirect_uris: [CALLBACK],
       grant_types: ["authorization_code"],
       response_types: ["code"],

@@ -99,7 +99,7 @@ export function NotificationSettings() {
       return;
     }
     try {
-      new Notification("mytempo.me notifications are on", {
+      new Notification("zone2.fyi notifications are on", {
         body: "You will get updates for activities, reminders, notes, and planned sessions.",
         icon: "/icons/icon-192.png",
         tag: "mytempo-test",
@@ -129,7 +129,7 @@ export function NotificationSettings() {
   return (
     <CollapsibleSection
       title="Notifications"
-      description="Get browser notifications on this device for new activities, planned sessions, notes, and reminders. Notifications arrive while mytempo.me is open in a tab."
+      description="Get browser notifications on this device for new activities, planned sessions, notes, and reminders. Notifications arrive while zone2.fyi is open in a tab."
     >
       <div className="divide-y divide-outline">
         <SettingRow
@@ -151,7 +151,7 @@ export function NotificationSettings() {
           {permissionKnown && permission === "unsupported" ? (
             <InlineAlert tone="info">
               This browser does not support notifications. Try a newer browser,
-              or add mytempo.me to your home screen on a phone.
+              or add zone2.fyi to your home screen on a phone.
             </InlineAlert>
           ) : null}
 

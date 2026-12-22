@@ -2,7 +2,7 @@ import { mascotPoseMeta, type MascotPose } from "@/lib/mascot";
 import { cn } from "@/lib/utils";
 
 /**
- * The golden hare from the mytempo.me app icon. Pick a `pose` so the hare
+ * The golden hare from the zone2.fyi app icon. Pick a `pose` so the hare
  * acts out the page or state. Decorative by default; pass `alt` only when the
  * image is the main content of a section.
  *

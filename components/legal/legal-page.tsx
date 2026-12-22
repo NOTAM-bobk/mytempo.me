@@ -5,7 +5,7 @@ import { LegalLinks } from "@/components/legal/legal-links";
 import { Brand } from "@/components/ui/brand";
 import { buttonClassName } from "@/components/ui/button";
 
-const LAST_UPDATED = "December 19, 2026";
+const LAST_UPDATED = "December 21, 2026";
 
 /** Stable anchor for deep links such as /privacy#ai-assistant-optional. */
 function sectionId(title: string): string {
@@ -74,7 +74,7 @@ export function LegalPage({
         <div className="mt-8 space-y-4">{children}</div>
 
         <p className="mt-8 text-xs leading-relaxed text-muted">
-          mytempo.me is an independent app. It is not affiliated with or
+          zone2.fyi is an independent app. It is not affiliated with or
           endorsed by intervals.icu, Garmin, Strava, COROS, WHOOP, Apple,
           OpenAI, or any other provider. All product names and marks are the
           property of their respective owners. Last updated {LAST_UPDATED}.
@@ -89,7 +89,7 @@ export function LegalPage({
             className: "mt-6",
           })}
         >
-          Back to mytempo.me
+          Back to zone2.fyi
         </Link>
       </main>
     </div>

@@ -56,7 +56,7 @@ function buildSystemPrompt(isRecap: boolean, units: UnitSystem): string {
   const unitLine = `Use ${units === "imperial" ? "imperial units (miles, feet)" : "metric units (kilometers, meters)"} for any distances or paces.`;
   if (isRecap) {
     return [
-      "You are mytempo.me's automation assistant. You turn one repeat automation rule into a short recap of the activities in the period.",
+      "You are zone2.fyi's automation assistant. You turn one repeat automation rule into a short recap of the activities in the period.",
       'Return only a JSON object with these keys: "name" (null), "description" (null), "tag" (null), "recap" (string).',
       "Fill only the recap. Set name, description, and tag to null.",
       "Summarize only the activities provided: number of sessions, total distance, total load, and one highlight.",
@@ -66,7 +66,7 @@ function buildSystemPrompt(isRecap: boolean, units: UnitSystem): string {
     ].join("\n");
   }
   return [
-    "You are mytempo.me's automation assistant. You turn one automation rule into suggestions for one activity.",
+    "You are zone2.fyi's automation assistant. You turn one automation rule into suggestions for one activity.",
     'Return only a JSON object with these keys: "name" (string or null), "description" (string or null), "tag" (string or null), "recap" (null).',
     "Fill a field only when the rule enables that action. Set other fields to null.",
     "Never invent facts that are not in the activity data. No markdown, no code fence, no extra text.",

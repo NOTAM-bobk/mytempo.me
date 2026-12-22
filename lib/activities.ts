@@ -280,5 +280,5 @@ export function buildActivitiesCsv(
 }
 
 export function getActivitiesExportFilename(range: ActivityDateRange): string {
-  return `mytempo-activities-${range.from}-to-${range.to}.csv`;
+  return `zone2-activities-${range.from}-to-${range.to}.csv`;
 }

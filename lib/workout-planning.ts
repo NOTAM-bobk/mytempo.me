@@ -320,7 +320,7 @@ export function buildZwoWorkout(plan: GarminWorkoutPlan): string {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     "<workout_file>",
-    "  <author>mytempo.me</author>",
+    "  <author>zone2.fyi</author>",
     `  <name>${xmlEscape(plan.name)}</name>`,
     `  <description>${xmlEscape(description)}</description>`,
     `  <sportType>${ZWO_SPORT_TYPES[plan.sport]}</sportType>`,

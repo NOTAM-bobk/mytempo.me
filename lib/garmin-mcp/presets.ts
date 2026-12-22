@@ -68,7 +68,7 @@ export const GARMIN_MCP_PRESETS: readonly GarminMcpPreset[] = [
       "Sign in with your Garmin Connect account and allow access.",
       "MissingMCP sends you back to Settings when the connection is ready.",
     ],
-    note: "Uses OAuth sign-in. mytempo.me never sees your Garmin password, and the access token stays in this encrypted session.",
+    note: "Uses OAuth sign-in. zone2.fyi never sees your Garmin password, and the access token stays in this encrypted session.",
   },
   {
     id: "garmin",
@@ -102,7 +102,7 @@ export const GARMIN_MCP_PRESETS: readonly GarminMcpPreset[] = [
     steps: [
       "Enter the public HTTPS address of an MCP server.",
       "Add its access token if the server needs one.",
-      "Select Connect Garmin MCP. mytempo.me checks the server before it saves the connection.",
+      "Select Connect Garmin MCP. zone2.fyi checks the server before it saves the connection.",
     ],
     note: null,
   },

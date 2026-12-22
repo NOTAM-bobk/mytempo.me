@@ -19,15 +19,15 @@ const SOURCE_OPTIONS = [
   {
     id: "mytempo",
     eyebrow: "Group chat",
-    title: "Mytempo Group",
+    title: "Zone2 Group",
     description:
-      "Group chats hosted by mytempo.me. Make a group, add athletes, and talk with your crew.",
+      "Group chats hosted by zone2.fyi. Make a group, add athletes, and talk with your crew.",
     points: [
       "Create groups for runs and crews",
       "Add people you follow, or use an athlete ID",
       "Shared with everyone in the group",
     ],
-    action: "Open Mytempo Group",
+    action: "Open Zone2 Group",
     icon: UsersRound,
     iconClass: "bg-primary-container text-on-primary-container",
     glowClass: "bg-gradient-to-b from-primary/15 to-transparent",
@@ -133,8 +133,8 @@ export function MessagesView({
           </h1>
           <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted sm:text-[0.95rem]">
             {intervalsConnected
-              ? "Read messages, reply, and start new chats. Choose Mytempo Group or your intervals.icu chats."
-              : "Read messages, reply, and start new chats with Mytempo Group. Connect intervals.icu in Settings to open your intervals.icu chats here too."}
+              ? "Read messages, reply, and start new chats. Choose Zone2 Group or your intervals.icu chats."
+              : "Read messages, reply, and start new chats with Zone2 Group. Connect intervals.icu in Settings to open your intervals.icu chats here too."}
           </p>
         </div>
 
@@ -246,8 +246,8 @@ export function MessagesView({
 
         <p className="mt-4 text-center text-xs leading-relaxed text-muted">
           {intervalsConnected
-            ? "Mytempo Group uses a small chat database on the server. intervals.icu chats stay in your intervals.icu account."
-            : "Mytempo Group uses a small chat database on the server."}
+            ? "Zone2 Group uses a small chat database on the server. intervals.icu chats stay in your intervals.icu account."
+            : "Zone2 Group uses a small chat database on the server."}
         </p>
       </div>
     </div>

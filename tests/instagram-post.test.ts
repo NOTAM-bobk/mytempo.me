@@ -116,7 +116,7 @@ describe("buildInstagramPostData", () => {
         format: DEFAULT_INSTA_OPTIONS.format,
         style: DEFAULT_INSTA_OPTIONS.style,
       }),
-    ).toBe("mytempo-scoreboard-square-2026-12-14.png");
+    ).toBe("zone2-scoreboard-square-2026-12-14.png");
     expect(INSTA_FORMATS.map((format) => format.id)).toEqual([
       "square",
       "portrait",

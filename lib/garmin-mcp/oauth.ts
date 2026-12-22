@@ -290,7 +290,7 @@ function pickTokenAuthMethod(
   if (supported.includes("none")) return "none";
   throw new GarminMcpOAuthError(
     "registration",
-    "The server uses a client auth method mytempo.me does not support.",
+    "The server uses a client auth method zone2.fyi does not support.",
   );
 }
 
@@ -308,7 +308,7 @@ export async function registerGarminMcpOAuthClient(
   }
   const tokenAuthMethod = pickTokenAuthMethod(server.tokenAuthMethods);
   const payload: Record<string, unknown> = {
-    client_name: "mytempo.me",
+    client_name: "zone2.fyi",
     redirect_uris: [redirectUri],
     grant_types: ["authorization_code"],
     response_types: ["code"],

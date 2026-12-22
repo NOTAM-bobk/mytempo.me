@@ -174,13 +174,13 @@ const SOURCE_OPTIONS: readonly {
   label: string;
   fullLabel: string;
 }[] = [
-  { value: "mytempo", label: "Mytempo", fullLabel: "Mytempo Group" },
+  { value: "mytempo", label: "Zone2", fullLabel: "Zone2 Group" },
   { value: "intervals", label: "intervals", fullLabel: "intervals.icu" },
 ];
 
 /**
  * Messages controls that sit in the app top bar: back button, chat name, the
- * Mytempo/intervals switcher, New chat, and Refresh. Rendered through portals
+ * Zone2/intervals switcher, New chat, and Refresh. Rendered through portals
  * into the AppShell top bar slots so the inbox card gets the full page height.
  */
 export function MessagesTopBar({

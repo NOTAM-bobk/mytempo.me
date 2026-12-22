@@ -1,7 +1,7 @@
 /**
  * Profile icon helpers. The chosen image is cropped to a square, resized on
  * the device, and stored as a small data URL in localStorage. Nothing is
- * uploaded to mytempo.me or any provider.
+ * uploaded to zone2.fyi or any provider.
  */
 
 export const PROFILE_AVATAR_STORAGE_KEY = "splitline:profile-avatar:v1";
