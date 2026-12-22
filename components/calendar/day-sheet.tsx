@@ -344,6 +344,11 @@ function SheetEventCard({
             <span className="rounded-md border border-outline bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-muted">
               {formatEventCategory(event.category)}
             </span>
+            {event.fromCoach ? (
+              <span className="rounded-md border border-outline bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-muted">
+                From coach {event.fromCoach.name}
+              </span>
+            ) : null}
             {!isNote && complianceForEvent ? (
               <ComplianceBadge
                 state={complianceForEvent.state}
@@ -379,7 +384,11 @@ function SheetEventCard({
         </div>
       ) : null}
 
-      {event.canEdit === false ? (
+      {event.fromCoach ? (
+        <p className="mt-3 text-xs font-medium text-muted">
+          Planned by your coach. Message {event.fromCoach.name} to change it.
+        </p>
+      ) : event.canEdit === false ? (
         <p className="mt-3 text-xs text-muted">
           Locked in intervals.icu. Edit it there.
         </p>

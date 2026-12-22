@@ -4,6 +4,7 @@ import { jsonError } from "@/lib/http";
 import { proxyFailure } from "@/lib/intervals/errors";
 import { IntervalsRequestError } from "@/lib/intervals/server";
 import { AccountStoreError } from "@/lib/account/supabase";
+import { CoachStoreError } from "@/lib/coach/supabase";
 import {
   MytempoForbiddenError,
   MytempoStoreError,
@@ -253,6 +254,9 @@ export function upstreamErrorResponse(error: unknown): NextResponse {
 /** Map errors from any messaging provider or storage layer. */
 export function messageErrorResponse(error: unknown): NextResponse {
   if (error instanceof MytempoStoreError) {
+    return jsonError(error.status, error.code, error.message);
+  }
+  if (error instanceof CoachStoreError) {
     return jsonError(error.status, error.code, error.message);
   }
   if (error instanceof AccountStoreError) {

@@ -60,6 +60,8 @@ export function CalendarTopBar({
   refreshing,
   addDisabled,
   addEventButtonRef,
+  showUpload = true,
+  showAddEvent = true,
 }: {
   onUpload: () => void;
   onSearch: () => void;
@@ -68,6 +70,10 @@ export function CalendarTopBar({
   refreshing: boolean;
   addDisabled: boolean;
   addEventButtonRef: RefObject<HTMLButtonElement | null>;
+  /** Upload needs intervals.icu; hide it for account-only calendars. */
+  showUpload?: boolean;
+  /** Add event needs intervals.icu; hide it for account-only calendars. */
+  showAddEvent?: boolean;
 }) {
   // Keep the refresh icon turning for a moment after the click, even when the
   // cached data comes back almost at once.
@@ -105,19 +111,21 @@ export function CalendarTopBar({
         className="flex min-w-0 items-center gap-0.5"
       >
         <div className="hidden items-center gap-0.5 md:flex">
-          <button
-            type="button"
-            onClick={onUpload}
-            aria-label="Upload or add activity"
-            title="Upload or add activity"
-            className={ICON_CHIP_CLASS}
-          >
-            <Upload
-              aria-hidden="true"
-              className="size-4 shrink-0"
-              strokeWidth={1.75}
-            />
-          </button>
+          {showUpload ? (
+            <button
+              type="button"
+              onClick={onUpload}
+              aria-label="Upload or add activity"
+              title="Upload or add activity"
+              className={ICON_CHIP_CLASS}
+            >
+              <Upload
+                aria-hidden="true"
+                className="size-4 shrink-0"
+                strokeWidth={1.75}
+              />
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={onSearch}
@@ -151,27 +159,31 @@ export function CalendarTopBar({
               strokeWidth={1.75}
             />
           </button>
-          <span
-            aria-hidden="true"
-            className="mx-1 h-5 w-px shrink-0 bg-outline"
-          />
+          {showAddEvent ? (
+            <span
+              aria-hidden="true"
+              className="mx-1 h-5 w-px shrink-0 bg-outline"
+            />
+          ) : null}
         </div>
-        <button
-          ref={addEventButtonRef}
-          type="button"
-          onClick={onAddEvent}
-          disabled={addDisabled}
-          aria-label="Add event"
-          title="Add event"
-          className={ADD_CHIP_CLASS}
-        >
-          <Plus
-            aria-hidden="true"
-            className="size-4 shrink-0"
-            strokeWidth={2}
-          />
-          <span className="hidden lg:inline">Add event</span>
-        </button>
+        {showAddEvent ? (
+          <button
+            ref={addEventButtonRef}
+            type="button"
+            onClick={onAddEvent}
+            disabled={addDisabled}
+            aria-label="Add event"
+            title="Add event"
+            className={ADD_CHIP_CLASS}
+          >
+            <Plus
+              aria-hidden="true"
+              className="size-4 shrink-0"
+              strokeWidth={2}
+            />
+            <span className="hidden lg:inline">Add event</span>
+          </button>
+        ) : null}
       </nav>
       <span
         aria-hidden="true"
@@ -191,12 +203,14 @@ export function CalendarMoreMenu({
   onSearch,
   onRefresh,
   refreshing,
+  showUpload = true,
   className,
 }: {
   onUpload: () => void;
   onSearch: () => void;
   onRefresh: () => void;
   refreshing: boolean;
+  showUpload?: boolean;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -274,21 +288,23 @@ export function CalendarMoreMenu({
             />
             Search site
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onUpload();
-            }}
-            className={MENU_ROW_CLASS}
-          >
-            <Upload
-              aria-hidden="true"
-              className="size-4 shrink-0 text-muted"
-              strokeWidth={1.75}
-            />
-            Upload activity
-          </button>
+          {showUpload ? (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onUpload();
+              }}
+              className={MENU_ROW_CLASS}
+            >
+              <Upload
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted"
+                strokeWidth={1.75}
+              />
+              Upload activity
+            </button>
+          ) : null}
           <button
             type="button"
             disabled={refreshing}

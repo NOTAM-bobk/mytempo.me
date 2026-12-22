@@ -54,6 +54,8 @@ export type CalendarEventSummary = {
   plannedLoad: number | null;
   /** False when intervals.icu locks this event (athlete_cannot_edit). */
   canEdit?: boolean;
+  /** Set when a coach planned this event; the athlete cannot edit it. */
+  fromCoach?: { name: string; publicId: string } | null;
 };
 
 export type ActivityInterval = {

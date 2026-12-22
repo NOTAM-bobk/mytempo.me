@@ -20,6 +20,8 @@ export const BACKGROUNDS = [
   "graphite",
 ] as const;
 export const CALENDAR_VIEWS = ["week", "month", "agenda"] as const;
+/** Athlete mode trains and plans. Coach mode manages athletes and workouts. */
+export const ACCOUNT_MODES = ["athlete", "coach"] as const;
 export const NAV_ITEM_IDS = [
   "calendar",
   "activities",
@@ -43,6 +45,7 @@ export const preferencesSchema = z.object({
   background: z.enum(BACKGROUNDS).default("default"),
   firstDayOfWeek: z.union([z.literal(0), z.literal(1)]),
   defaultCalendarView: z.enum(CALENDAR_VIEWS).default("month"),
+  accountMode: z.enum(ACCOUNT_MODES).default("athlete"),
   sidebarCollapsed: z.boolean().default(false),
   calendarShowActivities: z.boolean().default(true),
   calendarShowPlanned: z.boolean().default(true),
@@ -73,6 +76,7 @@ export type ThemePreference = Preferences["theme"];
 export type AccentPreference = Preferences["accent"];
 export type BackgroundPreference = Preferences["background"];
 export type CalendarView = Preferences["defaultCalendarView"];
+export type AccountMode = Preferences["accountMode"];
 export type NavItemId = (typeof NAV_ITEM_IDS)[number];
 
 /**
@@ -87,6 +91,7 @@ export const preferencesPatchSchema = z
     background: z.enum(BACKGROUNDS).optional(),
     firstDayOfWeek: z.union([z.literal(0), z.literal(1)]).optional(),
     defaultCalendarView: z.enum(CALENDAR_VIEWS).optional(),
+    accountMode: z.enum(ACCOUNT_MODES).optional(),
     sidebarCollapsed: z.boolean().optional(),
     calendarShowActivities: z.boolean().optional(),
     calendarShowPlanned: z.boolean().optional(),
@@ -125,6 +130,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   background: "default",
   firstDayOfWeek: 1,
   defaultCalendarView: "month",
+  accountMode: "athlete",
   sidebarCollapsed: false,
   calendarShowActivities: true,
   calendarShowPlanned: true,

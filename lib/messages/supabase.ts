@@ -3,6 +3,7 @@ import {
   cleanMessageContent,
   groupIdSchema,
   groupNameSchema,
+  messageAfterSchema,
 } from "@/lib/messages/rules";
 import type {
   ChatMember,
@@ -184,6 +185,9 @@ type MessageRow = {
   created_at?: unknown;
 };
 
+const MESSAGE_COLUMNS =
+  "id,group_id,sender_id,sender_name,body,created_at";
+
 function asString(value: unknown, maxLength: number): string {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
@@ -284,7 +288,7 @@ export async function listMyTempoGroups(
   if (groupIds.length === 0) return [];
   const inList = `in.(${groupIds.join(",")})`;
 
-  const [groups, members, messages] = await Promise.all([
+  const [groups, members, latestRows] = await Promise.all([
     rest<GroupRow[]>("mytempo_chat_groups", {
       query: {
         select: "id,name,created_by,created_at",
@@ -300,22 +304,28 @@ export async function listMyTempoGroups(
         limit: "800",
       },
     }),
-    rest<MessageRow[]>("mytempo_chat_messages", {
-      query: {
-        select: "id,group_id,sender_id,sender_name,body,created_at",
-        group_id: inList,
-        order: "created_at.desc",
-        limit: "400",
-      },
-    }),
+    // One latest message per group instead of up to 400 rows of history.
+    Promise.all(
+      groupIds.map(async (groupId) => {
+        const rows = await rest<MessageRow[]>("mytempo_chat_messages", {
+          query: {
+            select: MESSAGE_COLUMNS,
+            group_id: `eq.${groupId}`,
+            order: "created_at.desc",
+            limit: "1",
+          },
+        });
+        return Array.isArray(rows) ? rows[0] : undefined;
+      }),
+    ),
   ]);
 
   const memberRows = Array.isArray(members) ? members : [];
-  const messageRows = Array.isArray(messages) ? messages : [];
   const latestByGroup = new Map<string, MessageRow>();
-  for (const row of messageRows) {
+  for (const row of latestRows) {
+    if (!row) continue;
     const groupId = asString(row.group_id, 80);
-    if (!groupId || latestByGroup.has(groupId)) continue;
+    if (!groupId) continue;
     latestByGroup.set(groupId, row);
   }
 
@@ -331,21 +341,37 @@ export async function listMyTempoGroups(
     .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
 }
 
-/** Latest 100 messages in one group, oldest first. */
+/**
+ * Latest 100 messages in one group, oldest first. With `after`, only messages
+ * at or after that timestamp are loaded, so a poll with no new messages reads
+ * the newest row only. The lower bound keeps ties (same timestamp) from being
+ * skipped, and the client removes duplicates by id.
+ */
 export async function listMyTempoMessages(
   groupIdRaw: string,
   athleteId: string,
+  options: { after?: string } = {},
 ): Promise<ChatMessage[]> {
   const groupId = groupIdSchema.parse(groupIdRaw);
+  const query: Record<string, string> = {
+    select: MESSAGE_COLUMNS,
+    group_id: `eq.${groupId}`,
+    order: "created_at.desc",
+    limit: "100",
+  };
+  if (options.after !== undefined) {
+    const after = messageAfterSchema.safeParse(options.after);
+    if (!after.success) {
+      throw new MytempoStoreError(
+        400,
+        "validation_error",
+        "Refresh the group and try again.",
+      );
+    }
+    query.created_at = `gte.${after.data}`;
+  }
   await requireMember(groupId, athleteId);
-  const rows = await rest<MessageRow[]>("mytempo_chat_messages", {
-    query: {
-      select: "id,group_id,sender_id,sender_name,body,created_at",
-      group_id: `eq.${groupId}`,
-      order: "created_at.desc",
-      limit: "100",
-    },
-  });
+  const rows = await rest<MessageRow[]>("mytempo_chat_messages", { query });
   return (Array.isArray(rows) ? rows : [])
     .map((row) => toMessage(row, athleteId))
     .filter((message): message is ChatMessage => message !== null)

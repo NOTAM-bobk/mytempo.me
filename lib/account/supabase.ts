@@ -207,19 +207,6 @@ export function toPublicAccount(account: StoredAccount): PublicAccount {
   };
 }
 
-export async function findAccountById(
-  id: string,
-): Promise<StoredAccount | null> {
-  const rows = await rest<AccountRow[]>("mytempo_accounts", {
-    query: {
-      select: ACCOUNT_COLUMNS,
-      id: `eq.${id}`,
-      limit: "1",
-    },
-  });
-  return toStoredAccount(Array.isArray(rows) ? rows[0] : null);
-}
-
 export async function findAccountByPublicId(
   publicIdRaw: string,
 ): Promise<PublicAccount | null> {
@@ -532,13 +519,12 @@ export async function saveAccountDataSection(
   section: AccountDataSection,
   value: unknown,
 ): Promise<void> {
-  await rest<AccountDataRow[]>("mytempo_account_data", {
+  // No row comes back: the saved section is already in the browser, so the
+  // response only needs a status.
+  await rest<null>("mytempo_account_data", {
     method: "POST",
-    query: {
-      on_conflict: "account_id",
-      select: "account_id,updated_at",
-    },
-    prefer: "resolution=merge-duplicates,return=representation",
+    query: { on_conflict: "account_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
     body: {
       account_id: accountId,
       [section]: value,

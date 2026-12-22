@@ -178,14 +178,19 @@ export function PlannedEventChip({
       : percent !== null && state !== "upcoming"
         ? `${stateLabel.toLowerCase()} ${percent} percent`
         : stateLabel.toLowerCase();
+  const coachLabel = event.fromCoach
+    ? `From coach ${event.fromCoach.name}`
+    : null;
 
   return (
     <button
       type="button"
       onClick={onOpenDay}
       aria-label={`${event.name}, ${ariaState}${
-        meta.length ? `, ${meta.join(", ")}` : ""
-      }${isNote || isImported ? "" : `, load ${load}`}. Open day insights`}
+        coachLabel ? `, ${coachLabel}` : ""
+      }${meta.length ? `, ${meta.join(", ")}` : ""}${
+        isNote || isImported ? "" : `, load ${load}`
+      }. Open day insights`}
       className={cn(
         "flex w-full items-stretch overflow-hidden rounded-lg border border-dashed border-outline-strong bg-transparent text-left transition-colors duration-150 hover:bg-surface-muted/50",
         className,
@@ -220,6 +225,11 @@ export function PlannedEventChip({
             {isImported ? null : (
               <ComplianceBadge note={isNote} state={state} percent={percent} />
             )}
+            {coachLabel ? (
+              <span className="shrink-0 rounded-full border border-outline bg-surface-muted px-2 py-0.5 text-[0.64rem] font-medium leading-none text-muted">
+                {coachLabel}
+              </span>
+            ) : null}
           </span>
           {isNote && event.description ? (
             <span className="mt-1 line-clamp-2 whitespace-pre-line text-[0.72rem] leading-relaxed text-muted">

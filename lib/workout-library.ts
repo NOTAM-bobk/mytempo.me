@@ -26,7 +26,7 @@ export type WorkoutLibraryEntry = {
   form: WorkoutFormValues;
 };
 
-const formSchema = z.object({
+export const workoutFormSchema = z.object({
   name: z.string().max(120).catch(""),
   sport: z.enum(GARMIN_WORKOUT_SPORTS).catch("running"),
   scheduleDate: z.string().max(32).catch(""),
@@ -57,7 +57,7 @@ const entrySchema = z.object({
   id: z.string().trim().min(1).max(80),
   name: z.string().trim().min(1).max(120),
   savedAt: z.string().trim().min(1).max(40),
-  form: formSchema,
+  form: workoutFormSchema,
 });
 
 const librarySchema = z.array(entrySchema).max(WORKOUT_LIBRARY_MAX_ENTRIES);

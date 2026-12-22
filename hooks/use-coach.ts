@@ -1,0 +1,254 @@
+"use client";
+
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { apiJson } from "@/lib/api-client";
+import type { DateRange } from "@/lib/calendar";
+import type {
+  CoachAthleteStatus,
+  CoachOverview,
+  CoachPlannedEvent,
+} from "@/lib/coach/types";
+import type { EventWriteInput } from "@/lib/planning";
+import type { CalendarEventSummary } from "@/lib/intervals/types";
+import type { WorkoutFormValues } from "@/lib/garmin-mcp/workout-spec";
+import { apiRetryDelay, shouldRetryApiQuery } from "@/lib/query-retry";
+import type { WorkoutLibraryEntry } from "@/lib/workout-library";
+
+export const coachKeys = {
+  all: ["coach"] as const,
+  overview: ["coach", "overview"] as const,
+  events: (athletePublicId: string) =>
+    ["coach", "events", athletePublicId] as const,
+  calendar: (from: string, to: string) =>
+    ["coach", "calendar", from, to] as const,
+  workouts: ["coach", "workouts"] as const,
+};
+
+/** Coaching overview: athletes, pending coach requests, accepted coaches. */
+export function useCoachOverview(enabled = true) {
+  return useQuery<CoachOverview, Error>({
+    queryKey: coachKeys.overview,
+    queryFn: () => apiJson<CoachOverview>("/api/coach"),
+    enabled,
+    staleTime: 30_000,
+    retry: shouldRetryApiQuery,
+    retryDelay: apiRetryDelay,
+  });
+}
+
+export async function fetchCoachEvents(
+  athletePublicId: string,
+): Promise<CoachPlannedEvent[]> {
+  const data = await apiJson<{ ok: true; events: CoachPlannedEvent[] }>(
+    `/api/coach/events?athlete=${encodeURIComponent(athletePublicId)}`,
+  );
+  return data.events;
+}
+
+/** Planned activities the signed-in coach added for one accepted athlete. */
+export function useCoachEvents(athletePublicId: string | null) {
+  return useQuery<CoachPlannedEvent[], Error>({
+    queryKey: athletePublicId
+      ? coachKeys.events(athletePublicId)
+      : (["coach", "events", "idle"] as const),
+    queryFn: () => {
+      if (!athletePublicId) return [];
+      return fetchCoachEvents(athletePublicId);
+    },
+    enabled: athletePublicId !== null,
+    staleTime: 15_000,
+    retry: shouldRetryApiQuery,
+    retryDelay: apiRetryDelay,
+  });
+}
+
+/**
+ * Read-only planned activities from accepted coaches for the athlete's own
+ * calendar. A failure stays quiet: the calendar still works without them.
+ */
+export function useCoachCalendarEvents(
+  range: DateRange | null,
+  enabled: boolean,
+) {
+  return useQuery<CalendarEventSummary[], Error>({
+    queryKey: range
+      ? coachKeys.calendar(range.from, range.to)
+      : (["coach", "calendar", "idle"] as const),
+    queryFn: async () => {
+      if (!range) return [];
+      try {
+        const data = await apiJson<{ ok: true; events: CalendarEventSummary[] }>(
+          `/api/coach/calendar?oldest=${encodeURIComponent(range.from)}&newest=${encodeURIComponent(range.to)}`,
+        );
+        return data.events;
+      } catch {
+        return [];
+      }
+    },
+    enabled: enabled && range !== null,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+export type CoachWorkoutsResponse = {
+  ok: true;
+  configured: boolean;
+  workouts: WorkoutLibraryEntry[];
+};
+
+/** Saved workouts in the signed-in coach's library. */
+export function useCoachWorkouts(enabled = true) {
+  return useQuery<CoachWorkoutsResponse, Error>({
+    queryKey: coachKeys.workouts,
+    queryFn: () => apiJson<CoachWorkoutsResponse>("/api/coach/workouts"),
+    enabled,
+    staleTime: 15_000,
+    retry: shouldRetryApiQuery,
+    retryDelay: apiRetryDelay,
+  });
+}
+
+export type CoachRequestResult = {
+  ok: true;
+  status: CoachAthleteStatus;
+  created: boolean;
+  athlete: { publicId: string; name: string };
+};
+
+/** Send a coach request to an athlete by public ID or public name. */
+export function useCoachRequestAthlete() {
+  const queryClient = useQueryClient();
+  return useMutation<CoachRequestResult, Error, string>({
+    mutationFn: (athlete) =>
+      apiJson<CoachRequestResult>("/api/coach", {
+        method: "POST",
+        body: JSON.stringify({ action: "request", athlete }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: coachKeys.overview });
+    },
+  });
+}
+
+/** Accept or decline a pending coach request on the athlete's side. */
+export function useCoachRespondRequest() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    { ok: true; status: "accepted" | "declined"; id: string },
+    Error,
+    { id: string; action: "accept" | "decline" }
+  >({
+    mutationFn: ({ id, action }) =>
+      apiJson("/api/coach", {
+        method: "POST",
+        body: JSON.stringify({ action, id }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: coachKeys.all });
+      void queryClient.invalidateQueries({
+        queryKey: ["messages", "mytempo", "overview"],
+      });
+    },
+  });
+}
+
+/** Remove an athlete (or cancel a pending request) as the coach. */
+export function useCoachRemoveAthlete() {
+  const queryClient = useQueryClient();
+  return useMutation<{ ok: true }, Error, { id: string }>({
+    mutationFn: ({ id }) =>
+      apiJson("/api/coach", {
+        method: "POST",
+        body: JSON.stringify({ action: "remove_athlete", id }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: coachKeys.all });
+      void queryClient.invalidateQueries({
+        queryKey: ["messages", "mytempo", "overview"],
+      });
+    },
+  });
+}
+
+export type SaveCoachEventInput = {
+  athlete: string;
+  eventId?: string;
+  event: EventWriteInput;
+};
+
+/** Add a planned activity for an athlete, or update one this coach added. */
+export function useSaveCoachEvent() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    { ok: true; event: CoachPlannedEvent },
+    Error,
+    SaveCoachEventInput
+  >({
+    mutationFn: ({ athlete, eventId, event }) =>
+      eventId
+        ? apiJson(`/api/coach/events/${encodeURIComponent(eventId)}`, {
+            method: "PUT",
+            body: JSON.stringify({ event }),
+          })
+        : apiJson("/api/coach/events", {
+            method: "POST",
+            body: JSON.stringify({ athlete, event }),
+          }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: coachKeys.all });
+    },
+  });
+}
+
+export function useDeleteCoachEvent() {
+  const queryClient = useQueryClient();
+  return useMutation<{ ok: true }, Error, { eventId: string }>({
+    mutationFn: ({ eventId }) =>
+      apiJson(`/api/coach/events/${encodeURIComponent(eventId)}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: coachKeys.all });
+    },
+  });
+}
+
+/** Save a workout to the coach library, or update a saved one with `id`. */
+export function useSaveCoachWorkout() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    { ok: true; workout: WorkoutLibraryEntry },
+    Error,
+    { id?: string; form: WorkoutFormValues }
+  >({
+    mutationFn: (input) =>
+      apiJson("/api/coach/workouts", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: coachKeys.workouts });
+    },
+  });
+}
+
+export function useDeleteCoachWorkout() {
+  const queryClient = useQueryClient();
+  return useMutation<{ ok: true }, Error, { workoutId: string }>({
+    mutationFn: ({ workoutId }) =>
+      apiJson(`/api/coach/workouts/${encodeURIComponent(workoutId)}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: coachKeys.workouts });
+    },
+  });
+}

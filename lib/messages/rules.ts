@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPublicId, normalizePublicId } from "@/lib/account/rules";
 import type {
   ChatKind,
   ChatMember,
@@ -316,6 +317,18 @@ export const groupIdSchema = z
     "Choose a group.",
   );
 
+/**
+ * ISO timestamp sent while polling a thread: return messages at or after the
+ * newest one already on screen instead of the whole history again.
+ */
+export const messageAfterSchema = z
+  .string()
+  .max(40)
+  .regex(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/,
+    "Refresh the group and try again.",
+  );
+
 export const groupNameSchema = z
   .string()
   .transform((value) => value.replace(/\s+/g, " ").trim())
@@ -400,6 +413,18 @@ export const mytempoSendSchema = z.object({
   content: messageContentSchema,
 });
 
+/** Direct chat partner: a coach or athlete Zone2 public ID. */
+export const directContactIdSchema = z
+  .string()
+  .transform(normalizePublicId)
+  .pipe(z.string().refine(isPublicId, "Choose a coach or athlete to message."));
+
+export const mytempoSendDirectSchema = z.object({
+  action: z.literal("send_direct"),
+  to: directContactIdSchema,
+  content: messageContentSchema,
+});
+
 export const mytempoRenameGroupSchema = z.object({
   action: z.literal("rename_group"),
   groupId: groupIdSchema,
@@ -415,6 +440,7 @@ export const mytempoActionSchema = z.discriminatedUnion("action", [
   mytempoCreateGroupSchema,
   mytempoAddMemberSchema,
   mytempoSendSchema,
+  mytempoSendDirectSchema,
   mytempoRenameGroupSchema,
   mytempoDeleteGroupSchema,
 ]);

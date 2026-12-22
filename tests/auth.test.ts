@@ -604,6 +604,12 @@ describe("Better Auth email and password over the Supabase REST adapter", () => 
     expect(appData[0]!.progress).toBeTruthy();
     expect(appData[0]!.brain).toBeTruthy();
 
+    // Auth queries select named columns instead of pulling whole rows.
+    for (const call of dbCalls()) {
+      expect(call.params.get("select") ?? "").not.toBe("*");
+      expect(call.params.get("select") ?? "").not.toContain("*, ");
+    }
+
     // Reading the session from the cookie cache costs no Supabase requests.
     const before = dbCalls().length;
     const cached = await auth.api.getSession({

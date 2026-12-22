@@ -63,10 +63,13 @@ const SOURCE_OPTIONS = [
  */
 export function MessagesView({
   initialSource,
+  initialContact = null,
   intervalsConnected,
   demo = false,
 }: {
   initialSource: MessageSource | null;
+  /** Public ID of a coach or athlete to open in Zone2 Group. */
+  initialContact?: string | null;
   intervalsConnected: boolean;
   demo?: boolean;
 }) {
@@ -97,6 +100,8 @@ export function MessagesView({
   if (!intervalsConnected) {
     return (
       <MyTempoInbox
+        key={initialContact ?? "inbox"}
+        initialContact={initialContact}
         onBack={() => {}}
         onSwitch={(next) => goTo(next)}
         intervalsConnected={intervalsConnected}
@@ -108,6 +113,8 @@ export function MessagesView({
   if (source === "mytempo") {
     return (
       <MyTempoInbox
+        key={initialContact ?? "inbox"}
+        initialContact={initialContact}
         onBack={() => goTo(null)}
         onSwitch={(next) => goTo(next)}
         intervalsConnected={intervalsConnected}
