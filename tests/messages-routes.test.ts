@@ -575,6 +575,24 @@ describe("Mytempo Group messaging routes", () => {
     });
   });
 
+  it("rejects a malformed poll cursor before loading messages", async () => {
+    vi.stubEnv("SUPABASE_URL", SUPABASE_URL);
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await getMytempo(
+      makeRequest(
+        `/api/messages/mytempo?groupId=${GROUP_ID}&after=${encodeURIComponent("yesterday")}`,
+        { cookie: intervalsCookie },
+      ),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: "validation_error" },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("requires a session and same-origin writes", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

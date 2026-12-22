@@ -3,6 +3,12 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth";
 import { accountInfoFromAuthUser } from "@/lib/auth/provision";
+import {
+  keysFromSession,
+  loadStoredConnectionKeys,
+  mergeConnectionKeys,
+  type ConnectionKeys,
+} from "@/lib/account/connections";
 import { providersFromSession, sessionHomePath } from "@/lib/providers";
 import {
   SESSION_COOKIE_NAME,
@@ -53,12 +59,59 @@ function toAccountSession(
 }
 
 /**
+ * Merge keys saved on the account into an account session.
+ *
+ * Account storage is the default and is the way people get their connected
+ * data on a new device. The cookie's `keysSynced` marker stops the database
+ * read on later requests, and a local-only choice (`keyStore: "local"`) skips
+ * it entirely. Local cookie keys win over saved keys when both exist.
+ */
+async function mergeAccountKeys(
+  local: SessionPayload | null,
+  accountSession: SessionPayload,
+): Promise<SessionPayload> {
+  const account = accountSession.account;
+  if (!account) return accountSession;
+  const base: SessionPayload = {
+    ...(local ?? accountSession),
+    account,
+  };
+  if (local?.keyStore === "local") {
+    delete base.keysSynced;
+    return base;
+  }
+  if (local?.keysSynced === true) {
+    return { ...base, keysSynced: true };
+  }
+
+  let saved: ConnectionKeys | null = null;
+  try {
+    saved = await loadStoredConnectionKeys(account.id);
+  } catch {
+    saved = null;
+  }
+  if (!saved) {
+    delete base.keysSynced;
+    delete base.keyStore;
+    return base;
+  }
+  const merged = mergeConnectionKeys(saved, keysFromSession(local));
+  const next: SessionPayload = { ...base, ...merged, account };
+  // Leave keysSynced unset so the browser asks /api/auth/keys once to store
+  // the merged keys and marker in a fresh cookie.
+  delete next.keysSynced;
+  delete next.keyStore;
+  return next;
+}
+
+/**
  * Resolve the signed-in session for server components, layouts, and routes.
  *
  * - Better Auth owns account sign-in. Its user provides the account profile
  *   and its session id becomes the app session id.
- * - The app's own encrypted cookie keeps wearable/provider credentials (and
- *   demo mode). Provider credentials survive email/password or Gmail sign-in.
+ * - Connection keys live on the account by default (encrypted in Supabase) or
+ *   on this device only when chosen in Settings. The app's encrypted cookie
+ *   keeps a cache of them and carries demo mode.
  * - Older cookies that carried an account without a Better Auth session no
  *   longer grant account access; those people sign in again once.
  */
@@ -77,7 +130,7 @@ export async function readSessionFromCookies(): Promise<SessionPayload | null> {
     // only from Better Auth, so drop any leftover account from the app cookie.
     const rest: SessionPayload = { ...appSession, account: undefined };
     if (accountSession) {
-      return { ...rest, account: accountSession.account };
+      return mergeAccountKeys(rest, accountSession);
     }
     const hasProviders = Boolean(
       (rest.apiKey && rest.athleteId) ||
@@ -91,7 +144,7 @@ export async function readSessionFromCookies(): Promise<SessionPayload | null> {
     return hasProviders ? rest : null;
   }
 
-  return accountSession;
+  return accountSession ? mergeAccountKeys(null, accountSession) : null;
 }
 
 export async function requireSession(): Promise<SessionPayload> {
@@ -120,8 +173,8 @@ export async function readTrainingDataSession(): Promise<SessionPayload | null> 
 
 /**
  * Pages that read intervals.icu redirect to the home page for the connected
- * accounts when intervals.icu is missing (Recovery for Garmin, Automation for
- * Strava-only sessions, or the landing page).
+ * accounts when intervals.icu is missing (Automation for Strava-only
+ * sessions, or the landing page).
  */
 export async function requireIntervalsSession(): Promise<IntervalsSession> {
   const session = await requireSession();
@@ -136,3 +189,4 @@ export async function requireIntervalsSession(): Promise<IntervalsSession> {
   }
   return session as IntervalsSession;
 }
+

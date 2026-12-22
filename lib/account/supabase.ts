@@ -207,19 +207,6 @@ export function toPublicAccount(account: StoredAccount): PublicAccount {
   };
 }
 
-export async function findAccountById(
-  id: string,
-): Promise<StoredAccount | null> {
-  const rows = await rest<AccountRow[]>("mytempo_accounts", {
-    query: {
-      select: ACCOUNT_COLUMNS,
-      id: `eq.${id}`,
-      limit: "1",
-    },
-  });
-  return toStoredAccount(Array.isArray(rows) ? rows[0] : null);
-}
-
 export async function findAccountByPublicId(
   publicIdRaw: string,
 ): Promise<PublicAccount | null> {
@@ -532,13 +519,12 @@ export async function saveAccountDataSection(
   section: AccountDataSection,
   value: unknown,
 ): Promise<void> {
-  await rest<AccountDataRow[]>("mytempo_account_data", {
+  // No row comes back: the saved section is already in the browser, so the
+  // response only needs a status.
+  await rest<null>("mytempo_account_data", {
     method: "POST",
-    query: {
-      on_conflict: "account_id",
-      select: "account_id,updated_at",
-    },
-    prefer: "resolution=merge-duplicates,return=representation",
+    query: { on_conflict: "account_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
     body: {
       account_id: accountId,
       [section]: value,
@@ -617,4 +603,72 @@ export async function listAccountEvents(
     events.push(payload as CalendarEventSummary);
   }
   return events;
+}
+
+
+/* -------------------------------------------------------------------------- */
+/* Connection keys and account deletion                                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Encrypted connection keys saved to an account. The app encrypts the keys
+ * before calling this, so the database stores ciphertext only. Only keys are
+ * stored here, never activities, wellness, streams, or other fitness data.
+ */
+export async function getAccountConnections(
+  accountId: string,
+): Promise<string | null> {
+  const rows = await rest<{ ciphertext?: unknown }[]>(
+    "mytempo_account_connections",
+    {
+      query: {
+        select: "ciphertext",
+        account_id: `eq.${accountId}`,
+        limit: "1",
+      },
+    },
+  );
+  const ciphertext = Array.isArray(rows) ? rows[0]?.ciphertext : null;
+  return typeof ciphertext === "string" && ciphertext.length > 0
+    ? ciphertext
+    : null;
+}
+
+export async function saveAccountConnections(
+  accountId: string,
+  ciphertext: string,
+): Promise<void> {
+  await rest<null>("mytempo_account_connections", {
+    method: "POST",
+    query: { on_conflict: "account_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: {
+      account_id: accountId,
+      ciphertext,
+      updated_at: new Date().toISOString(),
+    },
+  });
+}
+
+export async function deleteAccountConnections(
+  accountId: string,
+): Promise<void> {
+  await rest<null>("mytempo_account_connections", {
+    method: "DELETE",
+    query: { account_id: `eq.${accountId}` },
+    prefer: "return=minimal",
+  });
+}
+
+/**
+ * Delete the app profile row. Synced data and added calendar events cascade
+ * through their foreign keys. Connection keys are removed separately (and by
+ * the Better Auth user foreign key when the auth user is deleted).
+ */
+export async function deleteStoredAccount(accountId: string): Promise<void> {
+  await rest<null>("mytempo_accounts", {
+    method: "DELETE",
+    query: { id: `eq.${accountId}` },
+    prefer: "return=minimal",
+  });
 }

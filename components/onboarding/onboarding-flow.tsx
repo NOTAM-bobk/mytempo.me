@@ -146,7 +146,7 @@ export function OnboardingFlow({
   const homeHref = connected.intervals
     ? "/calendar"
     : connected.garmin
-      ? "/insights"
+      ? "/fitness"
       : "/settings";
   const homeLabel = connected.intervals
     ? "Open calendar"

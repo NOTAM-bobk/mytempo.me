@@ -2,6 +2,8 @@ import {
   cleanDisplayName,
   cleanMessageContent,
   groupIdSchema,
+  groupNameSchema,
+  messageAfterSchema,
 } from "@/lib/messages/rules";
 import type {
   ChatMember,
@@ -63,7 +65,7 @@ export function isMyTempoChatConfigured(): boolean {
 }
 
 type RestOptions = {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   query?: Record<string, string | undefined>;
   body?: unknown;
   prefer?: string;
@@ -183,6 +185,9 @@ type MessageRow = {
   created_at?: unknown;
 };
 
+const MESSAGE_COLUMNS =
+  "id,group_id,sender_id,sender_name,body,created_at";
+
 function asString(value: unknown, maxLength: number): string {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
@@ -283,7 +288,7 @@ export async function listMyTempoGroups(
   if (groupIds.length === 0) return [];
   const inList = `in.(${groupIds.join(",")})`;
 
-  const [groups, members, messages] = await Promise.all([
+  const [groups, members, latestRows] = await Promise.all([
     rest<GroupRow[]>("mytempo_chat_groups", {
       query: {
         select: "id,name,created_by,created_at",
@@ -299,22 +304,28 @@ export async function listMyTempoGroups(
         limit: "800",
       },
     }),
-    rest<MessageRow[]>("mytempo_chat_messages", {
-      query: {
-        select: "id,group_id,sender_id,sender_name,body,created_at",
-        group_id: inList,
-        order: "created_at.desc",
-        limit: "400",
-      },
-    }),
+    // One latest message per group instead of up to 400 rows of history.
+    Promise.all(
+      groupIds.map(async (groupId) => {
+        const rows = await rest<MessageRow[]>("mytempo_chat_messages", {
+          query: {
+            select: MESSAGE_COLUMNS,
+            group_id: `eq.${groupId}`,
+            order: "created_at.desc",
+            limit: "1",
+          },
+        });
+        return Array.isArray(rows) ? rows[0] : undefined;
+      }),
+    ),
   ]);
 
   const memberRows = Array.isArray(members) ? members : [];
-  const messageRows = Array.isArray(messages) ? messages : [];
   const latestByGroup = new Map<string, MessageRow>();
-  for (const row of messageRows) {
+  for (const row of latestRows) {
+    if (!row) continue;
     const groupId = asString(row.group_id, 80);
-    if (!groupId || latestByGroup.has(groupId)) continue;
+    if (!groupId) continue;
     latestByGroup.set(groupId, row);
   }
 
@@ -330,21 +341,37 @@ export async function listMyTempoGroups(
     .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
 }
 
-/** Latest 100 messages in one group, oldest first. */
+/**
+ * Latest 100 messages in one group, oldest first. With `after`, only messages
+ * at or after that timestamp are loaded, so a poll with no new messages reads
+ * the newest row only. The lower bound keeps ties (same timestamp) from being
+ * skipped, and the client removes duplicates by id.
+ */
 export async function listMyTempoMessages(
   groupIdRaw: string,
   athleteId: string,
+  options: { after?: string } = {},
 ): Promise<ChatMessage[]> {
   const groupId = groupIdSchema.parse(groupIdRaw);
+  const query: Record<string, string> = {
+    select: MESSAGE_COLUMNS,
+    group_id: `eq.${groupId}`,
+    order: "created_at.desc",
+    limit: "100",
+  };
+  if (options.after !== undefined) {
+    const after = messageAfterSchema.safeParse(options.after);
+    if (!after.success) {
+      throw new MytempoStoreError(
+        400,
+        "validation_error",
+        "Refresh the group and try again.",
+      );
+    }
+    query.created_at = `gte.${after.data}`;
+  }
   await requireMember(groupId, athleteId);
-  const rows = await rest<MessageRow[]>("mytempo_chat_messages", {
-    query: {
-      select: "id,group_id,sender_id,sender_name,body,created_at",
-      group_id: `eq.${groupId}`,
-      order: "created_at.desc",
-      limit: "100",
-    },
-  });
+  const rows = await rest<MessageRow[]>("mytempo_chat_messages", { query });
   return (Array.isArray(rows) ? rows : [])
     .map((row) => toMessage(row, athleteId))
     .filter((message): message is ChatMessage => message !== null)
@@ -406,6 +433,114 @@ export async function createMyTempoGroup(input: {
   return { ...summary, members: memberRows };
 }
 
+/**
+ * Load a group and verify the caller created it. Group settings (rename and
+ * delete) belong to the creator only.
+ */
+async function requireGroupCreator(
+  groupId: string,
+  actorId: string,
+): Promise<GroupRow> {
+  const rows = await rest<GroupRow[]>("mytempo_chat_groups", {
+    query: {
+      select: "id,name,created_by,created_at",
+      id: `eq.${groupId}`,
+      limit: "1",
+    },
+  });
+  const group = Array.isArray(rows) ? rows[0] : undefined;
+  if (!group) {
+    throw new MytempoStoreError(
+      404,
+      "not_found",
+      "This group was not found. It may have been deleted.",
+    );
+  }
+  if (asString(group.created_by, 80) !== actorId) {
+    throw new MytempoForbiddenError(
+      "Only the group creator can change this group.",
+    );
+  }
+  return group;
+}
+
+/** Rename a group. Only the group creator can rename it. */
+export async function renameMyTempoGroup(input: {
+  groupId: string;
+  actorId: string;
+  name: string;
+}): Promise<ChatSummary> {
+  const groupId = groupIdSchema.parse(input.groupId);
+  const name = groupNameSchema.parse(input.name);
+  const existing = await requireGroupCreator(groupId, input.actorId);
+  const updated = await rest<GroupRow[]>("mytempo_chat_groups", {
+    method: "PATCH",
+    query: { id: `eq.${groupId}`, select: "id,name,created_by,created_at" },
+    prefer: "return=representation",
+    body: { name },
+  });
+  const group = Array.isArray(updated) && updated[0] ? updated[0] : existing;
+  const [members, latest] = await Promise.all([
+    rest<MemberRow[]>("mytempo_chat_members", {
+      query: {
+        select: "group_id,athlete_id,athlete_name,joined_at",
+        group_id: `eq.${groupId}`,
+        order: "joined_at.asc",
+        limit: "800",
+      },
+    }),
+    rest<MessageRow[]>("mytempo_chat_messages", {
+      query: {
+        select: "id,group_id,sender_id,sender_name,body,created_at",
+        group_id: `eq.${groupId}`,
+        order: "created_at.desc",
+        limit: "1",
+      },
+    }),
+  ]);
+  const summary = toSummary(
+    { ...group, id: groupId, name },
+    Array.isArray(members) ? members : [],
+    Array.isArray(latest) ? latest[0] : undefined,
+  );
+  if (!summary) {
+    throw new MytempoStoreError(
+      502,
+      "storage_error",
+      "Zone2 Group storage returned an unexpected group. Try again.",
+    );
+  }
+  return summary;
+}
+
+/**
+ * Delete a group and its messages and members. Only the group creator can
+ * delete it. Members and messages are removed explicitly so deletion does
+ * not depend on database cascade settings.
+ */
+export async function deleteMyTempoGroup(input: {
+  groupId: string;
+  actorId: string;
+}): Promise<void> {
+  const groupId = groupIdSchema.parse(input.groupId);
+  await requireGroupCreator(groupId, input.actorId);
+  await rest<null>("mytempo_chat_messages", {
+    method: "DELETE",
+    query: { group_id: `eq.${groupId}` },
+    prefer: "return=minimal",
+  });
+  await rest<null>("mytempo_chat_members", {
+    method: "DELETE",
+    query: { group_id: `eq.${groupId}` },
+    prefer: "return=minimal",
+  });
+  await rest<null>("mytempo_chat_groups", {
+    method: "DELETE",
+    query: { id: `eq.${groupId}` },
+    prefer: "return=minimal",
+  });
+}
+
 export async function addMyTempoMember(input: {
   groupId: string;
   actorId: string;
@@ -461,4 +596,31 @@ export async function sendMyTempoMessage(input: {
     );
   }
   return message;
+}
+
+
+/**
+ * Remove an account's Zone2 Group footprint when the account is deleted:
+ * groups it created, its memberships, and the messages it sent.
+ */
+export async function deleteMyTempoAccountData(athleteId: string): Promise<void> {
+  const id = athleteId.trim().slice(0, 40);
+  if (!id) return;
+  // Messages first (they do not cascade from members), then memberships, then
+  // groups the person created (members and remaining messages cascade).
+  await rest<null>("mytempo_chat_messages", {
+    method: "DELETE",
+    query: { sender_id: `eq.${id}` },
+    prefer: "return=minimal",
+  });
+  await rest<null>("mytempo_chat_members", {
+    method: "DELETE",
+    query: { athlete_id: `eq.${id}` },
+    prefer: "return=minimal",
+  });
+  await rest<null>("mytempo_chat_groups", {
+    method: "DELETE",
+    query: { created_by: `eq.${id}` },
+    prefer: "return=minimal",
+  });
 }

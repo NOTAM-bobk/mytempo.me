@@ -58,6 +58,79 @@ function fieldName(field: string): string {
   return field;
 }
 
+/**
+ * Columns Better Auth may read from each auth table. Selecting these named
+ * columns instead of * keeps every auth query to the fields that table holds.
+ */
+const AUTH_MODEL_COLUMNS: Record<string, readonly string[]> = {
+  mytempo_auth_users: [
+    "id",
+    "name",
+    "email",
+    "emailVerified",
+    "image",
+    "publicId",
+    "displayName",
+    "namePublic",
+    "createdAt",
+    "updatedAt",
+  ],
+  mytempo_auth_sessions: [
+    "id",
+    "expiresAt",
+    "token",
+    "createdAt",
+    "updatedAt",
+    "ipAddress",
+    "userAgent",
+    "userId",
+  ],
+  mytempo_auth_accounts: [
+    "id",
+    "accountId",
+    "providerId",
+    "userId",
+    "accessToken",
+    "refreshToken",
+    "idToken",
+    "accessTokenExpiresAt",
+    "refreshTokenExpiresAt",
+    "scope",
+    "password",
+    "createdAt",
+    "updatedAt",
+  ],
+  mytempo_auth_verifications: [
+    "id",
+    "identifier",
+    "value",
+    "expiresAt",
+    "createdAt",
+    "updatedAt",
+  ],
+};
+
+/**
+ * Build the PostgREST select list. Better Auth may ask for certain fields;
+ * those are honored, and anything outside the table's columns is dropped.
+ * camelCase columns keep their case only when double-quoted in PostgREST.
+ */
+function selectColumns(model: string, select?: readonly string[]): string {
+  const allowed = AUTH_MODEL_COLUMNS[model];
+  if (!allowed) return "*";
+  const requested =
+    select && select.length > 0
+      ? select.filter((field) => allowed.includes(field))
+      : allowed;
+  const fields = requested.length > 0 ? requested : allowed;
+  return fields
+    .map((field) => {
+      const name = fieldName(field);
+      return /^[a-z_][a-z0-9_]*$/.test(name) ? name : `"${name}"`;
+    })
+    .join(",");
+}
+
 async function restRequest(
   model: string,
   options: {
@@ -323,13 +396,17 @@ export const supabaseAuthAdapter = createAdapterFactory({
     create: async <T extends Record<string, unknown>>({
       model,
       data,
+      select,
     }: {
       model: string;
       data: T;
+      select?: string[];
     }): Promise<T> => {
       const { rows } = await restRequest(model, {
         method: "POST",
-        params: new URLSearchParams({ select: "*" }),
+        params: new URLSearchParams({
+          select: selectColumns(model, select),
+        }),
         body: data,
         prefer: "return=representation",
       });
@@ -343,11 +420,16 @@ export const supabaseAuthAdapter = createAdapterFactory({
     findOne: async <T>({
       model,
       where,
+      select,
     }: {
       model: string;
       where: AdapterWhere[];
+      select?: string[];
     }): Promise<T | null> => {
-      const params = new URLSearchParams({ select: "*", limit: "1" });
+      const params = new URLSearchParams({
+        select: selectColumns(model, select),
+        limit: "1",
+      });
       if (!applyWhere(params, where)) return null;
       const { rows } = await restRequest(model, { params });
       return (rows[0] ?? null) as unknown as T | null;
@@ -357,16 +439,20 @@ export const supabaseAuthAdapter = createAdapterFactory({
       model,
       where,
       limit,
+      select,
       sortBy,
       offset,
     }: {
       model: string;
       where?: AdapterWhere[];
       limit: number;
+      select?: string[];
       sortBy?: { field: string; direction: "asc" | "desc" };
       offset?: number;
     }): Promise<T[]> => {
-      const params = new URLSearchParams({ select: "*" });
+      const params = new URLSearchParams({
+        select: selectColumns(model, select),
+      });
       if (!applyWhere(params, where)) return [];
       if (typeof limit === "number" && limit >= 0) {
         params.set("limit", String(Math.floor(limit)));
@@ -401,7 +487,7 @@ export const supabaseAuthAdapter = createAdapterFactory({
       where: AdapterWhere[];
       update: T;
     }): Promise<T | null> => {
-      const params = new URLSearchParams({ select: "*" });
+      const params = new URLSearchParams({ select: selectColumns(model) });
       if (!applyWhere(params, where)) return null;
       if (!params.has("and") && where.length > 0) return null;
       const { rows } = await restRequest(model, {

@@ -74,32 +74,40 @@ export function MessagesView({
   demo?: boolean;
 }) {
   const router = useRouter();
-  const sourceOptions = intervalsConnected
-    ? SOURCE_OPTIONS
-    : SOURCE_OPTIONS.filter((option) => option.id !== "intervals");
-  const allowedInitial =
-    initialSource === "intervals" && !intervalsConnected
-      ? null
-      : initialSource;
-  const [previousInitial, setPreviousInitial] = useState(allowedInitial);
-  const [source, setSource] = useState<MessageSource | null>(allowedInitial);
+  // Without intervals.icu there is nothing to pick: open Zone2 Group right away.
+  const effectiveInitial: MessageSource | null = intervalsConnected
+    ? initialSource
+    : "mytempo";
+  const [previousInitial, setPreviousInitial] = useState(effectiveInitial);
+  const [source, setSource] = useState<MessageSource | null>(effectiveInitial);
 
   // Follow URL changes from back/forward navigation without an effect.
-  if (initialSource !== previousInitial) {
-    setPreviousInitial(initialSource);
-    setSource(
-      initialSource === "intervals" && !intervalsConnected
-        ? null
-        : initialSource,
-    );
+  if (effectiveInitial !== previousInitial) {
+    setPreviousInitial(effectiveInitial);
+    setSource(effectiveInitial);
   }
 
   function goTo(next: MessageSource | null) {
     if (next === source) return;
+    // Zone2 Group is the only source until intervals.icu is connected.
+    if (!intervalsConnected) return;
     setSource(next);
     router.push(next ? `/messages?source=${next}` : "/messages", {
       scroll: false,
     });
+  }
+
+  if (!intervalsConnected) {
+    return (
+      <MyTempoInbox
+        key={initialContact ?? "inbox"}
+        initialContact={initialContact}
+        onBack={() => {}}
+        onSwitch={(next) => goTo(next)}
+        intervalsConnected={intervalsConnected}
+        showRootBack={false}
+      />
+    );
   }
 
   if (source === "mytempo") {
@@ -163,7 +171,7 @@ export function MessagesView({
               : "mx-auto w-full max-w-md grid-cols-1",
           )}
         >
-          {sourceOptions.map((option) => {
+          {SOURCE_OPTIONS.map((option) => {
             const Icon = option.icon;
             return (
               <button

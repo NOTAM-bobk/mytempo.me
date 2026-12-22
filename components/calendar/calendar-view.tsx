@@ -67,6 +67,7 @@ import {
   useCalendarData,
   useCalendarGarminDays,
   useHeatmapActivities,
+  withoutFutureDayMetrics,
 } from "@/hooks/use-calendar-data";
 import { useCoachCalendarEvents } from "@/hooks/use-coach";
 import { useEventMutations } from "@/hooks/use-planning";
@@ -540,8 +541,11 @@ export function CalendarView({
     [displayEvents, selectedSports],
   );
   const displayMetricsByDate = useMemo(
-    () => (showMetrics ? metricsByDate : new Map<DateKey, DayMetrics>()),
-    [metricsByDate, showMetrics],
+    () =>
+      showMetrics
+        ? withoutFutureDayMetrics(metricsByDate, todayKey)
+        : new Map<DateKey, DayMetrics>(),
+    [metricsByDate, showMetrics, todayKey],
   );
 
   const allRange = useMemo<DateRange | null>(() => {

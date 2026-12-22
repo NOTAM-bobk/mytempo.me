@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ConnectRequired } from "@/components/app/connect-required";
 import { FitnessView } from "@/components/fitness/fitness-view";
+import { providersFromSession } from "@/lib/providers";
 import { readTrainingDataSession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
@@ -12,5 +13,11 @@ export default async function FitnessPage() {
   if (!session) {
     return <ConnectRequired title="Fitness & wellness" provider="wearable" />;
   }
-  return <FitnessView />;
+  const providers = providersFromSession(session);
+  return (
+    <FitnessView
+      intervalsConnected={providers.intervals}
+      garminConnected={providers.garmin}
+    />
+  );
 }

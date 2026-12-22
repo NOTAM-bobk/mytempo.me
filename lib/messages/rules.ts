@@ -317,6 +317,18 @@ export const groupIdSchema = z
     "Choose a group.",
   );
 
+/**
+ * ISO timestamp sent while polling a thread: return messages at or after the
+ * newest one already on screen instead of the whole history again.
+ */
+export const messageAfterSchema = z
+  .string()
+  .max(40)
+  .regex(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/,
+    "Refresh the group and try again.",
+  );
+
 export const groupNameSchema = z
   .string()
   .transform((value) => value.replace(/\s+/g, " ").trim())
@@ -413,9 +425,22 @@ export const mytempoSendDirectSchema = z.object({
   content: messageContentSchema,
 });
 
+export const mytempoRenameGroupSchema = z.object({
+  action: z.literal("rename_group"),
+  groupId: groupIdSchema,
+  name: groupNameSchema,
+});
+
+export const mytempoDeleteGroupSchema = z.object({
+  action: z.literal("delete_group"),
+  groupId: groupIdSchema,
+});
+
 export const mytempoActionSchema = z.discriminatedUnion("action", [
   mytempoCreateGroupSchema,
   mytempoAddMemberSchema,
   mytempoSendSchema,
   mytempoSendDirectSchema,
+  mytempoRenameGroupSchema,
+  mytempoDeleteGroupSchema,
 ]);

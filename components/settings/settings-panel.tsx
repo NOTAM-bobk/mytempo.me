@@ -23,6 +23,7 @@ import { SignOutButton } from "@/components/app/sign-out-button";
 import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { CollapsibleSection } from "@/components/settings/collapsible-section";
+import { ConnectionKeySettings } from "@/components/settings/connection-key-settings";
 import {
   AddConnectionForm,
   RemoveConnectionButton,
@@ -149,6 +150,8 @@ export function SettingsPanel({
   stravaAthleteName = null,
   account = null,
   welcome = false,
+  keyStorage = "account",
+  hasSavedKeys = false,
 }: {
   providers: ProviderStatus;
   aiSource: "session" | "server" | null;
@@ -158,6 +161,8 @@ export function SettingsPanel({
   stravaAthleteName?: string | null;
   account?: AccountInfo | null;
   welcome?: boolean;
+  keyStorage?: "account" | "local";
+  hasSavedKeys?: boolean;
 }) {
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
@@ -322,15 +327,16 @@ export function SettingsPanel({
       return (
         <>
           <p className="max-w-xl text-sm leading-relaxed text-muted">
-            Garmin Connect is connected. Sleep, HRV, steps, and activities are
-            ready in Recovery.
+            Garmin Connect is connected. Recovery, sleep, HRV, steps,
+            activities, streams, charts, and maps are ready in Fitness &
+            wellness.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Link
-              href="/insights"
+              href="/fitness"
               className={buttonClassName({ variant: "outline", size: "sm" })}
             >
-              Open Recovery
+              Open Fitness & wellness
             </Link>
             {canRemoveGarmin ? (
               <RemoveConnectionButton provider="garmin" />
@@ -528,12 +534,20 @@ export function SettingsPanel({
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
             Create a zone2 account before you connect a wearable. Pick a
-            connection to see what it needs. Keys and tokens stay on this
-            device in the encrypted session cookie; background automation
-            keeps an encrypted session copy with your rules. Strava lets
-            automations update new activities, and Garmin MCP adds workout
+            connection to see what it needs. Keys and tokens save to your
+            account by default, so logging in on another device loads your
+            data. Only keys are saved, never activities or fitness data. Strava
+            lets automations update new activities, and Garmin MCP adds workout
             write access when the server offers it.
           </p>
+          {account ? (
+            <div className="mt-4">
+              <ConnectionKeySettings
+                storage={keyStorage}
+                hasKeys={hasSavedKeys}
+              />
+            </div>
+          ) : null}
         </div>
 
         <ul className="mt-4 divide-y divide-outline border-t border-outline">

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { persistConnectionKeys } from "@/lib/account/connections";
 import { garminConnectFailure } from "@/lib/garmin/errors";
 import { validateGarminConnection } from "@/lib/garmin/server";
 import { jsonError } from "@/lib/http";
@@ -119,10 +120,12 @@ export async function POST(request: NextRequest) {
 
   try {
     const next = { ...sessionCredentials(session), ...parsed.data };
+    const keyStorage = await persistConnectionKeys(session, next);
     const token = await createSessionToken(next);
     const response = NextResponse.json({
       ok: true,
       providers: providersFromSession(next),
+      keyStorage,
     });
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());

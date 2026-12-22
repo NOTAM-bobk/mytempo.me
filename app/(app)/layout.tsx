@@ -28,8 +28,19 @@ export default async function AppLayout({
       ? await loadAccountDataSnapshot(account.id)
       : null;
 
+  const keysNeedSync = Boolean(
+    account &&
+      session.demo !== true &&
+      session.keyStore !== "local" &&
+      session.keysSynced !== true,
+  );
+
   return (
-    <AppProviders account={account} initialAccountData={initialAccountData}>
+    <AppProviders
+      account={account}
+      initialAccountData={initialAccountData}
+      keysNeedSync={keysNeedSync}
+    >
       <AppShell
         providers={providersFromSession(session)}
         stravaSession={stravaSession}

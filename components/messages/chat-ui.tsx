@@ -197,6 +197,7 @@ export function MessagesTopBar({
   newChatDisabled = false,
   newChatTitle,
   showIntervalsSwitch = true,
+  hideBack = false,
 }: {
   onBack: () => void;
   backLabel: string;
@@ -212,6 +213,8 @@ export function MessagesTopBar({
   newChatTitle?: string;
   /** Hide the intervals.icu tab when that account is not connected. */
   showIntervalsSwitch?: boolean;
+  /** Hide the back button when there is no screen to go back to. */
+  hideBack?: boolean;
 }) {
   const leadingSlot = useTopBarLeadingSlot();
   const actionsSlot = useTopBarSlot();
@@ -224,19 +227,21 @@ export function MessagesTopBar({
       {leadingSlot
         ? createPortal(
             <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
-              <button
-                type="button"
-                onClick={onBack}
-                aria-label={backLabel}
-                title={backLabel}
-                className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:size-9"
-              >
-                <ArrowLeft
-                  aria-hidden="true"
-                  className="size-4"
-                  strokeWidth={1.9}
-                />
-              </button>
+              {hideBack ? null : (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  aria-label={backLabel}
+                  title={backLabel}
+                  className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:size-9"
+                >
+                  <ArrowLeft
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={1.9}
+                  />
+                </button>
+              )}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold leading-tight text-on-surface">
                   {title}

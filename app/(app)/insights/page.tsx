@@ -1,19 +1,11 @@
 import type { Metadata } from "next";
-import { ConnectRequired } from "@/components/app/connect-required";
-import { InsightsView } from "@/components/garmin/insights-view";
-import { providersFromSession } from "@/lib/providers";
-import { requireSession } from "@/lib/session-server";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
-  title: "Recovery",
+  title: "Fitness & wellness",
 };
 
-export default async function InsightsPage() {
-  const session = await requireSession();
-  const providers = providersFromSession(session);
-  if (!providers.garmin) {
-    return <ConnectRequired title="Recovery" provider="garmin" />;
-  }
-
-  return <InsightsView intervalsConnected={providers.intervals} />;
+/** Recovery now lives on the Fitness & wellness page. Keep old links working. */
+export default function InsightsPage() {
+  redirect("/fitness");
 }

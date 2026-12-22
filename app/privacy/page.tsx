@@ -17,9 +17,12 @@ export default function PrivacyPage() {
           zone2.fyi uses a zone2 account that you create with email and
           password or with Gmail (Google sign-in). Your account saves
           Progress, Athlete Brain, Automation, settings, and added calendar
-          events. Wearable keys stay in an encrypted session cookie for this
-          browser, not in the database, and full activity and wellness history
-          is requested from your providers as needed.
+          events. Connection keys are encrypted and saved to your account by
+          default so they load when you log in on another device; you can keep
+          them on this device only or delete them in Settings. Only keys are
+          saved, never activities or fitness data, and full activity and
+          wellness history is requested from your providers as needed. You can
+          delete your account and its saved data in Settings.
         </>
       }
     >

@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
   RefreshCw,
+  Settings2,
   UserPlus,
   UserRound,
   UsersRound,
@@ -21,6 +22,7 @@ import {
 } from "@/components/messages/chat-ui";
 import {
   AddMemberDialog,
+  GroupSettingsDialog,
   NewGroupDialog,
 } from "@/components/messages/message-dialogs";
 import { Button } from "@/components/ui/button";
@@ -62,6 +64,22 @@ type MyTempoThread = { source: "mytempo"; messages: ChatMessage[] };
 function contactPreview(contact: DirectContact): string {
   if (!contact.preview) return "No messages yet";
   return `${contact.lastSenderName ? `${contact.lastSenderName.split(" ")[0]}: ` : ""}${contact.preview}`;
+}
+
+/** Keep the newest messages cached for an open thread. */
+const THREAD_CACHE_LIMIT = 200;
+
+/** Add polled messages to the thread, replacing duplicates and keeping order. */
+function mergeThreadMessages(
+  existing: readonly ChatMessage[],
+  incoming: readonly ChatMessage[],
+): ChatMessage[] {
+  const byId = new Map<string, ChatMessage>();
+  for (const message of existing) byId.set(message.id, message);
+  for (const message of incoming) byId.set(message.id, message);
+  return [...byId.values()]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .slice(-THREAD_CACHE_LIMIT);
 }
 
 function messageFromError(caught: unknown, fallback: string): string {
@@ -199,12 +217,15 @@ export function MyTempoInbox({
   onSwitch,
   intervalsConnected = true,
   initialContact = null,
+  showRootBack = true,
 }: {
   onBack: () => void;
   onSwitch: (source: MessageSource) => void;
   intervalsConnected?: boolean;
   /** Public ID of a coach or athlete to open on mount. */
   initialContact?: string | null;
+  /** False when Zone2 Group is the only source, so there is no screen behind it. */
+  showRootBack?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
@@ -215,15 +236,22 @@ export function MyTempoInbox({
     PendingMyTempoMessage[]
   >([]);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [sentTick, setSentTick] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const [dialog, setDialog] = useState<"new-group" | "add-member" | null>(
-    null,
-  );
+  const [dialog, setDialog] = useState<
+    "new-group" | "add-member" | "group-settings" | null
+  >(null);
   const selectedRef = useRef<ChatSelection>(
     initialContact ? { kind: "contact", id: initialContact } : null,
   );
   const activeKey = selectionKey(selected);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 5_000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const overviewQuery = useQuery<MyTempoOverview, Error>({
     queryKey: MYTEMPO_OVERVIEW_KEY,
@@ -236,12 +264,29 @@ export function MyTempoInbox({
 
   const threadQuery = useQuery<MyTempoThread, Error>({
     queryKey: mytempoThreadKey(selected),
-    queryFn: () =>
-      apiJson<MyTempoThread>(
-        selected?.kind === "contact"
-          ? `/api/messages/mytempo?contact=${encodeURIComponent(selected.id)}`
-          : `/api/messages/mytempo?groupId=${encodeURIComponent(selected?.id ?? "")}`,
-      ),
+    queryFn: async () => {
+      const target = selected;
+      if (!target) throw new Error("Choose a conversation.");
+      if (target.kind === "contact") {
+        return apiJson<MyTempoThread>(
+          `/api/messages/mytempo?contact=${encodeURIComponent(target.id)}`,
+        );
+      }
+      const key = mytempoThreadKey(target);
+      const previous = queryClient.getQueryData<MyTempoThread>(key);
+      const latest = previous?.messages.at(-1)?.createdAt;
+      // Polls ask only for messages at or after the newest one on screen, so
+      // an idle thread returns an empty list instead of 100 messages again.
+      const after = latest ? `&after=${encodeURIComponent(latest)}` : "";
+      const data = await apiJson<MyTempoThread>(
+        `/api/messages/mytempo?groupId=${encodeURIComponent(target.id)}${after}`,
+      );
+      if (!previous || !latest) return data;
+      return {
+        ...data,
+        messages: mergeThreadMessages(previous.messages, data.messages),
+      };
+    },
     enabled: selected !== null,
     staleTime: 0,
     refetchInterval: 12_000,
@@ -451,6 +496,48 @@ export function MyTempoInbox({
     );
   }
 
+  function handleGroupRenamed(group: ChatSummary) {
+    setDialog(null);
+    setNotice(`Group renamed to “${group.name}”.`);
+    queryClient.setQueryData<MyTempoOverview>(
+      MYTEMPO_OVERVIEW_KEY,
+      (previous) => {
+        if (!previous) return previous;
+        return {
+          ...previous,
+          groups: previous.groups.map((item) =>
+            item.id === group.id ? { ...item, ...group } : item,
+          ),
+        };
+      },
+    );
+  }
+
+  function handleGroupDeleted(group: ChatSummary) {
+    setDialog(null);
+    setNotice(`Deleted “${group.name}”.`);
+    queryClient.removeQueries({
+      queryKey: mytempoThreadKey({ kind: "group", id: group.id }),
+      exact: true,
+    });
+    queryClient.setQueryData<MyTempoOverview>(
+      MYTEMPO_OVERVIEW_KEY,
+      (previous) => {
+        if (!previous) return previous;
+        return {
+          ...previous,
+          groups: previous.groups.filter((item) => item.id !== group.id),
+        };
+      },
+    );
+    if (
+      selectedRef.current?.kind === "group" &&
+      selectedRef.current.id === group.id
+    ) {
+      openChat(null);
+    }
+  }
+
   const selectedGroup = useMemo(
     () =>
       selected?.kind === "group"
@@ -482,6 +569,13 @@ export function MyTempoInbox({
         (contact.preview?.toLowerCase().includes(needle) ?? false),
     );
   }, [overview, query]);
+
+  const selectedIsCreator = Boolean(
+    overview &&
+      selectedGroup &&
+      selectedGroup.createdBy !== null &&
+      selectedGroup.createdBy === overview.me.id,
+  );
 
   const filteredGroups = useMemo(() => {
     if (!overview) return [];
@@ -516,6 +610,7 @@ export function MyTempoInbox({
           if (selected) openChat(null);
           else onBack();
         }}
+        hideBack={!selected && !showRootBack}
         backLabel={
           selected ? "Back to messages" : "Back to messaging options"
         }
@@ -545,6 +640,14 @@ export function MyTempoInbox({
             : undefined
         }
       />
+
+      {notice ? (
+        <div className="relative mx-3 mb-2 sm:mx-6">
+          <InlineAlert tone="success" role="status" className="text-xs">
+            {notice}
+          </InlineAlert>
+        </div>
+      ) : null}
 
       {loadingOverview ? (
         <ListSkeleton />
@@ -817,6 +920,27 @@ export function MyTempoInbox({
                         />
                         <span className="hidden sm:inline">Add member</span>
                       </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDialog("group-settings")}
+                        disabled={readOnly || !selectedIsCreator}
+                        title={
+                          readOnly
+                            ? "Demo mode is read-only. Group settings are off."
+                            : selectedIsCreator
+                              ? "Group settings"
+                              : "Only the group creator can rename or delete this group."
+                        }
+                        aria-label="Group settings"
+                      >
+                        <Settings2
+                          aria-hidden="true"
+                          className="size-3.5"
+                          strokeWidth={1.8}
+                        />
+                        <span className="hidden sm:inline">Settings</span>
+                      </Button>
                     </>
                   ) : (
                     <p className="min-w-0 flex-1 truncate text-xs text-muted">
@@ -917,6 +1041,17 @@ export function MyTempoInbox({
           people={overview.people}
           onClose={() => setDialog(null)}
           onAdded={handleMemberAdded}
+        />
+      ) : null}
+
+      {dialog === "group-settings" && overview && selectedGroup ? (
+        <GroupSettingsDialog
+          group={selectedGroup}
+          meId={overview.me.id}
+          readOnly={readOnly}
+          onClose={() => setDialog(null)}
+          onRenamed={handleGroupRenamed}
+          onDeleted={handleGroupDeleted}
         />
       ) : null}
     </div>

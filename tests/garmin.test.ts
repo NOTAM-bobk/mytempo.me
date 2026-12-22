@@ -550,7 +550,7 @@ describe("Garmin session and validation support", () => {
       ai: false,
     });
     expect(sessionCredentials(garminSession)).toEqual({ garminApiKey: KEY });
-    expect(sessionHomePath(sessionProviders(garminSession))).toBe("/insights");
+    expect(sessionHomePath(sessionProviders(garminSession))).toBe("/fitness");
 
     const both = await createSessionToken(
       {

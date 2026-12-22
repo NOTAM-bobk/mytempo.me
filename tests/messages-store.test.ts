@@ -307,6 +307,49 @@ describe("Mytempo chat store", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("polls a thread from the newest shown message instead of refetching history", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/mytempo_chat_members")) {
+        return json([{ athlete_id: ME }]);
+      }
+      expect(url.searchParams.get("created_at")).toBe(
+        "gte.2026-12-20T09:00:00.000Z",
+      );
+      expect(url.searchParams.get("limit")).toBe("100");
+      return json([
+        {
+          id: "m2",
+          sender_id: "i40021",
+          sender_name: "Maya",
+          body: "New",
+          created_at: "2026-12-20T09:01:00.000Z",
+        },
+        {
+          id: "m1",
+          sender_id: ME,
+          sender_name: "Alex",
+          body: "Already shown",
+          created_at: "2026-12-20T09:00:00.000Z",
+        },
+      ]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const messages = await listMyTempoMessages(GROUP_ID, ME, {
+      after: "2026-12-20T09:00:00.000Z",
+    });
+    expect(messages.map((message) => message.id)).toEqual(["m1", "m2"]);
+
+    fetchMock.mockClear();
+    await expect(
+      listMyTempoMessages(GROUP_ID, ME, {
+        after: "2026-12-20T09:00:00Z)or(1.eq.1",
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("maps missing tables and rejected keys to a helpful setup error", async () => {
     vi.stubGlobal(
       "fetch",

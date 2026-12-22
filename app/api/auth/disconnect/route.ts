@@ -18,9 +18,14 @@ export async function POST(request: NextRequest) {
   }
 
   const response = NextResponse.json({ ok: true });
+  response.headers.set("Cache-Control", "no-store");
+  // Clear the provider/demo cookie first: Next's cookies.set replaces the
+  // set-cookie header, which would drop the auth cookie deletions appended
+  // below.
+  response.cookies.set(SESSION_COOKIE_NAME, "", clearSessionCookieOptions());
 
   // Sign out of Better Auth (deletes the session row and its cookies) and
-  // pass the cookie deletions through, then clear the provider/demo cookie.
+  // pass the cookie deletions through.
   const authSession = await readAuthSession();
   if (authSession) {
     try {
@@ -36,7 +41,5 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  response.headers.set("Cache-Control", "no-store");
-  response.cookies.set(SESSION_COOKIE_NAME, "", clearSessionCookieOptions());
   return response;
 }

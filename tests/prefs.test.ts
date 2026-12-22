@@ -234,9 +234,16 @@ describe("preferences", () => {
     expect(getNavUnavailableReason("calendar", providers, preferences)).toMatch(
       /intervals\.icu/,
     );
-    expect(getNavUnavailableReason("recovery", providers, preferences)).toMatch(
+    expect(getNavUnavailableReason("fitness", providers, preferences)).toMatch(
       /Garmin/,
     );
+    expect(
+      getNavUnavailableReason(
+        "fitness",
+        { intervals: false, garmin: true, strava: false, garminMcp: false, ai: false },
+        preferences,
+      ),
+    ).toBeNull();
     expect(getNavUnavailableReason("ai", providers, preferences)).toBeNull();
     expect(
       getNavUnavailableReason(

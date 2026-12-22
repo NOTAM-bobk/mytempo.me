@@ -23,11 +23,14 @@ export default function SecurityPage() {
       <LegalSection title="Keys stay on the server">
         <p>
           Your browser calls only zone2.fyi&apos;s own same-origin API routes.
-          API keys are kept in an encrypted, httpOnly session cookie; raw keys
-          are never sent back to the browser, placed in URLs, or written to
-          local storage. Inside those routes, the server decrypts the session
-          only as needed to call intervals.icu, Garmin, your Garmin MCP server,
-          or your AI provider.
+          API keys are kept in an encrypted, httpOnly cookie and, by default,
+          also in your account encrypted with AES-256-GCM; raw keys are never
+          sent back to the browser, placed in URLs, or written to local
+          storage. Only keys are saved, never activities or fitness data. You
+          can choose this-device-only storage, delete saved keys, or delete
+          your account in Settings. Inside the API routes, the server decrypts
+          keys only as needed to call intervals.icu, Garmin, your Garmin MCP
+          server, or your AI provider.
         </p>
       </LegalSection>
 
@@ -95,9 +98,13 @@ export default function SecurityPage() {
           events you add or edit, and Zone2 Group chat. Those tables have
           row-level security with no public policies and are reached only by
           the server using a service role key that never reaches the browser.
-          Wearable keys stay in the encrypted session cookie, not in your
-          synced account data, and full activity and wellness history is not
-          copied there. If you turn on background automation, an encrypted
+          Connection keys are encrypted separately in{" "}
+          <code className="font-mono text-[0.9em]">
+            mytempo_account_connections
+          </code>{" "}
+          (or stay only in the encrypted cookie when this-device-only storage
+          is chosen), and full activity and wellness history is not copied to
+          the account. If you turn on background automation, an encrypted
           session copy is stored with your automation rules. There are no
           analytics, trackers, ads, or third-party scripts. Passwords, API
           keys, credentials, and health data are not logged.
