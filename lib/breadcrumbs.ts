@@ -31,13 +31,16 @@ function normalizePath(pathname: string): string {
   return withoutQuery;
 }
 
-/** Activity id for `/activities/<id>` routes, or null on other pages. */
+/**
+ * Activity id for `/activities/<id>` routes, or null on other pages. The
+ * `/activities/files` library has its own route and is not an activity id.
+ */
 export function getActivityIdFromPath(pathname: string): string | null {
   const path = normalizePath(pathname);
   const segments = path.split("/").filter(Boolean);
   if (segments[0] !== "activities" || segments.length !== 2) return null;
   const raw = segments[1];
-  if (!raw) return null;
+  if (!raw || raw === "files") return null;
   try {
     return decodeURIComponent(raw);
   } catch {
@@ -66,7 +69,16 @@ export function getBreadcrumbs(
     { href: sectionHref, label: sectionLabel },
   ];
 
-  if (section === "activities" && segments.length > 1) {
+  if (section === "activities" && segments[1] === "files") {
+    crumbs.push(
+      segments.length > 2
+        ? { href: "/activities/files", label: "Activity files" }
+        : { href: null, label: "Activity files" },
+    );
+    if (segments.length > 2) {
+      crumbs.push({ href: null, label: "Activity file" });
+    }
+  } else if (section === "activities" && segments.length > 1) {
     const name = options.activityName?.trim();
     crumbs.push({ href: null, label: name ? name : "Activity" });
   }

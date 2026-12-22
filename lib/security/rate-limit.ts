@@ -121,6 +121,9 @@ export const stravaAutomationRateLimiter = new SlidingWindowRateLimiter(
   60_000,
 );
 
+/** Activity file uploads, deletes, and downloads, per session: 30 per minute. */
+export const activityFileLimiter = new SlidingWindowRateLimiter(30, 60_000);
+
 /** Connection attempts are limited per client IP. */
 export const connectRateLimiter = new SlidingWindowRateLimiter(
   10,

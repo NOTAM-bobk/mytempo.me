@@ -48,10 +48,26 @@ describe("getBreadcrumbs", () => {
     ]);
   });
 
+  it("adds crumbs for the activity file library", () => {
+    expect(getBreadcrumbs("/activities/files")).toEqual([
+      { href: "/activities", label: "Activities" },
+      { href: null, label: "Activity files" },
+    ]);
+    expect(getBreadcrumbs("/activities/files/abc-123")).toEqual([
+      { href: "/activities", label: "Activities" },
+      { href: "/activities/files", label: "Activity files" },
+      { href: null, label: "Activity file" },
+    ]);
+    expect(getPageTitle("/activities/files")).toBe("Activity files");
+    expect(getPageTitle("/activities/files/abc-123")).toBe("Activity file");
+  });
+
   it("reads and decodes the activity id from detail paths", () => {
     expect(getActivityIdFromPath("/activities/demo-run-1")).toBe("demo-run-1");
     expect(getActivityIdFromPath("/activities/a%2Fb")).toBe("a/b");
     expect(getActivityIdFromPath("/activities")).toBeNull();
+    expect(getActivityIdFromPath("/activities/files")).toBeNull();
+    expect(getActivityIdFromPath("/activities/files/abc-123")).toBeNull();
     expect(getActivityIdFromPath("/calendar")).toBeNull();
   });
 
