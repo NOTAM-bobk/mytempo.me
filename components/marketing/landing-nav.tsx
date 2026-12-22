@@ -225,6 +225,12 @@ export function LandingNav() {
 
         <nav aria-label="Primary" className="lp-nav">
           <NavDropdown label="Inside the app" links={INSIDE_LINKS} />
+          <Link href="/blog" className="lp-nav-link">
+            Blog
+          </Link>
+          <Link href="/compare" className="lp-nav-link">
+            Compare
+          </Link>
           <a href="#privacy" className="lp-nav-link">
             Privacy
           </a>
@@ -266,6 +272,12 @@ export function LandingNav() {
                 />
               ))}
             </MobileGroup>
+            <Link href="/blog" onClick={closeMenu} className="lp-mobile-link">
+              Blog
+            </Link>
+            <Link href="/compare" onClick={closeMenu} className="lp-mobile-link">
+              Compare
+            </Link>
             <a href="#privacy" onClick={closeMenu} className="lp-mobile-link">
               Privacy
             </a>
