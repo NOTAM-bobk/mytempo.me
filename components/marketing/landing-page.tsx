@@ -193,6 +193,15 @@ const FOOTER_SECTIONS: readonly {
       links: INSIDE_LINKS,
     },
     {
+      title: "Learn",
+      links: [
+        { href: "/blog", label: "Training blog" },
+        { href: "/compare", label: "Compare tools" },
+        { href: "/compare/intervals-icu", label: "vs intervals.icu" },
+        { href: "/compare/trainingpeaks", label: "vs TrainingPeaks" },
+      ],
+    },
+    {
       title: "Get started",
       links: [
         { href: "#connect", label: "Create an account" },
@@ -637,7 +646,10 @@ export function LandingPage() {
 
           <div className="lp-footer-bottom">
             <p>© 2026 zone2.fyi</p>
-            <p>Independent app. Not affiliated with intervals.icu or Garmin.</p>
+            <p>
+              Independent app. Not affiliated with intervals.icu, TrainingPeaks,
+              Strava, Garmin, or Final Surge.
+            </p>
           </div>
         </div>
       </footer>

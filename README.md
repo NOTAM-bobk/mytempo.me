@@ -225,6 +225,17 @@ The Worker name in `wrangler.jsonc` is `mytempo`.
 
 Read the [Privacy](https://zone2.fyi/privacy), [Cookies](https://zone2.fyi/cookies), [Security](https://zone2.fyi/security), and [Terms](https://zone2.fyi/terms) pages for user-facing details. OpenStreetMap receives map-tile requests with your IP address; AI messages go to the provider you configure; AI web searches go to the search provider you configure; activity weather requests go to Open-Meteo with the activity start point and time; Garmin MCP requests go to the server you add.
 
+## Training blog and comparisons
+
+Public editorial pages share the landing page design system and live in the `app/(content)` route group:
+
+- `/blog` and `/blog/[slug]`: training and data guides (zone 2, fitness/fatigue/form, balanced weeks, decoupling, syncing, 80/20 training) in `lib/content/blog/`.
+- `/compare` and `/compare/[slug]`: independent comparisons with intervals.icu, TrainingPeaks, Strava, Garmin Connect, and Final Surge in `lib/content/comparisons.ts`.
+- `/sitemap.xml`, `/robots.txt`, and `/llms.txt`: generated from the same content data. App routes are disallowed in `robots.txt`.
+- Each article and comparison has canonical metadata, Open Graph tags, JSON-LD (Article/BlogPosting, BreadcrumbList, FAQPage, CollectionPage), key takeaways, visible FAQs, and internal links.
+
+To add a guide, create a module in `lib/content/blog/` that exports an `Article`, add it to `ARTICLES` in `lib/content/blog.ts`, and add any new internal links to existing pages. Run `npx vitest run tests/content.test.ts` to check slugs, descriptions, links, and sitemap coverage.
+
 ## Stack & project map
 
 - **App:** Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4
@@ -265,7 +276,7 @@ tests/                   Vitest unit tests
 - AI output can be wrong or incomplete. It is not medical or coaching advice.
 - Zone2 Group chat needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and the SQL migration in `supabase/migrations/`. Without them, the Zone2 Group tab shows setup steps and the intervals.icu tab still works. Demo mode is read-only for both tabs.
 - Chat pages poll every 12 to 20 seconds while the tab is visible. There is no realtime websocket in this version.
-- zone2.fyi is an independent app, not affiliated with intervals.icu, Garmin, or Strava.
+- zone2.fyi is an independent app, not affiliated with intervals.icu, TrainingPeaks, Strava, Garmin, or Final Surge. Competitor features and prices on the comparison pages were checked in December 2026; confirm current details with each vendor.
 
 <div align="center">
   <sub>Made for the miles, the rest days, and everything in between. 🐇</sub>
