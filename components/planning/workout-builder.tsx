@@ -124,10 +124,16 @@ export function WorkoutBuilder({
   providers,
   loadedWorkout = null,
   onSaveToLibrary,
+  libraryMode = false,
 }: {
   providers: ProviderStatus;
   loadedWorkout?: WorkoutBuilderLoadRequest | null;
-  onSaveToLibrary?: (form: WorkoutFormValues) => void;
+  onSaveToLibrary?: (form: WorkoutFormValues) => unknown;
+  /**
+   * Coach library mode: no destination, date, or repeat fields. The primary
+   * button saves the workout to the coach library through onSaveToLibrary.
+   */
+  libraryMode?: boolean;
 }) {
   const unitSystem = useUnitSystem();
   const distanceUnit = distanceUnitLabel(unitSystem);
@@ -242,7 +248,7 @@ export function WorkoutBuilder({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isBusy || !target) return;
+    if (isBusy || (!target && !libraryMode)) return;
     setResult(null);
 
     const built = buildGarminWorkoutPlan(form, unitSystem);
@@ -254,6 +260,24 @@ export function WorkoutBuilder({
     }
 
     setErrors({});
+
+    if (libraryMode) {
+      if (!onSaveToLibrary) return;
+      setIsBusy(true);
+      try {
+        await onSaveToLibrary(form);
+        setLastPlan(built.plan);
+        setResult({
+          tone: "success",
+          message: `Saved "${built.plan.name}" to your workout library.`,
+        });
+      } catch (caught) {
+        handleSubmitError(caught, "Could not save the workout. Try again.");
+      } finally {
+        setIsBusy(false);
+      }
+      return;
+    }
 
     if (target === "calendar") {
       const repeated = buildRepeatedWorkoutEventInputs(
@@ -425,11 +449,12 @@ export function WorkoutBuilder({
                 id="workout-builder-heading"
                 className="display-title text-[1.3rem] text-on-surface"
               >
-                Workout builder
+                {libraryMode ? "Build a workout" : "Workout builder"}
               </h2>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                Build one structured workout, then export it or send it to
-                intervals.icu or Garmin Connect.
+                {libraryMode
+                  ? "Build one structured workout and save it to your library. Pick it later when you plan an activity for an athlete."
+                  : "Build one structured workout, then export it or send it to intervals.icu or Garmin Connect."}
               </p>
             </div>
             <MascotBadge
@@ -440,7 +465,7 @@ export function WorkoutBuilder({
           </div>
 
           <div className="space-y-5 border-t border-outline px-5 py-5 sm:px-6 sm:py-6">
-            {!target ? (
+            {!target && !libraryMode ? (
               <div className="flex flex-col gap-3 rounded-xl border border-dashed border-outline bg-surface-muted/40 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-on-surface">
@@ -465,7 +490,7 @@ export function WorkoutBuilder({
               </div>
             ) : null}
 
-            {target && availableTargets.length > 1 ? (
+            {!libraryMode && target && availableTargets.length > 1 ? (
                 <div className="flex flex-col gap-3 rounded-xl bg-surface-muted/50 px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0">
                     <p
@@ -549,38 +574,40 @@ export function WorkoutBuilder({
                         </select>
                       </PlanningField>
 
-                      <PlanningField
-                        label="Schedule date"
-                        htmlFor="workout-scheduleDate"
-                        error={errors.scheduleDate}
-                        errorId={errorId("scheduleDate")}
-                        hint={scheduleHint}
-                        optional={target !== "calendar"}
-                      >
-                        <input
-                          id="workout-scheduleDate"
-                          name="scheduleDate"
-                          type="date"
-                          value={form.scheduleDate}
-                          min={MIN_DATE_KEY}
-                          max={MAX_DATE_KEY}
-                          onChange={(event) =>
-                            updateField("scheduleDate", event.target.value)
-                          }
-                          disabled={isBusy}
-                          aria-invalid={errors.scheduleDate ? true : undefined}
-                          aria-describedby={describedBy(
-                            "scheduleDate",
-                            scheduleHint,
-                          )}
-                          className={cn(
-                            inputClassName(Boolean(errors.scheduleDate)),
-                            "tnum",
-                          )}
-                        />
-                      </PlanningField>
+                      {!libraryMode ? (
+                        <PlanningField
+                          label="Schedule date"
+                          htmlFor="workout-scheduleDate"
+                          error={errors.scheduleDate}
+                          errorId={errorId("scheduleDate")}
+                          hint={scheduleHint}
+                          optional={target !== "calendar"}
+                        >
+                          <input
+                            id="workout-scheduleDate"
+                            name="scheduleDate"
+                            type="date"
+                            value={form.scheduleDate}
+                            min={MIN_DATE_KEY}
+                            max={MAX_DATE_KEY}
+                            onChange={(event) =>
+                              updateField("scheduleDate", event.target.value)
+                            }
+                            disabled={isBusy}
+                            aria-invalid={errors.scheduleDate ? true : undefined}
+                            aria-describedby={describedBy(
+                              "scheduleDate",
+                              scheduleHint,
+                            )}
+                            className={cn(
+                              inputClassName(Boolean(errors.scheduleDate)),
+                              "tnum",
+                            )}
+                          />
+                        </PlanningField>
+                      ) : null}
 
-                      {target === "calendar" ? (
+                      {!libraryMode && target === "calendar" ? (
                         <>
                           <div id="workout-repeatDays" className="sm:col-span-2">
                             <span
@@ -1366,7 +1393,7 @@ export function WorkoutBuilder({
                   </PlanningStep>
 
                   <div className="flex flex-wrap items-center justify-end gap-3 border-t border-outline pt-5">
-                    {target ? (
+                    {libraryMode || target ? (
                       <Button
                         type="submit"
                         disabled={isBusy}
@@ -1379,17 +1406,21 @@ export function WorkoutBuilder({
                             strokeWidth={1.75}
                           />
                         ) : null}
-                        {isBusy
-                          ? target === "calendar"
-                            ? form.repeatDays.length > 0
-                              ? "Saving workouts..."
-                              : "Saving workout..."
-                            : "Creating workout..."
-                          : target === "calendar"
-                            ? form.repeatDays.length > 0
-                              ? "Add workouts to calendar"
-                              : "Add to calendar"
-                            : "Create workout"}
+                        {libraryMode
+                          ? isBusy
+                            ? "Saving workout..."
+                            : "Save to library"
+                          : isBusy
+                            ? target === "calendar"
+                              ? form.repeatDays.length > 0
+                                ? "Saving workouts..."
+                                : "Saving workout..."
+                              : "Creating workout..."
+                            : target === "calendar"
+                              ? form.repeatDays.length > 0
+                                ? "Add workouts to calendar"
+                                : "Add to calendar"
+                              : "Create workout"}
                       </Button>
                     ) : (
                       <p className="text-xs leading-relaxed text-muted">
@@ -1472,7 +1503,7 @@ export function WorkoutBuilder({
                             />
                             Copy steps
                           </button>
-                          {onSaveToLibrary ? (
+                          {onSaveToLibrary && !libraryMode ? (
                             <button
                               type="button"
                               disabled={!preview.ok}

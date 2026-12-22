@@ -66,14 +66,14 @@ export async function fetchCalendarData(
  * range plus a one-week buffer). Previous data stays visible while the next
  * window loads so week and month navigation feel immediate.
  */
-export function useCalendarData(range: DateRange | null) {
+export function useCalendarData(range: DateRange | null, enabled = true) {
   return useQuery<CalendarData, Error>({
     queryKey: range ? calendarDataQueryKey(range) : ["calendar", "idle"],
     queryFn: () => {
       if (!range) throw new Error("No calendar range selected.");
       return fetchCalendarData(range);
     },
-    enabled: range !== null,
+    enabled: enabled && range !== null,
     staleTime: 5 * 60 * 1_000,
     placeholderData: keepPreviousData,
     retry: shouldRetryApiQuery,
@@ -89,7 +89,7 @@ export function wellnessQueryKey(dateKey: string) {
  * Load wellness for one day. A missing record (404) is a normal empty day,
  * not an error.
  */
-export function useWellnessDay(dateKey: string | null) {
+export function useWellnessDay(dateKey: string | null, enabled = true) {
   return useQuery<WellnessDay | null, Error>({
     queryKey: dateKey ? wellnessQueryKey(dateKey) : ["wellness", "idle"],
     queryFn: async () => {
@@ -106,7 +106,7 @@ export function useWellnessDay(dateKey: string | null) {
         throw error;
       }
     },
-    enabled: dateKey !== null,
+    enabled: enabled && dateKey !== null,
     staleTime: 5 * 60 * 1_000,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,

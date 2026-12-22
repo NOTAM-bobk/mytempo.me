@@ -68,6 +68,7 @@ import {
   useCalendarGarminDays,
   useHeatmapActivities,
 } from "@/hooks/use-calendar-data";
+import { useCoachCalendarEvents } from "@/hooks/use-coach";
 import { useEventMutations } from "@/hooks/use-planning";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
@@ -131,6 +132,9 @@ const VIEW_OPTIONS: readonly SegmentedOption<CalendarViewMode>[] = [
   { value: "month", label: "Month" },
   { value: "agenda", label: "Agenda" },
 ];
+
+// Stable empty list so memoized calendar props do not change every render.
+const NO_COACH_EVENTS: CalendarEventSummary[] = [];
 
 // Drag is pointer and touch only; keyboard users reschedule in the event
 // editor. Keep dnd-kit's internal live region quiet so our status notice is
@@ -246,11 +250,15 @@ function CalendarBodySkeleton({ view }: { view: CalendarViewMode }) {
 export function CalendarView({
   providers,
   initialUploadOpen = false,
+  coachEnabled = false,
 }: {
   providers: ProviderStatus;
   initialUploadOpen?: boolean;
+  /** True for signed-in zone2 accounts: also load planned activities from coaches. */
+  coachEnabled?: boolean;
 }) {
   const todayKey = useTodayKey();
+  const intervalsConnected = providers.intervals;
   const { preferences } = usePreferences();
   const unitSystem = useUnitSystem();
   const queryClient = useQueryClient();
@@ -281,7 +289,9 @@ export function CalendarView({
   );
   const [selectedDay, setSelectedDay] = useState<DateKey | null>(null);
   const [editor, setEditor] = useState<EventEditorTarget | null>(null);
-  const [uploadOpen, setUploadOpen] = useState(initialUploadOpen);
+  const [uploadOpen, setUploadOpen] = useState(
+    initialUploadOpen && providers.intervals,
+  );
   const [searchOpen, setSearchOpen] = useState(false);
   const [mapOlderFrom, setMapOlderFrom] = useState<DateKey | null>(null);
   const [mapAll, setMapAll] = useState(false);
@@ -341,7 +351,13 @@ export function CalendarView({
     refetch,
     isFetching,
     isPlaceholderData,
-  } = useCalendarData(range);
+  } = useCalendarData(range, intervalsConnected);
+  // Account-only athletes still get a calendar: read-only planned activities
+  // from accepted coaches show here with the coach name.
+  const { data: coachCalendarEvents } = useCoachCalendarEvents(
+    range,
+    coachEnabled,
+  );
 
   // Day cards combine intervals wellness with Garmin daily totals (steps,
   // floors, burned calories) when Garmin is connected. The visible range, not
@@ -376,7 +392,15 @@ export function CalendarView({
 
   // Warm the previous and next periods once the current one is loaded.
   useEffect(() => {
-    if (!data || isPlaceholderData || !anchorKey || !calendarWindow) return;
+    if (
+      !intervalsConnected ||
+      !data ||
+      isPlaceholderData ||
+      !anchorKey ||
+      !calendarWindow
+    ) {
+      return;
+    }
     for (const direction of [-1, 1] as const) {
       const nextAnchor = shiftCalendarAnchor(view, anchorKey, direction);
       const nextWindow = getViewWindow(view, nextAnchor, weekStartsOn);
@@ -394,6 +418,7 @@ export function CalendarView({
     anchorKey,
     calendarWindow,
     data,
+    intervalsConnected,
     isPlaceholderData,
     queryClient,
     view,
@@ -404,22 +429,25 @@ export function CalendarView({
   // window already covers every visible day (for example the next week, which
   // sat in the one-week buffer). Otherwise show a skeleton until fresh data
   // arrives.
-  const covered = Boolean(
-    range &&
-      calendarWindow &&
-      data &&
-      data.range.from <= calendarWindow.visibleStart &&
-      data.range.to >= calendarWindow.visibleEnd,
-  );
+  const covered = intervalsConnected
+    ? Boolean(
+        range &&
+          calendarWindow &&
+          data &&
+          data.range.from <= calendarWindow.visibleStart &&
+          data.range.to >= calendarWindow.visibleEnd,
+      )
+    : Boolean(range && calendarWindow);
 
   const activities = useMemo(() => data?.activities ?? [], [data]);
   const importedEvents = useMemo(
     () => importedCalendar?.events.map(toImportedCalendarEvent) ?? [],
     [importedCalendar],
   );
+  const coachEvents = coachCalendarEvents ?? NO_COACH_EVENTS;
   const allEvents = useMemo(
-    () => [...(data?.events ?? []), ...importedEvents],
-    [data, importedEvents],
+    () => [...(data?.events ?? []), ...coachEvents, ...importedEvents],
+    [data, coachEvents, importedEvents],
   );
 
   useEffect(() => {
@@ -517,17 +545,24 @@ export function CalendarView({
   );
 
   const allRange = useMemo<DateRange | null>(() => {
-    if (screenMode !== "map" || !showActivities || !mapAll || !calendarWindow) {
+    if (
+      !intervalsConnected ||
+      screenMode !== "map" ||
+      !showActivities ||
+      !mapAll ||
+      !calendarWindow
+    ) {
       return null;
     }
     return {
       from: allHeatmapStart(calendarWindow.visibleEnd),
       to: calendarWindow.visibleEnd,
     };
-  }, [calendarWindow, mapAll, screenMode, showActivities]);
+  }, [calendarWindow, intervalsConnected, mapAll, screenMode, showActivities]);
 
   const olderRange = useMemo<DateRange | null>(() => {
     if (
+      !intervalsConnected ||
       screenMode !== "map" ||
       !showActivities ||
       mapAll ||
@@ -538,7 +573,14 @@ export function CalendarView({
       return null;
     }
     return { from: mapOlderFrom, to: calendarWindow.visibleEnd };
-  }, [calendarWindow, mapAll, mapOlderFrom, screenMode, showActivities]);
+  }, [
+    calendarWindow,
+    intervalsConnected,
+    mapAll,
+    mapOlderFrom,
+    screenMode,
+    showActivities,
+  ]);
 
   const extendedMapRange = allRange ?? olderRange;
 
@@ -662,8 +704,10 @@ export function CalendarView({
   );
   const hasSportFilters = selectedSports.size > 0;
 
-  const showBodyError = isError && !covered;
-  const showBodySkeleton = !showBodyError && (!covered || isPending || !data);
+  const showBodyError = intervalsConnected && isError && !covered;
+  const showBodySkeleton =
+    !showBodyError &&
+    (!covered || (intervalsConnected && (isPending || !data)));
 
   function resetMapRange() {
     setMapAll(false);
@@ -714,6 +758,7 @@ export function CalendarView({
   function handleRefresh() {
     requestFreshData();
     void queryClient.invalidateQueries({ queryKey: ["calendar"] });
+    void queryClient.invalidateQueries({ queryKey: ["coach", "calendar"] });
     void queryClient.invalidateQueries({ queryKey: ["garmin", "calendar"] });
     void queryClient.invalidateQueries({ queryKey: ["heatmap", "activities"] });
     void queryClient.invalidateQueries({ queryKey: ["wellness"] });
@@ -912,6 +957,8 @@ export function CalendarView({
               refreshing={isFetching || olderFetching}
               addDisabled={!anchorKey}
               addEventButtonRef={addEventButtonRef}
+              showUpload={intervalsConnected}
+              showAddEvent={intervalsConnected}
             />,
             topBarSlot,
           )
@@ -1008,6 +1055,7 @@ export function CalendarView({
                     onSearch={() => setSearchOpen(true)}
                     onRefresh={handleRefresh}
                     refreshing={isFetching || olderFetching}
+                    showUpload={intervalsConnected}
                   />
                 </div>
               </div>
@@ -1204,13 +1252,17 @@ export function CalendarView({
               activities={activitiesByDate.get(selectedDay) ?? []}
               events={eventsByDate.get(selectedDay) ?? []}
               metrics={displayMetricsByDate.get(selectedDay) ?? null}
-              showWellness={showMetrics}
+              showWellness={showMetrics && intervalsConnected}
               complianceByEvent={complianceByEvent}
               onClose={() => setSelectedDay(null)}
-              onEditEvent={openEditEditor}
-              onAddEvent={(date) => {
-                if (isValidDateKey(date)) openCreateEditor(date);
-              }}
+              onEditEvent={intervalsConnected ? openEditEditor : undefined}
+              onAddEvent={
+                intervalsConnected
+                  ? (date) => {
+                      if (isValidDateKey(date)) openCreateEditor(date);
+                    }
+                  : undefined
+              }
             />
           ) : null}
 
@@ -1233,7 +1285,7 @@ export function CalendarView({
             />
           ) : null}
 
-          {uploadOpen ? (
+          {uploadOpen && intervalsConnected ? (
             <ActivityUploadDialog
               defaultDate={anchorKey}
               stravaConnected={Boolean(providers.strava)}

@@ -48,6 +48,18 @@ export type MessagesMe = {
   name: string;
 };
 
+/** A coach or athlete linked through an accepted coaching request. */
+export type DirectContact = {
+  /** The contact's Zone2 public ID, used to open and send the chat. */
+  id: string;
+  name: string;
+  /** The contact's role on the coaching link. */
+  role: "coach" | "athlete";
+  preview: string | null;
+  lastSenderName: string | null;
+  updatedAt: string | null;
+};
+
 export type MyTempoOverview = {
   source: "mytempo";
   configured: boolean;
@@ -55,6 +67,8 @@ export type MyTempoOverview = {
   me: MessagesMe;
   groups: ChatSummary[];
   people: MessagePerson[];
+  /** Accepted coaches and athletes the account can message directly. */
+  contacts: DirectContact[];
 };
 
 export type IntervalsOverview = {

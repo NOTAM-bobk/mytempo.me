@@ -183,9 +183,12 @@ function MonthEventBar({
       : `, ${stateLabel.toLowerCase()}${
           percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
         }`;
+  const coachLabel = event.fromCoach
+    ? `From coach ${event.fromCoach.name}`
+    : null;
   const ariaLabel = `${event.name}${stateText}${
-    metaText ? `, ${metaText}` : ""
-  }. Open day insights`;
+    coachLabel ? `, ${coachLabel}` : ""
+  }${metaText ? `, ${metaText}` : ""}. Open day insights`;
   const color =
     isNote || isImported ? "var(--sport-other)" : SPORT_COLORS[group];
   const dot = isNote || isImported ? null : STATE_DOT[state];
@@ -195,7 +198,9 @@ function MonthEventBar({
     ? time
     : isImported
       ? (time ?? "Imported")
-      : (time ?? "All day");
+      : [time ?? "All day", event.fromCoach ? `Coach ${event.fromCoach.name}` : null]
+          .filter(Boolean)
+          .join(" · ");
 
   return (
     <button

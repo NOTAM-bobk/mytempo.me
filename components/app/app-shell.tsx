@@ -9,6 +9,7 @@ import {
   CalendarDays,
   ChevronRight,
   ClipboardList,
+  Dumbbell,
   Ellipsis,
   Footprints,
   HeartPulse,
@@ -17,6 +18,8 @@ import {
   PanelLeftOpen,
   TrendingUp,
   Trophy,
+  Users,
+  UsersRound,
   Workflow,
   Wrench,
   X,
@@ -24,6 +27,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
 import { NotificationWatcher } from "@/components/app/notification-watcher";
+import { CoachRequestBanner } from "@/components/coach/coach-request-banner";
 import { PlannedAutomationWatcher } from "@/components/automation/planned-automation-watcher";
 import { StravaAutomationWatcher } from "@/components/automation/strava-automation-watcher";
 import { TopBarBreadcrumb } from "@/components/app/top-bar-breadcrumb";
@@ -38,12 +42,14 @@ import { Brand } from "@/components/ui/brand";
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import type { AccountInfo } from "@/lib/account/rules";
 import { isNavItemHidden } from "@/lib/nav";
-import type { NavItemId } from "@/lib/prefs";
+import { isNavItemId, type NavItemId } from "@/lib/prefs";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
+type CoachNavId = "athletes" | "clubs" | "workout-library";
+
 type ShellNavItem = {
-  id: NavItemId;
+  id: NavItemId | CoachNavId;
   href: string;
   label: string;
   shortLabel?: string;
@@ -54,6 +60,8 @@ type ShellNavItem = {
   requires?: "intervals" | "garmin" | "progress" | "messages";
   /** Shown in the phone bottom bar. Other items sit in the phone More sheet. */
   phoneBar?: boolean;
+  /** Small tag at the end of the row, such as "Soon". */
+  badge?: string;
 };
 
 /**
@@ -147,6 +155,43 @@ const SHELL_NAV: readonly ShellNavItem[] = [
   },
 ];
 
+/**
+ * Coach mode sidebar: manage athletes first, then clubs (coming soon), the
+ * coach workout library, and messages.
+ */
+const COACH_NAV: readonly ShellNavItem[] = [
+  {
+    id: "athletes",
+    href: "/athletes",
+    label: "Athletes",
+    icon: Users,
+    phoneBar: true,
+  },
+  {
+    id: "clubs",
+    href: "/clubs",
+    label: "Clubs",
+    icon: UsersRound,
+    badge: "Soon",
+  },
+  {
+    id: "workout-library",
+    href: "/workout-library",
+    label: "Workout library",
+    shortLabel: "Workouts",
+    icon: Dumbbell,
+    phoneBar: true,
+  },
+  {
+    id: "messages",
+    href: "/messages",
+    label: "Messages",
+    icon: MessagesSquare,
+    requires: "messages",
+    phoneBar: true,
+  },
+];
+
 export function AppShell({
   children,
   providers,
@@ -164,15 +209,18 @@ export function AppShell({
   const { preferences, setPreference } = usePreferences();
   const collapsed = preferences.sidebarCollapsed;
   const { data: athlete, isPending } = useAthleteProfile(providers.intervals);
-  const homeHref = providers.intervals
-    ? "/calendar"
-    : providers.garmin
-      ? "/insights"
-      : providers.strava
-        ? "/automation"
-        : account
-          ? "/settings"
-          : "/automation";
+  const isCoachMode = preferences.accountMode === "coach";
+  const homeHref = isCoachMode
+    ? "/athletes"
+    : providers.intervals
+      ? "/calendar"
+      : providers.garmin
+        ? "/insights"
+        : providers.strava
+          ? "/automation"
+          : account
+            ? "/settings"
+            : "/automation";
   // The More sheet holds the pages that are not in the phone tab bar.
   // It closes on link click, Escape, backdrop click, or a resize to desktop.
   const [moreOpen, setMoreOpen] = useState(false);
@@ -184,12 +232,13 @@ export function AppShell({
   const sheetRef = useRef<HTMLDivElement>(null);
   const restoreMoreFocusRef = useRef(false);
 
-  const showNavItem = (id: NavItemId) => !isNavItemHidden(preferences, id);
+  const showNavItem = (id: ShellNavItem["id"]) =>
+    isNavItemId(id) ? !isNavItemHidden(preferences, id) : true;
   // Every page shows for every connection type. Pages whose data source is
   // missing open to a connect prompt instead of hiding from the sidebar.
   const isShellNavAvailable = (item: ShellNavItem) =>
     item.requires === "progress" ? preferences.progressEnabled : true;
-  const sidebarItems = SHELL_NAV.filter(
+  const sidebarItems = (isCoachMode ? COACH_NAV : SHELL_NAV).filter(
     (item) => isShellNavAvailable(item) && showNavItem(item.id),
   );
   const navItems = sidebarItems.filter((item) => item.phoneBar);
@@ -418,6 +467,7 @@ export function AppShell({
             (isCalendar || isAi || isMessages) && "flex min-h-0 flex-col",
           )}
         >
+          <CoachRequestBanner enabled={Boolean(account) && !demo} />
           {isCalendar ? (
             <div
               key={pathname}

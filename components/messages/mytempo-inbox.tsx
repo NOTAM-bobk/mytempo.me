@@ -2,7 +2,13 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, RefreshCw, UserPlus, UsersRound } from "lucide-react";
+import {
+  Plus,
+  RefreshCw,
+  UserPlus,
+  UserRound,
+  UsersRound,
+} from "lucide-react";
 import {
   ChatAvatar,
   Composer,
@@ -25,6 +31,7 @@ import type {
   ChatMember,
   ChatMessage,
   ChatSummary,
+  DirectContact,
   MessageSource,
   MyTempoOverview,
 } from "@/lib/messages/types";
@@ -32,12 +39,30 @@ import { cn } from "@/lib/utils";
 
 const MYTEMPO_OVERVIEW_KEY = ["messages", "mytempo", "overview"] as const;
 
-function mytempoThreadKey(groupId: string) {
-  return ["messages", "mytempo", "thread", groupId] as const;
+/** A group chat or a direct chat with a coach or athlete. */
+type ChatSelection = { kind: "group" | "contact"; id: string } | null;
+
+function mytempoThreadKey(selection: ChatSelection) {
+  return [
+    "messages",
+    "mytempo",
+    "thread",
+    selection?.kind ?? "none",
+    selection?.id ?? "",
+  ] as const;
 }
 
-type PendingMyTempoMessage = DisplayMessage & { groupId: string };
+function selectionKey(selection: ChatSelection): string {
+  return selection ? `${selection.kind}:${selection.id}` : "";
+}
+
+type PendingMyTempoMessage = DisplayMessage & { threadKey: string };
 type MyTempoThread = { source: "mytempo"; messages: ChatMessage[] };
+
+function contactPreview(contact: DirectContact): string {
+  if (!contact.preview) return "No messages yet";
+  return `${contact.lastSenderName ? `${contact.lastSenderName.split(" ")[0]}: ` : ""}${contact.preview}`;
+}
 
 function messageFromError(caught: unknown, fallback: string): string {
   return caught instanceof ApiClientError ? caught.message : fallback;
@@ -173,14 +198,19 @@ export function MyTempoInbox({
   onBack,
   onSwitch,
   intervalsConnected = true,
+  initialContact = null,
 }: {
   onBack: () => void;
   onSwitch: (source: MessageSource) => void;
   intervalsConnected?: boolean;
+  /** Public ID of a coach or athlete to open on mount. */
+  initialContact?: string | null;
 }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ChatSelection>(() =>
+    initialContact ? { kind: "contact", id: initialContact } : null,
+  );
   const [pendingMessages, setPendingMessages] = useState<
     PendingMyTempoMessage[]
   >([]);
@@ -190,7 +220,10 @@ export function MyTempoInbox({
   const [dialog, setDialog] = useState<"new-group" | "add-member" | null>(
     null,
   );
-  const selectedRef = useRef<string | null>(null);
+  const selectedRef = useRef<ChatSelection>(
+    initialContact ? { kind: "contact", id: initialContact } : null,
+  );
+  const activeKey = selectionKey(selected);
 
   const overviewQuery = useQuery<MyTempoOverview, Error>({
     queryKey: MYTEMPO_OVERVIEW_KEY,
@@ -202,12 +235,14 @@ export function MyTempoInbox({
   const overview = overviewQuery.data ?? null;
 
   const threadQuery = useQuery<MyTempoThread, Error>({
-    queryKey: mytempoThreadKey(selectedId ?? "none"),
+    queryKey: mytempoThreadKey(selected),
     queryFn: () =>
       apiJson<MyTempoThread>(
-        `/api/messages/mytempo?groupId=${encodeURIComponent(selectedId ?? "")}`,
+        selected?.kind === "contact"
+          ? `/api/messages/mytempo?contact=${encodeURIComponent(selected.id)}`
+          : `/api/messages/mytempo?groupId=${encodeURIComponent(selected?.id ?? "")}`,
       ),
-    enabled: selectedId !== null,
+    enabled: selected !== null,
     staleTime: 0,
     refetchInterval: 12_000,
     refetchIntervalInBackground: false,
@@ -216,10 +251,10 @@ export function MyTempoInbox({
   const baseMessages = threadQuery.data?.messages;
   const displayMessages = useMemo<DisplayMessage[]>(() => {
     const pending = pendingMessages.filter(
-      (message) => message.groupId === selectedId,
+      (message) => message.threadKey === activeKey,
     );
     return [...(baseMessages ?? []), ...pending];
-  }, [baseMessages, pendingMessages, selectedId]);
+  }, [activeKey, baseMessages, pendingMessages]);
 
   const readOnly = overview?.demo === true;
   const loadingOverview = overviewQuery.isPending && !overview;
@@ -230,18 +265,18 @@ export function MyTempoInbox({
           "Could not load Zone2 Group chats. Try again.",
         )
       : null;
-  const threadLoading = selectedId !== null && threadQuery.isPending;
+  const threadLoading = selected !== null && threadQuery.isPending;
   const threadError =
-    selectedId !== null && threadQuery.isError && !baseMessages
+    selected !== null && threadQuery.isError && !baseMessages
       ? messageFromError(
           threadQuery.error,
           "Could not load messages. Try again.",
         )
       : null;
 
-  function openChat(groupId: string | null) {
-    selectedRef.current = groupId;
-    setSelectedId(groupId);
+  function openChat(next: ChatSelection) {
+    selectedRef.current = next;
+    setSelected(next);
     setSendError(null);
   }
 
@@ -257,13 +292,14 @@ export function MyTempoInbox({
   }
 
   async function handleSend(content: string): Promise<boolean> {
-    const groupId = selectedId;
-    if (!groupId || !overview || readOnly) return false;
+    const target = selected;
+    if (!target || !overview || readOnly) return false;
     const me = overview.me;
+    const threadKey = selectionKey(target);
     const pendingId = `pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const pendingMessage: PendingMyTempoMessage = {
       id: pendingId,
-      groupId,
+      threadKey,
       senderId: me.id,
       senderName: me.name,
       content,
@@ -281,15 +317,19 @@ export function MyTempoInbox({
         "/api/messages/mytempo",
         {
           method: "POST",
-          body: JSON.stringify({ action: "send", groupId, content }),
+          body: JSON.stringify(
+            target.kind === "contact"
+              ? { action: "send_direct", to: target.id, content }
+              : { action: "send", groupId: target.id, content },
+          ),
         },
       );
       const existing = queryClient.getQueryData<MyTempoThread>(
-        mytempoThreadKey(groupId),
+        mytempoThreadKey(target),
       );
       if (existing) {
         queryClient.setQueryData<MyTempoThread>(
-          mytempoThreadKey(groupId),
+          mytempoThreadKey(target),
           (previous) => {
             if (!previous) return previous;
             if (
@@ -305,22 +345,43 @@ export function MyTempoInbox({
         );
       } else {
         void queryClient.invalidateQueries({
-          queryKey: mytempoThreadKey(groupId),
+          queryKey: mytempoThreadKey(target),
           exact: true,
         });
       }
-      if (selectedRef.current === groupId) void threadQuery.refetch();
+      const active = selectedRef.current;
+      if (active && active.kind === target.kind && active.id === target.id) {
+        void threadQuery.refetch();
+      }
 
+      const preview = content.replace(/\s+/g, " ").slice(0, 160);
       queryClient.setQueryData<MyTempoOverview>(
         MYTEMPO_OVERVIEW_KEY,
         (previous) => {
           if (!previous) return previous;
+          if (target.kind === "contact") {
+            const contacts = previous.contacts
+              .map((contact) =>
+                contact.id === target.id
+                  ? {
+                      ...contact,
+                      preview,
+                      lastSenderName: me.name,
+                      updatedAt: data.message.createdAt,
+                    }
+                  : contact,
+              )
+              .sort((a, b) =>
+                (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
+              );
+            return { ...previous, contacts };
+          }
           const groups = previous.groups
             .map((group) =>
-              group.id === groupId
+              group.id === target.id
                 ? {
                     ...group,
-                    preview: content.replace(/\s+/g, " ").slice(0, 160),
+                    preview,
                     lastSenderName: me.name,
                     updatedAt: data.message.createdAt,
                   }
@@ -334,7 +395,8 @@ export function MyTempoInbox({
       );
       return true;
     } catch (caught) {
-      if (selectedRef.current === groupId) {
+      const active = selectedRef.current;
+      if (active && active.kind === target.kind && active.id === target.id) {
         setSendError(
           messageFromError(caught, "Could not send the message. Try again."),
         );
@@ -365,11 +427,11 @@ export function MyTempoInbox({
         };
       },
     );
-    openChat(group.id);
+    openChat({ kind: "group", id: group.id });
   }
 
   function handleMemberAdded(member: ChatMember) {
-    const groupId = selectedId;
+    const groupId = selected?.kind === "group" ? selected.id : null;
     setDialog(null);
     if (!groupId) return;
     queryClient.setQueryData<MyTempoOverview>(
@@ -390,9 +452,36 @@ export function MyTempoInbox({
   }
 
   const selectedGroup = useMemo(
-    () => overview?.groups.find((group) => group.id === selectedId) ?? null,
-    [overview, selectedId],
+    () =>
+      selected?.kind === "group"
+        ? (overview?.groups.find((group) => group.id === selected.id) ?? null)
+        : null,
+    [overview, selected],
   );
+  const selectedContact = useMemo(
+    () =>
+      selected?.kind === "contact"
+        ? (overview?.contacts.find((contact) => contact.id === selected.id) ??
+          null)
+        : null,
+    [overview, selected],
+  );
+  const selectedTitle =
+    selectedGroup?.name ??
+    selectedContact?.name ??
+    (selected?.kind === "contact" ? "Direct message" : "Group chat");
+
+  const filteredContacts = useMemo(() => {
+    if (!overview) return [];
+    const needle = query.trim().toLowerCase();
+    if (!needle) return overview.contacts;
+    return overview.contacts.filter(
+      (contact) =>
+        contact.name.toLowerCase().includes(needle) ||
+        contact.id.toLowerCase().includes(needle) ||
+        (contact.preview?.toLowerCase().includes(needle) ?? false),
+    );
+  }, [overview, query]);
 
   const filteredGroups = useMemo(() => {
     if (!overview) return [];
@@ -411,6 +500,8 @@ export function MyTempoInbox({
   }, [overview, query]);
 
   const hasGroups = (overview?.groups.length ?? 0) > 0;
+  const hasContacts = (overview?.contacts.length ?? 0) > 0;
+  const hasConversations = hasGroups || hasContacts;
   const newGroupDisabled = readOnly || !overview;
 
   return (
@@ -422,18 +513,22 @@ export function MyTempoInbox({
 
       <MessagesTopBar
         onBack={() => {
-          if (selectedId) openChat(null);
+          if (selected) openChat(null);
           else onBack();
         }}
         backLabel={
-          selectedId ? "Back to groups" : "Back to messaging options"
+          selected ? "Back to messages" : "Back to messaging options"
         }
-        title={selectedId ? (selectedGroup?.name ?? "Group chat") : "Messages"}
+        title={selected ? selectedTitle : "Messages"}
         subtitle={
-          selectedId
+          selected
             ? readOnly
               ? "Sample data, read only"
-              : undefined
+              : selectedContact
+                ? selectedContact.role === "coach"
+                  ? "Your coach"
+                  : "Your athlete"
+                : undefined
             : `Zone2 Group chats${readOnly ? " · Sample data, read only" : ""}`
         }
         source="mytempo"
@@ -488,16 +583,16 @@ export function MyTempoInbox({
       ) : overview ? (
         <div className="relative mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5">
           <aside
-            aria-label="Zone2 groups"
+            aria-label="Zone2 conversations"
             className={cn(
               "w-full shrink-0 flex-col border-outline md:flex md:w-[21rem] md:border-r lg:w-[23rem]",
-              selectedGroup ? "hidden md:flex" : "flex",
+              selected ? "hidden md:flex" : "flex",
             )}
           >
             <div className="shrink-0 border-b border-outline p-3 sm:p-4">
               <div className="flex items-center justify-between gap-2 pb-2">
                 <p className="pl-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                  Groups
+                  Chats
                 </p>
                 <Button
                   variant="tonal"
@@ -521,12 +616,78 @@ export function MyTempoInbox({
               <ConversationSearch
                 value={query}
                 onChange={setQuery}
-                placeholder="Search groups"
+                placeholder="Search chats"
               />
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
-              {!hasGroups ? (
+              {hasContacts && filteredContacts.length > 0 ? (
+                <section aria-label="Coaches and athletes" className="mb-2">
+                  <p className="px-2 pb-1.5 pt-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                    Contacts
+                  </p>
+                  <ul className="space-y-1">
+                    {filteredContacts.map((contact) => {
+                      const active =
+                        selected?.kind === "contact" &&
+                        contact.id === selected.id;
+                      return (
+                        <li key={`contact-${contact.id}`}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openChat({ kind: "contact", id: contact.id })
+                            }
+                            aria-current={active ? "true" : undefined}
+                            className={cn(
+                              "group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+                              active
+                                ? "bg-primary-container/60"
+                                : "hover:bg-surface-muted/70",
+                            )}
+                          >
+                            <ChatAvatar kind="private" name={contact.name} />
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-baseline justify-between gap-2">
+                                <span
+                                  className={cn(
+                                    "truncate text-sm font-semibold",
+                                    active
+                                      ? "text-on-primary-container"
+                                      : "text-on-surface",
+                                  )}
+                                >
+                                  {contact.name}
+                                </span>
+                                <span className="shrink-0 text-[0.65rem] text-muted">
+                                  {formatConversationTime(contact.updatedAt)}
+                                </span>
+                              </span>
+                              <span className="mt-0.5 block truncate text-xs text-muted">
+                                {contactPreview(contact)}
+                              </span>
+                              <span className="mt-1.5 flex items-center gap-1 text-[0.65rem] text-muted">
+                                <UserRound
+                                  aria-hidden="true"
+                                  className="size-3"
+                                  strokeWidth={1.8}
+                                />
+                                {contact.role === "coach" ? "Coach" : "Athlete"}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ) : null}
+              {hasGroups ? (
+                <p className="px-2 pb-1.5 pt-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                  Groups
+                </p>
+              ) : null}
+              {!hasGroups && !hasContacts ? (
                 <div className="flex flex-col items-center px-4 py-8 text-center">
                   <MascotBadge pose="search" size={48} />
                   <p className="mt-3 text-sm font-semibold text-on-surface">
@@ -550,14 +711,15 @@ export function MyTempoInbox({
                     New group
                   </Button>
                 </div>
-              ) : filteredGroups.length === 0 ? (
+              ) : filteredGroups.length === 0 && filteredContacts.length === 0 ? (
                 <p className="px-4 py-8 text-center text-sm text-muted">
-                  No groups match “{query.trim()}”.
+                  No chats match “{query.trim()}”.
                 </p>
-              ) : (
+              ) : filteredGroups.length > 0 ? (
                 <ul className="space-y-1">
                   {filteredGroups.map((group) => {
-                    const active = group.id === selectedId;
+                    const active =
+                      selected?.kind === "group" && group.id === selected.id;
                     const preview = group.preview
                       ? `${group.lastSenderName ? `${group.lastSenderName.split(" ")[0]}: ` : ""}${group.preview}`
                       : "No messages yet";
@@ -568,7 +730,9 @@ export function MyTempoInbox({
                       <li key={group.id}>
                         <button
                           type="button"
-                          onClick={() => openChat(group.id)}
+                          onClick={() =>
+                            openChat({ kind: "group", id: group.id })
+                          }
                           aria-current={active ? "true" : undefined}
                           className={cn(
                             "group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
@@ -611,54 +775,69 @@ export function MyTempoInbox({
                     );
                   })}
                 </ul>
-              )}
+              ) : null}
             </div>
           </aside>
 
           <section
-            aria-label={
-              selectedGroup ? `Chat: ${selectedGroup.name}` : "Group chat"
-            }
+            aria-label={selected ? `Chat: ${selectedTitle}` : "Conversation"}
             className={cn(
               "min-w-0 flex-1 flex-col",
-              selectedGroup ? "flex" : "hidden md:flex",
+              selected ? "flex" : "hidden md:flex",
             )}
           >
-            {selectedGroup ? (
+            {selected ? (
               <>
                 <div className="flex shrink-0 items-center gap-2.5 border-b border-outline px-3 py-2 sm:px-4">
-                  <ChatAvatar kind="group" name={selectedGroup.name} />
-                  <p className="min-w-0 flex-1 truncate text-xs text-muted">
-                    {memberLine(selectedGroup.members, overview.me.id)}
-                  </p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDialog("add-member")}
-                    disabled={readOnly}
-                    title={
-                      readOnly
-                        ? "Demo mode is read-only. Create a zone2 account to add members."
-                        : undefined
-                    }
-                    aria-label="Add member"
-                  >
-                    <UserPlus
-                      aria-hidden="true"
-                      className="size-3.5"
-                      strokeWidth={1.8}
-                    />
-                    <span className="hidden sm:inline">Add member</span>
-                  </Button>
+                  <ChatAvatar
+                    kind={selected.kind === "group" ? "group" : "private"}
+                    name={selectedTitle}
+                  />
+                  {selected.kind === "group" && selectedGroup ? (
+                    <>
+                      <p className="min-w-0 flex-1 truncate text-xs text-muted">
+                        {memberLine(selectedGroup.members, overview.me.id)}
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDialog("add-member")}
+                        disabled={readOnly}
+                        title={
+                          readOnly
+                            ? "Demo mode is read-only. Create a zone2 account to add members."
+                            : undefined
+                        }
+                        aria-label="Add member"
+                      >
+                        <UserPlus
+                          aria-hidden="true"
+                          className="size-3.5"
+                          strokeWidth={1.8}
+                        />
+                        <span className="hidden sm:inline">Add member</span>
+                      </Button>
+                    </>
+                  ) : (
+                    <p className="min-w-0 flex-1 truncate text-xs text-muted">
+                      {selectedContact?.role === "coach"
+                        ? "Your coach"
+                        : selectedContact?.role === "athlete"
+                          ? "Your athlete"
+                          : "Direct message"}
+                      {" · "}
+                      {selected.id}
+                    </p>
+                  )}
                 </div>
 
                 <MessageThread
-                  threadKey={selectedGroup.id}
+                  threadKey={activeKey}
                   messages={displayMessages}
                   loading={threadLoading}
                   error={threadError}
                   onRetry={() => void threadQuery.refetch()}
-                  isGroup
+                  isGroup={selected.kind === "group"}
                   scrollToBottomSignal={sentTick}
                   empty={
                     <div className="max-w-xs text-center">
@@ -667,7 +846,9 @@ export function MyTempoInbox({
                         No messages yet
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-muted">
-                        Say hello or share the plan for the next session.
+                        {selected.kind === "contact"
+                          ? "Say hello. Only you and this contact can read this chat."
+                          : "Say hello or share the plan for the next session."}
                       </p>
                     </div>
                   }
@@ -680,7 +861,7 @@ export function MyTempoInbox({
                       ? "Demo mode is read-only. Create a zone2 account to send messages from your own account."
                       : undefined
                   }
-                  placeholder={`Message ${selectedGroup.name}`}
+                  placeholder={`Message ${selectedTitle}`}
                   onSend={handleSend}
                   error={sendError}
                   onClearError={() => setSendError(null)}
@@ -689,11 +870,15 @@ export function MyTempoInbox({
             ) : (
               <NoConversationPanel
                 mascot={<MascotBadge pose="rest" size={64} />}
-                title={hasGroups ? "Pick a group" : "Start a group chat"}
+                title={
+                  hasConversations ? "Pick a conversation" : "Start a group chat"
+                }
                 body={
                   hasGroups
-                    ? "Choose a group on the left to read messages and reply."
-                    : "Create a group for your crew, add people by public ID or name, and keep the plan in one place."
+                    ? "Choose a group or contact on the left to read messages and reply."
+                    : hasContacts
+                      ? "Choose a coach or athlete on the left to read messages and reply, or start a group for your crew."
+                      : "Create a group for your crew, add people by public ID or name, and keep the plan in one place."
                 }
                 action={
                   <Button

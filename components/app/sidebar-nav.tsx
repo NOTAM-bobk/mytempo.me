@@ -13,6 +13,8 @@ export type SidebarNavItem = {
   icon: LucideIcon;
   /** Extra text shown in the tooltip when the sidebar is collapsed. */
   description?: string;
+  /** Small tag at the end of the row, such as "Soon". */
+  badge?: string;
 };
 
 type TooltipState = {
@@ -113,7 +115,13 @@ export function SidebarNav({
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                aria-label={collapsed ? item.label : undefined}
+                aria-label={
+                  collapsed
+                    ? item.badge
+                      ? `${item.label}, ${item.badge}`
+                      : item.label
+                    : undefined
+                }
                 onPointerEnter={
                   collapsed
                     ? (event) =>
@@ -160,8 +168,13 @@ export function SidebarNav({
                   strokeWidth={active ? 2 : 1.75}
                 />
                 {collapsed ? null : (
-                  <span className="min-w-0 truncate">{item.label}</span>
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 )}
+                {item.badge && !collapsed ? (
+                  <span className="shrink-0 rounded-full border border-outline px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase leading-none tracking-wide text-muted">
+                    {item.badge}
+                  </span>
+                ) : null}
               </Link>
             </li>
           );

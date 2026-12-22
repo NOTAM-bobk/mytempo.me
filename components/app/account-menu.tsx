@@ -19,7 +19,7 @@ import {
 } from "@/hooks/use-progress-state";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import type { AccountInfo } from "@/lib/account/rules";
-import type { ThemePreference } from "@/lib/prefs";
+import type { AccountMode, ThemePreference } from "@/lib/prefs";
 import { getBadgeRingTier } from "@/lib/progress/shop";
 import type { ProviderStatus } from "@/lib/providers";
 import type { UnitSystem } from "@/lib/units";
@@ -34,6 +34,11 @@ const THEME_OPTIONS: readonly SegmentedOption<ThemePreference>[] = [
 const UNIT_OPTIONS: readonly SegmentedOption<UnitSystem>[] = [
   { value: "metric", label: "Metric" },
   { value: "imperial", label: "Imperial" },
+];
+
+const ACCOUNT_MODE_OPTIONS: readonly SegmentedOption<AccountMode>[] = [
+  { value: "athlete", label: "Athlete" },
+  { value: "coach", label: "Coach" },
 ];
 
 /**
@@ -61,6 +66,7 @@ export function AccountMenu({
   const themeLabelId = `${panelId}-theme`;
   const accentLabelId = `${panelId}-accent`;
   const unitsLabelId = `${panelId}-units`;
+  const modeLabelId = `${panelId}-mode`;
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem(providers.intervals);
   const { badgeId, badge } = useEquippedBadge();
@@ -264,6 +270,18 @@ export function AccountMenu({
           </div>
 
           <div className="space-y-3 border-t border-outline px-3.5 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <span id={modeLabelId} className="text-xs font-medium text-muted">
+                Account
+              </span>
+              <SegmentedControl
+                name="account-mode"
+                labelledBy={modeLabelId}
+                value={preferences.accountMode}
+                options={ACCOUNT_MODE_OPTIONS}
+                onChange={(accountMode) => setPreference({ accountMode })}
+              />
+            </div>
             <div className="flex items-center justify-between gap-3">
               <span id={unitsLabelId} className="text-xs font-medium text-muted">
                 Units

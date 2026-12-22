@@ -100,6 +100,9 @@ export const aiChatDailyLimiter = new SlidingWindowRateLimiter(
 /** Sending or adding chat messages is limited per session: 20 writes per minute. */
 export const messageWriteLimiter = new SlidingWindowRateLimiter(20, 60_000);
 
+/** Coach writes (requests, responses, planned activities, workouts) per account: 60 per minute. */
+export const coachWriteLimiter = new SlidingWindowRateLimiter(60, 60_000);
+
 /** Garmin MCP workout writes are limited per session: 20 per minute. */
 export const workoutWriteRateLimiter = new SlidingWindowRateLimiter(
   20,

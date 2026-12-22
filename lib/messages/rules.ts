@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPublicId, normalizePublicId } from "@/lib/account/rules";
 import type {
   ChatKind,
   ChatMember,
@@ -400,8 +401,21 @@ export const mytempoSendSchema = z.object({
   content: messageContentSchema,
 });
 
+/** Direct chat partner: a coach or athlete Zone2 public ID. */
+export const directContactIdSchema = z
+  .string()
+  .transform(normalizePublicId)
+  .pipe(z.string().refine(isPublicId, "Choose a coach or athlete to message."));
+
+export const mytempoSendDirectSchema = z.object({
+  action: z.literal("send_direct"),
+  to: directContactIdSchema,
+  content: messageContentSchema,
+});
+
 export const mytempoActionSchema = z.discriminatedUnion("action", [
   mytempoCreateGroupSchema,
   mytempoAddMemberSchema,
   mytempoSendSchema,
+  mytempoSendDirectSchema,
 ]);

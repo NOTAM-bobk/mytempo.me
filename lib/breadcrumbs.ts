@@ -18,6 +18,9 @@ const SECTION_LABELS: Record<string, string> = {
   automation: "Automation",
   planning: "Planning",
   settings: "Settings",
+  athletes: "Athletes",
+  clubs: "Clubs",
+  "workout-library": "Workout library",
 };
 
 function normalizePath(pathname: string): string {
@@ -50,7 +53,7 @@ export function getActivityIdFromPath(pathname: string): string | null {
  */
 export function getBreadcrumbs(
   pathname: string,
-  options: { activityName?: string | null } = {},
+  options: { activityName?: string | null; athleteName?: string | null } = {},
 ): Breadcrumb[] {
   const path = normalizePath(pathname);
   const segments = path.split("/").filter(Boolean);
@@ -66,6 +69,11 @@ export function getBreadcrumbs(
   if (section === "activities" && segments.length > 1) {
     const name = options.activityName?.trim();
     crumbs.push({ href: null, label: name ? name : "Activity" });
+  }
+
+  if (section === "athletes" && segments.length > 1) {
+    const name = options.athleteName?.trim();
+    crumbs.push({ href: null, label: name ? name : "Athlete" });
   }
 
   return crumbs;

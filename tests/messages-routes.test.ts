@@ -433,6 +433,7 @@ describe("Mytempo Group messaging routes", () => {
       me: { id: ME, name: "Athlete" },
       groups: [],
       people: [],
+      contacts: [],
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });

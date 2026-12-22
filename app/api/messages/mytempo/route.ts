@@ -1,16 +1,23 @@
 import type { NextRequest } from "next/server";
-import { publicDisplayName } from "@/lib/account/rules";
+import { isPublicId, normalizePublicId, publicDisplayName } from "@/lib/account/rules";
 import {
   findAccountById,
   resolvePublicAccountByText,
 } from "@/lib/account/supabase";
+import {
+  listDirectContacts,
+  listDirectMessages,
+  sendDirectMessage,
+} from "@/lib/coach/supabase";
 import { demoTodayKey } from "@/lib/demo/data";
 import { jsonError } from "@/lib/http";
 import {
+  demoDirectMessages,
   demoMyTempoMessages,
   demoMyTempoOverview,
 } from "@/lib/messages/demo";
 import {
+  directContactIdSchema,
   groupIdSchema,
   mytempoActionSchema,
   toPublicIntervalsPeople,
@@ -32,6 +39,7 @@ import {
 } from "@/lib/messages/supabase";
 import type {
   ChatMember,
+  DirectContact,
   MessagePerson,
   MessagesMe,
   MyTempoOverview,
@@ -117,8 +125,9 @@ async function resolveAccountMembers(
 
 /**
  * GET /api/messages/mytempo
- * Without `groupId`: group overview, profile, and people suggestions.
+ * Without `groupId` or `contact`: group overview, profile, people, and contacts.
  * With `groupId`: the latest messages in that group.
+ * With `contact`: the latest direct messages with a coach or athlete.
  */
 export async function GET(request: NextRequest) {
   const auth = await authorizeMessageRequest(request, {
@@ -127,6 +136,7 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   const groupIdRaw = request.nextUrl.searchParams.get("groupId");
+  const contactRaw = request.nextUrl.searchParams.get("contact");
 
   if (auth.demo) {
     const today = auth.session.demoDate ?? demoTodayKey();
@@ -137,11 +147,43 @@ export async function GET(request: NextRequest) {
       }
       return noStoreJson({ source: "mytempo", messages });
     }
+    if (contactRaw !== null) {
+      const messages = demoDirectMessages(contactRaw, today);
+      if (!messages) {
+        return jsonError(404, "not_found", "This contact was not found.");
+      }
+      return noStoreJson({ source: "mytempo", messages });
+    }
     return noStoreJson(demoMyTempoOverview(today));
   }
 
   const { session } = auth;
   const configured = isMyTempoChatConfigured();
+
+  if (contactRaw !== null) {
+    const normalizedContact = normalizePublicId(contactRaw);
+    if (!isPublicId(normalizedContact)) {
+      return jsonError(400, "validation_error", "Choose a coach or athlete to message.");
+    }
+    if (!session.account) {
+      return jsonError(
+        403,
+        "forbidden",
+        "Sign in to your zone2 account to message coaches and athletes.",
+      );
+    }
+    const parsedContact = directContactIdSchema.safeParse(normalizedContact);
+    if (!parsedContact.success) return validationFailure(parsedContact.error);
+    try {
+      const messages = await listDirectMessages({
+        accountId: session.account.id,
+        contactPublicId: parsedContact.data,
+      });
+      return noStoreJson({ source: "mytempo", messages });
+    } catch (error) {
+      return messageErrorResponse(error);
+    }
+  }
 
   if (groupIdRaw !== null) {
     const parsedGroup = groupIdSchema.safeParse(groupIdRaw);
@@ -172,6 +214,7 @@ export async function GET(request: NextRequest) {
       me,
       groups: [],
       people: [],
+      contacts: [],
     };
     return noStoreJson(payload);
   }
@@ -188,6 +231,16 @@ export async function GET(request: NextRequest) {
       );
       people = toPublicIntervalsPeople(athletesRaw, me.id);
     }
+    let contacts: DirectContact[] = [];
+    if (session.account) {
+      try {
+        contacts = await listDirectContacts(session.account.id);
+      } catch {
+        // Coaching tables are optional for group chat, so a missing or broken
+        // coaching store never blocks the group inbox.
+        contacts = [];
+      }
+    }
     const payload: MyTempoOverview = {
       source: "mytempo",
       configured: true,
@@ -195,6 +248,7 @@ export async function GET(request: NextRequest) {
       me,
       groups,
       people,
+      contacts,
     };
     return noStoreJson(payload);
   } catch (error) {
@@ -227,6 +281,34 @@ export async function POST(request: NextRequest) {
 
   try {
     const me = await resolveMe(session);
+
+    if (action.action === "send_direct") {
+      if (!session.account) {
+        return jsonError(
+          403,
+          "forbidden",
+          "Sign in to your zone2 account to message coaches and athletes.",
+        );
+      }
+      if (action.to === me.id) {
+        return jsonError(
+          400,
+          "validation_error",
+          "Choose a coach or athlete to message.",
+          { field: "to" },
+        );
+      }
+      const message = await sendDirectMessage({
+        sender: {
+          accountId: session.account.id,
+          publicId: me.id,
+          name: me.name,
+        },
+        toPublicId: action.to,
+        content: action.content,
+      });
+      return noStoreJson({ ok: true, message });
+    }
 
     if (action.action === "create_group") {
       let members = action.members.map((member) => ({

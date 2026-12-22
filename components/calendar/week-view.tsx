@@ -302,9 +302,12 @@ function WeekEventBlock({
     : `, ${stateLabel.toLowerCase()}${
         percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
       }`;
+  const coachLabel = event.fromCoach
+    ? `From coach ${event.fromCoach.name}`
+    : null;
   const ariaLabel = `${event.name}${stateText}${
-    metaText ? `, ${metaText}` : ""
-  }. Open day insights`;
+    coachLabel ? `, ${coachLabel}` : ""
+  }${metaText ? `, ${metaText}` : ""}. Open day insights`;
   const color = isNote ? "var(--sport-other)" : SPORT_COLORS[group];
   const dot = isNote ? null : STATE_DOT[state];
 
@@ -335,6 +338,11 @@ function WeekEventBlock({
               <span className={cn("size-1.5 shrink-0 rounded-full", dot)} />
             ) : null}
           </span>
+          {coachLabel ? (
+            <span className="mt-0.5 block truncate text-[0.64rem] font-medium leading-tight text-muted">
+              {coachLabel}
+            </span>
+          ) : null}
           <span className="tnum mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.66rem] leading-none text-muted">
             {time ? <span>{time}</span> : null}
             {duration ? (
@@ -446,9 +454,12 @@ function WeekTimedEvent({
     : `, ${stateLabel.toLowerCase()}${
         percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
       }`;
+  const coachLabel = event.fromCoach
+    ? `From coach ${event.fromCoach.name}`
+    : null;
   const ariaLabel = `${event.name}${stateText}${
-    metaText ? `, ${metaText}` : ""
-  }. Open day insights`;
+    coachLabel ? `, ${coachLabel}` : ""
+  }${metaText ? `, ${metaText}` : ""}. Open day insights`;
   const color = isNote ? "var(--sport-other)" : SPORT_COLORS[group];
   const dot = isNote ? null : STATE_DOT[state];
 
@@ -467,10 +478,15 @@ function WeekTimedEvent({
           <span className="block min-w-0 flex-1 truncate text-[0.72rem] font-medium leading-tight text-on-surface">
             {event.name}
           </span>
-          {dot ? (
+                    {dot ? (
             <span className={cn("size-1.5 shrink-0 rounded-full", dot)} />
           ) : null}
         </span>
+        {showMeta && coachLabel ? (
+          <span className="mt-0.5 block truncate text-[0.62rem] font-medium leading-tight text-muted">
+            {coachLabel}
+          </span>
+        ) : null}
         {showMeta && metaText ? (
           <span className="tnum mt-0.5 block truncate text-[0.62rem] leading-tight text-muted">
             {metaText}
@@ -480,6 +496,9 @@ function WeekTimedEvent({
     </button>
   );
 }
+
+
+
 
 function WeekTimedSlot({
   entry,

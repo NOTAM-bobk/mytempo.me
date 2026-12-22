@@ -2,6 +2,7 @@ import { addDays, type DateKey } from "@/lib/date-keys";
 import type {
   ChatMessage,
   ChatSummary,
+  DirectContact,
   IntervalsOverview,
   MessagePerson,
   MessagesMe,
@@ -237,6 +238,67 @@ const INTERVALS_FIXTURES: Array<{
   },
 ];
 
+const DIRECT_FIXTURES: Array<{
+  peer: { id: string; name: string; role: DirectContact["role"] };
+  entries: DemoEntry[];
+}> = [
+  {
+    peer: { id: "Z2-CACH2345", name: "Maya Chen", role: "coach" },
+    entries: [
+      {
+        senderId: "Z2-CACH2345",
+        senderName: "Maya Chen",
+        content:
+          "Hi Alex, I added your threshold session for Thursday. You can see it on your calendar now.",
+        dayOffset: -1,
+        time: "17:30",
+      },
+      {
+        senderId: "i0",
+        senderName: "Alex Morgan",
+        content: "Thanks Coach! I will do it after work.",
+        dayOffset: -1,
+        time: "17:42",
+      },
+      {
+        senderId: "Z2-CACH2345",
+        senderName: "Maya Chen",
+        content: "Great. Keep the warm-up easy and tell me how it feels.",
+        dayOffset: 0,
+        time: "08:10",
+      },
+    ],
+  },
+];
+
+function demoDirectMessagesFor(
+  peerId: string,
+  today: DateKey,
+): ChatMessage[] | null {
+  const fixture = DIRECT_FIXTURES.find((item) => item.peer.id === peerId);
+  if (!fixture) return null;
+  return buildMessages(today, fixture.entries, `direct-${fixture.peer.id}`);
+}
+
+function demoDirectContacts(today: DateKey): DirectContact[] {
+  return DIRECT_FIXTURES.map((fixture) => {
+    const messages = buildMessages(
+      today,
+      fixture.entries,
+      `direct-${fixture.peer.id}`,
+    );
+    const last = messages[messages.length - 1];
+    return {
+      id: fixture.peer.id,
+      name: fixture.peer.name,
+      role: fixture.peer.role,
+      preview: last ? last.content.replace(/\s+/g, " ").slice(0, 160) : null,
+      lastSenderName: last?.senderName ?? null,
+      updatedAt: last?.createdAt ?? null,
+    };
+  });
+}
+
 export function demoMyTempoOverview(today: DateKey): MyTempoOverview {
   const groups = GROUP_FIXTURES.map((fixture) =>
     summarize(
@@ -260,6 +322,7 @@ export function demoMyTempoOverview(today: DateKey): MyTempoOverview {
     me: DEMO_ME,
     groups,
     people: DEMO_PEOPLE,
+    contacts: demoDirectContacts(today),
   };
 }
 
@@ -270,6 +333,14 @@ export function demoMyTempoMessages(
   const fixture = GROUP_FIXTURES.find((group) => group.id === groupId);
   if (!fixture) return null;
   return buildMessages(today, fixture.entries, fixture.id);
+}
+
+/** Demo direct chat with a coach, keyed by the coach's public ID. */
+export function demoDirectMessages(
+  contactId: string,
+  today: DateKey,
+): ChatMessage[] | null {
+  return demoDirectMessagesFor(contactId.trim().toUpperCase(), today);
 }
 
 export function demoIntervalsOverview(today: DateKey): IntervalsOverview {
