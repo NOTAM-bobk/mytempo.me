@@ -347,13 +347,17 @@ export function CalendarView({
   // Day cards combine intervals wellness with Garmin daily totals (steps,
   // floors, burned calories) when Garmin is connected. The visible range, not
   // the fetch buffer, is enough for the cards.
-  const garminRange = useMemo<DateRange | null>(
-    () =>
-      providers.garmin && calendarWindow
-        ? { from: calendarWindow.visibleStart, to: calendarWindow.visibleEnd }
-        : null,
-    [calendarWindow, providers.garmin],
-  );
+  const garminRange = useMemo<DateRange | null>(() => {
+    if (!providers.garmin || !calendarWindow) return null;
+    // Future days have no Garmin data and stay hidden on the calendar, so the
+    // request stops at today.
+    const to =
+      todayKey && calendarWindow.visibleEnd > todayKey
+        ? todayKey
+        : calendarWindow.visibleEnd;
+    if (calendarWindow.visibleStart > to) return null;
+    return { from: calendarWindow.visibleStart, to };
+  }, [calendarWindow, providers.garmin, todayKey]);
   const { data: garminDays } = useCalendarGarminDays(
     garminRange,
     providers.garmin,

@@ -26,7 +26,10 @@ import {
   VolumeChart,
 } from "@/components/fitness/volume-chart";
 import { WellnessSection } from "@/components/fitness/wellness-view";
-import { GarminRecoverySection } from "@/components/garmin/insights-view";
+import {
+  GarminRecentActivities,
+  GarminRecoverySection,
+} from "@/components/garmin/insights-view";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { buttonClassName } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -84,6 +87,7 @@ import { buildLifetimeTotals } from "@/lib/lifetime";
 import { SPORT_GROUPS } from "@/lib/sports";
 import type { UnitSystem } from "@/lib/units";
 import { saveFitnessOfflineSnapshot } from "@/lib/offline-snapshot";
+import type { GarminRangeId } from "@/lib/garmin/types";
 import { buildWellnessSeries } from "@/lib/wellness";
 import { cn } from "@/lib/utils";
 
@@ -293,6 +297,7 @@ export function FitnessView({
   const unitSystem = useUnitSystem();
   const { preferences } = usePreferences();
   const [rangeId, setRangeId] = useState<FitnessRangeId>("3m");
+  const [garminRangeId, setGarminRangeId] = useState<GarminRangeId>("14d");
   const [volumeMetric, setVolumeMetric] = useState<VolumeMetric>("time");
   const [volumeGranularity, setVolumeGranularity] =
     useState<VolumeGranularity>("week");
@@ -483,7 +488,11 @@ export function FitnessView({
       </header>
 
       {garminConnected ? (
-        <GarminRecoverySection intervalsConnected={intervalsConnected} />
+        <GarminRecoverySection
+          intervalsConnected={intervalsConnected}
+          rangeId={garminRangeId}
+          onRangeChange={setGarminRangeId}
+        />
       ) : null}
 
       {wellnessQuery.isPending ? (
@@ -512,17 +521,19 @@ export function FitnessView({
                   pose="stretch"
                   icon={TrendingUp}
                   title="No fitness data yet"
-                  body="Sync wellness data in intervals.icu to see fitness, form, and recovery."
+                  body="Finish activities with training load, or sync wellness data in intervals.icu, to see fitness and form."
                 >
-                  <a
-                    href="https://intervals.icu"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={buttonClassName({ variant: "outline", size: "sm" })}
-                  >
-                    Open intervals.icu
-                    <ArrowUpRight aria-hidden="true" className="size-4" />
-                  </a>
+                  {intervalsConnected ? (
+                    <a
+                      href="https://intervals.icu"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={buttonClassName({ variant: "outline", size: "sm" })}
+                    >
+                      Open intervals.icu
+                      <ArrowUpRight aria-hidden="true" className="size-4" />
+                    </a>
+                  ) : null}
                 </EmptyPanel>
               </section>
               {tips.length > 0 ? <AdaptiveTips tips={tips} /> : null}
@@ -749,29 +760,6 @@ export function FitnessView({
             </>
           )}
 
-          <LifetimeTotals
-            totals={lifetime}
-            pending={lifetimePending}
-            error={lifetimeError}
-            onRetry={retryLifetime}
-            isRetrying={lifetimeRetrying}
-            unitSystem={unitSystem}
-          />
-
-          <ProgressionSection
-            wellness={wellnessQuery.data ?? []}
-            activities={activitiesQuery.data ?? []}
-            activitiesPending={activitiesQuery.isPending}
-            activitiesError={
-              activitiesQuery.isError ? activitiesQuery.error : null
-            }
-            onRetryActivities={() => void activitiesQuery.refetch()}
-            isRetryingActivities={activitiesQuery.isFetching}
-            range={range}
-            weekStartsOn={preferences.firstDayOfWeek}
-            unitSystem={unitSystem}
-          />
-
           {insights.length > 0 ? (
             <FitnessInsights insights={insights} />
           ) : null}
@@ -785,6 +773,27 @@ export function FitnessView({
           ) : null}
         </>
       )}
+
+      <LifetimeTotals
+        totals={lifetime}
+        pending={lifetimePending}
+        error={lifetimeError}
+        onRetry={retryLifetime}
+        isRetrying={lifetimeRetrying}
+        unitSystem={unitSystem}
+      />
+
+      <ProgressionSection
+        wellness={wellnessQuery.data ?? []}
+        activities={activitiesQuery.data ?? []}
+        activitiesPending={activitiesQuery.isPending}
+        activitiesError={activitiesQuery.isError ? activitiesQuery.error : null}
+        onRetryActivities={() => void activitiesQuery.refetch()}
+        isRetryingActivities={activitiesQuery.isFetching}
+        range={range}
+        weekStartsOn={preferences.firstDayOfWeek}
+        unitSystem={unitSystem}
+      />
 
       <section
         aria-labelledby="volume-heading"
@@ -965,6 +974,10 @@ export function FitnessView({
         sports={personalRecords}
         unitSystem={unitSystem}
       />
+
+      {garminConnected ? (
+        <GarminRecentActivities rangeId={garminRangeId} />
+      ) : null}
     </div>
   );
 }

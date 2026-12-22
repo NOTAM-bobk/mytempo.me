@@ -14,11 +14,17 @@ export function AppProviders({
   children,
   account = null,
   initialAccountData = null,
+  initialAvatar = null,
+  avatarSync = false,
   keysNeedSync = false,
 }: {
   children: React.ReactNode;
   account?: AccountInfo | null;
   initialAccountData?: AccountDataSnapshot | null;
+  /** Profile icon saved on the signed-in account, loaded on the server. */
+  initialAvatar?: string | null;
+  /** True when the signed-in account stores the profile icon on the backend. */
+  avatarSync?: boolean;
   keysNeedSync?: boolean;
 }) {
   const [queryClient] = useState(
@@ -39,7 +45,10 @@ export function AppProviders({
   return (
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
-        <ProfileAvatarProvider>
+        <ProfileAvatarProvider
+          initialAvatar={initialAvatar}
+          syncToAccount={avatarSync}
+        >
           <AccountSyncProvider account={account} initialData={initialAccountData}>
             <ConnectionKeysSync needed={keysNeedSync} />
             <MotionConfig reducedMotion="user">{children}</MotionConfig>

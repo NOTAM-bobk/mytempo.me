@@ -4,7 +4,10 @@ import "leaflet/dist/leaflet.css";
 import { AppShell } from "@/components/app/app-shell";
 import { AppProviders } from "@/components/providers/app-providers";
 import { providersFromSession } from "@/lib/providers";
-import { loadAccountDataSnapshot } from "@/lib/account/server-data";
+import {
+  loadAccountAvatar,
+  loadAccountDataSnapshot,
+} from "@/lib/account/server-data";
 import { readSessionFromCookies } from "@/lib/session-server";
 
 export default async function AppLayout({
@@ -23,10 +26,13 @@ export default async function AppLayout({
         }
       : null;
   const account = session.account ?? null;
-  const initialAccountData =
-    account && session.demo !== true
-      ? await loadAccountDataSnapshot(account.id)
-      : null;
+  const signedInAccount = account && session.demo !== true ? account : null;
+  const [initialAccountData, initialAvatar] = signedInAccount
+    ? await Promise.all([
+        loadAccountDataSnapshot(signedInAccount.id),
+        loadAccountAvatar(signedInAccount.id),
+      ])
+    : [null, null];
 
   const keysNeedSync = Boolean(
     account &&
@@ -39,6 +45,8 @@ export default async function AppLayout({
     <AppProviders
       account={account}
       initialAccountData={initialAccountData}
+      initialAvatar={initialAvatar}
+      avatarSync={Boolean(signedInAccount)}
       keysNeedSync={keysNeedSync}
     >
       <AppShell

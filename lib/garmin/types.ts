@@ -80,6 +80,9 @@ export type RecoveryAverages = {
   stress: number | null;
   bodyBattery: number | null;
   spo2: number | null;
+  steps: number | null;
+  floors: number | null;
+  calories: number | null;
 };
 
 export type GarminRangeId = "7d" | "14d" | "30d";

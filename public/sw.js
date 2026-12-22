@@ -1,5 +1,5 @@
 /* zone2.fyi service worker: caches the offline page and static assets only. */
-const CACHE_NAME = "zone2-shell-v1";
+const CACHE_NAME = "zone2-shell-v2";
 const DATA_CACHE = "zone2-offline-data-v1";
 const SNAPSHOT_KEY = "/__zone2/offline-snapshot.json";
 const OFFLINE_CSP =

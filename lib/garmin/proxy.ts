@@ -227,13 +227,25 @@ function extractArray(raw: unknown, key?: string): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-/** Raw Garmin activities between two local dates, newest first. */
+/** Today in UTC as YYYY-MM-DD. */
+function utcTodayKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * Raw Garmin activities between two local dates, newest first. Garmin's
+ * activity search returns an empty list when endDate is later than today, and
+ * the Calendar asks for a window that reaches into next week. When the range
+ * reaches past today, ask with startDate only: no activity starts in the
+ * future, and callers trim the result to the range they asked for.
+ */
 async function searchActivities(
   apiKey: string,
   oldest: string,
   newest: string,
   options: Options,
 ): Promise<unknown[]> {
+  const futureEnd = newest > utcTodayKey();
   const items: unknown[] = [];
   for (let page = 0; page < MAX_ACTIVITY_PAGES; page += 1) {
     const raw = await garminGet(
@@ -245,7 +257,7 @@ async function searchActivities(
           start: String(page * PAGE_SIZE),
           limit: String(PAGE_SIZE),
           startDate: oldest,
-          endDate: newest,
+          ...(futureEnd ? {} : { endDate: newest }),
         },
       },
     );
@@ -327,7 +339,12 @@ async function garminDays(
     if (!partial?.date || partial.date < oldest || partial.date > newest) return;
     days.set(partial.date, { ...days.get(partial.date), ...partial });
   };
-  await mapLimited(chunkRange(oldest, newest), CHUNK_CONCURRENCY, async ([start, end]) => {
+  // The Calendar asks for a window that includes next week. Stop daily health
+  // requests at tomorrow (UTC) so Garmin never gets a far-future end date.
+  const utcTomorrow = addDays(utcTodayKey(), 1);
+  const requestEnd = newest > utcTomorrow ? utcTomorrow : newest;
+  if (oldest > requestEnd) return days;
+  await mapLimited(chunkRange(oldest, requestEnd), CHUNK_CONCURRENCY, async ([start, end]) => {
     const query = { startDate: start, endDate: end };
     const summary = await settled(
       garminGet("/usersummary-service/v2/dailysummaries", apiKey, {
@@ -709,11 +726,13 @@ export async function buildGarminProxyPayload(
     case "activities": {
       const r = range(target);
       if (!r) return null;
-      return {
-        activities: summariesFrom(
-          await searchActivities(apiKey, r.oldest, r.newest, options),
-        ),
-      };
+      const activities = summariesFrom(
+        await searchActivities(apiKey, r.oldest, r.newest, options),
+      ).filter((activity) => {
+        const date = dateOf(activity.startDateLocal);
+        return date !== null && date >= r.oldest && date <= r.newest;
+      });
+      return { activities };
     }
     case "activityZones": {
       const r = range(target);

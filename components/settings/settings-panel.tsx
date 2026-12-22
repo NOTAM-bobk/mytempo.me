@@ -516,7 +516,7 @@ export function SettingsPanel({
 
       <CollapsibleSection
         title="Profile"
-        description="Make the account yours. Your profile icon stays on this device."
+        description="Make the account yours. Your profile icon saves to your zone2 account when you are signed in."
       >
         <ProfileIconSettings name={athlete?.name} />
       </CollapsibleSection>
@@ -1006,9 +1006,9 @@ export function SettingsPanel({
       <ImportCalendarSettings />
 
       <p className="px-1 text-xs leading-relaxed text-muted">
-        Progress, Athlete Brain, Automation, and settings save to your zone2
-        account when backend sync is on. Wearable keys and your profile icon
-        stay on this device.{" "}
+        Progress, Athlete Brain, Automation, settings, and your profile icon
+        save to your zone2 account when backend sync is on. Wearable keys stay
+        on this device.{" "}
         <Link
           href="/privacy"
           className="font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary"

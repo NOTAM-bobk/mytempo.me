@@ -8,7 +8,6 @@ import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { StreakBadge } from "@/components/app/streak-indicator";
 import { usePreferences } from "@/components/providers/preferences-provider";
-import { AccentPicker } from "@/components/ui/accent-picker";
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -38,7 +37,7 @@ const UNIT_OPTIONS: readonly SegmentedOption<UnitSystem>[] = [
 
 /**
  * Account button in the top bar. It opens a dropdown with the profile,
- * settings link, theme and accent controls, and sign out.
+ * units and theme controls, and sign out.
  */
 export function AccountMenu({
   providers,
@@ -59,7 +58,6 @@ export function AccountMenu({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const themeLabelId = `${panelId}-theme`;
-  const accentLabelId = `${panelId}-accent`;
   const unitsLabelId = `${panelId}-units`;
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem(providers.intervals);
@@ -242,9 +240,6 @@ export function AccountMenu({
                 </code>
                 <CopyPublicIdButton publicId={account.publicId} />
               </div>
-              <p className="mt-1.5 text-[0.68rem] leading-snug text-muted">
-                Share this ID so people can find you in Messages.
-              </p>
             </div>
           ) : null}
 
@@ -286,21 +281,6 @@ export function AccountMenu({
                 value={preferences.theme}
                 options={THEME_OPTIONS}
                 onChange={(theme) => setPreference({ theme })}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span
-                id={accentLabelId}
-                className="text-xs font-medium text-muted"
-              >
-                Accent
-              </span>
-              <AccentPicker
-                name="account-accent"
-                labelledBy={accentLabelId}
-                value={preferences.accent}
-                onChange={(accent) => setPreference({ accent })}
-                className="-mr-1.5"
               />
             </div>
           </div>

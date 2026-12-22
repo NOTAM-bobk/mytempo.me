@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useState,
   useSyncExternalStore,
 } from "react";
 import {
@@ -15,11 +16,13 @@ import {
 type ProfileAvatarContextValue = {
   /** Data URL of the athlete's chosen icon, or null when none is set. */
   avatarUrl: string | null;
+  /** True when the icon saves to the signed-in zone2 account. */
+  savedToAccount: boolean;
   /**
-   * Save a resized data URL, or pass null to remove the icon. Returns false
-   * when the browser could not store the value, so it lasts for this tab only.
+   * Save a resized data URL, or pass null to remove the icon. Resolves true
+   * when the icon was saved, false when storage or the account refused it.
    */
-  setAvatar: (dataUrl: string | null) => boolean;
+  setAvatar: (dataUrl: string | null) => Promise<boolean>;
 };
 
 const ProfileAvatarContext = createContext<ProfileAvatarContextValue | null>(
@@ -79,6 +82,7 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** Store a guest icon in this browser. Returns false when storage refuses it. */
 function writeAvatar(dataUrl: string | null): boolean {
   const next = parseStoredAvatar(dataUrl);
   cachedAvatar = next;
@@ -102,25 +106,67 @@ function writeAvatar(dataUrl: string | null): boolean {
   return persisted;
 }
 
+/** Drop an older device-local icon once the account owns the saved icon. */
+function forgetLocalAvatar(): void {
+  try {
+    window.localStorage.removeItem(PROFILE_AVATAR_STORAGE_KEY);
+  } catch {
+    // Storage can be blocked; the account copy is still saved.
+  }
+  cachedRaw = null;
+  cachedAvatar = null;
+  window.dispatchEvent(new Event(LOCAL_CHANGE_EVENT));
+}
+
 export function ProfileAvatarProvider({
   children,
+  initialAvatar = null,
+  syncToAccount = false,
 }: {
   children: React.ReactNode;
+  /** Icon saved on the backend for the signed-in account, read on the server. */
+  initialAvatar?: string | null;
+  /** True when a signed-in zone2 account stores the icon on the backend. */
+  syncToAccount?: boolean;
 }) {
-  const avatarUrl = useSyncExternalStore(
+  const localAvatar = useSyncExternalStore(
     subscribe,
     getSnapshot,
     getServerSnapshot,
   );
+  const [accountAvatar, setAccountAvatar] = useState<string | null>(() =>
+    parseStoredAvatar(initialAvatar),
+  );
+  const avatarUrl = syncToAccount ? accountAvatar : localAvatar;
 
   const setAvatar = useCallback(
-    (dataUrl: string | null) => writeAvatar(dataUrl),
-    [],
+    async (dataUrl: string | null): Promise<boolean> => {
+      const next = parseStoredAvatar(dataUrl);
+      if (!syncToAccount) return writeAvatar(next);
+
+      const previous = accountAvatar;
+      setAccountAvatar(next);
+      try {
+        const response = await fetch("/api/account/avatar", {
+          method: next === null ? "DELETE" : "PUT",
+          headers:
+            next === null ? undefined : { "Content-Type": "application/json" },
+          body: next === null ? undefined : JSON.stringify({ avatar: next }),
+        });
+        if (!response.ok) throw new Error("avatar_save_failed");
+        forgetLocalAvatar();
+        return true;
+      } catch {
+        setAccountAvatar(previous);
+        return false;
+      }
+    },
+    [accountAvatar, syncToAccount],
   );
 
   const value = useMemo(
-    () => ({ avatarUrl, setAvatar }),
-    [avatarUrl, setAvatar],
+    () => ({ avatarUrl, savedToAccount: syncToAccount, setAvatar }),
+    [avatarUrl, syncToAccount, setAvatar],
   );
 
   return (

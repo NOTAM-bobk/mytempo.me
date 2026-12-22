@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -74,6 +74,10 @@ function lastDayWith(
 
 function titleCase(value: string): string {
   return value.charAt(0) + value.slice(1).toLowerCase();
+}
+
+function formatCount(value: number): string {
+  return new Intl.NumberFormat("en-US").format(Math.round(value));
 }
 
 function InsightsSkeleton() {
@@ -224,16 +228,19 @@ function LegendItem({
 /**
  * Recovery block on the Fitness & wellness page. Shows Garmin sleep, HRV,
  * resting heart rate, steps, SpO2, Body Battery, stress, recovery signals and
- * tips, trend charts, and recent Garmin activities.
+ * tips, and trend charts. The selected range is controlled by the page so
+ * the recent activities list can sit at the end of the page.
  */
 export function GarminRecoverySection({
   intervalsConnected = false,
+  rangeId,
+  onRangeChange,
 }: {
   intervalsConnected?: boolean;
+  rangeId: GarminRangeId;
+  onRangeChange: (next: GarminRangeId) => void;
 }) {
   const today = useTodayKey();
-  const unitSystem = useUnitSystem();
-  const [rangeId, setRangeId] = useState<GarminRangeId>("14d");
 
   const range = useMemo(
     () => (today ? getGarminRange(rangeId, today) : null),
@@ -275,6 +282,10 @@ export function GarminRecoverySection({
   const latestStress = findLatestValue(days, (day) => day.stress);
   const latestSpo2 = findLatestValue(days, (day) => day.spo2);
   const latestSleepScore = findLatestValue(days, (day) => day.sleepScore);
+  const floorsDay = lastDayWith(days, (day) => day.floors);
+  const caloriesDay = lastDayWith(days, (day) => day.calories);
+  const latestFloors = findLatestValue(days, (day) => day.floors);
+  const latestCalories = findLatestValue(days, (day) => day.calories);
 
   const averages = useMemo(() => buildRecoveryAverages(days), [days]);
   const signals = useMemo(
@@ -295,7 +306,7 @@ export function GarminRecoverySection({
         name="recovery-range"
         value={rangeId}
         options={GARMIN_RANGE_OPTIONS}
-        onChange={setRangeId}
+        onChange={onRangeChange}
         labelledBy="recovery-range-label"
       />
     </div>
@@ -310,9 +321,6 @@ export function GarminRecoverySection({
         >
           Recovery
         </h2>
-        <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
-          Sleep, HRV, readiness, and recovery trends from Garmin.
-        </p>
       </div>
       {rangeControl}
     </header>
@@ -421,37 +429,6 @@ export function GarminRecoverySection({
   };
   const hasAverages = Object.values(averages).some((value) => value !== null);
   const rangeLabel = formatDateRange(range.start, range.end);
-  const activitySection = (
-    <section
-      aria-labelledby="garmin-activities-heading"
-      className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2
-          id="garmin-activities-heading"
-          className="display-title text-[1.3rem] text-on-surface"
-        >
-          Recent activities
-        </h2>
-        <span className="text-xs text-muted">From Garmin Connect</span>
-      </div>
-      {insights.activities.length > 0 ? (
-        <ul className="mt-3 border-t border-outline">
-          {insights.activities.slice(0, 10).map((activity) => (
-            <ActivityRow
-              key={activity.id}
-              activity={activity}
-              unitSystem={unitSystem}
-            />
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-3 text-sm text-muted">
-          No Garmin activities in this range.
-        </p>
-      )}
-    </section>
-  );
 
   return (
     <section aria-labelledby="recovery-heading" className="space-y-5">
@@ -462,7 +439,7 @@ export function GarminRecoverySection({
       ) : null}
 
       <section aria-label="Latest readings">
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-outline bg-outline shadow-panel sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-outline bg-outline shadow-panel sm:grid-cols-3 lg:grid-cols-5">
           <LatestCell
             label="Sleep"
             value={formatSleep(latestSleep?.value ?? null)}
@@ -504,17 +481,6 @@ export function GarminRecoverySection({
             hint={rhrDay ? formatDayShort(rhrDay.date) : "No data"}
           />
           <LatestCell
-            label="Steps"
-            value={formatSteps(latestSteps?.value ?? null)}
-            hint={
-              stepsFraction !== null
-                ? `${stepsFraction}% of goal`
-                : stepsDay
-                  ? formatDayShort(stepsDay.date)
-                  : "No data"
-            }
-          />
-          <LatestCell
             label="Body Battery"
             value={
               latestBattery !== null ? String(Math.round(latestBattery.value)) : "—"
@@ -535,6 +501,31 @@ export function GarminRecoverySection({
             }
             hint={spo2Day ? formatDayShort(spo2Day.date) : "No data"}
           />
+          <LatestCell
+            label="Steps"
+            value={formatSteps(latestSteps?.value ?? null)}
+            hint={
+              stepsFraction !== null
+                ? `${stepsFraction}% of goal`
+                : stepsDay
+                  ? formatDayShort(stepsDay.date)
+                  : "No data"
+            }
+          />
+          <LatestCell
+            label="Floors"
+            value={latestFloors !== null ? formatCount(latestFloors.value) : "—"}
+            hint={floorsDay ? formatDayShort(floorsDay.date) : "No data"}
+          />
+          <LatestCell
+            label="Calories"
+            value={
+              latestCalories !== null
+                ? `${formatCount(latestCalories.value)} kcal`
+                : "—"
+            }
+            hint={caloriesDay ? formatDayShort(caloriesDay.date) : "No data"}
+          />
         </dl>
       </section>
 
@@ -552,7 +543,7 @@ export function GarminRecoverySection({
             </h2>
             <p className="text-sm text-muted">{rangeLabel}</p>
           </div>
-          <dl className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+          <dl className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
             <AverageCell
               label="Sleep"
               value={formatSleep(averages.sleepSeconds)}
@@ -575,6 +566,14 @@ export function GarminRecoverySection({
               }
             />
             <AverageCell
+              label="Body Battery"
+              value={
+                averages.bodyBattery !== null
+                  ? String(Math.round(averages.bodyBattery))
+                  : "—"
+              }
+            />
+            <AverageCell
               label="Stress"
               value={
                 averages.stress !== null
@@ -583,10 +582,30 @@ export function GarminRecoverySection({
               }
             />
             <AverageCell
-              label="Body Battery"
+              label="Blood oxygen"
               value={
-                averages.bodyBattery !== null
-                  ? String(Math.round(averages.bodyBattery))
+                averages.spo2 !== null
+                  ? `${Math.round(averages.spo2)}%`
+                  : "—"
+              }
+            />
+            <AverageCell
+              label="Steps"
+              value={
+                averages.steps !== null ? formatSteps(averages.steps) : "—"
+              }
+            />
+            <AverageCell
+              label="Floors"
+              value={
+                averages.floors !== null ? formatCount(averages.floors) : "—"
+              }
+            />
+            <AverageCell
+              label="Calories"
+              value={
+                averages.calories !== null
+                  ? `${formatCount(averages.calories)} kcal`
                   : "—"
               }
             />
@@ -894,7 +913,58 @@ export function GarminRecoverySection({
         </div>
       ) : null}
 
-      {activitySection}
+    </section>
+  );
+}
+
+/**
+ * Recent Garmin activities for the recovery range. Shares the insights query
+ * with the recovery section, so it makes no extra request.
+ */
+export function GarminRecentActivities({ rangeId }: { rangeId: GarminRangeId }) {
+  const today = useTodayKey();
+  const unitSystem = useUnitSystem();
+  const range = useMemo(
+    () => (today ? getGarminRange(rangeId, today) : null),
+    [rangeId, today],
+  );
+  const insightsQuery = useGarminInsights(range);
+  const insights = insightsQuery.data;
+  if (
+    !insights ||
+    (insights.days.length === 0 && insights.activities.length === 0)
+  ) {
+    return null;
+  }
+  return (
+    <section
+      aria-labelledby="garmin-activities-heading"
+      className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2
+          id="garmin-activities-heading"
+          className="display-title text-[1.3rem] text-on-surface"
+        >
+          Recent activities
+        </h2>
+        <span className="text-xs text-muted">From Garmin Connect</span>
+      </div>
+      {insights.activities.length > 0 ? (
+        <ul className="mt-3 border-t border-outline">
+          {insights.activities.slice(0, 10).map((activity) => (
+            <ActivityRow
+              key={activity.id}
+              activity={activity}
+              unitSystem={unitSystem}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-sm text-muted">
+          No Garmin activities in this range.
+        </p>
+      )}
     </section>
   );
 }

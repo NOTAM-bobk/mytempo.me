@@ -189,6 +189,9 @@ export function buildRecoveryAverages(
     stress: averageOf(days, (day) => day.stress),
     bodyBattery: averageOf(days, (day) => day.bodyBattery),
     spo2: averageOf(days, (day) => day.spo2),
+    steps: averageOf(days, (day) => day.steps),
+    floors: averageOf(days, (day) => day.floors),
+    calories: averageOf(days, (day) => day.calories),
   };
 }
 

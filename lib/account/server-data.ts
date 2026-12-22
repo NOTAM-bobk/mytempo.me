@@ -1,9 +1,11 @@
 import type { AccountDataSection, AccountDataSnapshot } from "@/lib/account/data";
 import {
   isAccountStoreConfigured,
+  getAccountAvatar,
   getAccountData,
   type AccountDataSection as StoredSection,
 } from "@/lib/account/supabase";
+import { parseStoredAvatar } from "@/lib/profile-avatar";
 import { parseStoredRules } from "@/lib/automation";
 import { DEFAULT_BRAIN_STATE, parseBrainStateValue } from "@/lib/brain";
 import {
@@ -136,6 +138,21 @@ export async function loadAccountDataSnapshot(
       automation: normalizeStoredSection("automation", row.automation),
       updatedAt: row.updatedAt,
     };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Profile icon saved with the account for server rendering. Returns null when
+ * none is set, storage is not configured, or the value is not a safe image.
+ */
+export async function loadAccountAvatar(
+  accountId: string,
+): Promise<string | null> {
+  if (!isAccountStoreConfigured()) return null;
+  try {
+    return parseStoredAvatar(await getAccountAvatar(accountId));
   } catch {
     return null;
   }

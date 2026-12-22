@@ -16,8 +16,8 @@ export default function PrivacyPage() {
         <>
           zone2.fyi uses a zone2 account that you create with email and
           password or with Gmail (Google sign-in). Your account saves
-          Progress, Athlete Brain, Automation, settings, and added calendar
-          events. Connection keys are encrypted and saved to your account by
+          Progress, Athlete Brain, Automation, settings, profile icon, and
+          added calendar events. Connection keys are encrypted and saved to your account by
           default so they load when you log in on another device; you can keep
           them on this device only or delete them in Settings. Only keys are
           saved, never activities or fitness data, and full activity and
@@ -81,6 +81,15 @@ export default function PrivacyPage() {
             as JSON. The app keeps a working copy in your browser&apos;s local
             storage. Signing out clears the synced local copy from this device
             and leaves the account copy in the backend.
+          </li>
+          <li>
+            <strong>Profile icon.</strong> When you add a profile icon while
+            signed in to a zone2 account, a resized square copy is saved with
+            your account in{" "}
+            <code className="font-mono text-[0.9em]">mytempo_account_data</code>{" "}
+            as an image data URL, so it appears in every browser you sign in
+            to. Choosing Remove in Settings deletes the stored copy. Signed-out
+            use keeps the icon in this browser only.
           </li>
           <li>
             <strong>Added calendar events.</strong> When you add or edit a

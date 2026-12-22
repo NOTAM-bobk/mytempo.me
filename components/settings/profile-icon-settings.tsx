@@ -14,10 +14,10 @@ import {
 
 /**
  * Profile icon picker. The image is cropped and resized on the device, then
- * kept in localStorage so it never leaves the browser.
+ * saved to the signed-in zone2 account. Guests keep it in localStorage.
  */
 export function ProfileIconSettings({ name }: { name?: string | null }) {
-  const { avatarUrl, setAvatar } = useProfileAvatar();
+  const { avatarUrl, savedToAccount, setAvatar } = useProfileAvatar();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,11 +39,13 @@ export function ProfileIconSettings({ name }: { name?: string | null }) {
     setBusy(true);
     try {
       const dataUrl = await fileToAvatarDataUrl(file);
-      if (setAvatar(dataUrl)) {
+      if (await setAvatar(dataUrl)) {
         setSaved(true);
       } else {
         setError(
-          "This browser could not save the icon. It shows until you close this tab.",
+          savedToAccount
+            ? "The icon could not be saved to your account. Try again."
+            : "This browser could not save the icon. It shows until you close this tab.",
         );
       }
     } catch (caught) {
@@ -57,13 +59,21 @@ export function ProfileIconSettings({ name }: { name?: string | null }) {
     }
   }
 
-  function removeAvatar() {
+  async function removeAvatar() {
     setSaved(false);
-    setError(
-      setAvatar(null)
-        ? null
-        : "This browser could not remove the saved icon.",
-    );
+    setBusy(true);
+    try {
+      const removed = await setAvatar(null);
+      setError(
+        removed
+          ? null
+          : savedToAccount
+            ? "The icon could not be removed from your account. Try again."
+            : "This browser could not remove the saved icon.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -73,8 +83,9 @@ export function ProfileIconSettings({ name }: { name?: string | null }) {
           Profile icon
         </p>
         <p className="mt-0.5 max-w-md text-sm leading-relaxed text-muted">
-          Shown in the top bar, account menu, and Progress. The image is
-          resized and saved only in this browser&apos;s local storage.
+          {savedToAccount
+            ? "Shown in the top bar, account menu, and Progress. The image is resized on this device and saved to your zone2 account."
+            : "Shown in the top bar, account menu, and Progress. The image is resized and saved only in this browser's local storage."}
         </p>
         {error ? (
           <InlineAlert tone="error" className="mt-3">
@@ -83,7 +94,9 @@ export function ProfileIconSettings({ name }: { name?: string | null }) {
         ) : null}
         {saved && !error ? (
           <p role="status" className="mt-2 text-xs font-medium text-secondary">
-            Profile icon saved on this device.
+            {savedToAccount
+              ? "Profile icon saved to your account."
+              : "Profile icon saved on this device."}
           </p>
         ) : null}
       </div>
@@ -125,7 +138,7 @@ export function ProfileIconSettings({ name }: { name?: string | null }) {
           <Button
             variant="ghost"
             size="sm"
-            onClick={removeAvatar}
+            onClick={() => void removeAvatar()}
             disabled={busy}
             aria-describedby="profile-icon-label"
           >

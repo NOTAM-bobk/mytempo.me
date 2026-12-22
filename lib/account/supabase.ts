@@ -547,6 +547,51 @@ export async function saveAccountDataSection(
   });
 }
 
+/**
+ * Profile icon saved on the account data row, or null when none is set.
+ * The value is an image data URL checked by the avatar route before saving.
+ */
+export async function getAccountAvatar(
+  accountId: string,
+): Promise<string | null> {
+  const rows = await rest<{ avatar?: unknown }[]>("mytempo_account_data", {
+    query: {
+      select: "avatar",
+      account_id: `eq.${accountId}`,
+      limit: "1",
+    },
+  });
+  const avatar = Array.isArray(rows) ? rows[0]?.avatar : null;
+  return typeof avatar === "string" && avatar.length > 0 ? avatar : null;
+}
+
+/** Save the profile icon on the account data row, creating the row if needed. */
+export async function saveAccountAvatar(
+  accountId: string,
+  dataUrl: string,
+): Promise<void> {
+  await rest<null>("mytempo_account_data", {
+    method: "POST",
+    query: { on_conflict: "account_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: {
+      account_id: accountId,
+      avatar: dataUrl,
+      updated_at: new Date().toISOString(),
+    },
+  });
+}
+
+/** Clear the saved profile icon without touching the other synced sections. */
+export async function deleteAccountAvatar(accountId: string): Promise<void> {
+  await rest<null>("mytempo_account_data", {
+    method: "PATCH",
+    query: { account_id: `eq.${accountId}` },
+    prefer: "return=minimal",
+    body: { avatar: null, updated_at: new Date().toISOString() },
+  });
+}
+
 /* -------------------------------------------------------------------------- */
 /* Added calendar events                                                      */
 /* -------------------------------------------------------------------------- */

@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import type { DateRange } from "@/lib/calendar";
-import { addDays } from "@/lib/date-keys";
+import { addDays, dateKeyFromLocalDate } from "@/lib/date-keys";
 import type { GarminDay, GarminInsights } from "@/lib/garmin/types";
 import type {
   ActivitySummary,
@@ -186,7 +186,11 @@ export function garminCalendarDaysQueryKey(range: DateRange) {
 export async function fetchGarminCalendarDays(
   range: DateRange,
 ): Promise<GarminDay[]> {
-  const chunks = splitRange(range);
+  // Future days have no Garmin data, so the request stops at today.
+  const today = dateKeyFromLocalDate(new Date());
+  const to = range.to > today ? today : range.to;
+  if (range.from > to) return [];
+  const chunks = splitRange({ from: range.from, to });
   const responses = await Promise.all(
     chunks.map((chunk) =>
       apiJson<{ insights: GarminInsights }>(

@@ -8,6 +8,7 @@ import {
 import {
   GARMIN_TOKEN_PATH,
   clearGarminTokenCache,
+  resetGarminRequestPacer,
 } from "@/lib/garmin/server";
 import type { ProxyTarget } from "@/lib/intervals/proxy-policy";
 import { GET as intervalsGet } from "@/app/api/intervals/[...path]/route";
@@ -311,6 +312,88 @@ describe("Garmin proxy payloads", () => {
       sleepSeconds: 27000,
       steps: 8123,
     });
+  });
+
+  it("asks Garmin for activities without a future endDate on calendar ranges", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T12:00:00Z"));
+    resetGarminRequestPacer();
+    try {
+      const { requests } = installGarminFetch();
+      const payload = await buildGarminProxyPayload(
+        target("activities", {
+          query: { oldest: "2026-11-23", newest: "2027-01-10" },
+        }),
+        ["athlete", "garmin", "activities"],
+        { apiKey: KEY },
+      );
+      const activities = payload?.activities as { id: string }[];
+      expect(activities.map((item) => item.id)).toEqual(["g101"]);
+      const search = requests.find((url) =>
+        url.startsWith("/activitylist-service/activities/search/activities"),
+      );
+      expect(search).toBeDefined();
+      const query = new URL(search!, "https://example.test").searchParams;
+      expect(query.get("startDate")).toBe("2026-11-23");
+      expect(query.get("endDate")).toBeNull();
+
+      // A range that ends today keeps endDate, and results outside the asked
+      // range are trimmed.
+      requests.length = 0;
+      const past = await buildGarminProxyPayload(
+        target("activities", {
+          query: { oldest: "2026-12-01", newest: "2026-12-22" },
+        }),
+        ["athlete", "garmin", "activities"],
+        { apiKey: KEY },
+      );
+      expect((past?.activities as { id: string }[]).map((item) => item.id)).toEqual([
+        "g101",
+      ]);
+      const pastSearch = requests.find((url) =>
+        url.startsWith("/activitylist-service/activities/search/activities"),
+      );
+      const pastQuery = new URL(pastSearch!, "https://example.test").searchParams;
+      expect(pastQuery.get("endDate")).toBe("2026-12-22");
+
+      const empty = await buildGarminProxyPayload(
+        target("activities", {
+          query: { oldest: "2026-12-19", newest: "2026-12-22" },
+        }),
+        ["athlete", "garmin", "activities"],
+        { apiKey: KEY },
+      );
+      expect(empty?.activities).toEqual([]);
+
+      // The Calendar request path returns activities for a range into next week.
+      const token = await createSessionToken(
+        sessionCredentials({
+          v: 1,
+          sid: "garmin-calendar-1234567890",
+          iat: 1_700_000_000,
+          exp: 1_900_000_000,
+          garminApiKey: KEY,
+        }),
+      );
+      const response = await intervalsGet(
+        new NextRequest(
+          "http://localhost:3000/api/intervals/athlete/0/activities?oldest=2026-11-23&newest=2027-01-10",
+          {
+            headers: {
+              host: "localhost:3000",
+              cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+            },
+          },
+        ),
+        { params: Promise.resolve({ path: ["athlete", "0", "activities"] }) },
+      );
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { activities: { id: string }[] };
+      expect(body.activities.map((item) => item.id)).toEqual(["g101"]);
+    } finally {
+      vi.useRealTimers();
+      resetGarminRequestPacer();
+    }
   });
 
   it("serves streams to a Garmin-only session through the proxy route", async () => {

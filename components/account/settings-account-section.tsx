@@ -213,8 +213,7 @@ export function SettingsAccountSection({
           <div className="min-w-0">
             <p className="text-sm font-medium text-on-surface">Public ID</p>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
-              Share this ID so people can find you in Messages. It never
-              changes.
+              It never changes.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 rounded-lg border border-outline bg-surface-muted/50 py-1.5 pl-3 pr-1.5">

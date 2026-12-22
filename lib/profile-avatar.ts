@@ -1,7 +1,8 @@
 /**
- * Profile icon helpers. The chosen image is cropped to a square, resized on
- * the device, and stored as a small data URL in localStorage. Nothing is
- * uploaded to zone2.fyi or any provider.
+ * Profile icon helpers. The chosen image is cropped to a square and resized on
+ * the device into a small data URL. Signed-in accounts save the data URL to
+ * their zone2 account through /api/account/avatar so the icon follows them to
+ * other devices. Guests and demo sessions keep it in localStorage only.
  */
 
 export const PROFILE_AVATAR_STORAGE_KEY = "splitline:profile-avatar:v1";
