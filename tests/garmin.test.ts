@@ -13,7 +13,9 @@ import {
   normalizeGarminSummary,
 } from "@/lib/garmin/insights";
 import {
+  buildRecoveryAverages,
   buildRecoverySignals,
+  buildRecoveryTips,
   findLatestValue,
   formatHrv,
   formatSleep,
@@ -22,6 +24,12 @@ import {
   getGarminSportGroup,
   getGarminSportLabel,
 } from "@/lib/garmin/summary";
+import {
+  calculateGarminHeartRateZones,
+  fetchGarminSportSettings,
+  garminZonesFromFloors,
+  normalizeGarminHeartRateZones,
+} from "@/lib/garmin/zones";
 import { emptyGarminDay } from "@/lib/garmin/insights";
 import {
   sessionCredentials,
@@ -350,6 +358,181 @@ describe("Garmin summary helpers", () => {
       title: "High load and low recovery",
     });
     expect(buildRecoverySignals([], null)).toEqual([]);
+  });
+});
+
+describe("Garmin heart-rate zones", () => {
+  const floors = [95, 114, 133, 152, 171];
+
+  it("turns Garmin zone floors into inclusive zones", () => {
+    expect(garminZonesFromFloors(floors, 190)).toEqual([
+      { zone: 1, name: null, lower: 95, upper: 113 },
+      { zone: 2, name: null, lower: 114, upper: 132 },
+      { zone: 3, name: null, lower: 133, upper: 151 },
+      { zone: 4, name: null, lower: 152, upper: 170 },
+      { zone: 5, name: null, lower: 171, upper: 190 },
+    ]);
+    expect(garminZonesFromFloors([95, 95, 133, 152, 171], 190)).toBeNull();
+    expect(garminZonesFromFloors([95, 114], 190)).toBeNull();
+  });
+
+  it("normalizes per-sport Garmin zones with a default fallback group", () => {
+    const groups = normalizeGarminHeartRateZones([
+      {
+        sport: "DEFAULT",
+        maxHeartRateUsed: 188,
+        zone1Floor: 94,
+        zone2Floor: 113,
+        zone3Floor: 132,
+        zone4Floor: 150,
+        zone5Floor: 169,
+      },
+      {
+        sport: "RUNNING",
+        maxHeartRateUsed: 190,
+        lactateThresholdHeartRateUsed: 168,
+        zone1Floor: 95,
+        zone2Floor: 114,
+        zone3Floor: 133,
+        zone4Floor: 152,
+        zone5Floor: 171,
+      },
+    ]);
+    expect(groups.map((group) => group.label)).toEqual(["Run", "All sports"]);
+    expect(groups[0]).toMatchObject({
+      id: "garmin-run",
+      types: ["Run"],
+      other: false,
+      lthr: 168,
+      maxHeartRate: 190,
+    });
+    expect(groups[0]?.heartRateZones[4]).toEqual({
+      zone: 5,
+      name: null,
+      lower: 171,
+      upper: 190,
+    });
+    expect(groups[1]).toMatchObject({ other: true, maxHeartRate: 188 });
+    expect(normalizeGarminHeartRateZones({ nope: true })).toEqual([]);
+  });
+
+  it("calculates standard zones when Garmin has no zone floors", () => {
+    const zones = calculateGarminHeartRateZones(190);
+    expect(zones).toHaveLength(5);
+    expect(zones[0]).toEqual({ zone: 1, name: null, lower: null, upper: 114 });
+    expect(zones[4]).toEqual({ zone: 5, name: null, lower: 172, upper: 190 });
+  });
+
+  it("reads Garmin zones and falls back to calculated zones on failure", async () => {
+    const token = makeJwt(Math.floor(Date.now() / 1_000) + 86_400);
+    const okFetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === GARMIN_TOKEN_PATH) return new Response(token);
+      if (url.pathname === "/biometric-service/heartRateZones/v2") {
+        return json([
+          {
+            sport: "RUNNING",
+            maxHeartRateUsed: 190,
+            zone1Floor: 95,
+            zone2Floor: 114,
+            zone3Floor: 133,
+            zone4Floor: 152,
+            zone5Floor: 171,
+          },
+        ]);
+      }
+      return json({}, 404);
+    }) as typeof fetch;
+    const fromGarmin = await fetchGarminSportSettings(KEY, { fetchImpl: okFetch });
+    expect(fromGarmin).toHaveLength(1);
+    expect(fromGarmin[0]).toMatchObject({
+      label: "Run",
+      heartRateZones: [
+        { zone: 1, lower: 95, upper: 113 },
+        { zone: 2, lower: 114, upper: 132 },
+        { zone: 3, lower: 133, upper: 151 },
+        { zone: 4, lower: 152, upper: 170 },
+        { zone: 5, lower: 171, upper: 190 },
+      ],
+    });
+
+    const fallbackFetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === GARMIN_TOKEN_PATH) return new Response(token);
+      if (url.pathname === "/biometric-service/heartRateZones/v2") {
+        return json({ message: "no zones" }, 404);
+      }
+      if (url.pathname === "/usersummary-service/v2/dailysummaries") {
+        return json({
+          data: [
+            {
+              calendarDate: "2026-12-18",
+              heartRate: { restingValue: 48, maxValue: 196 },
+            },
+          ],
+        });
+      }
+      return json({}, 404);
+    }) as typeof fetch;
+    const calculated = await fetchGarminSportSettings(KEY, {
+      fetchImpl: fallbackFetch,
+    });
+    expect(calculated).toHaveLength(1);
+    expect(calculated[0]).toMatchObject({
+      id: "garmin-all",
+      other: true,
+      maxHeartRate: 196,
+    });
+    expect(calculated[0]?.heartRateZones[0]?.upper).toBe(
+      Math.round(196 * 0.6),
+    );
+  });
+});
+
+describe("Garmin recovery tips and averages", () => {
+  it("builds range averages from days with data", () => {
+    const days = [
+      { ...emptyGarminDay("2026-12-17"), sleepSeconds: 25_200, hrv: 50 },
+      { ...emptyGarminDay("2026-12-18"), sleepSeconds: 28_800, hrv: 60 },
+    ];
+    const averages = buildRecoveryAverages(days);
+    expect(averages.sleepSeconds).toBe(27_000);
+    expect(averages.hrv).toBe(55);
+    expect(averages.stress).toBeNull();
+  });
+
+  it("builds tips for short sleep, low HRV, low battery, and high stress", () => {
+    const days = [
+      {
+        ...emptyGarminDay("2026-12-17"),
+        sleepSeconds: 5 * 3_600,
+        hrv: 40,
+        hrvStatus: "LOW",
+        restingHeartRate: 50,
+        stress: 60,
+        bodyBattery: 20,
+      },
+      {
+        ...emptyGarminDay("2026-12-18"),
+        sleepSeconds: 5.5 * 3_600,
+        hrv: 38,
+        hrvStatus: "LOW",
+        restingHeartRate: 58,
+        stress: 55,
+        bodyBattery: 22,
+      },
+    ];
+    const tips = buildRecoveryTips(days, -18);
+    expect(tips.length).toBeLessThanOrEqual(4);
+    expect(tips[0]).toMatchObject({ id: "tip-sleep", tone: "watch" });
+    expect(tips.some((tip) => tip.id === "tip-hrv" && tip.tone === "watch")).toBe(true);
+    expect(tips.every((tip) => tip.tone === "watch")).toBe(true);
+  });
+
+  it("falls back to general tips when there is little data", () => {
+    const tips = buildRecoveryTips([], null);
+    expect(tips.length).toBeGreaterThanOrEqual(2);
+    expect(tips.map((tip) => tip.id)).toContain("tip-sleep-window");
   });
 });
 

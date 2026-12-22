@@ -4,9 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import { demoErrorMessage, startDemoSession } from "@/lib/start-demo";
+import { cn } from "@/lib/utils";
 
-/** One-click entry to the read-only demo session from the hero. */
-export function DemoButton() {
+/** One-click entry to the read-only demo session. */
+export function DemoButton({ className }: { className?: string }) {
   const router = useRouter();
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +30,7 @@ export function DemoButton() {
     <span className="lp-demo">
       <button
         type="button"
-        className="lp-btn lp-btn-light"
+        className={cn("lp-btn", className ?? "lp-btn-light")}
         onClick={() => void startDemo()}
         disabled={isPending}
         aria-busy={isPending || undefined}

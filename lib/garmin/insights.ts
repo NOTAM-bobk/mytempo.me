@@ -254,38 +254,37 @@ export async function fetchGarminInsights(
       (error: unknown) => ({ ok: false as const, error }),
     );
 
-  const [summary, sleep, hrv, activities, profile] = await Promise.all([
-    settle(
-      garminGet("/usersummary-service/v2/dailysummaries", apiKey, {
-        ...options,
-        query: { startDate: start, endDate: end },
-      }),
-    ),
-    settle(
-      garminGet("/sleep-service/sleep/dailySleepSummariesByDate", apiKey, {
-        ...options,
-        query: { startDate: start, endDate: end },
-      }),
-    ),
-    settle(
-      garminGet(`/hrv-service/hrv/daily/${start}/${end}`, apiKey, options),
-    ),
-    settle(
-      garminGet("/activitylist-service/activities/search/activities", apiKey, {
-        ...options,
-        query: {
-          start: "0",
-          limit: "20",
-          startDate: start,
-          endDate: end,
-          sortOrder: "desc",
-        },
-      }),
-    ),
-    settle(
-      garminGet("/userprofile-service/userprofile/settings", apiKey, options),
-    ),
-  ]);
+  // Requests run one after another so Garmin never sees a burst from one load.
+  const summary = await settle(
+    garminGet("/usersummary-service/v2/dailysummaries", apiKey, {
+      ...options,
+      query: { startDate: start, endDate: end },
+    }),
+  );
+  const sleep = await settle(
+    garminGet("/sleep-service/sleep/dailySleepSummariesByDate", apiKey, {
+      ...options,
+      query: { startDate: start, endDate: end },
+    }),
+  );
+  const hrv = await settle(
+    garminGet(`/hrv-service/hrv/daily/${start}/${end}`, apiKey, options),
+  );
+  const activities = await settle(
+    garminGet("/activitylist-service/activities/search/activities", apiKey, {
+      ...options,
+      query: {
+        start: "0",
+        limit: "20",
+        startDate: start,
+        endDate: end,
+        sortOrder: "desc",
+      },
+    }),
+  );
+  const profile = await settle(
+    garminGet("/userprofile-service/userprofile/settings", apiKey, options),
+  );
 
   const dataResults = [summary, sleep, hrv, activities];
   if (dataResults.every((result) => !result.ok)) {

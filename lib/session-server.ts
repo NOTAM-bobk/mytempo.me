@@ -159,6 +159,19 @@ export type IntervalsSession = SessionPayload & {
 };
 
 /**
+ * Session for pages that read training data from intervals.icu or Garmin
+ * (Calendar, Activities, Fitness, Tools). Returns null when neither is set.
+ */
+export async function readTrainingDataSession(): Promise<SessionPayload | null> {
+  const session = await requireSession();
+  if (session.demo) return session;
+  if ((session.apiKey && session.athleteId) || session.garminApiKey) {
+    return session;
+  }
+  return null;
+}
+
+/**
  * Pages that read intervals.icu redirect to the home page for the connected
  * accounts when intervals.icu is missing (Automation for Strava-only
  * sessions, or the landing page).
@@ -177,16 +190,3 @@ export async function requireIntervalsSession(): Promise<IntervalsSession> {
   return session as IntervalsSession;
 }
 
-/**
- * Pages that read activity or wellness data work with intervals.icu or a
- * Garmin key. Other sessions go to their home page.
- */
-export async function requireActivitySession(): Promise<SessionPayload> {
-  const session = await requireSession();
-  if (session.demo) return session;
-  const providers = providersFromSession(session);
-  if (!providers.intervals && !providers.garmin) {
-    redirect(sessionHomePath(providers, Boolean(session.account)));
-  }
-  return session;
-}

@@ -204,14 +204,20 @@ export function applySportHrZonesToGroups(
   });
 }
 
-/** Starting custom zones for one sport from that sport's intervals.icu group. */
+/**
+ * Starting custom zones for one sport. Falls back to the all-sports group, for
+ * example when Garmin returns one zone set for every sport.
+ */
 export function suggestHrZonesForSport(
   groups: readonly SportZoneGroup[],
   sport: SportGroupId,
 ): HrZoneSettings | null {
-  return suggestHrZones(
+  const own = suggestHrZones(
     groups.filter((group) => getZoneSportGroup(group) === sport),
   );
+  if (own) return own;
+  if (sport === "other") return null;
+  return suggestHrZones(groups.filter((group) => group.other));
 }
 
 /**

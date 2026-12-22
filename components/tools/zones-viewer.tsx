@@ -314,7 +314,7 @@ export function ZonesViewer() {
           pose="search"
           icon={Gauge}
           title="No training zones found"
-          body="Add heart-rate, power, or pace zones in intervals.icu sport settings."
+          body="Add heart-rate zones in Garmin Connect, or add zones in intervals.icu sport settings."
         >
           <a
             href="https://intervals.icu"

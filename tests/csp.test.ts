@@ -34,13 +34,13 @@ describe("buildCsp", () => {
     expect(csp).not.toContain("\n");
   });
 
-  it("allows OpenStreetMap tiles as images and nothing broader", () => {
+  it("allows OpenStreetMap tiles and Google Tag Manager as images and nothing broader", () => {
     const csp = buildCsp("TEST_NONCE", { isDev: false, isHttps: true });
     const imgSrc = csp
       .split("; ")
       .find((directive) => directive.startsWith("img-src "));
     expect(imgSrc).toBe(
-      "img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
+      "img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
     );
     expect(csp).not.toContain("img-src *");
     expect(csp).not.toContain("https:;");
@@ -55,7 +55,9 @@ describe("buildCsp", () => {
     const csp = buildCsp("N", { isDev: true, isHttps: false });
     expect(csp).toContain("'unsafe-eval'");
     expect(csp).toContain("style-src 'self' 'unsafe-inline'");
-    expect(csp).toContain("connect-src 'self' ws: wss:");
+    expect(csp).toContain(
+      "connect-src 'self' https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com ws: wss:",
+    );
     expect(csp).not.toContain("upgrade-insecure-requests");
   });
 });

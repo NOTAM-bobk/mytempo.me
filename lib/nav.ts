@@ -94,12 +94,9 @@ export function getNavUnavailableReason(
 ): string | null {
   switch (id) {
     case "calendar":
-    case "tools":
-      return providers.intervals
-        ? null
-        : "Unavailable until intervals.icu is connected.";
     case "activities":
     case "fitness":
+    case "tools":
       return providers.intervals || providers.garmin
         ? null
         : "Unavailable until intervals.icu or Garmin is connected.";
