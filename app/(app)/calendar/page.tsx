@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { ConnectRequired } from "@/components/app/connect-required";
 import { CalendarView } from "@/components/calendar/calendar-view";
 import { providersFromSession } from "@/lib/providers";
-import { requireIntervalsSession } from "@/lib/session-server";
+import { readIntervalsSession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
   title: "Calendar",
@@ -13,9 +14,10 @@ export default async function CalendarPage({
   searchParams: Promise<{ upload?: string | string[] }>;
 }) {
   const [session, params] = await Promise.all([
-    requireIntervalsSession(),
+    readIntervalsSession(),
     searchParams,
   ]);
+  if (!session) return <ConnectRequired title="Calendar" provider="intervals" />;
   const upload = params.upload;
   const initialUploadOpen =
     upload === "1" || (Array.isArray(upload) && upload.includes("1"));

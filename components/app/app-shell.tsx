@@ -50,7 +50,7 @@ type ShellNavItem = {
   icon: LucideIcon;
   /** Extra text shown in the collapsed sidebar tooltip. */
   description?: string;
-  /** Data the page needs before it can show in the sidebar. */
+  /** Data source the page reads. Pages show a connect prompt without it. */
   requires?: "intervals" | "garmin" | "progress" | "messages";
   /** Shown in the phone bottom bar. Other items sit in the phone More sheet. */
   phoneBar?: boolean;
@@ -185,23 +185,10 @@ export function AppShell({
   const restoreMoreFocusRef = useRef(false);
 
   const showNavItem = (id: NavItemId) => !isNavItemHidden(preferences, id);
-  const isShellNavAvailable = (item: ShellNavItem) => {
-    switch (item.requires) {
-      case "intervals":
-        return providers.intervals;
-      case "garmin":
-        return providers.garmin;
-      case "progress":
-        return (
-          preferences.progressEnabled &&
-          (providers.intervals || providers.garmin)
-        );
-      case "messages":
-        return providers.intervals || Boolean(account);
-      default:
-        return true;
-    }
-  };
+  // Every page shows for every connection type. Pages whose data source is
+  // missing open to a connect prompt instead of hiding from the sidebar.
+  const isShellNavAvailable = (item: ShellNavItem) =>
+    item.requires === "progress" ? preferences.progressEnabled : true;
   const sidebarItems = SHELL_NAV.filter(
     (item) => isShellNavAvailable(item) && showNavItem(item.id),
   );

@@ -106,6 +106,19 @@ export type IntervalsSession = SessionPayload & {
 };
 
 /**
+ * The intervals.icu session for pages that show a connect prompt instead of
+ * redirecting when intervals.icu is missing. Returns null when not connected.
+ */
+export async function readIntervalsSession(): Promise<IntervalsSession | null> {
+  const session = await requireSession();
+  if (session.demo) {
+    return { ...session, apiKey: "demo-mode", athleteId: "i0" };
+  }
+  if (!session.apiKey || !session.athleteId) return null;
+  return session as IntervalsSession;
+}
+
+/**
  * Pages that read intervals.icu redirect to the home page for the connected
  * accounts when intervals.icu is missing (Recovery for Garmin, Automation for
  * Strava-only sessions, or the landing page).

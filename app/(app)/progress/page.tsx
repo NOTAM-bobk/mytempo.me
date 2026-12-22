@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { ConnectRequired } from "@/components/app/connect-required";
 import { ProgressView } from "@/components/progress/progress-view";
-import {
-  providersFromSession,
-  sessionHomePath,
-} from "@/lib/providers";
+import { providersFromSession } from "@/lib/providers";
 import { requireSession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
@@ -15,7 +12,7 @@ export default async function ProgressPage() {
   const session = await requireSession();
   const providers = providersFromSession(session);
   if (!providers.intervals && !providers.garmin) {
-    redirect(sessionHomePath(providers, Boolean(session.account)));
+    return <ConnectRequired title="Progress" provider="wearable" />;
   }
   return <ProgressView providers={providers} />;
 }

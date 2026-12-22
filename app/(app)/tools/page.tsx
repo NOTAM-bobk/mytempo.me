@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { ConnectRequired } from "@/components/app/connect-required";
 import { ToolsView } from "@/components/tools/tools-view";
 import { TOOL_IDS, type ToolId } from "@/lib/tool-ids";
-import { requireIntervalsSession } from "@/lib/session-server";
+import { readIntervalsSession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
   title: "Tools",
@@ -21,7 +22,8 @@ export default async function ToolsPage({
 }: {
   searchParams: Promise<{ tool?: string | string[] }>;
 }) {
-  await requireIntervalsSession();
+  const session = await readIntervalsSession();
+  if (!session) return <ConnectRequired title="Tools" provider="intervals" />;
   const params = await searchParams;
   return <ToolsView initialTool={parseToolId(params.tool)} />;
 }

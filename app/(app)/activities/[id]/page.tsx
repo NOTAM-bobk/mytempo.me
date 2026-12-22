@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ConnectRequired } from "@/components/app/connect-required";
 import { ActivityDetailView } from "@/components/activities/activity-detail-view";
 import { isValidActivityId } from "@/lib/activity-id";
-import { requireIntervalsSession } from "@/lib/session-server";
+import { readIntervalsSession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
   title: "Activity",
@@ -13,7 +14,8 @@ export default async function ActivityDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireIntervalsSession();
+  const session = await readIntervalsSession();
+  if (!session) return <ConnectRequired title="Activity" provider="intervals" />;
   const { id } = await params;
   if (!isValidActivityId(id)) notFound();
   return <ActivityDetailView key={id} activityId={id} />;

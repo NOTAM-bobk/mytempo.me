@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   HeartPulse,
+  LoaderCircle,
 } from "lucide-react";
 import { CopyPublicIdButton } from "@/components/account/copy-public-id";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -16,12 +17,20 @@ import { AddConnectionForm } from "@/components/settings/connection-forms";
 import { AccentPicker } from "@/components/ui/accent-picker";
 import { BrandMark } from "@/components/ui/brand";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { inputClassName } from "@/components/ui/secret-input";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
 import { useUnitSystem } from "@/hooks/use-unit-system";
-import type { AccountInfo } from "@/lib/account/rules";
+import {
+  cleanDisplayNameInput,
+  DISPLAY_NAME_MAX,
+  type AccountInfo,
+} from "@/lib/account/rules";
+import { ApiClientError, apiJson } from "@/lib/api-client";
 import {
   ACCENT_OPTIONS,
   type CalendarView,
@@ -34,6 +43,11 @@ import type { UnitSystem } from "@/lib/units";
 type WearableProvider = "intervals" | "garmin";
 
 const STEPS = [
+  {
+    id: "profile",
+    label: "Add your name",
+    description: "Your account name and who can find you.",
+  },
   {
     id: "wearable",
     label: "Connect a wearable",
@@ -102,6 +116,18 @@ export function OnboardingFlow({
 }) {
   const { preferences, setPreference } = usePreferences();
   const [stepIndex, setStepIndex] = useState(0);
+  const nameId = useId();
+  const nameErrorId = useId();
+  const publicLabelId = useId();
+  const [savedProfile, setSavedProfile] = useState({
+    displayName: account.displayName,
+    namePublic: account.namePublic,
+  });
+  const [nameInput, setNameInput] = useState(account.displayName);
+  const [namePublic, setNamePublic] = useState(account.namePublic);
+  const [nameError, setNameError] = useState<string | undefined>();
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [activeWearable, setActiveWearable] = useState<WearableProvider>(
     providers.garmin && !providers.intervals ? "garmin" : "intervals",
   );
@@ -166,6 +192,55 @@ export function OnboardingFlow({
 
   function goToStep(next: number) {
     setStepIndex(next);
+  }
+
+  async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (savingProfile) return;
+    setNameError(undefined);
+    setProfileError(null);
+    const cleaned = cleanDisplayNameInput(nameInput);
+    if (cleaned.length < 2) {
+      setNameError("Enter your name, at least 2 characters.");
+      return;
+    }
+    if (cleaned.length > DISPLAY_NAME_MAX) {
+      setNameError("Keep your name to 60 characters or fewer.");
+      return;
+    }
+    if (
+      cleaned === savedProfile.displayName &&
+      namePublic === savedProfile.namePublic
+    ) {
+      goToStep(1);
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      const data = await apiJson<{ ok: true; account: AccountInfo }>(
+        "/api/account",
+        {
+          method: "PATCH",
+          body: JSON.stringify({ displayName: cleaned, namePublic }),
+        },
+      );
+      setSavedProfile({
+        displayName: data.account.displayName,
+        namePublic: data.account.namePublic,
+      });
+      setNameInput(data.account.displayName);
+      setNamePublic(data.account.namePublic);
+      goToStep(1);
+    } catch (caught) {
+      if (caught instanceof ApiClientError) {
+        if (caught.field === "displayName") setNameError(caught.message);
+        else setProfileError(caught.message);
+      } else {
+        setProfileError("Could not save your name. Try again.");
+      }
+    } finally {
+      setSavingProfile(false);
+    }
   }
 
   function handleConnected() {
@@ -264,7 +339,7 @@ export function OnboardingFlow({
           <div className="mt-5 lg:mt-8">
             <div className="lg:hidden">
               <p className="text-xs font-medium text-[#5fe0cc]">
-                Step {stepIndex + 1} of 3
+                Step {stepIndex + 1} of {STEPS.length}
               </p>
               <p className="mt-1 text-base font-semibold text-[#eef5f2]">
                 {STEPS[stepIndex]!.label}
@@ -289,6 +364,114 @@ export function OnboardingFlow({
 
         <section className="min-w-0 bg-surface px-5 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
           {stepIndex === 0 ? (
+            <form onSubmit={handleProfileSubmit} noValidate>
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="display-title text-[1.7rem] leading-[1.08] text-on-surface focus:outline-none sm:text-[2.05rem]"
+              >
+                What should we call you?
+              </h1>
+              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted">
+                This is your account name. It shows in the app and beside
+                your messages. You can change it later in Settings.
+              </p>
+
+              <div className="mt-6 divide-y divide-outline rounded-xl border border-outline">
+                <div className="px-4 py-4 sm:px-5">
+                  <label
+                    htmlFor={nameId}
+                    className="block text-sm font-medium text-on-surface"
+                  >
+                    Your name
+                  </label>
+                  <input
+                    id={nameId}
+                    name="displayName"
+                    type="text"
+                    value={nameInput}
+                    onChange={(event) => {
+                      setNameInput(event.target.value);
+                      setNameError(undefined);
+                      setProfileError(null);
+                    }}
+                    maxLength={DISPLAY_NAME_MAX}
+                    autoComplete="name"
+                    required
+                    placeholder="e.g. Alex Morgan"
+                    disabled={savingProfile}
+                    aria-invalid={nameError ? true : undefined}
+                    aria-describedby={nameError ? nameErrorId : undefined}
+                    className={inputClassName(
+                      Boolean(nameError),
+                      "mt-1.5 sm:max-w-md",
+                    )}
+                  />
+                  {nameError ? (
+                    <p
+                      id={nameErrorId}
+                      role="alert"
+                      className="mt-1.5 text-sm text-error"
+                    >
+                      {nameError}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
+                  <div>
+                    <p
+                      id={publicLabelId}
+                      className="text-sm font-medium text-on-surface"
+                    >
+                      Public account
+                    </p>
+                    <p className="mt-1 max-w-md text-xs leading-relaxed text-muted">
+                      When on, people can search for your name in Messages and
+                      add you to groups. When off, they can add you only with
+                      your public ID.
+                    </p>
+                  </div>
+                  <ToggleSwitch
+                    labelledBy={publicLabelId}
+                    checked={namePublic}
+                    disabled={savingProfile}
+                    onChange={(next) => {
+                      setNamePublic(next);
+                      setProfileError(null);
+                    }}
+                  />
+                </div>
+              </div>
+
+              {profileError ? (
+                <div className="mt-4">
+                  <InlineAlert tone="error">{profileError}</InlineAlert>
+                </div>
+              ) : null}
+
+              <div className="mt-7 flex flex-wrap items-center justify-end gap-3 border-t border-outline pt-5">
+                <Button type="submit" size="lg" disabled={savingProfile}>
+                  {savingProfile ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-4 animate-spin motion-reduce:animate-none"
+                    />
+                  ) : null}
+                  {savingProfile ? "Saving..." : "Continue"}
+                  {savingProfile ? null : (
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="size-4"
+                      strokeWidth={1.9}
+                    />
+                  )}
+                </Button>
+              </div>
+            </form>
+          ) : null}
+
+          {stepIndex === 1 ? (
             <>
               <h1
                 ref={headingRef}
@@ -406,7 +589,7 @@ export function OnboardingFlow({
               <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5">
                 <button
                   type="button"
-                  onClick={() => goToStep(1)}
+                  onClick={() => goToStep(2)}
                   className="rounded-md text-sm font-medium text-muted underline-offset-4 transition-colors hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   I&apos;ll connect later
@@ -414,7 +597,7 @@ export function OnboardingFlow({
                 <Button
                   size="lg"
                   disabled={!hasWearable}
-                  onClick={() => goToStep(1)}
+                  onClick={() => goToStep(2)}
                 >
                   Continue
                   <ArrowRight
@@ -427,7 +610,7 @@ export function OnboardingFlow({
             </>
           ) : null}
 
-          {stepIndex === 1 ? (
+          {stepIndex === 2 ? (
             <>
               <h1
                 ref={headingRef}
@@ -560,7 +743,7 @@ export function OnboardingFlow({
               </div>
 
               <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5">
-                <Button variant="outline" size="lg" onClick={() => goToStep(0)}>
+                <Button variant="outline" size="lg" onClick={() => goToStep(1)}>
                   <ArrowLeft
                     aria-hidden="true"
                     className="size-4"
@@ -571,7 +754,7 @@ export function OnboardingFlow({
                 <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
                   Changes save automatically.
                 </p>
-                <Button size="lg" onClick={() => goToStep(2)}>
+                <Button size="lg" onClick={() => goToStep(3)}>
                   Continue
                   <ArrowRight
                     aria-hidden="true"
@@ -583,7 +766,7 @@ export function OnboardingFlow({
             </>
           ) : null}
 
-          {stepIndex === 2 ? (
+          {stepIndex === 3 ? (
             <>
               <h1
                 ref={headingRef}
@@ -627,7 +810,7 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(0)}
+                      onClick={() => goToStep(1)}
                       aria-label="Change wearable"
                       className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
@@ -641,7 +824,7 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(1)}
+                      onClick={() => goToStep(2)}
                       aria-label="Change units and appearance"
                       className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
@@ -657,7 +840,7 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(1)}
+                      onClick={() => goToStep(2)}
                       aria-label="Change appearance"
                       className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
@@ -671,8 +854,27 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(1)}
+                      onClick={() => goToStep(2)}
                       aria-label="Change calendar settings"
+                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      Change
+                    </button>
+                  </div>
+                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                    <dt className="text-xs font-medium text-muted">Name</dt>
+                    <dd className="min-w-0 break-words text-sm font-medium text-on-surface">
+                      {savedProfile.displayName}
+                      <span className="font-normal text-muted">
+                        {savedProfile.namePublic
+                          ? " · Public account"
+                          : " · Private account"}
+                      </span>
+                    </dd>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(0)}
+                      aria-label="Change name and public account"
                       className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       Change
