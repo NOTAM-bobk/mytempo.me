@@ -10,7 +10,11 @@ import {
   GET as listFiles,
   POST as uploadFile,
 } from "@/app/api/activity-files/route";
-import { resetActivityBucketCache } from "@/lib/activity-files/object-storage";
+import {
+  deleteAccountActivityObjects,
+  resetActivityBucketCache,
+} from "@/lib/activity-files/object-storage";
+import { dateKeyFromLocalDate } from "@/lib/date-keys";
 import {
   createSessionToken,
   readSessionToken,
@@ -86,6 +90,32 @@ function installFakeSupabase() {
         return state.bucketExists
           ? json({ id: BUCKET, name: BUCKET, public: false })
           : json({ statusCode: "404", message: "Bucket not found" }, 404);
+      }
+      if (
+        url.pathname === `/storage/v1/object/list/${BUCKET}` &&
+        method === "POST"
+      ) {
+        const body = (
+          typeof init?.body === "string" ? JSON.parse(init.body) : {}
+        ) as { prefix?: string; limit?: number; offset?: number };
+        const prefix = body.prefix ?? "";
+        const folders = new Set<string>();
+        const files: { name: string; id: string }[] = [];
+        for (const key of state.objects.keys()) {
+          if (!key.startsWith(prefix)) continue;
+          const remainder = key.slice(prefix.length);
+          if (remainder.length === 0) continue;
+          const slash = remainder.indexOf("/");
+          if (slash >= 0) folders.add(remainder.slice(0, slash));
+          else files.push({ name: remainder, id: "object-id" });
+        }
+        const entries = [
+          ...[...folders].map((name) => ({ name, id: null })),
+          ...files.sort((a, b) => a.name.localeCompare(b.name)),
+        ];
+        const offset = body.offset ?? 0;
+        const limit = body.limit ?? 100;
+        return json(entries.slice(offset, offset + limit));
       }
       const objectPrefix = `/storage/v1/object/${BUCKET}/`;
       if (url.pathname.startsWith(objectPrefix)) {
@@ -372,6 +402,10 @@ describe("activity file library routes", () => {
     expect(overview.files).toHaveLength(1);
     expect(overview.files[0]).toMatchObject({ id: fileId, title: "Tuesday loop" });
     expect(overview.daily[0]).toMatchObject({ day: "2026-12-20" });
+    // Daily scores continue as rest days through today even without a new upload.
+    expect(
+      overview.daily[overview.daily.length - 1]!.day,
+    ).toBe(dateKeyFromLocalDate(new Date()));
     expect(JSON.stringify(overview)).not.toContain("raw_object_path");
     expect(JSON.stringify(overview)).not.toContain("started_at_local\"");
     expect(
@@ -633,6 +667,45 @@ describe("activity file library routes", () => {
     });
     // Failed database writes must not leave orphaned objects behind.
     expect(state.objects.size).toBe(0);
+  });
+
+  it("reports corrupt or missing stream blobs as storage errors", async () => {
+    await signIn();
+    const upload = await uploadFile(uploadRequest(fileForm(GPX, "blob.gpx")));
+    expect(upload.status).toBe(201);
+    const fileId = ((await upload.json()) as { file: { id: string } }).file.id;
+    const streamsPath = `${ACCOUNT_ID}/${fileId}/streams.json.gz`;
+
+    state.objects.set(streamsPath, new Uint8Array([1, 2, 3, 4]));
+    const corrupt = await getStreams(
+      makeRequest(`/api/activity-files/${fileId}/streams`),
+      ctx(fileId),
+    );
+    expect(corrupt.status).toBe(502);
+    expect(await corrupt.json()).toMatchObject({
+      error: { code: "storage_error" },
+    });
+
+    state.objects.delete(streamsPath);
+    const missing = await getStreams(
+      makeRequest(`/api/activity-files/${fileId}/streams`),
+      ctx(fileId),
+    );
+    expect(missing.status).toBe(502);
+    expect((await missing.json()).error.code).toBe("storage_error");
+  });
+
+  it("removes every stored object under one account on account cleanup", async () => {
+    state.objects.set(`${ACCOUNT_ID}/file-a/original.fit`, new Uint8Array([1]));
+    state.objects.set(`${ACCOUNT_ID}/file-a/streams.json.gz`, new Uint8Array([2]));
+    state.objects.set(`${ACCOUNT_ID}/file-b/original.gpx`, new Uint8Array([3]));
+    state.objects.set(`${OTHER_ACCOUNT_ID}/file-c/original.fit`, new Uint8Array([4]));
+
+    await deleteAccountActivityObjects(ACCOUNT_ID);
+
+    expect([...state.objects.keys()]).toEqual([
+      `${OTHER_ACCOUNT_ID}/file-c/original.fit`,
+    ]);
   });
 
   it("rejects malformed ids without touching storage", async () => {

@@ -28,6 +28,188 @@ export function stripXmlNoise(text: string): string {
 }
 
 /** Decode the five XML entities and numeric character references. */
+export type XmlElementMatch = {
+  /** Text inside the opening tag, without the tag name and brackets. */
+  attributes: string;
+  /** Text between the opening and closing tags. Empty for self-closing tags. */
+  body: string;
+  selfClosing: boolean;
+};
+
+type ScannedTag = {
+  start: number;
+  end: number;
+  local: string;
+  closing: boolean;
+  selfClosing: boolean;
+  attributes: string;
+};
+
+const TAG_NAME = /^[A-Za-z_][\w.:-]*$/;
+const MAX_TAG_NAME_LENGTH = 64;
+
+/**
+ * Index just after a comment, CDATA section, declaration, or processing
+ * instruction that starts at `start`. Returns `start` for normal tags and
+ * null when the construct never closes.
+ */
+function skipMarkup(xml: string, start: number): number | null {
+  let openLength: number;
+  let close: string;
+  if (xml.startsWith("<!--", start)) {
+    openLength = 4;
+    close = "-->";
+  } else if (xml.startsWith("<![CDATA[", start)) {
+    openLength = 9;
+    close = "]]>";
+  } else if (xml.startsWith("<?", start)) {
+    openLength = 2;
+    close = "?>";
+  } else if (xml.startsWith("<!", start)) {
+    openLength = 2;
+    close = ">";
+  } else {
+    return start;
+  }
+  const end = xml.indexOf(close, start + openLength);
+  return end < 0 ? null : end + close.length;
+}
+
+function readTagAt(xml: string, start: number): ScannedTag | null {
+  let index = start + 1;
+  if (index >= xml.length) return null;
+  let closing = false;
+  if (xml.charCodeAt(index) === 47 /* / */) {
+    closing = true;
+    index += 1;
+  }
+  const nameStart = index;
+  while (index < xml.length) {
+    const code = xml.charCodeAt(index);
+    if (
+      code === 62 /* > */ ||
+      code === 47 /* / */ ||
+      code === 60 /* < */ ||
+      code === 32 ||
+      code === 9 ||
+      code === 10 ||
+      code === 13
+    ) {
+      break;
+    }
+    index += 1;
+  }
+  const rawName = xml.slice(nameStart, index);
+  if (
+    rawName.length === 0 ||
+    rawName.length > MAX_TAG_NAME_LENGTH ||
+    !TAG_NAME.test(rawName)
+  ) {
+    return null;
+  }
+  const gt = xml.indexOf(">", index);
+  if (gt < 0) return null;
+  let attributes = xml.slice(index, gt);
+  const selfClosing = !closing && attributes.trimEnd().endsWith("/");
+  if (selfClosing) attributes = attributes.trimEnd().slice(0, -1);
+  const colon = rawName.lastIndexOf(":");
+  const local = (colon >= 0 ? rawName.slice(colon + 1) : rawName).toLowerCase();
+  return { start, end: gt + 1, local, closing, selfClosing, attributes };
+}
+
+/**
+ * Collect elements with the given local name (namespace prefix optional) in
+ * one forward pass. A lazy tag regex becomes quadratic when an opening tag
+ * has no closing tag, so uploads need this linear scanner. Scanning stops at
+ * the first opening tag that has no closing tag.
+ */
+export function scanXmlElements(
+  xml: string,
+  localName: string,
+  limit: number = Number.POSITIVE_INFINITY,
+): XmlElementMatch[] {
+  const target = localName.toLowerCase();
+  const results: XmlElementMatch[] = [];
+  let pos = 0;
+  while (results.length < limit) {
+    const lt = xml.indexOf("<", pos);
+    if (lt < 0) break;
+    const skipped = skipMarkup(xml, lt);
+    if (skipped === null) break;
+    if (skipped !== lt) {
+      pos = skipped;
+      continue;
+    }
+    const tag = readTagAt(xml, lt);
+    if (!tag) {
+      const gt = xml.indexOf(">", lt + 1);
+      if (gt < 0) break;
+      pos = gt + 1;
+      continue;
+    }
+    if (tag.closing || tag.local !== target) {
+      pos = tag.end;
+      continue;
+    }
+    if (tag.selfClosing) {
+      results.push({ attributes: tag.attributes, body: "", selfClosing: true });
+      pos = tag.end;
+      continue;
+    }
+
+    // Find the matching close tag, counting nested tags of the same name.
+    let depth = 1;
+    let scan = tag.end;
+    let closeStart = -1;
+    let closeEnd = -1;
+    while (scan < xml.length) {
+      const next = xml.indexOf("<", scan);
+      if (next < 0) break;
+      const innerSkipped = skipMarkup(xml, next);
+      if (innerSkipped === null) break;
+      if (innerSkipped !== next) {
+        scan = innerSkipped;
+        continue;
+      }
+      const inner = readTagAt(xml, next);
+      if (!inner) {
+        const gt = xml.indexOf(">", next + 1);
+        if (gt < 0) break;
+        scan = gt + 1;
+        continue;
+      }
+      scan = inner.end;
+      if (inner.local !== target) continue;
+      if (inner.closing) {
+        depth -= 1;
+        if (depth === 0) {
+          closeStart = inner.start;
+          closeEnd = inner.end;
+          break;
+        }
+      } else if (!inner.selfClosing) {
+        depth += 1;
+      }
+    }
+    if (closeStart < 0) break;
+    results.push({
+      attributes: tag.attributes,
+      body: xml.slice(tag.end, closeStart),
+      selfClosing: false,
+    });
+    pos = closeEnd;
+  }
+  return results;
+}
+
+/** First element with the given local name, or null. */
+export function firstXmlElement(
+  xml: string,
+  localName: string,
+): XmlElementMatch | null {
+  return scanXmlElements(xml, localName, 1)[0] ?? null;
+}
+
 export function decodeXmlEntities(value: string): string {
   return value.replace(
     /&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g,

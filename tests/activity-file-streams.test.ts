@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildDailyFitnessSeries,
   computeDailyFitness,
+  extendDailyFitnessRows,
 } from "@/lib/activity-files/fitness";
 import { ActivityFileParseError } from "@/lib/activity-files/normalize";
 import {
@@ -112,7 +113,7 @@ describe("compressed stream blobs", () => {
     const chart = toChartStreams(payload, 100);
 
     const length = chart.time.length;
-    expect(length).toBeLessThanOrEqual(101);
+    expect(length).toBeLessThanOrEqual(100);
     expect(length).toBeGreaterThan(50);
     expect(chart.originalLength).toBe(5_000);
     expect(chart.time[0]).toBe(0);
@@ -122,6 +123,13 @@ describe("compressed stream blobs", () => {
     for (let index = 1; index < length; index += 1) {
       expect(chart.time[index]).toBeGreaterThan(chart.time[index - 1]!);
     }
+
+    // The default cap holds exactly even when the stride divides evenly.
+    const capped = toChartStreams(makePayload(4_800));
+    expect(capped.time.length).toBeLessThanOrEqual(2_400);
+    expect(capped.time[0]).toBe(0);
+    expect(capped.time[capped.time.length - 1]).toBe(4_799);
+    expect(capped.watts).toHaveLength(capped.time.length);
 
     const small = toChartStreams(makePayload(10), 100);
     expect(small.time).toHaveLength(10);
@@ -168,6 +176,25 @@ describe("daily fitness scores", () => {
         "2026-12-03",
       ),
     ).toEqual([]);
+  });
+
+  it("extends stored rows to today with decaying scores", () => {
+    const rows = computeDailyFitness(
+      [{ day: "2026-12-01", load: 100 }],
+      "2026-12-03",
+    );
+    const extended = extendDailyFitnessRows(rows, "2026-12-05");
+    expect(extended).toHaveLength(5);
+    expect(extended.slice(0, 3)).toEqual(rows);
+    const restDay = extended[4]!;
+    expect(restDay).toMatchObject({ day: "2026-12-05", trainingLoad: 0 });
+    expect(restDay.fitness).toBeLessThan(extended[2]!.fitness);
+    expect(restDay.fatigue).toBeLessThan(extended[2]!.fatigue);
+    expect(restDay.form).toBeCloseTo(restDay.fitness - restDay.fatigue, 0);
+    // Earlier or equal today keys leave rows unchanged.
+    expect(extendDailyFitnessRows(rows, "2026-12-03")).toEqual(rows);
+    expect(extendDailyFitnessRows(rows, "2026-12-01")).toEqual(rows);
+    expect(extendDailyFitnessRows([], "2026-12-05")).toEqual([]);
   });
 
   it("builds chart points with date keys and a latest summary", () => {

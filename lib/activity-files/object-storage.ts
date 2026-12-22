@@ -238,3 +238,88 @@ export async function deleteStorageObjects(
     }),
   );
 }
+
+type ListedStorageEntry = { id?: unknown; name?: unknown };
+
+async function listStorageFolder(
+  config: StorageConfig,
+  prefix: string,
+): Promise<{ files: string[]; folders: string[] }> {
+  const files: string[] = [];
+  const folders: string[] = [];
+  const pageSize = 100;
+  for (let page = 0; page < 20; page += 1) {
+    const response = await storageFetch(
+      config,
+      `/storage/v1/object/list/${ACTIVITY_FILES_BUCKET}`,
+      {
+        method: "POST",
+        headers: { ...authHeaders(config), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prefix,
+          limit: pageSize,
+          offset: page * pageSize,
+          sortBy: { column: "name", order: "asc" },
+        }),
+      },
+    );
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      return { files, folders };
+    }
+    const entries = (await response.json().catch(() => null)) as unknown;
+    if (!Array.isArray(entries) || entries.length === 0) break;
+    for (const entry of entries) {
+      if (!entry || typeof entry !== "object") continue;
+      const record = entry as ListedStorageEntry;
+      const name = typeof record.name === "string" ? record.name : "";
+      if (
+        name.length === 0 ||
+        name.includes("/") ||
+        name === "." ||
+        name === ".."
+      ) {
+        continue;
+      }
+      if (record.id === null || record.id === undefined) {
+        folders.push(`${prefix}${name}/`);
+      } else {
+        files.push(`${prefix}${name}`);
+      }
+    }
+    if (entries.length < pageSize) break;
+  }
+  return { files, folders };
+}
+
+async function collectStoragePaths(
+  config: StorageConfig,
+  prefix: string,
+  depth: number,
+  out: string[],
+): Promise<void> {
+  if (depth > 4) return;
+  const { files, folders } = await listStorageFolder(config, prefix);
+  out.push(...files);
+  for (const folder of folders) {
+    await collectStoragePaths(config, folder, depth + 1, out);
+  }
+}
+
+/**
+ * Remove every stored object under one account's prefix. Used when an account
+ * is deleted so originals and stream blobs do not outlive it. Best effort:
+ * after the account is gone there is nothing left to retry against.
+ */
+export async function deleteAccountActivityObjects(
+  accountId: string,
+): Promise<void> {
+  const config = storageConfig();
+  if (!config) return;
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(accountId)) return;
+  const paths: string[] = [];
+  await collectStoragePaths(config, `${accountId}/`, 0, paths);
+  for (let start = 0; start < paths.length; start += 100) {
+    await deleteStorageObjects(paths.slice(start, start + 100));
+  }
+}

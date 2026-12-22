@@ -87,7 +87,10 @@ function buildHeroStats(
   ];
 }
 
-function buildStatGroups(file: ActivityFileSummary): {
+function buildStatGroups(
+  file: ActivityFileSummary,
+  unitSystem: UnitSystem,
+): {
   id: string;
   title: string;
   icon: LucideIcon;
@@ -98,8 +101,12 @@ function buildStatGroups(file: ActivityFileSummary): {
     { label: "Elapsed time", value: formatDuration(file.durationSeconds) },
     { label: "Moving time", value: formatDuration(file.movingTimeSeconds) },
     {
+      label: "Avg speed",
+      value: formatSpeed(file.averageSpeedMps, unitSystem),
+    },
+    {
       label: "Elevation gain",
-      value: formatElevation(file.elevationGainMeters, "metric"),
+      value: formatElevation(file.elevationGainMeters, unitSystem),
     },
     {
       label: "Calories",
@@ -277,29 +284,10 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
     () => (file ? buildHeroStats(file, unitSystem) : []),
     [file, unitSystem],
   );
-  const statGroups = useMemo(() => {
-    if (!file) return [];
-    return buildStatGroups(file).map((group) =>
-      group.id === "activity"
-        ? {
-            ...group,
-            items: group.items.map((item) =>
-              item.label === "Elevation gain"
-                ? {
-                    ...item,
-                    value: formatElevation(file.elevationGainMeters, unitSystem),
-                  }
-                : item.label === "Moving time" && item.value === "0:00"
-                  ? {
-                      ...item,
-                      hint: formatSpeed(file.averageSpeedMps, unitSystem),
-                    }
-                  : item,
-            ),
-          }
-        : group,
-    );
-  }, [file, unitSystem]);
+  const statGroups = useMemo(
+    () => (file ? buildStatGroups(file, unitSystem) : []),
+    [file, unitSystem],
+  );
 
   if (summaryQuery.isPending) {
     return <DetailSkeleton />;

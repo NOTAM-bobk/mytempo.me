@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import {
   activityFileErrorResponse,
+  activityFileRateLimitResponse,
   availabilityErrorResponse,
   libraryAvailability,
 } from "@/lib/activity-files/http";
@@ -25,6 +26,8 @@ export async function GET(_request: NextRequest, context: RouteContext) {
   if (!session) {
     return jsonError(401, "reauth_required", "Sign in to see your activity files.");
   }
+  const limited = activityFileRateLimitResponse(session);
+  if (limited) return limited;
   const { fileId } = await context.params;
   if (!isValidActivityFileId(fileId)) {
     return jsonError(404, "not_found", "Activity file not found.");

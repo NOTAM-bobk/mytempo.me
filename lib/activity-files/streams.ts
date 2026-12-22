@@ -229,7 +229,12 @@ export function toChartStreams(
   } else {
     const stride = Math.ceil(count / limit);
     for (let index = 0; index < count; index += stride) indices.push(index);
-    if (indices[indices.length - 1] !== count - 1) indices.push(count - 1);
+    if (indices[indices.length - 1] !== count - 1) {
+      // Keep the response strictly within the limit while always ending on
+      // the last sample.
+      if (indices.length >= limit) indices.pop();
+      indices.push(count - 1);
+    }
   }
   const pick = (values: readonly (number | null)[]) =>
     indices.map((index) => values[index] ?? null);

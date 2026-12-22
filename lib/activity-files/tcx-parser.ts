@@ -7,9 +7,11 @@ import {
   type RawTotals,
 } from "@/lib/activity-files/normalize";
 import {
+  firstXmlElement,
   firstXmlNumber,
   firstXmlTag,
   parseIsoTimeMs,
+  scanXmlElements,
   stripXmlNoise,
   xmlAttributeText,
 } from "@/lib/activity-files/xml";
@@ -34,26 +36,22 @@ export function parseTcxActivity(input: {
   compressed: boolean;
 }): RawActivity {
   const xml = stripXmlNoise(input.text);
-  if (!new RegExp(`<${PREFIX}TrainingCenterDatabase\\b`, "i").test(xml)) {
+  if (!firstXmlElement(xml, "TrainingCenterDatabase")) {
     throw new ActivityFileParseError(
       "invalid_file",
       "This file is not a readable TCX activity file.",
     );
   }
 
-  const activityMatch = new RegExp(
-    `<${PREFIX}Activity\\b([^>]*)>([\\s\\S]*?)<\\/${PREFIX}Activity>`,
-    "i",
-  ).exec(xml);
-  if (!activityMatch) {
+  const activityElement = firstXmlElement(xml, "Activity");
+  if (!activityElement) {
     throw new ActivityFileParseError(
       "invalid_file",
       "This TCX file has no activity inside it.",
     );
   }
-  const activityAttributes = activityMatch[1] ?? "";
-  const activityBlock = activityMatch[2] ?? "";
-  const sport = blockText(activityAttributes, "Sport");
+  const sport = blockText(activityElement.attributes, "Sport");
+  const activityBlock = activityElement.body;
 
   const idText = firstXmlTag(activityBlock, ["Id"]);
   const idStartMs = parseIsoTimeMs(idText);
@@ -65,10 +63,6 @@ export function parseTcxActivity(input: {
 
   /* ------------------------------- laps -------------------------------- */
 
-  const lapRegex = new RegExp(
-    `<${PREFIX}Lap\\b([^>]*)>([\\s\\S]*?)<\\/${PREFIX}Lap>`,
-    "gi",
-  );
   let totalTimeSeconds = 0;
   let totalDistanceMeters = 0;
   let totalCalories = 0;
@@ -76,13 +70,12 @@ export function parseTcxActivity(input: {
   let heartRateWeight = 0;
   let maxHeartRate: number | null = null;
   let firstLapStartMs: number | null = null;
-  let lapMatch: RegExpExecArray | null;
-  while ((lapMatch = lapRegex.exec(activityBlock)) !== null) {
-    const lapAttributes = lapMatch[1] ?? "";
-    const lapBlock = lapMatch[2] ?? "";
+  const trackTag = new RegExp(`<${PREFIX}Track\\b`, "i");
+  for (const lap of scanXmlElements(activityBlock, "Lap")) {
+    const lapAttributes = lap.attributes;
+    const lapBlock = lap.body;
     // Summary fields come before the first Track element in each lap.
-    const header =
-      lapBlock.split(new RegExp(`<${PREFIX}Track\\b`, "i"))[0] ?? lapBlock;
+    const header = lapBlock.split(trackTag)[0] ?? lapBlock;
     const lapStart = parseIsoTimeMs(blockText(lapAttributes, "StartTime"));
     if (firstLapStartMs === null && lapStart !== null) firstLapStartMs = lapStart;
     const time = finiteOrNull(firstXmlNumber(header, ["TotalTimeSeconds"]));
@@ -106,13 +99,8 @@ export function parseTcxActivity(input: {
   /* ----------------------------- trackpoints --------------------------- */
 
   const samples: RawSample[] = [];
-  const pointRegex = new RegExp(
-    `<${PREFIX}Trackpoint\\b[^>]*>([\\s\\S]*?)<\\/${PREFIX}Trackpoint>`,
-    "gi",
-  );
-  let pointMatch: RegExpExecArray | null;
-  while ((pointMatch = pointRegex.exec(activityBlock)) !== null) {
-    const body = pointMatch[1] ?? "";
+  for (const point of scanXmlElements(activityBlock, "Trackpoint")) {
+    const body = point.body;
     const position = firstXmlTag(body, ["Position"]);
     const lat = position
       ? finiteOrNull(firstXmlNumber(position, ["LatitudeDegrees"]))

@@ -632,6 +632,7 @@ export function ActivityFilesView() {
                   {files.length}
                 </span>{" "}
                 {files.length === 1 ? "file" : "files"}
+                {files.length >= 200 ? " · showing the 200 most recent" : ""}
               </>
             )}
           </p>

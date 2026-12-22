@@ -10,7 +10,25 @@ import {
 } from "@/lib/activity-files/object-storage";
 import type { ActivityFileLibraryReason } from "@/lib/activity-files/types";
 import { jsonError } from "@/lib/http";
+import { activityFileLimiter } from "@/lib/security/rate-limit";
 import type { SessionPayload } from "@/lib/session";
+
+/**
+ * Shared 30-per-minute limit for upload, delete, stream, and download
+ * requests. Returns a ready 429 reply, or null when the request may continue.
+ */
+export function activityFileRateLimitResponse(
+  session: SessionPayload,
+): NextResponse | null {
+  const limit = activityFileLimiter.check(session.sid);
+  if (limit.allowed) return null;
+  return jsonError(
+    429,
+    "rate_limited",
+    "Too many file actions. Wait a minute, then try again.",
+    { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+  );
+}
 
 /** JSON reply that is never cached and varies by session cookie. */
 export function noStoreJson(payload: unknown, status = 200): NextResponse {

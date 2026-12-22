@@ -76,6 +76,43 @@ export function computeDailyFitness(
   return rows;
 }
 
+/**
+ * Continue stored daily rows through `todayKey` so rest days after the last
+ * upload still show decaying fitness and fatigue. Returns a new array and
+ * leaves the stored rows unchanged.
+ */
+export function extendDailyFitnessRows(
+  rows: readonly DailyFitnessRow[],
+  todayKey: DateKey,
+): DailyFitnessRow[] {
+  const valid = rows
+    .filter((row) => isValidDateKey(row.day))
+    .map((row) => ({ ...row }))
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const last = valid[valid.length - 1];
+  if (!last || !isValidDateKey(todayKey) || todayKey <= last.day) return valid;
+
+  const fitnessDecay = 1 - Math.exp(-1 / FITNESS_TIME_CONSTANT_DAYS);
+  const fatigueDecay = 1 - Math.exp(-1 / FATIGUE_TIME_CONSTANT_DAYS);
+  let fitness = last.fitness;
+  let fatigue = last.fatigue;
+  let day = last.day;
+  for (let guard = 0; guard < MAX_DAILY_ROWS - valid.length; guard += 1) {
+    day = addDays(day, 1);
+    fitness += (0 - fitness) * fitnessDecay;
+    fatigue += (0 - fatigue) * fatigueDecay;
+    valid.push({
+      day,
+      trainingLoad: 0,
+      fitness: round1(fitness),
+      fatigue: round1(fatigue),
+      form: round1(fitness - fatigue),
+    });
+    if (day >= todayKey) break;
+  }
+  return valid;
+}
+
 /** Shape stored daily rows for the fitness and form chart. */
 export function buildDailyFitnessSeries(
   rows: readonly DailyFitnessRow[],

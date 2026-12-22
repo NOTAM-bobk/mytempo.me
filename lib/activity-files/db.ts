@@ -447,14 +447,14 @@ export async function replaceDailyFitnessRows(
 /** Latest daily rows in ascending day order. */
 export async function listDailyFitnessRows(
   accountId: string,
-  limit = 400,
+  limit = 1_000,
 ): Promise<DailyFitnessRow[]> {
   const rows = await rest<DailyFitnessDbRow[]>("mytempo_activity_daily", {
     query: {
       select: "day,training_load,fitness,fatigue,form",
       account_id: `eq.${accountId}`,
       order: "day.desc",
-      limit: String(Math.min(Math.max(limit, 1), 1_000)),
+      limit: String(Math.min(Math.max(limit, 1), 4_000)),
     },
   });
   const result: DailyFitnessRow[] = [];

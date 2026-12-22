@@ -5,14 +5,14 @@ import {
   type RawSample,
 } from "@/lib/activity-files/normalize";
 import {
+  firstXmlElement,
   firstXmlNumber,
   firstXmlTag,
   parseIsoTimeMs,
+  scanXmlElements,
   stripXmlNoise,
   xmlAttributeNumber,
 } from "@/lib/activity-files/xml";
-
-const PREFIX = "(?:[A-Za-z_][\\w.-]*:)?";
 
 /**
  * Parse a GPX track. Track points provide time, position, elevation, and
@@ -23,23 +23,15 @@ export function parseGpxActivity(input: {
   compressed: boolean;
 }): RawActivity {
   const xml = stripXmlNoise(input.text);
-  if (!new RegExp(`<${PREFIX}gpx\\b`, "i").test(xml)) {
+  if (!firstXmlElement(xml, "gpx")) {
     throw new ActivityFileParseError(
       "invalid_file",
       "This file is not a readable GPX activity file.",
     );
   }
 
-  const trkMatch = new RegExp(
-    `<${PREFIX}trk\\b[^>]*>([\\s\\S]*?)<\\/${PREFIX}trk>`,
-    "i",
-  ).exec(xml);
-  const trkBlock = trkMatch?.[1] ?? xml;
-  const metadataMatch = new RegExp(
-    `<${PREFIX}metadata\\b[^>]*>([\\s\\S]*?)<\\/${PREFIX}metadata>`,
-    "i",
-  ).exec(xml);
-  const metadataBlock = metadataMatch?.[1] ?? "";
+  const trkBlock = firstXmlElement(xml, "trk")?.body ?? xml;
+  const metadataBlock = firstXmlElement(xml, "metadata")?.body ?? "";
 
   const rawTitle =
     firstXmlTag(metadataBlock, ["name"]) ?? firstXmlTag(trkBlock, ["name"]);
@@ -47,14 +39,9 @@ export function parseGpxActivity(input: {
   const sport = firstXmlTag(trkBlock, ["type"]);
 
   const samples: RawSample[] = [];
-  const pointRegex = new RegExp(
-    `<${PREFIX}trkpt\\b([^>]*)>([\\s\\S]*?)<\\/${PREFIX}trkpt>`,
-    "gi",
-  );
-  let match: RegExpExecArray | null;
-  while ((match = pointRegex.exec(xml)) !== null) {
-    const attributes = match[1] ?? "";
-    const body = match[2] ?? "";
+  for (const point of scanXmlElements(xml, "trkpt")) {
+    const attributes = point.attributes;
+    const body = point.body;
     const timeText = firstXmlTag(body, ["time"]);
     samples.push({
       t: parseIsoTimeMs(timeText),

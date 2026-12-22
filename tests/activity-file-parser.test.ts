@@ -381,6 +381,61 @@ describe("TCX parsing", () => {
   });
 });
 
+describe("parseActivityFile input hardening", () => {
+  it("rejects malformed XML with many unclosed tags without slow rescans", async () => {
+    const openGpxPoints = '<trkpt lat="40" lon="-105">'.repeat(20_000);
+    const badGpx = `<gpx version="1.1"><trk><trkseg>${openGpxPoints}</trkseg></trk></gpx>`;
+    expect(badGpx.length).toBeGreaterThan(400_000);
+    const gpxStart = performance.now();
+    await expectParseError(
+      parseActivityFile({ bytes: encoder.encode(badGpx), fileName: "flood.gpx" }),
+      "no_time",
+    );
+    expect(performance.now() - gpxStart).toBeLessThan(1_500);
+
+    const openTcxPoints = "<Trackpoint>".repeat(20_000);
+    const badTcx = `<TrainingCenterDatabase><Activities><Activity Sport="Biking"><Lap StartTime="2026-12-21T06:00:00Z">${openTcxPoints}</Lap></Activity></Activities></TrainingCenterDatabase>`;
+    const tcxStart = performance.now();
+    await expectParseError(
+      parseActivityFile({ bytes: encoder.encode(badTcx), fileName: "flood.tcx" }),
+      "no_time",
+    );
+    expect(performance.now() - tcxStart).toBeLessThan(1_500);
+  });
+
+  it("keeps decimated samples within the 100000-row database limit", () => {
+    const count = 200_000;
+    const samples = Array.from({ length: count }, (_, index) => ({
+      t: index * 1_000,
+      lat: null,
+      lon: null,
+      distance: null,
+      hr: 140,
+      power: null,
+      speed: null,
+      cadence: null,
+      altitude: null,
+      temp: null,
+    }));
+    const raw: RawActivity = {
+      format: "fit",
+      compressed: false,
+      sport: "running",
+      title: null,
+      startMs: null,
+      localStart: null,
+      samples,
+      totals: { ...EMPTY_RAW_TOTALS },
+    };
+    const parsed = normalizeActivity(raw);
+    expect(parsed.sampleCount).toBeLessThanOrEqual(100_000);
+    expect(parsed.sampleCount).toBeGreaterThanOrEqual(99_999);
+    expect(parsed.streams.time).toHaveLength(parsed.sampleCount);
+    expect(parsed.streams.time[0]).toBe(0);
+    expect(parsed.streams.time[parsed.sampleCount - 1]).toBe(count - 1);
+  });
+});
+
 describe("parseActivityFile format checks", () => {
   it("explains unsupported, zipped, empty, and corrupt uploads", async () => {
     await expectParseError(

@@ -8,7 +8,10 @@ import {
   listDailyFitnessRows,
   replaceDailyFitnessRows,
 } from "@/lib/activity-files/db";
-import { computeDailyFitness } from "@/lib/activity-files/fitness";
+import {
+  computeDailyFitness,
+  extendDailyFitnessRows,
+} from "@/lib/activity-files/fitness";
 import {
   deleteStorageObjects,
   ensureActivityBucket,
@@ -152,11 +155,17 @@ export async function loadActivityFileLibrary(accountId: string): Promise<{
   files: ActivityFileSummary[];
   daily: DailyFitnessRow[];
 }> {
-  const [rows, daily] = await Promise.all([
+  const [rows, storedDaily] = await Promise.all([
     listActivityFileRows(accountId),
     listDailyFitnessRows(accountId),
   ]);
-  return { files: rows.map(summaryFromStoredFile), daily };
+  // Stored rows end at the last upload day. Continue the decay to today in
+  // memory so rest days show up without a write on every page view.
+  const todayKey = dateKeyFromLocalDate(new Date());
+  return {
+    files: rows.map(summaryFromStoredFile),
+    daily: extendDailyFitnessRows(storedDaily, todayKey),
+  };
 }
 
 /** One summary for the detail page, or null when it is not this account's. */
@@ -188,7 +197,18 @@ export async function getActivityFileStreams(
       "The stream data for this file is missing from object storage. Upload the file again.",
     );
   }
-  const payload = await decodeStreamsBlob(blob);
+  let payload;
+  try {
+    payload = await decodeStreamsBlob(blob);
+  } catch {
+    // A stored blob that cannot be decoded is a storage problem, not a bad
+    // upload from this request.
+    throw new ActivityStorageError(
+      502,
+      "storage_error",
+      "The stored stream data for this file could not be read. Upload the file again.",
+    );
+  }
   return {
     streams: toChartStreams(payload),
     originalLength: payload.streams.time.length,

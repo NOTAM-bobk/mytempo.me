@@ -17,8 +17,8 @@ export default function CookiesPage() {
           zone2.fyi keeps browser storage small. It sets only the necessary
           cookies described below. When configured, Supabase stores zone2
           accounts and sign-in records, synced app data, calendar event copies,
-          and Zone2 Group chat. There are no analytics, advertising, or
-          tracking cookies.
+          Zone2 Group chat, and any activity files you upload in Activity
+          files. There are no analytics, advertising, or tracking cookies.
         </>
       }
     >
@@ -59,8 +59,10 @@ export default function CookiesPage() {
             mytempo_account_connections
           </code>
           ; choosing &ldquo;Only this device&rdquo; in Settings deletes that
-          account copy. Only keys are saved there, never activities or fitness
-          data.
+          account copy. Only keys are saved there; provider activity and
+          fitness history are not copied to the account. Activity files you
+          upload yourself are stored separately, as described in the Privacy
+          policy.
         </p>
       </LegalSection>
 

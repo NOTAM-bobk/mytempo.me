@@ -424,7 +424,12 @@ export function normalizeActivity(raw: RawActivity): ParsedActivityFile {
       reduced.push(picked[index]!);
     }
     const last = picked[picked.length - 1]!;
-    if (reduced[reduced.length - 1] !== last) reduced.push(last);
+    if (reduced[reduced.length - 1] !== last) {
+      // Stride picks can already fill the cap; drop the penultimate sample so
+      // the stored count never exceeds MAX_STORED_SAMPLES.
+      if (reduced.length >= MAX_STORED_SAMPLES) reduced.pop();
+      reduced.push(last);
+    }
     picked = reduced;
   }
 
