@@ -1,46 +1,48 @@
+import {
+  Activity,
+  Brain,
+  CalendarDays,
+  CalendarRange,
+  HeartPulse,
+  MessageSquareText,
+  MessagesSquare,
+  TrendingUp,
+  Trophy,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
+
 export type LandingLink = { href: string; label: string; external?: boolean };
 
-/** Sections of the "Inside the app" area, shared by the header and footer. */
-export const INSIDE_LINKS: readonly LandingLink[] = [
-  { href: "#calendar", label: "Calendar and planning" },
-  { href: "#activities", label: "Activities" },
-  { href: "#fitness", label: "Fitness, fatigue, and form" },
-  { href: "#recovery", label: "Recovery in context" },
-  { href: "#ai", label: "AI assistant" },
-  { href: "#messages", label: "Messages" },
-  { href: "#tools", label: "Tools" },
+/** A section anchor in the app tour, with the icon shown in the header menu. */
+export type InsideLink = LandingLink & { icon: LucideIcon };
+
+/**
+ * Sections of the app tour, shared by the header menu and the footer.
+ * `#calendar` points at the hero, which shows the calendar itself.
+ */
+export const INSIDE_LINKS: readonly InsideLink[] = [
+  { href: "#calendar", label: "Calendar", icon: CalendarDays },
+  { href: "#activities", label: "Activities", icon: Activity },
+  { href: "#plan", label: "Planning", icon: CalendarRange },
+  { href: "#fitness", label: "Fitness & wellness", icon: TrendingUp },
+  { href: "#recovery", label: "Recovery", icon: HeartPulse },
+  { href: "#progress", label: "Progress", icon: Trophy },
+  { href: "#ai", label: "AI assistant", icon: MessageSquareText },
+  { href: "#brain", label: "Athlete Brain", icon: Brain },
+  { href: "#messages", label: "Messages", icon: MessagesSquare },
+  { href: "#tools", label: "Tools", icon: Wrench },
 ];
 
-// Every link resolves to a real policy page or a titled section on one.
+// Main policy pages plus the map data credit used by activity routes.
 export const LEGAL_LINKS: readonly LandingLink[] = [
   { href: "/privacy", label: "Privacy policy" },
   { href: "/cookies", label: "Cookie policy" },
   { href: "/terms", label: "Terms of use" },
   { href: "/security", label: "Security" },
   {
-    href: "/privacy#what-zone2-fyi-does-not-do",
-    label: "What zone2.fyi does not do",
-  },
-  {
-    href: "/privacy#garmin-and-other-providers",
-    label: "Garmin and other providers",
-  },
-  {
-    href: "/privacy#ai-assistant-optional",
-    label: "AI assistant and your data",
-  },
-  {
-    href: "/terms#no-medical-or-coaching-advice",
-    label: "No medical or coaching advice",
-  },
-  { href: "/cookies#managing-cookies", label: "Managing cookies" },
-  {
-    href: "/security#keys-stay-on-the-server",
-    label: "How keys are stored",
-  },
-  {
     href: "https://www.openstreetmap.org/copyright",
-    label: "OpenStreetMap attribution",
+    label: "OpenStreetMap",
     external: true,
   },
 ];

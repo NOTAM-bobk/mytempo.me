@@ -7,9 +7,9 @@ import {
 } from "@/lib/providers";
 import { readSessionFromCookies } from "@/lib/session-server";
 
-const SITE_TITLE = "zone2.fyi — Your training, at your tempo";
+const SITE_TITLE = "zone2.fyi — Your training week, at your own tempo";
 const SITE_DESCRIPTION =
-  "zone2.fyi brings Garmin Connect and intervals.icu into one calm, private training week. Plan sessions, read every activity, and follow fitness and recovery at your own tempo.";
+  "zone2.fyi is a private training dashboard for endurance athletes. It brings intervals.icu and Garmin Connect together: plan sessions, read every activity, and follow fitness and recovery in one place.";
 
 // The landing page always uses the ivory paper surface, so its browser
 // chrome and native controls match it even when the app theme is dark.

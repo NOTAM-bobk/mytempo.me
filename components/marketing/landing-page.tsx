@@ -4,20 +4,20 @@ import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import {
   Activity,
   ArrowRight,
+  CalendarCheck,
   CalendarDays,
-  ChevronDown,
+  CalendarRange,
+  Check,
   ExternalLink,
+  FileUp,
+  Footprints,
   HeartPulse,
-  MessagesSquare,
-  Sparkles,
+  MessageSquareText,
   TrendingUp,
-  Wrench,
+  Trophy,
+  Watch,
   type LucideIcon,
 } from "lucide-react";
-import {
-  AvailableSources,
-  ComingSoonSources,
-} from "@/components/connect/coming-soon-sources";
 import { AuthDialogButton } from "@/components/marketing/auth-dialog-button";
 import { DemoButton } from "@/components/marketing/demo-button";
 import { Dots } from "@/components/marketing/dots";
@@ -27,7 +27,12 @@ import {
   type LandingLink,
 } from "@/components/marketing/landing-links";
 import { LandingNav } from "@/components/marketing/landing-nav";
-import { HeroShots, TileShot } from "@/components/marketing/training-art";
+import {
+  AppWindow,
+  PhoneShot,
+  type Shot,
+} from "@/components/marketing/training-art";
+import { Mascot } from "@/components/ui/mascot";
 import { cn } from "@/lib/utils";
 import "./landing.css";
 
@@ -49,103 +54,262 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-type FeaturedFeature = {
-  id: string;
-  icon: LucideIcon;
-  category: string;
-  title: string;
-  body: string;
-  specs: readonly (readonly [string, string])[];
-  shot: { src: string; alt: string };
-};
+/* Real captures from the demo athlete, shot at 1440 x 900 (desktop) and
+   390 x 844 (phone). Alt text names what each screen shows. */
+const SHOTS = {
+  calendar: {
+    src: "/screenshots/screen-calendar.webp",
+    width: 1440,
+    height: 900,
+    alt: "The zone2.fyi calendar for the demo athlete in month view, with planned and finished sessions and daily resting heart rate, HRV, steps, and sleep.",
+  },
+  calendarPhone: {
+    src: "/screenshots/screen-calendar-phone.webp",
+    width: 390,
+    height: 844,
+    alt: "The zone2.fyi calendar on a phone, with today marked and a session on most days.",
+  },
+  activities: {
+    src: "/screenshots/screen-activities.webp",
+    width: 1440,
+    height: 900,
+    alt: "Stream charts for a morning run in zone2.fyi: heart rate, pace, cadence, and elevation on one page.",
+  },
+  planning: {
+    src: "/screenshots/screen-planning.webp",
+    width: 1440,
+    height: 900,
+    alt: "The Planning page with four ways to plan: Race plan, Plan with AI, Workout builder, and Workout library.",
+  },
+  fitness: {
+    src: "/screenshots/screen-fitness.webp",
+    width: 1440,
+    height: 900,
+    alt: "The fitness and form chart for the demo athlete: fitness, fatigue, and form over three months, with the load balance chart below.",
+  },
+  recovery: {
+    src: "/screenshots/screen-recovery.webp",
+    width: 1440,
+    height: 900,
+    alt: "Recovery for the demo athlete: sleep 8h 1m, HRV 61 ms, resting heart rate 51 bpm, steps 11,730, body battery 60, and stress 21.",
+  },
+  progress: {
+    src: "/screenshots/screen-progress.webp",
+    width: 1440,
+    height: 900,
+    alt: "Progress for the demo athlete: rank Disciplined, 3,030 XP, and a 37-day activity streak with two streak freezes every Monday.",
+  },
+  ai: {
+    src: "/screenshots/screen-ai.webp",
+    width: 1440,
+    height: 900,
+    alt: "The AI assistant page asking “What should we look at?” with prompts about training load, overtraining, and recovery.",
+  },
+  brain: {
+    src: "/screenshots/screen-brain.webp",
+    width: 1440,
+    height: 900,
+    alt: "Athlete Brain: a canvas of notes collected from activities, learned by the AI, and added by the athlete.",
+  },
+  messages: {
+    src: "/screenshots/screen-messages.webp",
+    width: 1440,
+    height: 900,
+    alt: "Messages: choose between Zone2 Group chats hosted by zone2.fyi and your intervals.icu chats.",
+  },
+  tools: {
+    src: "/screenshots/screen-tools.webp",
+    width: 1440,
+    height: 900,
+    alt: "Training zones in Tools for cycling and running, with FTP, LTHR, and max heart rate values.",
+  },
+  progressPhone: {
+    src: "/screenshots/screen-progress-phone.webp",
+    width: 390,
+    height: 844,
+    alt: "The zone2.fyi Progress screen on a phone: Disciplined rank, 3,030 XP, and a 37-day activity streak.",
+  },
+  recoveryPhone: {
+    src: "/screenshots/screen-recovery-phone.webp",
+    width: 390,
+    height: 844,
+    alt: "The zone2.fyi Recovery screen on a phone: sleep 8h 1m, HRV 61 ms, resting heart rate 51 bpm, steps 11,730, body battery 60, and stress 21.",
+  },
+} as const satisfies Record<string, Shot>;
 
-const FEATURED: readonly FeaturedFeature[] = [
+const SOURCES: readonly {
+  icon: LucideIcon;
+  name: string;
+  detail: string;
+}[] = [
   {
-    id: "calendar",
-    icon: CalendarDays,
-    category: "Plan",
-    title: "Calendar and planning",
-    body: "Week, month, and agenda views hold planned workouts, races, notes, and finished sessions on one timeline. Drag a session to a new day when the week changes, or edit it from the calendar or any day sheet.",
-    specs: [
-      ["Views", "Week, month, agenda"],
-      ["Reschedule", "Drag or menu"],
-      ["Totals", "Time, distance, load"],
-    ],
-    shot: {
-      src: "/screenshots/tile-calendar.webp",
-      alt: "The demo calendar in week view: one colour-coded session card per day from Monday to Sunday, with daily wellness totals along the bottom.",
-    },
+    icon: Watch,
+    name: "Garmin Connect",
+    detail: "Sleep, HRV, resting heart rate, readiness",
   },
   {
-    id: "fitness",
-    icon: TrendingUp,
-    category: "Understand",
-    title: "Fitness, fatigue, and form",
-    body: "A performance management chart tracks fitness (CTL), fatigue (ATL), and form (TSB) across any range from six weeks to all time. Plain-language form cards, ramp rate, and time in zones show what the load is doing.",
-    specs: [
-      ["Range", "6 weeks to all time"],
-      ["Signals", "CTL, ATL, TSB"],
-      ["Volume", "By week or month"],
-    ],
-    shot: {
-      src: "/screenshots/tile-fitness.webp",
-      alt: "Fitness and form for the demo athlete: fitness 41.5, fatigue 40.0, form +1.5, adaptive tips, and the fitness and form chart.",
-    },
+    icon: CalendarCheck,
+    name: "intervals.icu",
+    detail: "Calendar, activities, fitness, chats",
   },
   {
-    id: "recovery",
-    icon: HeartPulse,
-    category: "Recover",
-    title: "Recovery in context",
-    body: "Add Garmin to see daily HRV, resting heart rate, sleep, weight, and readiness beside your training. Seven-day rolling averages help you compare how you recover with what the week asked for.",
-    specs: [
-      ["Source", "Garmin Connect"],
-      ["Metrics", "HRV, sleep, RHR"],
-      ["Empty data", "Stays hidden"],
-    ],
-    shot: {
-      src: "/screenshots/tile-recovery.webp",
-      alt: "Recovery for the demo athlete: sleep 8h 4m, HRV 59 ms, resting heart rate 51 bpm, steps 11,157, body battery 60, and stress 21, with a sleep and HRV chart.",
-    },
+    icon: Footprints,
+    name: "Strava",
+    detail: "Automations for names, notes, and gear",
+  },
+  {
+    icon: FileUp,
+    name: "Activity files",
+    detail: "Upload FIT, TCX, GPX, or ZIP",
   },
 ];
 
-type RuledFeature = {
+const PHONES: readonly { caption: string; shot: Shot }[] = [
+  { caption: "Calendar", shot: SHOTS.calendarPhone },
+  { caption: "Progress", shot: SHOTS.progressPhone },
+  { caption: "Recovery", shot: SHOTS.recoveryPhone },
+];
+
+const POCKET_POINTS: readonly { icon: LucideIcon; text: string }[] = [
+  {
+    icon: CalendarDays,
+    text: "Month, week, and agenda views sized for one thumb.",
+  },
+  { icon: Trophy, text: "Streaks, ranks, and badges stay in step." },
+  { icon: HeartPulse, text: "Morning recovery before the first session." },
+];
+
+type FeatureRow = {
   id: string;
+  kicker: string;
   icon: LucideIcon;
-  category: string;
   title: string;
   body: string;
+  facts: readonly string[];
+  label: string;
+  shot: Shot;
+  flip?: boolean;
 };
 
-const RULED: readonly RuledFeature[] = [
+const ROWS: readonly FeatureRow[] = [
   {
     id: "activities",
+    kicker: "Activities",
     icon: Activity,
-    category: "Review",
-    title: "Every session, in detail",
-    body: "Search and filter your activity list, then open any session for synced power, heart-rate, pace, cadence, and elevation charts beside a route map, lap table, zones, and splits. Upload FIT, TCX, GPX, or ZIP files and add manual sessions.",
+    title: "Every session, opened up.",
+    body: "Open any activity for power, heart rate, pace, cadence, and elevation charts beside the route, laps, zones, and splits. Search the full list, check the weather at the start, or upload a FIT, TCX, GPX, or ZIP file.",
+    facts: [
+      "Stream charts, route, laps, zones, and splits",
+      "Best efforts, gear, and weather at the start",
+      "Upload FIT, TCX, GPX, or ZIP, or add a manual session",
+    ],
+    label: "zone2.fyi / activities / morning run",
+    shot: SHOTS.activities,
+  },
+  {
+    id: "plan",
+    kicker: "Planning",
+    icon: CalendarRange,
+    title: "A race plan that fits real weeks.",
+    body: "Pick a sport and distance for a week-by-week plan with key sessions, cutback weeks, and a taper to race day. Describe the goal to the AI planner instead, build one session at a time, or reuse workouts from your library.",
+    facts: [
+      "Race plans by sport and distance",
+      "AI plan from a goal in your own words",
+      "Workout builder and saved workout library",
+    ],
+    label: "zone2.fyi / planning",
+    shot: SHOTS.planning,
+    flip: true,
+  },
+  {
+    id: "fitness",
+    kicker: "Fitness & wellness",
+    icon: TrendingUp,
+    title: "Fitness, fatigue, and form, in plain words.",
+    body: "The performance chart tracks fitness (CTL), fatigue (ATL), and form (TSB) from six weeks to all time. Adaptive tips read your last four weeks of training and recovery, then say what to keep and what to change before the next block.",
+    facts: [
+      "6 weeks to all time",
+      "Ramp rate, load balance, and time in zones",
+      "Adaptive tips from four weeks of training and recovery",
+    ],
+    label: "zone2.fyi / fitness",
+    shot: SHOTS.fitness,
+  },
+];
+
+type FeatureTile = {
+  id: string;
+  kicker: string;
+  icon: LucideIcon;
+  title: string;
+  body: string;
+  label: string;
+  shot: Shot;
+};
+
+const TILES: readonly FeatureTile[] = [
+  {
+    id: "recovery",
+    kicker: "Recovery",
+    icon: HeartPulse,
+    title: "Recovery in context",
+    body: "Garmin sleep, HRV, resting heart rate, body battery, and stress sit beside your training load. A hard week reads differently next to a short night.",
+    label: "zone2.fyi / insights",
+    shot: SHOTS.recovery,
+  },
+  {
+    id: "progress",
+    kicker: "Progress",
+    icon: Trophy,
+    title: "Consistency you can see",
+    body: "Ranks, XP, badges, and a daily streak reward the weeks you show up. Two streak freezes arrive every Monday, so one missed day does not erase the block.",
+    label: "zone2.fyi / progress",
+    shot: SHOTS.progress,
   },
   {
     id: "ai",
-    icon: Sparkles,
-    category: "Ask",
-    title: "An assistant that knows your week",
-    body: "Connect your own AI provider and ask about recent activities, wellness, and planned events. Answers stream live and you can stop them at any time. Optional Garmin MCP tools can prepare workouts; nothing is sent to Garmin until you confirm it.",
+    kicker: "AI assistant",
+    icon: MessageSquareText,
+    title: "Ask your own data",
+    body: "Connect your own AI provider and ask how the week went. It reads activities, wellness, and planned events, and can prepare calendar changes; nothing changes until you confirm.",
+    label: "zone2.fyi / ai",
+    shot: SHOTS.ai,
+  },
+];
+
+type MiniFeature = {
+  id: string;
+  kicker: string;
+  title: string;
+  body: string;
+  label: string;
+  shot: Shot;
+};
+
+const MINIS: readonly MiniFeature[] = [
+  {
+    id: "brain",
+    kicker: "Athlete Brain",
+    title: "Notes that remember you",
+    body: "Facts from your activities, lessons from the AI, and details you add live on one private canvas. The assistant reads them before it answers.",
+    label: "zone2.fyi / athlete-brain",
+    shot: SHOTS.brain,
   },
   {
     id: "messages",
-    icon: MessagesSquare,
-    category: "Share",
-    title: "Chat with your crew",
-    body: "Chat with your crew in Zone2 Group, hosted by zone2.fyi, or open your intervals.icu chats. Create a group, add people by their public ID or by public name, start chats, reply, and keep unread counts in step.",
+    kicker: "Messages",
+    title: "Your crew, close by",
+    body: "Group chats hosted by zone2.fyi, or your existing intervals.icu chats. Find people by public ID, or by display name when name search is on.",
+    label: "zone2.fyi / messages",
+    shot: SHOTS.messages,
   },
   {
     id: "tools",
-    icon: Wrench,
-    category: "Test",
-    title: "Tools for the next block",
-    body: "Inspect training zones by sport, compare power and pace curves with the previous period, and predict 5K through marathon times with a Riegel race predictor built from recent best efforts.",
+    kicker: "Tools",
+    title: "Numbers for the next block",
+    body: "Zones by sport, power and pace curves against the previous period, and race predictions from 5K to a marathon, built from recent best efforts.",
+    label: "zone2.fyi / tools",
+    shot: SHOTS.tools,
   },
 ];
 
@@ -162,48 +326,46 @@ const SOURCE_LINKS = [
   },
 ] as const;
 
-const PRIVACY_POINTS = [
+const SIGNUP_STEPS = [
   {
-    title: "Account and backend sync",
-    body: "Your zone2 account saves Progress, Athlete Brain, Automation, settings, and added calendar events in Supabase with row-level security. Passwords are stored only as scrypt hashes, never as plain text.",
+    title: "Create your account",
+    body: "Email and password. You get a public ID right away.",
   },
   {
-    title: "No trackers or ads",
-    body: "No analytics scripts, no third-party pixels, no ad slots. Display preferences stay in your browser and sync to your account when backend sync is on.",
+    title: "Connect a wearable",
+    body: "Add intervals.icu or Garmin during setup, Strava in Automation, or upload a file later.",
   },
   {
-    title: "Wearable keys stay with you",
-    body: "Garmin, intervals.icu, Strava, and AI keys stay out of your synced account data. They live in an AES-encrypted, httpOnly session cookie for this browser and expire after 30 days or when you sign out. Background automation keeps an encrypted session copy with your rules.",
-  },
-  {
-    title: "Findable on your terms",
-    body: "Your public ID is in the account menu and Settings. People can find you in Messages by display name only when you turn on name search. Your email is never shown in Messages.",
+    title: "Pick your basics",
+    body: "Units, theme, week start, and the calendar view the app opens on.",
   },
 ] as const;
 
-type FooterLink = { href: string; label: string };
+const PRIVACY_POINTS = [
+  {
+    title: "No trackers or ads",
+    body: "No analytics scripts, third-party pixels, or ad slots. Display preferences stay in your browser.",
+  },
+  {
+    title: "Keys stay with this browser",
+    body: "Garmin, intervals.icu, Strava, and AI keys live in an AES-encrypted, httpOnly cookie. They never enter your synced account data.",
+  },
+  {
+    title: "Saved behind row-level security",
+    body: "Progress, notes, settings, and added events sync to Supabase under row-level security. Passwords are stored only as scrypt hashes.",
+  },
+  {
+    title: "Private by default",
+    body: "Your email is never shown in Messages. People can find you by display name only when you turn name search on.",
+  },
+] as const;
 
-const FOOTER_SECTIONS: readonly {
-  title: string;
-  links: readonly FooterLink[];
-}[] =
-  [
-    {
-      title: "Inside the app",
-      links: INSIDE_LINKS,
-    },
-    {
-      title: "Get started",
-      links: [
-        { href: "#connect", label: "Create an account" },
-        { href: "#privacy", label: "Privacy by design" },
-        { href: "/calendar", label: "Open the app" },
-      ],
-    },
-  ];
+const FOOTER_STARTED_LINKS: readonly LandingLink[] = [
+  { href: "#connect", label: "Create an account" },
+  { href: "#privacy", label: "Privacy by design" },
+];
 
-
-function FooterLinkItem({ href, label }: FooterLink) {
+function FooterLinkItem({ href, label }: LandingLink) {
   if (href.startsWith("#")) {
     return <a href={href}>{label}</a>;
   }
@@ -215,28 +377,23 @@ function FooterLegalItem({ href, label, external }: LandingLink) {
     return (
       <a
         href={href}
-        className="lp-legal-link"
         target="_blank"
         rel="noopener noreferrer"
       >
         {label}
         <ExternalLink
           aria-hidden="true"
-          className="lp-legal-icon"
+          className="lp-footer-ext"
           strokeWidth={1.75}
         />
         <span className="lp-sr"> (opens in a new tab)</span>
       </a>
     );
   }
-  return (
-    <Link href={href} className="lp-legal-link">
-      {label}
-    </Link>
-  );
+  return <Link href={href}>{label}</Link>;
 }
 
-function Eyebrow({
+function Kicker({
   icon: Icon,
   children,
 }: {
@@ -244,10 +401,8 @@ function Eyebrow({
   children: ReactNode;
 }) {
   return (
-    <p className="lp-meta">
-      <span className="lp-meta-icon" aria-hidden="true">
-        <Icon strokeWidth={1.75} />
-      </span>
+    <p className="lp-kicker">
+      <Icon aria-hidden="true" strokeWidth={1.7} />
       <span>{children}</span>
     </p>
   );
@@ -270,281 +425,325 @@ export function LandingPage() {
       <LandingNav />
 
       <main id="main">
-        {/* Hero statement: bold sans lead flowing into a serif sentence. */}
-        <section className="lp-hero" aria-labelledby="page-heading">
-          <div className="lp-container">
-            <h1 id="page-heading" className="lp-statement">
-              <span className="lp-statement-sans">
-                A week of training, in one calm place.
-              </span>{" "}
-              <span className="lp-statement-serif">
-                Every session, every rest day, and every trend from Garmin
-                Connect and intervals.icu, read at your own tempo.
-              </span>
-            </h1>
-          </div>
-        </section>
-
-        {/* Dark hero band: real demo screenshots are the bold moment. */}
+        {/* Hero: the product's promise on the left, the real calendar on the right. */}
         <section
-          className="lp-dark lp-hero-band"
-          aria-labelledby="week-heading"
+          id="calendar"
+          className="lp-hero"
+          aria-labelledby="page-heading"
         >
-          <div className="lp-container">
-            <div className="lp-hero-top">
-              <h2 id="week-heading" className="lp-display">
-                One week,
-                <br />
-                <span className="lp-display-indent">at your tempo.</span>
-              </h2>
-              <div className="lp-hero-aside">
-                <p>
-                  Plan the days, open any session, and check your form before
-                  the next block. Create your zone2 account, connect a wearable
-                  when you are ready, or look around with a sample athlete
-                  first.
-                </p>
-                <div className="lp-hero-actions">
-                  <AuthDialogButton
-                    mode="signup"
-                    className="lp-btn lp-btn-graphite"
-                  >
-                    Sign up
-                  </AuthDialogButton>
-                  <DemoButton />
-                </div>
+          <div className="lp-container lp-hero-grid">
+            <div className="lp-hero-copy">
+              <h1 id="page-heading" className="lp-display">
+                Your training week, at your own tempo.
+              </h1>
+              <p className="lp-hero-lead">
+                zone2.fyi is a private training dashboard for endurance athletes.
+                It brings intervals.icu and Garmin Connect into one place, so you
+                can plan sessions, read every activity, and see fitness and
+                recovery together.
+              </p>
+              <div className="lp-actions">
+                <AuthDialogButton
+                  mode="signup"
+                  className="lp-btn lp-btn-primary"
+                >
+                  Create your account
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="lp-btn-icon"
+                    strokeWidth={1.75}
+                  />
+                </AuthDialogButton>
+                <DemoButton className="lp-btn-outline" />
               </div>
-            </div>
-
-            <HeroShots />
-          </div>
-        </section>
-
-        {/* Inside the app: ruled columns, no boxes. */}
-        <section
-          id="inside"
-          className="lp-features"
-          aria-labelledby="inside-heading"
-        >
-          <div className="lp-container">
-            <p className="lp-count-bar">
-              <strong>7 parts</strong>
-              <span>Monday to Sunday</span>
-            </p>
-
-            <div className="lp-section-head">
-              <h2 id="inside-heading" className="lp-heading-xl">
-                Everything the week asks for.
-              </h2>
-              <p className="lp-lead">
-                zone2.fyi is more than a calendar. Planning, session analysis,
-                fitness and recovery trends, training tools, and an optional AI
-                assistant share one quiet workspace for endurance athletes.
+              <p className="lp-hero-note">
+                The demo opens a read-only sample athlete. No account needed.
               </p>
             </div>
 
-            <div className="lp-tiles">
-              {FEATURED.map(({ id, icon, category, title, body, specs, shot }) => (
-                <article key={id} id={id} className="lp-tile">
-                  <Eyebrow icon={icon}>{category}</Eyebrow>
-                  <TileShot {...shot} />
-                  <h3 className="lp-heading-sm">{title}</h3>
-                  <p className="lp-body-sm">{body}</p>
-                  <dl className="lp-spec-rows">
-                    {specs.map(([label, value]) => (
-                      <div key={label} className="lp-spec-row">
-                        <dt>{label}</dt>
-                        <dd>{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
+            <div className="lp-hero-visual">
+              <AppWindow
+                shot={SHOTS.calendar}
+                label="zone2.fyi / calendar"
+                priority
+                className="lp-hero-window"
+              />
+              <PhoneShot
+                shot={SHOTS.calendarPhone}
+                priority
+                className="lp-hero-phone"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Sources: what flows in today. */}
+        <section className="lp-sources" aria-label="Data sources">
+          <div className="lp-container">
+            <ul className="lp-sources-list" role="list">
+              {SOURCES.map(({ icon: Icon, name, detail }) => (
+                <li key={name} className="lp-source">
+                  <Icon aria-hidden="true" strokeWidth={1.6} />
+                  <div>
+                    <strong>{name}</strong>
+                    <span>{detail}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* Dark band: the same week on a phone. */}
+        <section className="lp-dark lp-pocket" aria-labelledby="pocket-heading">
+          <div className="lp-container lp-pocket-grid">
+            <div className="lp-pocket-copy">
+              <h2 id="pocket-heading" className="lp-display-2">
+                The whole week, in your pocket.
+              </h2>
+              <p className="lp-dark-lead">
+                The same calendar, streak, and recovery read well on a phone.
+                Add zone2.fyi to your home screen; an offline snapshot is
+                optional and stays on the device.
+              </p>
+              <ul className="lp-dark-points" role="list">
+                {POCKET_POINTS.map(({ icon: Icon, text }) => (
+                  <li key={text}>
+                    <Icon aria-hidden="true" strokeWidth={1.7} />
+                    <span>{text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="lp-phones">
+              {PHONES.map(({ caption, shot }) => (
+                <figure key={caption} className="lp-phone-col">
+                  <PhoneShot shot={shot} />
+                  <figcaption>{caption}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Inside the app: real screenshots carry the tour. */}
+        <section id="inside" className="lp-tour" aria-labelledby="inside-heading">
+          <div className="lp-container">
+            <header className="lp-section-head">
+              <h2 id="inside-heading" className="lp-display-2">
+                Everything the week asks for.
+              </h2>
+              <p className="lp-section-lead">
+                Planning, session analysis, fitness and recovery trends, and the
+                tools around them share one quiet workspace for endurance
+                athletes.
+              </p>
+            </header>
+
+            <div className="lp-rows">
+              {ROWS.map((row) => (
+                <article
+                  key={row.id}
+                  id={row.id}
+                  aria-labelledby={`${row.id}-title`}
+                  className={cn("lp-row", row.flip && "lp-row-flip")}
+                >
+                  <div className="lp-row-copy">
+                    <Kicker icon={row.icon}>{row.kicker}</Kicker>
+                    <h3 id={`${row.id}-title`} className="lp-row-title">
+                      {row.title}
+                    </h3>
+                    <p className="lp-row-body">{row.body}</p>
+                    <ul className="lp-facts" role="list">
+                      {row.facts.map((fact) => (
+                        <li key={fact}>
+                          <Check
+                            aria-hidden="true"
+                            strokeWidth={2}
+                          />
+                          <span>{fact}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="lp-row-visual">
+                    <AppWindow shot={row.shot} label={row.label} />
+                  </div>
                 </article>
               ))}
             </div>
 
-            <div className="lp-ruled-grid">
-              {RULED.map(({ id, icon, category, title, body }) => (
-                <article key={id} id={id} className="lp-ruled-col">
-                  <Eyebrow icon={icon}>{category}</Eyebrow>
-                  <h3>{title}</h3>
-                  <p className="lp-body-sm">{body}</p>
+            <div className="lp-tiles">
+              {TILES.map((tile) => (
+                <article
+                  key={tile.id}
+                  id={tile.id}
+                  aria-labelledby={`${tile.id}-title`}
+                  className="lp-tile"
+                >
+                  <AppWindow shot={tile.shot} label={tile.label} />
+                  <Kicker icon={tile.icon}>{tile.kicker}</Kicker>
+                  <h3 id={`${tile.id}-title`} className="lp-tile-title">
+                    {tile.title}
+                  </h3>
+                  <p className="lp-tile-body">{tile.body}</p>
+                </article>
+              ))}
+            </div>
+
+            <div className="lp-minis">
+              {MINIS.map((mini) => (
+                <article
+                  key={mini.id}
+                  id={mini.id}
+                  aria-labelledby={`${mini.id}-title`}
+                  className="lp-mini"
+                >
+                  <div className="lp-mini-copy">
+                    <p className="lp-kicker">{mini.kicker}</p>
+                    <h3 id={`${mini.id}-title`} className="lp-mini-title">
+                      {mini.title}
+                    </h3>
+                    <p className="lp-mini-body">{mini.body}</p>
+                  </div>
+                  <AppWindow shot={mini.shot} label={mini.label} />
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Connect: editorial intro beside the oat announcement card. */}
+        {/* Connect: one calm sign-up card beside the plain-English facts. */}
         <section
           id="connect-section"
           className="lp-connect"
-          aria-labelledby="connect-intro-heading"
+          aria-labelledby="connect-heading"
         >
-          <div className="lp-container">
-            <div className="lp-connect-grid">
-              <div className="lp-connect-intro">
-                <h2
-                  id="connect-intro-heading"
-                  className="lp-statement lp-statement-md"
-                >
-                  <span className="lp-statement-sans">Start with a zone2 account,</span>{" "}
-                  <span className="lp-statement-serif">
-                    then connect Garmin or intervals.icu whenever you want the
-                    full plan beside your recovery.
-                  </span>
-                </h2>
-                <p className="lp-body-serif">
-                  Sign up with email and password. Wearable keys stay in the
-                  encrypted cookie for this browser unless you turn on
-                  background automation, which keeps an encrypted session copy
-                  with your rules. Your account saves Progress, Athlete Brain,
-                  Automation, settings, and added calendar events in the
-                  backend.
-                </p>
+          <div className="lp-container lp-connect-grid">
+            <div className="lp-connect-copy">
+              <h2 id="connect-heading" className="lp-display-2">
+                Start with an account. Connect a source when you are ready.
+              </h2>
+              <p className="lp-serif-lead">
+                Sign up with email and password. Your account saves Progress,
+                Athlete Brain, Automation, settings, and added calendar events.
+                Wearable and AI keys stay in an encrypted cookie for this
+                browser, never in your synced account data.
+              </p>
 
-                <div className="lp-spec-links">
-                  {SOURCE_LINKS.map((link) => (
-                    <a
-                      key={link.href}
-                      className="lp-spec-link"
-                      href={link.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <span className="lp-spec-link-label">{link.label}</span>
-                      <span className="lp-spec-link-value">{link.value}</span>
-                      <ExternalLink
-                        aria-hidden="true"
-                        className="lp-spec-link-icon"
-                        strokeWidth={1.75}
-                      />
-                      <span className="lp-sr"> (opens in a new tab)</span>
-                    </a>
-                  ))}
-                  <div className="lp-spec-link lp-spec-link-static">
-                    <span className="lp-spec-link-label">
-                      AI provider key
-                    </span>
-                    <span className="lp-spec-link-value">
-                      Optional. Bring your own.
-                    </span>
-                  </div>
-                </div>
-
-                <p className="lp-note">
-                  A public ID in every account. No analytics, ads, or
-                  third-party trackers.{" "}
-                  <Link href="/privacy">Read the privacy note</Link>.
-                </p>
-              </div>
-
-              <section
-                id="connect"
-                className="lp-card lp-connect-card"
-                aria-labelledby="connect-heading"
-              >
-                <div className="lp-card-head">
-                  <Dots />
-                  <span className="lp-paper-kicker">Sign up</span>
-                </div>
-                <h2 id="connect-heading" className="lp-card-heading">
-                  Create your zone2 account
-                </h2>
-                <p className="lp-card-sub">
-                  Sign up with email and password. You get a public ID right
-                  away, then a short setup flow helps you connect a wearable
-                  and choose your main settings. Gmail sign-in is coming soon.
-                </p>
-
-                <div className="lp-auth-actions">
-                  <AuthDialogButton
-                    mode="signup"
-                    className="lp-btn lp-btn-graphite lp-btn-block"
+              <div className="lp-key-links">
+                {SOURCE_LINKS.map((link) => (
+                  <a
+                    key={link.href}
+                    className="lp-key-link"
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
                   >
-                    Sign up with email
-                    <ArrowRight
+                    <span className="lp-key-link-label">{link.label}</span>
+                    <span className="lp-key-link-value">{link.value}</span>
+                    <ExternalLink
                       aria-hidden="true"
-                      className="lp-btn-icon"
+                      className="lp-key-link-icon"
                       strokeWidth={1.75}
                     />
-                  </AuthDialogButton>
-                  <AuthDialogButton
-                    mode="login"
-                    className="lp-btn lp-btn-outline lp-btn-block"
-                  >
-                    I already have an account
-                  </AuthDialogButton>
+                    <span className="lp-sr"> (opens in a new tab)</span>
+                  </a>
+                ))}
+                <div className="lp-key-link lp-key-link-static">
+                  <span className="lp-key-link-label">AI provider key</span>
+                  <span className="lp-key-link-value">
+                    Optional. Bring your own.
+                  </span>
                 </div>
+              </div>
 
-                <ol className="lp-steps">
-                  <li>
-                    <span className="lp-step-num" aria-hidden="true">
-                      1
-                    </span>
-                    <div>
-                      <h3>Create your account</h3>
-                      <p>Email and password. Gmail is greyed out for now.</p>
-                    </div>
-                  </li>
-                  <li>
-                    <span className="lp-step-num" aria-hidden="true">
-                      2
-                    </span>
-                    <div>
-                      <h3>Find your public ID</h3>
-                      <p>
-                        Open the account menu or Settings to copy it. Share it
-                        in Messages, or let people find you by your display
-                        name when you turn on name search.
-                      </p>
-                    </div>
-                  </li>
-                  <li>
-                    <span className="lp-step-num" aria-hidden="true">
-                      3
-                    </span>
-                    <div>
-                      <h3>Connect a wearable</h3>
-                      <p>
-                        Add intervals.icu or Garmin during setup, or connect
-                        Strava and more later in Settings. Keys stay in the
-                        encrypted session cookie for this browser. Background
-                        automation keeps an encrypted copy with your rules.
-                      </p>
-                    </div>
-                  </li>
-                </ol>
-
-                <div className="lp-card-sources">
-                  <AvailableSources id="start-available" />
-                  <ComingSoonSources id="start-coming-soon" />
-                </div>
-              </section>
+              <p className="lp-note">
+                Keys and account data are covered in the{" "}
+                <Link href="/privacy">privacy note</Link>.
+              </p>
             </div>
+
+            <section
+              id="connect"
+              className="lp-signup-card"
+              aria-labelledby="signup-card-heading"
+            >
+              <div className="lp-signup-head">
+                <Dots />
+                <span className="lp-paper-kicker">Sign up</span>
+              </div>
+              <h2 id="signup-card-heading" className="lp-signup-title">
+                Create your zone2 account
+              </h2>
+              <p className="lp-signup-sub">
+                Email and password today. Gmail sign-in is not ready yet.
+              </p>
+
+              <div className="lp-signup-actions">
+                <AuthDialogButton
+                  mode="signup"
+                  className="lp-btn lp-btn-primary lp-btn-block"
+                >
+                  Sign up with email
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="lp-btn-icon"
+                    strokeWidth={1.75}
+                  />
+                </AuthDialogButton>
+                <AuthDialogButton
+                  mode="login"
+                  className="lp-btn lp-btn-outline lp-btn-block"
+                >
+                  I already have an account
+                </AuthDialogButton>
+              </div>
+
+              <ol className="lp-steps">
+                {SIGNUP_STEPS.map((step, index) => (
+                  <li key={step.title}>
+                    <span className="lp-step-num" aria-hidden="true">
+                      {index + 1}
+                    </span>
+                    <div>
+                      <h3>{step.title}</h3>
+                      <p>{step.body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+
+              <div className="lp-signup-sources">
+                <p>
+                  <strong>Works today:</strong> Garmin Connect, intervals.icu,
+                  Strava automations, and activity upload.
+                </p>
+                <p>COROS, WHOOP, and Apple Health are on the way.</p>
+              </div>
+            </section>
           </div>
         </section>
 
-        {/* Privacy: dark ruled columns, matching the footer band. */}
+        {/* Privacy: the trust statement, in four short columns. */}
         <section
           id="privacy"
           className="lp-dark lp-privacy"
           aria-labelledby="privacy-heading"
         >
           <div className="lp-container">
-            <h2
-              id="privacy-heading"
-              className="lp-statement lp-statement-on-dark"
-            >
-              <span className="lp-statement-sans">Your data stays yours.</span>{" "}
-              <span className="lp-statement-serif">
-                No analytics, no ads, no data brokers. Your account keeps only
-                what the app needs to save your setup, progress, and events.
-              </span>
+            <h2 id="privacy-heading" className="lp-display-2">
+              Your data stays yours.
             </h2>
+            <p className="lp-privacy-lead">
+              No analytics, no ads, no data brokers. Your account keeps only
+              what the app needs to save your setup, progress, and events.
+            </p>
 
-            <div className="lp-problems">
+            <div className="lp-privacy-grid">
               {PRIVACY_POINTS.map((point) => (
-                <div key={point.title} className="lp-problem">
+                <div key={point.title} className="lp-privacy-item">
                   <h3>{point.title}</h3>
                   <p>{point.body}</p>
                 </div>
@@ -552,10 +751,7 @@ export function LandingPage() {
             </div>
 
             <div className="lp-privacy-foot">
-              <Link
-                href="/privacy"
-                className="lp-btn lp-btn-small lp-btn-dark"
-              >
+              <Link href="/privacy" className="lp-btn lp-btn-cream">
                 Read the privacy note
                 <ArrowRight
                   aria-hidden="true"
@@ -564,11 +760,46 @@ export function LandingPage() {
                 />
               </Link>
               <p>
-                Wearable keys stay in the encrypted session cookie, not in
-                your synced account data. Background automation keeps an
-                encrypted session copy with your rules. An offline snapshot is
-                optional and stays on your device.
+                Background automation keeps an encrypted copy of your session
+                token with your rules. An offline snapshot is optional and stays
+                on your device.
               </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Closing call to action: one papaya moment with the hare. */}
+        <section className="lp-cta-wrap" aria-labelledby="cta-heading">
+          <div className="lp-container">
+            <div className="lp-cta">
+              <div className="lp-cta-copy">
+                <h2 id="cta-heading" className="lp-cta-title">
+                  Bring your training week together.
+                </h2>
+                <p>
+                  Create an account, or open the demo and look around first.
+                </p>
+                <div className="lp-actions">
+                  <AuthDialogButton
+                    mode="signup"
+                    className="lp-btn lp-btn-cream"
+                  >
+                    Create your account
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="lp-btn-icon"
+                      strokeWidth={1.75}
+                    />
+                  </AuthDialogButton>
+                  <DemoButton className="lp-btn-ghost" />
+                </div>
+              </div>
+              <Mascot
+                pose="cheer"
+                size={200}
+                bare
+                className="lp-cta-mascot"
+              />
             </div>
           </div>
         </section>
@@ -597,43 +828,39 @@ export function LandingPage() {
               <p>A calm, private home for the week behind every finish line.</p>
             </div>
 
-            <nav aria-label="Footer" className="lp-footer-acc">
-              {FOOTER_SECTIONS.map((section) => (
-                <details key={section.title}>
-                  <summary>
-                    <span>{section.title}</span>
-                    <ChevronDown aria-hidden="true" strokeWidth={1.75} />
-                  </summary>
-                  <ul className="lp-footer-links">
-                    {section.links.map((link) => (
-                      <li key={link.href}>
-                        <FooterLinkItem {...link} />
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ))}
+            <nav aria-label="Footer" className="lp-footer-cols">
+              <div className="lp-footer-col lp-footer-col-wide">
+                <h2>Inside the app</h2>
+                <ul role="list">
+                  {INSIDE_LINKS.map((link) => (
+                    <li key={link.href}>
+                      <FooterLinkItem {...link} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="lp-footer-col">
+                <h2>Get started</h2>
+                <ul role="list">
+                  {FOOTER_STARTED_LINKS.map((link) => (
+                    <li key={link.href}>
+                      <FooterLinkItem {...link} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="lp-footer-col">
+                <h2>Legal</h2>
+                <ul role="list">
+                  {LEGAL_LINKS.map((link) => (
+                    <li key={link.href}>
+                      <FooterLegalItem {...link} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </nav>
           </div>
-
-          <section className="lp-footer-legal" aria-labelledby="legal-heading">
-            <div className="lp-legal-head">
-              <h2 id="legal-heading" className="lp-legal-title">
-                Legal &amp; privacy
-              </h2>
-              <p className="lp-legal-note">
-                Plain-English policies for your data, keys, cookies, and the
-                rules of use.
-              </p>
-            </div>
-            <ul className="lp-legal-links" role="list">
-              {LEGAL_LINKS.map((link) => (
-                <li key={link.href}>
-                  <FooterLegalItem {...link} />
-                </li>
-              ))}
-            </ul>
-          </section>
 
           <div className="lp-footer-bottom">
             <p>© 2026 zone2.fyi</p>

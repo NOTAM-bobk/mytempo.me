@@ -10,12 +10,11 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronDown, ExternalLink, Menu } from "lucide-react";
+import { ArrowRight, ChevronDown, Menu } from "lucide-react";
 import { AuthDialogButton } from "@/components/marketing/auth-dialog-button";
 import {
   INSIDE_LINKS,
-  LEGAL_LINKS,
-  type LandingLink,
+  type InsideLink,
 } from "@/components/marketing/landing-links";
 
 function NavItemLink({
@@ -23,40 +22,20 @@ function NavItemLink({
   className,
   onNavigate,
 }: {
-  link: LandingLink;
+  link: InsideLink;
   className: string;
   onNavigate?: () => void;
 }) {
-  if (link.external) {
-    return (
-      <a
-        href={link.href}
-        className={className}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={onNavigate}
-      >
-        <span>{link.label}</span>
-        <ExternalLink
-          aria-hidden="true"
-          className="lp-dropdown-ext"
-          strokeWidth={1.75}
-        />
-        <span className="lp-sr"> (opens in a new tab)</span>
-      </a>
-    );
-  }
-  if (link.href.startsWith("#")) {
-    return (
-      <a href={link.href} className={className} onClick={onNavigate}>
-        {link.label}
-      </a>
-    );
-  }
+  const Icon = link.icon;
   return (
-    <Link href={link.href} className={className} onClick={onNavigate}>
-      {link.label}
-    </Link>
+    <a href={link.href} className={className} onClick={onNavigate}>
+      <Icon
+        aria-hidden="true"
+        className="lp-nav-item-icon"
+        strokeWidth={1.7}
+      />
+      <span>{link.label}</span>
+    </a>
   );
 }
 
@@ -65,15 +44,7 @@ function NavItemLink({
  * users and on click or keyboard for everyone; Escape and outside clicks
  * close it.
  */
-function NavDropdown({
-  label,
-  links,
-  wide,
-}: {
-  label: string;
-  links: readonly LandingLink[];
-  wide?: boolean;
-}) {
+function NavDropdown({ label, links }: { label: string; links: readonly InsideLink[] }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -148,16 +119,10 @@ function NavDropdown({
           strokeWidth={1.9}
         />
       </button>
-      <div
-        id={panelId}
-        className={wide ? "lp-dropdown-panel lp-dropdown-wide" : "lp-dropdown-panel"}
-      >
+      <div id={panelId} className="lp-dropdown-panel lp-dropdown-wide">
         <ul role="list">
           {links.map((link, index) => (
-            <li
-              key={link.href}
-              style={{ "--lp-i": index } as CSSProperties}
-            >
+            <li key={link.href} style={{ "--lp-i": index } as CSSProperties}>
               <NavItemLink
                 link={link}
                 className="lp-dropdown-link"
@@ -190,9 +155,9 @@ function MobileGroup({
 }
 
 /**
- * Sticky header: brand, text navigation with animated dropdowns, and a
- * sign-up call to action on desktop, with a disclosure menu and the same CTA
- * on phones.
+ * Sticky header: brand, quiet text navigation with an app dropdown, and
+ * sign-in and sign-up actions on desktop. Phones get a disclosure menu with
+ * the same links and actions.
  */
 export function LandingNav() {
   const detailsRef = useRef<HTMLDetailsElement>(null);
@@ -225,14 +190,16 @@ export function LandingNav() {
         </Link>
 
         <nav aria-label="Primary" className="lp-nav">
-          <NavDropdown label="Inside the app" links={INSIDE_LINKS} />
+          <NavDropdown label="The app" links={INSIDE_LINKS} />
           <a href="#privacy" className="lp-nav-link">
             Privacy
           </a>
-          <NavDropdown label="Legal" links={LEGAL_LINKS} wide />
         </nav>
 
-        <div className="lp-header-cta">
+        <div className="lp-header-actions">
+          <AuthDialogButton mode="login" className="lp-nav-link">
+            Sign in
+          </AuthDialogButton>
           <AuthDialogButton mode="signup" className="lp-nav-cta">
             Sign up
             <span className="lp-nav-cta-icon" aria-hidden="true">
@@ -257,7 +224,7 @@ export function LandingNav() {
             <Menu aria-hidden="true" strokeWidth={1.75} />
           </summary>
           <nav aria-label="Menu" className="lp-mobile-panel">
-            <MobileGroup label="Inside the app">
+            <MobileGroup label="The app">
               {INSIDE_LINKS.map((link) => (
                 <NavItemLink
                   key={link.href}
@@ -270,24 +237,25 @@ export function LandingNav() {
             <a href="#privacy" onClick={closeMenu} className="lp-mobile-link">
               Privacy
             </a>
-            <MobileGroup label="Legal">
-              {LEGAL_LINKS.map((link) => (
-                <NavItemLink
-                  key={link.href}
-                  link={link}
-                  className="lp-mobile-sublink"
-                  onNavigate={closeMenu}
-                />
-              ))}
-            </MobileGroup>
-            <AuthDialogButton
-              mode="signup"
-              onNavigate={closeMenu}
-              className="lp-mobile-cta"
-            >
-              Sign up
-              <ArrowRight aria-hidden="true" strokeWidth={1.9} />
-            </AuthDialogButton>
+            <div className="lp-mobile-actions">
+              <AuthDialogButton
+                mode="signup"
+                onOpen={closeMenu}
+                onNavigate={closeMenu}
+                className="lp-mobile-cta"
+              >
+                Sign up
+                <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+              </AuthDialogButton>
+              <AuthDialogButton
+                mode="login"
+                onOpen={closeMenu}
+                onNavigate={closeMenu}
+                className="lp-mobile-signin"
+              >
+                Sign in
+              </AuthDialogButton>
+            </div>
           </nav>
         </details>
       </div>

@@ -29,11 +29,13 @@ export function AuthDialogButton({
   mode: initialMode = "signup",
   className,
   children,
+  onOpen,
   onNavigate,
 }: {
   mode?: AuthMode;
   className?: string;
   children: ReactNode;
+  onOpen?: () => void;
   onNavigate?: () => void;
 }) {
   const router = useRouter();
@@ -82,6 +84,7 @@ export function AuthDialogButton({
     setPassword("");
     setShowPassword(false);
     setPending(false);
+    onOpen?.();
     setOpen(true);
   }
 
@@ -184,7 +187,7 @@ export function AuthDialogButton({
                 type="button"
                 className="lp-auth-close"
                 onClick={closeDialog}
-                aria-label="Close sign-up dialog"
+                aria-label="Close dialog"
                 disabled={pending}
               >
                 <X aria-hidden="true" strokeWidth={1.8} />
