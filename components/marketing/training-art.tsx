@@ -2,8 +2,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Real screenshots captured from the zone2.fyi demo athlete. Every capture
- * lives in /public/screenshots. Warm graphite chrome frames the app so the
- * screens read as product plates on ivory paper and on dark bands.
+ * lives in /public/screenshots. Thin neutral chrome frames each capture as a
+ * product plate on the light page.
  */
 export type Shot = {
   src: string;

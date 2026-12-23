@@ -34,15 +34,37 @@ export const INSIDE_LINKS: readonly InsideLink[] = [
   { href: "#tools", label: "Tools", icon: Wrench },
 ];
 
-// Main policy pages plus the map data credit used by activity routes.
+// Main policy pages, their key sections, and the map data credit used by
+// activity routes. Each section id matches a heading in the legal pages.
 export const LEGAL_LINKS: readonly LandingLink[] = [
   { href: "/privacy", label: "Privacy policy" },
   { href: "/cookies", label: "Cookie policy" },
   { href: "/terms", label: "Terms of use" },
   { href: "/security", label: "Security" },
   {
+    href: "/privacy#what-zone2-fyi-does-not-do",
+    label: "What zone2.fyi does not do",
+  },
+  {
+    href: "/privacy#garmin-and-other-providers",
+    label: "Garmin and other providers",
+  },
+  {
+    href: "/privacy#ai-assistant-optional",
+    label: "AI assistant and your data",
+  },
+  {
+    href: "/terms#no-medical-or-coaching-advice",
+    label: "No medical or coaching advice",
+  },
+  { href: "/cookies#managing-cookies", label: "Managing cookies" },
+  {
+    href: "/security#keys-stay-on-the-server",
+    label: "How keys are stored",
+  },
+  {
     href: "https://www.openstreetmap.org/copyright",
-    label: "OpenStreetMap",
+    label: "OpenStreetMap attribution",
     external: true,
   },
 ];
