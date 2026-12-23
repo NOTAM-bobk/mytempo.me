@@ -11,13 +11,13 @@ const SITE_TITLE = "zone2.fyi — Your training week, at your own tempo";
 const SITE_DESCRIPTION =
   "zone2.fyi is a private training dashboard for endurance athletes. It brings intervals.icu and Garmin Connect together: plan sessions, read every activity, and follow fitness and recovery in one place.";
 
-// The landing page always uses the ivory paper surface, so its browser
-// chrome and native controls match it even when the app theme is dark.
+// The landing page always uses the white surface, so its browser chrome and
+// native controls match it even when the app theme is dark.
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#faf9f5",
+  themeColor: "#ffffff",
   colorScheme: "light",
 };
 

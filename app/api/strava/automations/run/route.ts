@@ -280,10 +280,8 @@ export async function POST(request: NextRequest) {
 
       try {
         let existingDescription: string | undefined;
-        if (
-          merged.patch.tags.length > 0 &&
-          merged.patch.description === undefined
-        ) {
+        if (merged.patch.description === undefined) {
+          // Keep the current description and add the zone2.fyi credit line.
           const detail = await fetchStravaActivity(accessToken, activity.id);
           existingDescription = detail.description ?? "";
         }

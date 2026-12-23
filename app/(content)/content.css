@@ -2,23 +2,30 @@
    the marketing .lp tokens so the public site shares one visual language. */
 
 .ed {
-  --ed-ink: var(--lp-ink);
-  --ed-body: #2f2f2c;
-  --ed-soft: #eef3f1;
-  --ed-soft-border: #c5dbd5;
+  --ed-body: #404040;
+  --ed-soft: var(--lp-paper);
+  --ed-soft-border: var(--lp-hairline);
   --ed-petrol-dark: #0b5c53;
   background: var(--lp-canvas);
   color: var(--lp-ink);
 }
 
-.ed-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
+/* Geist carries headings here too, so use the app's semibold weight. */
+.ed .ed-title,
+.ed .ed-section-title,
+.ed .ed-feature-title,
+.ed .ed-post-title,
+.ed .ed-article-title,
+.ed .ed-compare-promo h2,
+.ed .ed-cta h2,
+.ed .ed-inline-cta p,
+.ed .ed-answer-text,
+.ed .ed-related-card h3,
+.ed .ed-compare-card h3,
+.ed .ed-choose-grid h3,
+.ed .ed-fit-card h2 {
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 
 .ed-main {
@@ -49,7 +56,7 @@
 .ed-lede {
   max-width: 58ch;
   margin: 22px 0 0;
-  color: var(--lp-muted);
+  color: var(--lp-body);
   font-size: clamp(1.05rem, 1rem + 0.25vw, 1.2rem);
   line-height: 1.6;
   text-wrap: pretty;
@@ -80,33 +87,34 @@
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  padding: 0 18px;
-  border: 1px solid var(--lp-ink);
-  border-radius: 10px;
-  background: var(--lp-ink);
-  color: var(--lp-canvas);
+  padding: 0 20px;
+  border: 1px solid var(--lp-primary);
+  border-radius: 999px;
+  background: var(--lp-primary);
+  color: var(--lp-on-primary);
   font-family: var(--lp-sans);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
+  box-shadow: var(--lp-shadow-xs);
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .ed-btn:hover {
-  border-color: var(--lp-charcoal);
-  background: var(--lp-charcoal);
+  border-color: var(--lp-primary-hover);
+  background: var(--lp-primary-hover);
 }
 
 .ed-btn-quiet {
-  border-color: var(--lp-hairline-strong);
-  background: transparent;
+  border-color: var(--lp-hairline);
+  background: var(--lp-canvas);
   color: var(--lp-ink);
 }
 
 .ed-btn-quiet:hover {
-  border-color: var(--lp-ink);
+  border-color: var(--lp-hairline-strong);
   background: var(--lp-card);
 }
 
@@ -118,8 +126,9 @@
 .ed-start-card {
   padding: 22px 24px 10px;
   border: 1px solid var(--lp-hairline);
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--lp-card);
+  box-shadow: var(--lp-shadow-xs);
 }
 
 .ed-aside-label {
@@ -160,7 +169,7 @@
 
 .ed-start-list a > span:first-child,
 .ed-pick-list a > span:first-child {
-  color: var(--lp-subtle);
+  color: var(--lp-muted);
   font-family: var(--lp-serif);
   font-size: 16px;
   line-height: 1.45;
@@ -231,8 +240,9 @@
 .ed-feature-card {
   padding: clamp(22px, 3vw, 34px);
   border: 1px solid var(--lp-hairline);
-  border-radius: 18px;
+  border-radius: 20px;
   background: var(--lp-card);
+  box-shadow: var(--lp-shadow-xs);
 }
 
 .ed-card-meta {
@@ -334,7 +344,7 @@
   gap: clamp(24px, 4vw, 56px);
   align-items: center;
   padding: clamp(24px, 3.5vw, 40px);
-  border-radius: 18px;
+  border-radius: 24px;
   background: var(--lp-ink);
   color: var(--lp-canvas);
 }
@@ -352,7 +362,7 @@
 .ed-compare-promo p {
   max-width: 46ch;
   margin: 12px 0 0;
-  color: #cfd2cd;
+  color: var(--lp-on-primary-soft);
   font-size: 15px;
   line-height: 1.6;
 }
@@ -360,20 +370,20 @@
 .ed-compare-promo .ed-btn {
   width: fit-content;
   margin-top: 20px;
-  border-color: var(--lp-canvas);
-  background: var(--lp-canvas);
-  color: var(--lp-ink);
+  border-color: var(--lp-on-primary);
+  background: var(--lp-on-primary);
+  color: var(--lp-primary);
 }
 
 .ed-compare-promo .ed-btn:hover {
-  border-color: #e4e2d9;
-  background: #e4e2d9;
+  border-color: var(--lp-card-strong);
+  background: var(--lp-card-strong);
 }
 
 .ed-promo-links {
   display: grid;
   gap: 0;
-  border-top: 1px solid var(--lp-hairline-dark);
+  border-top: 1px solid var(--lp-hairline-on-dark);
 }
 
 .ed-promo-links a {
@@ -382,7 +392,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 13px 0;
-  border-bottom: 1px solid var(--lp-hairline-dark);
+  border-bottom: 1px solid var(--lp-hairline-on-dark);
   color: var(--lp-canvas);
   font-family: var(--lp-serif);
   font-size: 19px;
@@ -391,14 +401,14 @@
 }
 
 .ed-promo-links a:hover {
-  color: #7be3d0;
+  color: #ffffff;
 }
 
 .ed-promo-links span {
   flex: none;
-  color: #9ea19c;
-  font-family: var(--lp-sans);
-  font-size: 12px;
+  color: var(--lp-subtle);
+  font-family: var(--lp-mono);
+  font-size: 11.5px;
 }
 
 /* ---------- Article pages ---------- */
@@ -657,7 +667,7 @@
 .ed-takeaways {
   padding: 20px 24px;
   border: 1px solid var(--ed-soft-border);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--ed-soft);
   font-family: var(--lp-sans);
 }
@@ -852,7 +862,7 @@
   margin-top: 28px;
   padding: 22px 24px;
   border: 1px solid var(--lp-hairline);
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--lp-card);
 }
 
@@ -995,7 +1005,7 @@
 .ed-answer-box {
   padding: clamp(20px, 3vw, 28px);
   border: 1px solid var(--ed-soft-border);
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--ed-soft);
   font-family: var(--lp-sans);
 }
@@ -1033,8 +1043,9 @@
 .ed-fit-card {
   padding: 20px 22px;
   border: 1px solid var(--lp-hairline);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--lp-canvas);
+  box-shadow: var(--lp-shadow-xs);
   font-family: var(--lp-sans);
 }
 
@@ -1126,7 +1137,7 @@
   align-items: center;
   margin-top: clamp(34px, 4vw, 48px);
   padding: clamp(22px, 3vw, 34px);
-  border-radius: 18px;
+  border-radius: 24px;
   background: var(--lp-ink);
   color: var(--lp-canvas);
   font-family: var(--lp-sans);
@@ -1146,7 +1157,7 @@
 .ed-cta p {
   max-width: 52ch;
   margin: 10px 0 0;
-  color: #c8ccc6;
+  color: var(--lp-on-primary-soft);
   font-size: 14px;
   line-height: 1.55;
 }
@@ -1160,26 +1171,27 @@
 .ed-cta .ed-btn {
   width: fit-content;
   margin: 0;
-  border-color: var(--lp-canvas);
-  background: var(--lp-canvas);
-  color: var(--lp-ink);
+  border-color: var(--lp-on-primary);
+  background: var(--lp-on-primary);
+  color: var(--lp-primary);
   white-space: nowrap;
 }
 
 .ed-cta .ed-btn:hover {
-  border-color: #e4e2d9;
-  background: #e4e2d9;
+  border-color: var(--lp-card-strong);
+  background: var(--lp-card-strong);
 }
 
 .ed-cta .ed-btn-quiet {
-  border-color: var(--lp-hairline-dark);
+  border-color: rgba(250, 250, 250, 0.32);
   background: transparent;
-  color: var(--lp-canvas);
+  color: var(--lp-on-primary);
+  box-shadow: none;
 }
 
 .ed-cta .ed-btn-quiet:hover {
-  border-color: var(--lp-canvas);
-  background: rgba(250, 249, 245, 0.08);
+  border-color: rgba(250, 250, 250, 0.56);
+  background: rgba(250, 250, 250, 0.08);
 }
 
 /* ---------- Footer additions ---------- */
@@ -1193,11 +1205,11 @@
 
 .ed-footer-brand p {
   max-width: 28ch;
-  margin: 18px 0 0;
-  color: var(--lp-strong);
-  font-family: var(--lp-serif);
-  font-size: 19px;
-  line-height: 28px;
+  margin: 14px 0 0;
+  color: var(--lp-body);
+  font-family: var(--lp-sans);
+  font-size: 15px;
+  line-height: 1.55;
   text-wrap: pretty;
 }
 
@@ -1208,11 +1220,13 @@
 }
 
 .ed-footer-title {
-  margin: 0 0 10px;
-  color: var(--lp-canvas);
-  font-size: 14px;
+  margin: 0 0 12px;
+  color: var(--lp-ink);
+  font-size: 11.5px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .ed-footer-list {
@@ -1225,15 +1239,15 @@
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  color: var(--lp-subtle);
-  font-size: 13.5px;
-  line-height: 20px;
+  color: var(--lp-body);
+  font-size: 14px;
+  line-height: 1.4;
   text-decoration: none;
   transition: color 150ms ease;
 }
 
 .ed-footer-list a:hover {
-  color: var(--lp-canvas);
+  color: var(--lp-ink);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -1316,9 +1330,6 @@
     grid-template-columns: 1fr;
   }
 
-  .ed-meta-hide-mobile {
-    display: none;
-  }
 
   .ed-table {
     min-width: 520px;

@@ -107,7 +107,7 @@ const NAV_ITEM_LABELS: Record<string, string> = {
   tools: "Tools",
   progress: "Progress",
   messages: "Messages",
-  ai: "AI",
+  ai: "AI Coach",
   brain: "Athlete Brain",
   automation: "Automation",
   planning: "Planning",

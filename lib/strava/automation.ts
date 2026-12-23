@@ -19,6 +19,9 @@ export const STRAVA_MAX_ACTIVITIES_PER_RUN = 8;
 export const STRAVA_MAX_AI_CALLS_PER_RUN = 12;
 export const STRAVA_PROMPT_ACTIVITY_LIMIT = 25;
 export const STRAVA_DESCRIPTION_MAX_LENGTH = 1000;
+/** Credit line added to every Strava activity that automation edits. */
+export const STRAVA_AUTOMATION_CREDIT = "edited by zone2.fyi";
+const CREDIT_SUFFIX = `\n\n${STRAVA_AUTOMATION_CREDIT}`;
 
 /* -------------------------------------------------------------------------- */
 /* Request schema                                                             */
@@ -165,6 +168,7 @@ export function normalizeHashtag(tag: string): string | null {
 export function appendHashtags(
   description: string | null | undefined,
   tags: readonly string[],
+  maxLength: number = STRAVA_DESCRIPTION_MAX_LENGTH,
 ): string | null {
   let text = (description ?? "").trim();
   for (const raw of tags) {
@@ -174,9 +178,41 @@ export function appendHashtags(
     if (present.test(text)) continue;
     text = text.length > 0 ? `${text}\n\n${tag}` : tag;
   }
-  return text.length > 0
-    ? text.slice(0, STRAVA_DESCRIPTION_MAX_LENGTH)
-    : null;
+  return text.length > 0 ? text.slice(0, maxLength) : null;
+}
+
+const CREDIT_LINE_PATTERN = new RegExp(
+  `^[ \\t]*${escapeRegExp(STRAVA_AUTOMATION_CREDIT)}[ \\t]*$`,
+  "gim",
+);
+
+/** Remove the zone2.fyi credit line from a Strava description. */
+export function stripAutomationCredit(
+  description: string | null | undefined,
+): string {
+  return (description ?? "")
+    .replace(CREDIT_LINE_PATTERN, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
+ * Put the zone2.fyi credit at the end of a Strava description, once. A long
+ * description is shortened so the credit is never cut off by Strava's 1,000
+ * character limit.
+ */
+export function withAutomationCredit(
+  description: string | null | undefined,
+): string {
+  const body = stripAutomationCredit(description);
+  const room = Math.max(
+    0,
+    STRAVA_DESCRIPTION_MAX_LENGTH - CREDIT_SUFFIX.length,
+  );
+  const clipped = body.length > room ? body.slice(0, room).trimEnd() : body;
+  return clipped.length > 0
+    ? `${clipped}${CREDIT_SUFFIX}`
+    : STRAVA_AUTOMATION_CREDIT;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -279,8 +315,9 @@ export function mergeActivityRuleOutputs(
 }
 
 /**
- * Build the smallest Strava update for one activity. When only a tag is added,
- * the existing description is kept and the hashtag is appended.
+ * Build the smallest Strava update for one activity. The existing description
+ * is kept and hashtags are appended. Every update adds the zone2.fyi credit
+ * line at the end of the description, once.
  */
 export function composeStravaUpdate(input: {
   name?: string;
@@ -289,6 +326,7 @@ export function composeStravaUpdate(input: {
   tags: readonly string[];
   gearId?: string;
   /** Required when only tags change: the activity's current description. */
+  /** Required when the description is not written by AI, so it can be kept. */
   existingDescription?: string | null;
   commute?: boolean;
   trainer?: boolean;
@@ -313,15 +351,6 @@ export function composeStravaUpdate(input: {
   const name = input.name?.trim().slice(0, 80);
   if (name) update.name = name;
 
-  if (input.description !== undefined) {
-    const next = appendHashtags(input.description, input.tags);
-    if (next) update.description = next;
-  } else if (input.tags.length > 0 && input.existingDescription !== undefined) {
-    const existing = input.existingDescription ?? "";
-    const next = appendHashtags(existing, input.tags);
-    if (next !== null && next !== existing) update.description = next;
-  }
-
   if (input.gearId && STRAVA_GEAR_ID_PATTERN.test(input.gearId)) {
     update.gearId = input.gearId;
   }
@@ -329,6 +358,32 @@ export function composeStravaUpdate(input: {
   if (input.trainer) update.trainer = true;
   if (input.sportType && isAutomationActivityType(input.sportType)) {
     update.sportType = input.sportType;
+  }
+
+  // Leave room for the credit line so it is never cut off.
+  const descriptionLimit =
+    STRAVA_DESCRIPTION_MAX_LENGTH - CREDIT_SUFFIX.length;
+  const hasTags = input.tags.some((tag) => normalizeHashtag(tag) !== null);
+  const hasOtherChange = Object.keys(update).length > 0;
+  let nextDescription: string | null = null;
+  if (input.description !== undefined) {
+    const body = stripAutomationCredit(input.description);
+    nextDescription = withAutomationCredit(
+      appendHashtags(body, input.tags, descriptionLimit) ?? "",
+    );
+  } else if (hasTags && input.existingDescription !== undefined) {
+    const body = stripAutomationCredit(input.existingDescription);
+    nextDescription = withAutomationCredit(
+      appendHashtags(body, input.tags, descriptionLimit) ?? "",
+    );
+  } else if (hasOtherChange && input.existingDescription !== undefined) {
+    nextDescription = withAutomationCredit(input.existingDescription);
+  }
+  if (
+    nextDescription !== null &&
+    nextDescription !== (input.existingDescription ?? null)
+  ) {
+    update.description = nextDescription;
   }
   return update;
 }

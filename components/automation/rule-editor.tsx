@@ -449,6 +449,10 @@ export function RuleEditor({
                   </span>
                 </label>
               ))}
+              <p className={hintClassName}>
+                Strava edits always add “edited by zone2.fyi” to the activity
+                description.
+              </p>
               {editing.actions.addTag ? (
                 <div className="pl-1">
                   <label htmlFor="rule-tag" className="text-xs font-medium text-muted">

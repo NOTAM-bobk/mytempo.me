@@ -51,8 +51,8 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
   },
   {
     id: "ai",
-    label: "AI",
-    description: "AI chat assistant and plan builder.",
+    label: "AI Coach",
+    description: "AI coach for training, recovery, and plans.",
     href: "/ai",
   },
   {

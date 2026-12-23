@@ -65,6 +65,7 @@ import type { ActivitySummary } from "@/lib/intervals/types";
 import type { ProviderStatus } from "@/lib/providers";
 import { SPORT_GROUPS, getSportGroup } from "@/lib/sports";
 import {
+  ruleHasWritableActions,
   stravaActivityToAutomationActivity,
   type StravaAutomationActivityResult,
 } from "@/lib/strava/automation";
@@ -146,6 +147,25 @@ function truncateText(value: string, maxLength: number): string {
   return value.length > maxLength
     ? `${value.slice(0, maxLength - 1).trimEnd()}…`
     : value;
+}
+
+/** What to fix when Strava uploads will not trigger runs right away. */
+function stravaWebhookHint(reason: string | null): string {
+  switch (reason) {
+    case "no_verify_token":
+      return "New Strava uploads will not run right away yet. Add STRAVA_WEBHOOK_VERIFY_TOKEN (8 or more characters) to your hosting settings, save a rule, then reload.";
+    case "other_subscription":
+      return "New Strava uploads will not run right away because another host holds this Strava app's push subscription. Remove it in your Strava API app, then save a rule.";
+    case "no_https_callback":
+    case "strava_not_configured":
+      return "New Strava uploads need this app on a public HTTPS host with Strava keys set.";
+    case "not_subscribed":
+    case "list_failed":
+    case "create_failed":
+      return "Strava has not accepted the push subscription yet. It tries again when you save a rule, then new uploads run right away.";
+    default:
+      return "New Strava uploads will not run right away yet. Check your hosting settings, then save a rule.";
+  }
 }
 
 const STATUS_LABELS: Record<StravaAutomationActivityResult["status"], string> = {
@@ -590,6 +610,18 @@ export function AutomationView({
   const serverActive = Boolean(
     server.config?.configured && server.config?.active,
   );
+  const hasEnabledStravaActivityRule = rules.some(
+    (rule) =>
+      rule.enabled &&
+      rule.trigger.type === "activity" &&
+      ruleHasWritableActions(rule.actions),
+  );
+  const webhookStatus = server.config?.webhook ?? null;
+  const showWebhookStatus =
+    stravaConnected &&
+    serverActive &&
+    hasEnabledStravaActivityRule &&
+    webhookStatus !== null;
   const serverLastRunMs = serverState?.lastRunAt
     ? Date.parse(serverState.lastRunAt)
     : 0;
@@ -802,7 +834,11 @@ export function AutomationView({
               </h2>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
                 {serverActive
-                  ? "Rules run in the background when a matching activity arrives or a repeat schedule fires, even when this page is closed. Rules only change activities that arrive after a rule is active."
+                  ? stravaConnected &&
+                    hasEnabledStravaActivityRule &&
+                    webhookStatus?.active
+                    ? "New Strava activities run right after upload, even when this page is closed. Rules only change activities that arrive after a rule is active."
+                    : "Rules run in the background when a matching activity arrives or a repeat schedule fires, even when this page is closed. Rules only change activities that arrive after a rule is active."
                   : providers.intervals
                     ? "Rules run while the app is open. Repeat rules add planned workouts to your intervals.icu calendar at their scheduled time, and activity rules run when a matching activity arrives."
                     : stravaConnected
@@ -821,6 +857,18 @@ export function AutomationView({
               ) : server.syncing ? (
                 <span className="text-xs text-muted">Saving rules...</span>
               ) : null}
+              {showWebhookStatus ? (
+                <span
+                  className={cn(
+                    "text-xs font-medium",
+                    webhookStatus?.active ? "text-secondary" : "text-muted",
+                  )}
+                >
+                  {webhookStatus?.active
+                    ? "Instant Strava uploads on"
+                    : "Instant Strava uploads off"}
+                </span>
+              ) : null}
               {stravaConnected ? (
                 <Link
                   href="/settings"
@@ -831,6 +879,12 @@ export function AutomationView({
               ) : null}
             </div>
           </div>
+
+          {showWebhookStatus && !webhookStatus?.active ? (
+            <InlineAlert tone="info" className="mt-3">
+              <span>{stravaWebhookHint(webhookStatus?.reason ?? null)}</span>
+            </InlineAlert>
+          ) : null}
 
           {stravaRunError ? (
             <InlineAlert tone="error" className="mt-3">

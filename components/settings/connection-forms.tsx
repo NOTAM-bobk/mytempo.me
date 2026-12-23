@@ -57,7 +57,7 @@ const PROVIDER_LABELS: Record<AddableProviderId, string> = {
   intervals: "intervals.icu",
   garmin: "Garmin",
   garminMcp: "Garmin MCP",
-  ai: "AI",
+  ai: "AI Coach",
 };
 
 const SUBMIT_LABELS: Record<AddableProviderId, string> = {

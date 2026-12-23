@@ -9,11 +9,13 @@ import {
 } from "@/lib/account/route-helpers";
 import {
   deleteAccountAvatar,
+  getAccountAvatar,
   saveAccountAvatar,
 } from "@/lib/account/supabase";
 import { jsonError } from "@/lib/http";
 import {
   isValidAvatarDataUrl,
+  parseStoredAvatar,
   PROFILE_AVATAR_MAX_DATA_URL_LENGTH,
 } from "@/lib/profile-avatar";
 import { accountProfileLimiter } from "@/lib/security/rate-limit";
@@ -26,6 +28,22 @@ const ACCOUNT_REQUIRED_MESSAGE =
   "Sign in to your zone2 account to continue.";
 
 const avatarBodySchema = z.object({ avatar: z.unknown() }).strict();
+
+/** Read the signed-in account's saved profile icon, or null when none is set. */
+export async function GET() {
+  const session = await readAccountSession();
+  if (!session) {
+    return jsonError(401, "account_required", ACCOUNT_REQUIRED_MESSAGE);
+  }
+  const limit = accountProfileLimiter.check(session.account.id);
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
+  try {
+    const avatar = parseStoredAvatar(await getAccountAvatar(session.account.id));
+    return noStoreJson({ ok: true, avatar });
+  } catch (error) {
+    return accountErrorResponse(error);
+  }
+}
 
 /** Save the signed-in account's profile icon (a small image data URL). */
 export async function PUT(request: NextRequest) {
