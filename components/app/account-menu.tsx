@@ -95,8 +95,12 @@ export function AccountMenu({
       : providers.garmin
         ? "Garmin Connect"
         : "Strava account";
+  // The email stays out of the menu; only connection state shows under the
+  // name.
   const accountMeta = account
-    ? account.email
+    ? hasConnection
+      ? "Connected"
+      : null
     : isIntervals
       ? hasName
         ? "Connected"
@@ -106,7 +110,7 @@ export function AccountMenu({
       : "Connected";
   const metaConnected = account ? hasConnection : accountMeta === "Connected";
   const avatarName = account
-    ? accountName || account.email
+    ? accountName
     : isIntervals
       ? accountName
       : providers.garmin

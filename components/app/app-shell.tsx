@@ -124,7 +124,7 @@ const SHELL_NAV: readonly ShellNavItem[] = [
   {
     id: "ai",
     href: "/ai",
-    label: "AI",
+    label: "AI Coach",
     icon: Bot,
   },
   {

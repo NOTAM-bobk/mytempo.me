@@ -4,7 +4,9 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -120,11 +122,14 @@ function forgetLocalAvatar(): void {
 
 export function ProfileAvatarProvider({
   children,
-  initialAvatar = null,
+  initialAvatar,
   syncToAccount = false,
 }: {
   children: React.ReactNode;
-  /** Icon saved on the backend for the signed-in account, read on the server. */
+  /**
+   * Icon saved on the backend for the signed-in account, read on the server.
+   * Leave undefined to load it after first paint.
+   */
   initialAvatar?: string | null;
   /** True when a signed-in zone2 account stores the icon on the backend. */
   syncToAccount?: boolean;
@@ -135,15 +140,44 @@ export function ProfileAvatarProvider({
     getServerSnapshot,
   );
   const [accountAvatar, setAccountAvatar] = useState<string | null>(() =>
-    parseStoredAvatar(initialAvatar),
+    parseStoredAvatar(initialAvatar ?? null),
   );
+  const avatarEditedRef = useRef(false);
   const avatarUrl = syncToAccount ? accountAvatar : localAvatar;
+
+  // The server no longer waits on the account store before it renders. Load
+  // the saved icon after first paint unless the server already sent it.
+  useEffect(() => {
+    if (!syncToAccount || initialAvatar !== undefined) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch("/api/account/avatar", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!response.ok) return;
+        const payload = (await response.json()) as { avatar?: unknown };
+        if (cancelled || avatarEditedRef.current) return;
+        const stored = parseStoredAvatar(
+          typeof payload.avatar === "string" ? payload.avatar : null,
+        );
+        if (stored) setAccountAvatar(stored);
+      } catch {
+        // Keep the initials avatar when the saved icon cannot load.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialAvatar, syncToAccount]);
 
   const setAvatar = useCallback(
     async (dataUrl: string | null): Promise<boolean> => {
       const next = parseStoredAvatar(dataUrl);
       if (!syncToAccount) return writeAvatar(next);
 
+      avatarEditedRef.current = true;
       const previous = accountAvatar;
       setAccountAvatar(next);
       try {

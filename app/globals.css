@@ -849,6 +849,17 @@
     display: none;
   }
 
+  /* Fade the blurred edge overlays on horizontal scrollers from full to clear. */
+  .scroll-edge-left {
+    -webkit-mask-image: linear-gradient(to right, #000 30%, transparent);
+    mask-image: linear-gradient(to right, #000 30%, transparent);
+  }
+
+  .scroll-edge-right {
+    -webkit-mask-image: linear-gradient(to left, #000 30%, transparent);
+    mask-image: linear-gradient(to left, #000 30%, transparent);
+  }
+
   .page-enter {
     animation: page-enter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
@@ -969,6 +980,22 @@
 
   .sheet-panel {
     animation: sheet-rise 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* Tablets and touch screens: a tap on a calendar day must not leave a focus
+   box or tap highlight around the day cell. Keyboard focus stays visible on
+   pointer devices. */
+@media (hover: none) and (pointer: coarse) {
+  [data-calendar-grid] {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  [data-calendar-grid] button:focus,
+  [data-calendar-grid] button:focus-visible,
+  [data-calendar-grid] a:focus,
+  [data-calendar-grid] a:focus-visible {
+    outline: none;
   }
 }
 

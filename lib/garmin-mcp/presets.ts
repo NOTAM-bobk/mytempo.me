@@ -78,7 +78,7 @@ export const GARMIN_MCP_PRESETS: readonly GarminMcpPreset[] = [
     auth: "url",
     writeAccess: false,
     description:
-      "Private link from garminmcp.com. Read-only Garmin data for the AI assistant.",
+      "Private link from garminmcp.com. Read-only Garmin data for the AI Coach.",
     linkLabel: "Open Garmin MCP",
     linkUrl: "https://garminmcp.com/connect",
     steps: [

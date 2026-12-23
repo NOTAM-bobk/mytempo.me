@@ -15,7 +15,7 @@ describe("getBreadcrumbs", () => {
     expect(getPageTitle("/progress")).toBe("Progress");
     expect(getPageTitle("/insights")).toBe("Fitness & wellness");
     expect(getPageTitle("/messages")).toBe("Messages");
-    expect(getPageTitle("/ai")).toBe("AI");
+    expect(getPageTitle("/ai")).toBe("AI Coach");
     expect(getPageTitle("/automation")).toBe("Automation");
     expect(getPageTitle("/planning")).toBe("Planning");
     expect(getPageTitle("/settings")).toBe("Settings");
