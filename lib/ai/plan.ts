@@ -14,7 +14,7 @@ import {
 } from "@/lib/plan-templates";
 import type { SessionPayload } from "@/lib/session";
 import type { UnitSystem } from "@/lib/units";
-import { resolveAiConfig, type AiConfig } from "./config";
+import { resolveAiConfigs, type AiConfig } from "./config";
 import { AiRequestError } from "./errors";
 import { aiModelCandidates, isAiModelUnavailable } from "./providers";
 
@@ -500,8 +500,8 @@ export type RunAiPlanInput = {
 
 /** Ask the configured AI provider for a structured training plan. */
 export async function runAiPlan(input: RunAiPlanInput): Promise<AiTrainingPlan> {
-  const config = resolveAiConfig(input.session);
-  if (!config) throw new AiRequestError("not_configured");
+  const configs = resolveAiConfigs(input.session);
+  if (configs.length === 0) throw new AiRequestError("not_configured");
 
   const raceDate =
     input.raceDate && isValidDateKey(input.raceDate) ? input.raceDate : null;
@@ -529,24 +529,36 @@ export async function runAiPlan(input: RunAiPlanInput): Promise<AiTrainingPlan> 
 
   let content: string | null = null;
   let lastError: unknown = null;
-  for (const model of aiModelCandidates(config)) {
-    try {
-      content = await requestPlanModel(
-        { ...config, model },
-        messages,
-        input.signal,
-      );
-      break;
-    } catch (error) {
-      lastError = error;
-      if (
-        error instanceof AiRequestError &&
-        isAiModelUnavailable(error.status ?? 0, error.detail)
-      ) {
-        continue;
+  for (let index = 0; index < configs.length; index += 1) {
+    const config = configs[index]!;
+    const hasBackup = index < configs.length - 1;
+    for (const model of aiModelCandidates(config)) {
+      try {
+        content = await requestPlanModel(
+          { ...config, model },
+          messages,
+          input.signal,
+        );
+        break;
+      } catch (error) {
+        lastError = error;
+        if (
+          error instanceof AiRequestError &&
+          isAiModelUnavailable(error.status ?? 0, error.detail)
+        ) {
+          continue;
+        }
+        const canUseBackup =
+          hasBackup &&
+          !input.signal?.aborted &&
+          error instanceof AiRequestError &&
+          error.kind !== "not_configured" &&
+          error.kind !== "invalid_base_url";
+        if (canUseBackup) break;
+        throw error;
       }
-      throw error;
     }
+    if (content !== null) break;
   }
   if (content === null) {
     throw lastError ?? new AiRequestError("not_found");

@@ -518,7 +518,10 @@ export function SettingsPanel({
         title="Profile"
         description="Make the account yours. Your profile icon saves to your zone2 account when you are signed in."
       >
-        <ProfileIconSettings name={athlete?.name} />
+        <ProfileIconSettings
+          name={athlete?.name}
+          seed={account?.publicId ?? athlete?.name}
+        />
       </CollapsibleSection>
 
       <section

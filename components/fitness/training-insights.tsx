@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { AnimatedValue } from "@/components/ui/animated-value";
+import { Reveal } from "@/components/ui/reveal";
 import { StatHelp } from "@/components/ui/stat-help";
 import type {
   AdaptiveTip,
@@ -66,6 +68,7 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
   if (tips.length === 0) return null;
 
   return (
+    <Reveal>
     <section
       aria-labelledby="adaptive-tips-heading"
       className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
@@ -82,7 +85,7 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
         </p>
       </div>
 
-      <ul className="stagger mt-3 flex flex-col gap-2">
+      <ul className="mt-3 flex flex-col gap-2">
         {tips.map((tip) => (
           <li
             key={tip.id}
@@ -112,6 +115,7 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
         ))}
       </ul>
     </section>
+    </Reveal>
   );
 }
 
@@ -125,6 +129,7 @@ export function FitnessInsights({
 
   return (
     <section aria-labelledby="insights-heading" className="space-y-3">
+      <Reveal>
       <div>
         <h2
           id="insights-heading"
@@ -136,8 +141,10 @@ export function FitnessInsights({
           Recent training and recovery compared with your own baseline.
         </p>
       </div>
+      </Reveal>
 
-      <ul className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <Reveal>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {insights.map((insight) => (
           <li
             key={insight.id}
@@ -156,15 +163,17 @@ export function FitnessInsights({
               </div>
               <ToneMark tone={insight.tone} />
             </div>
-            <p className="display-number mt-2 break-words text-[1.35rem] leading-none text-on-surface">
-              {insight.value}
-            </p>
+            <AnimatedValue
+              text={insight.value}
+              className="display-number mt-2 block break-words text-[1.35rem] leading-none text-on-surface"
+            />
             <p className="mt-2 text-xs leading-relaxed text-muted">
               {insight.detail}
             </p>
           </li>
         ))}
       </ul>
+      </Reveal>
     </section>
   );
 }

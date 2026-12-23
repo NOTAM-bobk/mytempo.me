@@ -396,6 +396,176 @@ describe("Garmin proxy payloads", () => {
     }
   });
 
+  it("computes power and pace curves from Garmin streams", async () => {
+    const token = makeJwt(Math.floor(Date.now() / 1_000) + 86_400);
+    const detailsRequests: string[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url,
+      );
+      if (url.pathname === GARMIN_TOKEN_PATH) return new Response(token);
+      if (url.pathname === "/activitylist-service/activities/search/activities") {
+        return json([
+          {
+            activityId: 201,
+            activityName: "Tempo Ride",
+            activityType: { typeKey: "road_biking" },
+            startTimeLocal: "2026-12-10 08:00:00",
+            startTimeGMT: "2026-12-10 07:00:00",
+            distance: 30000,
+            movingDuration: 3600,
+            avgPower: 250,
+            activityTrainingLoad: 60,
+          },
+          {
+            activityId: 301,
+            activityName: "Steady Run",
+            activityType: { typeKey: "running" },
+            startTimeLocal: "2026-12-12 07:00:00",
+            startTimeGMT: "2026-12-12 06:00:00",
+            distance: 1250,
+            movingDuration: 300,
+            activityTrainingLoad: 35,
+          },
+          {
+            activityId: 401,
+            activityName: "Strength",
+            activityType: { typeKey: "strength_training" },
+            startTimeLocal: "2026-12-13 18:00:00",
+            startTimeGMT: "2026-12-13 17:00:00",
+            movingDuration: 1800,
+          },
+        ]);
+      }
+      if (url.pathname === "/activity-service/activity/201/details") {
+        detailsRequests.push("g201");
+        return json({
+          metricDescriptors: [
+            { metricsIndex: 0, key: "sumDuration" },
+            { metricsIndex: 1, key: "directPower" },
+          ],
+          activityDetailMetrics: [0, 10, 20, 30, 40, 50, 60].map((second) => ({
+            metrics: [second, 250],
+          })),
+        });
+      }
+      if (url.pathname === "/activity-service/activity/301/details") {
+        detailsRequests.push("g301");
+        const minutes = [0, 1, 2, 3, 4, 5];
+        return json({
+          metricDescriptors: [
+            { metricsIndex: 0, key: "sumDuration" },
+            { metricsIndex: 1, key: "sumDistance" },
+            { metricsIndex: 2, key: "directSpeed" },
+          ],
+          activityDetailMetrics: minutes.map((minute) => ({
+            metrics: [minute * 60, minute * 250, 4.16],
+          })),
+        });
+      }
+      return json({ message: "not found" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchImpl);
+
+    const power = await buildGarminProxyPayload(
+      target("athleteCurves", {
+        curveKind: "power",
+        query: {
+          type: "Ride",
+          curves: "r.2026-12-01.2026-12-20",
+        },
+      }),
+      ["athlete", "0", "curves", "power"],
+      { apiKey: KEY },
+    );
+    const powerCurves = power?.curves as {
+      id: string;
+      label: string;
+      startDateLocal: string | null;
+      days: number | null;
+      movingTimeSeconds: number | null;
+      trainingLoad: number | null;
+      points: { x: number; y: number; activityId: string | null }[];
+    }[];
+    expect(powerCurves).toHaveLength(1);
+    expect(powerCurves[0]).toMatchObject({
+      id: "r.2026-12-01.2026-12-20",
+      label: "2026-12-01 to 2026-12-20",
+      startDateLocal: "2026-12-01",
+      days: 20,
+      movingTimeSeconds: 3600,
+      trainingLoad: 60,
+    });
+    expect(powerCurves[0]?.points.find((point) => point.x === 5)).toEqual({
+      x: 5,
+      y: 250,
+      activityId: "g201",
+    });
+    expect(powerCurves[0]?.points.find((point) => point.x === 60)).toEqual({
+      x: 60,
+      y: 250,
+      activityId: "g201",
+    });
+
+    const pace = await buildGarminProxyPayload(
+      target("athleteCurves", {
+        curveKind: "pace",
+        query: {
+          type: "Run",
+          curves: "r.2026-12-01.2026-12-20,all",
+        },
+      }),
+      ["athlete", "0", "curves", "pace"],
+      { apiKey: KEY },
+    );
+    const paceCurves = pace?.curves as {
+      id: string;
+      label: string;
+      points: { x: number; y: number; activityId: string | null }[];
+    }[];
+    expect(paceCurves.map((curve) => curve.id)).toEqual([
+      "r.2026-12-01.2026-12-20",
+      "all",
+    ]);
+    const rangeCurve = paceCurves[0]!;
+    expect(rangeCurve.label).toBe("2026-12-01 to 2026-12-20");
+    expect(rangeCurve.points.find((point) => point.x === 1000)).toEqual({
+      x: 1000,
+      y: 240,
+      activityId: "g301",
+    });
+    expect(rangeCurve.points.find((point) => point.x === 400)).toEqual({
+      x: 400,
+      y: 96,
+      activityId: "g301",
+    });
+    expect(paceCurves[1]?.label).toBe("Last 12 months");
+    // Strength sessions and unrelated streams are never read for curves.
+    expect(detailsRequests).not.toContain("g401");
+    expect(
+      fetchImpl.mock.calls.some(([input]) =>
+        String(input).includes("/activity/301/details?maxChartSize=5000"),
+      ),
+    ).toBe(true);
+  });
+
+  it("returns no Garmin curves when the period has no qualifying sessions", async () => {
+    installGarminFetch();
+    const payload = await buildGarminProxyPayload(
+      target("athleteCurves", {
+        curveKind: "power",
+        query: { type: "Ride", curves: "r.2026-12-01.2026-12-20" },
+      }),
+      ["athlete", "0", "curves", "power"],
+      { apiKey: KEY },
+    );
+    expect(payload?.curves).toEqual([]);
+  });
+
   it("serves streams to a Garmin-only session through the proxy route", async () => {
     installGarminFetch();
     const token = await createSessionToken(

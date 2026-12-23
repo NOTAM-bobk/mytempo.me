@@ -4,6 +4,7 @@ import { AiRequestError } from "./errors";
 import {
   AI_OPENAI_BASE_URL,
   AI_OPENAI_MODEL,
+  resolveServerAiBackupEnv,
   resolveServerAiEnv,
 } from "./providers";
 
@@ -49,22 +50,60 @@ export function serverAiConfig(): AiConfig | null {
   return { apiKey: resolved.apiKey, baseUrl, model: resolved.model };
 }
 
-/** Session settings win; otherwise the deployment key is used. */
-export function resolveAiConfig(
+function sameAiConfig(first: AiConfig, second: AiConfig): boolean {
+  return (
+    first.apiKey === second.apiKey &&
+    first.model === second.model &&
+    normalizeAiBaseUrl(first.baseUrl).toLowerCase() ===
+      normalizeAiBaseUrl(second.baseUrl).toLowerCase()
+  );
+}
+
+/** Server-side backup config (Groq by default), validated like a primary. */
+function serverAiBackupConfig(primary: AiConfig | null): AiConfig | null {
+  const resolved = resolveServerAiBackupEnv(process.env, primary);
+  if (!resolved) return null;
+  const baseUrl = normalizeAiBaseUrl(resolved.baseUrl);
+  if (!isAllowedAiBaseUrl(baseUrl)) return null;
+  return { apiKey: resolved.apiKey, baseUrl, model: resolved.model };
+}
+
+/**
+ * Ordered model configs for one session: the primary (session key first,
+ * then the deployment key) followed by an optional server backup provider.
+ * Chat and plan requests retry the backup when the primary fails.
+ */
+export function resolveAiConfigs(
   session: Pick<SessionPayload, "aiApiKey" | "aiBaseUrl" | "aiModel"> | null,
-): AiConfig | null {
+): AiConfig[] {
+  let primary: AiConfig | null = null;
   if (session?.aiApiKey) {
     const baseUrl = normalizeAiBaseUrl(session.aiBaseUrl || DEFAULT_AI_BASE_URL);
     if (!isAllowedAiBaseUrl(baseUrl)) {
       throw new AiRequestError("invalid_base_url");
     }
-    return {
+    primary = {
       apiKey: session.aiApiKey,
       baseUrl,
       model: session.aiModel || DEFAULT_AI_MODEL,
     };
+  } else {
+    primary = serverAiConfig();
   }
-  return serverAiConfig();
+
+  const configs: AiConfig[] = primary ? [primary] : [];
+  const backup = serverAiBackupConfig(primary);
+  if (backup && (!primary || !sameAiConfig(primary, backup))) {
+    configs.push(backup);
+  }
+  return configs;
+}
+
+/** Session settings win; otherwise the deployment key is used. */
+export function resolveAiConfig(
+  session: Pick<SessionPayload, "aiApiKey" | "aiBaseUrl" | "aiModel"> | null,
+): AiConfig | null {
+  return resolveAiConfigs(session)[0] ?? null;
 }
 
 type FetchLike = typeof fetch;
@@ -73,8 +112,14 @@ type FetchLike = typeof fetch;
 async function readProviderDetail(
   response: Response,
 ): Promise<string | undefined> {
+  let raw = "";
   try {
-    const raw = await response.text();
+    raw = await response.text();
+  } catch {
+    return undefined;
+  }
+  const fallback = raw.replace(/\s+/g, " ").trim().slice(0, 180);
+  try {
     const parsed = JSON.parse(raw) as {
       error?: { message?: unknown } | string;
       message?: unknown;
@@ -87,9 +132,10 @@ async function readProviderDetail(
           : typeof parsed.message === "string"
             ? parsed.message
             : undefined;
-    return message?.replace(/\s+/g, " ").trim().slice(0, 180);
+    const cleaned = message?.replace(/\s+/g, " ").trim().slice(0, 180);
+    return cleaned || fallback || undefined;
   } catch {
-    return undefined;
+    return fallback || undefined;
   }
 }
 

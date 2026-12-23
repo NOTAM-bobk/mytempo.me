@@ -11,11 +11,14 @@ import {
 } from "react";
 import Link from "next/link";
 import {
+  Activity,
   ArrowUp,
+  CalendarDays,
   Check,
   CircleAlert,
   Copy,
   FileText,
+  HeartPulse,
   ImageIcon,
   LoaderCircle,
   Mic,
@@ -24,8 +27,10 @@ import {
   ShieldAlert,
   Square,
   SquarePen,
+  TrendingUp,
   X,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Markdown } from "@/components/ai/markdown";
 import { MascotPosePicker } from "@/components/ai/mascot-pose-picker";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -94,13 +99,41 @@ type ConfirmationError = { entryId: string; message: string };
 
 type RateLimitState = { until: number; message: string };
 
-const QUICK_PROMPTS = [
-  "How has my training load looked this week?",
+const SUGGESTION_CARDS: readonly {
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  prompt: string;
+}[] = [
+  {
+    icon: TrendingUp,
+    title: "Training load",
+    hint: "How has my training load looked this week?",
+    prompt: "How has my training load looked this week?",
+  },
+  {
+    icon: HeartPulse,
+    title: "Recovery check",
+    hint: "How is my sleep and HRV this week?",
+    prompt: "How is my sleep and HRV this week?",
+  },
+  {
+    icon: Activity,
+    title: "Analyze a session",
+    hint: "Pace, heart rate, and splits",
+    prompt: "Analyze my last run",
+  },
+  {
+    icon: CalendarDays,
+    title: "Plan ahead",
+    hint: "What races or workouts are coming up?",
+    prompt: "What races or workouts are coming up?",
+  },
+];
+
+const MORE_PROMPTS = [
   "Am I at risk of overtraining?",
-  "Analyze my last run",
   "Show my last 5 runs",
-  "What races or workouts are coming up?",
-  "How is my sleep and HRV this week?",
   "What are my personal bests?",
   "Add a tempo run to my calendar tomorrow",
 ] as const;
@@ -1119,9 +1152,43 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
       ? buildFollowUps(entries)
       : [];
 
+  const headerStatus = isPending
+    ? statusLabel || "Thinking..."
+    : rateLimit
+      ? `Next message in ${formatRetryWait(rateLimitSeconds)}`
+      : "Ready · ask about your training";
+
   return (
-    <div className="relative flex h-full min-h-0 flex-col bg-background">
-      <header className="flex shrink-0 items-center justify-end gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
+    <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-background">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-[radial-gradient(60%_100%_at_50%_0%,color-mix(in_oklab,var(--primary)_10%,transparent),transparent_75%)]"
+      />
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-outline/70 px-3 py-2.5 sm:px-6 sm:py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="relative grid size-9 shrink-0 place-items-center rounded-xl border border-outline bg-surface shadow-panel">
+            <Mascot pose={chatPose} size={26} />
+            <span
+              aria-hidden="true"
+              className={cn(
+                "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-background",
+                isPending
+                  ? "animate-pulse bg-primary motion-reduce:animate-none"
+                  : rateLimit
+                    ? "bg-tertiary"
+                    : "bg-secondary",
+              )}
+            />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold leading-tight text-on-surface">
+              Athlete assistant
+            </p>
+            <p className="truncate text-[0.7rem] leading-tight text-muted">
+              {headerStatus}
+            </p>
+          </div>
+        </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <MascotPosePicker
             value={chatPose}
@@ -1154,9 +1221,22 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
       >
         <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-4 sm:px-6">
           {entries.length === 0 && !isPending ? (
-            <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
-              <MascotBadge pose={chatPose} size={108} />
-              <h2 className="display-title mt-5 text-[1.65rem] leading-tight text-on-surface sm:text-[1.95rem]">
+            <div className="flex flex-1 flex-col items-center justify-center py-8 text-center sm:py-10">
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-2 -z-10 rounded-full bg-primary/20 blur-2xl"
+                />
+                <MascotBadge pose={chatPose} size={104} />
+              </div>
+              <span className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-outline bg-surface/80 px-2.5 py-1 text-[0.68rem] font-medium text-muted shadow-panel">
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 rounded-full bg-secondary"
+                />
+                Ready when you are
+              </span>
+              <h2 className="display-title mt-3 text-[1.65rem] leading-tight text-on-surface sm:text-[1.95rem]">
                 What should we look at?
               </h2>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
@@ -1164,14 +1244,43 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                 analyze your data, give coaching advice, and prepare changes
                 for you to confirm.
               </p>
-              <div className="mt-6 flex max-w-2xl flex-wrap justify-center gap-2">
-                {QUICK_PROMPTS.map((prompt) => (
+              <div className="stagger mt-6 grid w-full max-w-2xl gap-2.5 sm:grid-cols-2">
+                {SUGGESTION_CARDS.map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <button
+                      key={card.title}
+                      type="button"
+                      onClick={() => handleSend(card.prompt, false)}
+                      disabled={isLocked || !todayKey}
+                      className="group flex items-start gap-3 rounded-xl border border-outline bg-surface p-3.5 text-left shadow-panel transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-container text-on-primary-container transition-colors duration-150 group-hover:bg-primary group-hover:text-on-primary"
+                      >
+                        <Icon className="size-4" strokeWidth={1.9} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[0.8125rem] font-semibold text-on-surface">
+                          {card.title}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-snug text-muted">
+                          {card.hint}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-4 flex max-w-2xl flex-wrap justify-center gap-2">
+                {MORE_PROMPTS.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
                     onClick={() => handleSend(prompt, false)}
                     disabled={isLocked || !todayKey}
-                    className="rounded-full border border-outline bg-surface px-3.5 py-2 text-[0.8125rem] font-medium text-on-surface shadow-panel transition-[background-color,border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 motion-reduce:hover:translate-y-0"
+                    className="rounded-full border border-outline bg-surface/80 px-3.5 py-2 text-[0.8125rem] font-medium text-on-surface shadow-panel transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
                   >
                     {prompt}
                   </button>
@@ -1184,7 +1293,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                 <li
                   key={entry.id}
                   className={cn(
-                    "flex flex-col",
+                    "row-enter flex flex-col",
                     entry.role === "user" ? "items-end" : "items-start",
                   )}
                 >
@@ -1248,7 +1357,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                         size={30}
                         className="mt-0.5 rounded-xl shadow-panel ring-1 ring-outline"
                       />
-                      <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-outline bg-surface-muted/40 px-4 py-3">
+                      <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-outline bg-surface px-4 py-3 shadow-panel">
                         {entry.content ? (
                           <>
                             <Markdown content={entry.content} />
@@ -1263,14 +1372,22 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                         {entry.streaming && isPending ? (
                           <p
                             role="status"
-                            className="mt-1 flex items-center gap-1.5 text-xs text-muted"
+                            className={cn(
+                              "flex items-center gap-2 text-xs text-muted",
+                              entry.content ? "mt-1.5" : "mt-0",
+                            )}
                           >
-                            <LoaderCircle
+                            <span
                               aria-hidden="true"
-                              className="size-3.5 animate-spin motion-reduce:animate-none"
-                              strokeWidth={1.75}
-                            />
-                            {statusLabel || "Thinking..."}
+                              className="inline-flex shrink-0 items-center gap-1"
+                            >
+                              <span className="size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
+                              <span className="size-1.5 animate-pulse rounded-full bg-primary [animation-delay:140ms] motion-reduce:animate-none" />
+                              <span className="size-1.5 animate-pulse rounded-full bg-primary [animation-delay:280ms] motion-reduce:animate-none" />
+                            </span>
+                            <span className="truncate">
+                              {statusLabel || "Thinking..."}
+                            </span>
                           </p>
                         ) : null}
                         {entry.stopped ? (
@@ -1466,7 +1583,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
         </div>
       </div>
 
-      <div className="shrink-0 bg-background px-3 pb-3 pt-1 sm:px-6 sm:pb-5">
+      <div className="relative shrink-0 bg-background px-3 pb-3 pt-1 sm:px-6 sm:pb-5">
         <div className="mx-auto w-full max-w-3xl">
           {rateLimit ? (
             <InlineAlert tone="info" role="status" className="mb-2.5">
@@ -1504,7 +1621,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="rounded-[1.6rem] border border-outline bg-surface p-1.5 shadow-panel transition-colors duration-150 focus-within:border-primary/60"
+            className="rounded-[1.6rem] border border-outline bg-surface p-1.5 shadow-panel transition-[border-color,box-shadow] duration-150 focus-within:border-primary/60 focus-within:shadow-lift"
           >
             {attachments.length > 0 || attachmentError ? (
               <div className="px-2 pb-1 pt-1.5">
@@ -1687,7 +1804,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                     !todayKey ||
                     (input.trim().length === 0 && attachments.length === 0)
                   }
-                  className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35"
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition-[opacity,transform] duration-150 hover:scale-[1.04] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:scale-100 motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
                 >
                   <ArrowUp
                     aria-hidden="true"
@@ -1698,6 +1815,10 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
               )}
             </div>
           </form>
+          <p className="mt-2 hidden text-center text-[0.68rem] leading-relaxed text-muted sm:block">
+            Enter to send · Shift+Enter for a new line · AI can make mistakes,
+            so check important details.
+          </p>
         </div>
       </div>
     </div>

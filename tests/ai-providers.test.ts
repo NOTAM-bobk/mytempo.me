@@ -6,6 +6,7 @@ import {
   getAiProviderOption,
   hasServerAiKey,
   parseAiProviderId,
+  resolveServerAiBackupEnv,
   resolveServerAiEnv,
 } from "@/lib/ai/providers";
 
@@ -26,6 +27,11 @@ const ENV_KEYS = [
   "DEEPSEEK_API_KEY",
   "TOGETHER_API_KEY",
   "CEREBRAS_API_KEY",
+  "AI_BACKUP_PROVIDER",
+  "AI_BACKUP_API_KEY",
+  "AI_BACKUP_PROVIDER_API_KEY",
+  "AI_BACKUP_BASE_URL",
+  "AI_BACKUP_MODEL",
 ] as const;
 
 function cleanEnv(extra: Record<string, string> = {}) {
@@ -201,5 +207,56 @@ describe("server AI env resolution", () => {
     expect(hasServerAiKey(cleanEnv({ AI_PROVIDER: "groq", GROQ_API_KEY: "x" }))).toBe(
       true,
     );
+  });
+
+  it("resolves a Groq backup automatically when the primary is another provider", () => {
+    const env = cleanEnv({ GEMINI_API_KEY: "gm-1", GROQ_API_KEY: "gsk_backup" });
+    const primary = resolveServerAiEnv(env);
+    expect(primary?.provider).toBe("google");
+    expect(resolveServerAiBackupEnv(env, primary)).toEqual({
+      provider: "groq",
+      apiKey: "gsk_backup",
+      baseUrl: "https://api.groq.com/openai/v1",
+      model: getAiProviderOption("groq").defaultModel,
+    });
+    // A Groq key that is already the primary is not a second backup.
+    const groqEnv = cleanEnv({ GROQ_API_KEY: "gsk_only" });
+    const groqPrimary = resolveServerAiEnv(groqEnv);
+    expect(groqPrimary?.provider).toBe("groq");
+    expect(resolveServerAiBackupEnv(groqEnv, groqPrimary)).toBeNull();
+    expect(resolveServerAiBackupEnv(cleanEnv())).toBeNull();
+  });
+
+  it("supports an explicit backup provider and key", () => {
+    const primary = {
+      apiKey: "gm-1",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+      model: "gemini-2.5-flash",
+    };
+    expect(
+      resolveServerAiBackupEnv(
+        cleanEnv({
+          AI_BACKUP_PROVIDER: "groq",
+          AI_BACKUP_API_KEY: "gsk_explicit",
+          AI_BACKUP_MODEL: "llama-3.1-8b-instant",
+        }),
+        primary,
+      ),
+    ).toEqual({
+      provider: "groq",
+      apiKey: "gsk_explicit",
+      baseUrl: "https://api.groq.com/openai/v1",
+      model: "llama-3.1-8b-instant",
+    });
+    expect(
+      resolveServerAiBackupEnv(
+        cleanEnv({ AI_BACKUP_API_KEY: "AIza-backup-key" }),
+        primary,
+      ),
+    ).toMatchObject({ provider: "google", apiKey: "AIza-backup-key" });
+    // A provider-only backup setting still becomes available to the app.
+    expect(
+      hasServerAiKey(cleanEnv({ AI_PROVIDER: "google", GROQ_API_KEY: "gsk_backup" })),
+    ).toBe(true);
   });
 });

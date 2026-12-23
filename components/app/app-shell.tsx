@@ -450,8 +450,9 @@ export function AppShell({
             />
           </div>
 
-          {/* On phones the slot holds only the calendar Add button and sits
-              beside the account avatar. From md up it joins the header row. */}
+          {/* On phones this slot holds the calendar upload, search, and
+              refresh buttons beside the account avatar; Add event sits in the
+              leading slot. From md up it joins the header row. */}
           <div
             id="top-bar-slot"
             ref={setTopBarSlotEl}
@@ -464,10 +465,6 @@ export function AppShell({
               athleteName={athlete?.name}
               pending={accountPending}
               account={account}
-              showStreak={
-                preferences.progressEnabled &&
-                (providers.intervals || providers.garmin)
-              }
             />
           </div>
         </header>

@@ -6,6 +6,14 @@
  */
 
 export const PROFILE_AVATAR_STORAGE_KEY = "splitline:profile-avatar:v1";
+export const DEFAULT_AVATAR_API_BASE =
+  "https://api.dicebear.com/11.x/lorelei/svg";
+export const DEFAULT_AVATAR_BACKGROUNDS = [
+  "fbe4da",
+  "b6f0e6",
+  "fbe8dc",
+  "dcf5ef",
+] as const;
 export const PROFILE_AVATAR_SIZE = 256;
 export const PROFILE_AVATAR_MAX_FILE_BYTES = 8 * 1024 * 1024;
 export const PROFILE_AVATAR_MAX_DATA_URL_LENGTH = 700_000;
@@ -22,6 +30,30 @@ export function isValidAvatarDataUrl(value: unknown): value is string {
     value.length <= PROFILE_AVATAR_MAX_DATA_URL_LENGTH &&
     AVATAR_DATA_URL_PATTERN.test(value)
   );
+}
+
+/** Stable, short FNV-1a hash so raw names never reach the avatar service. */
+function hashAvatarSeed(value: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+/**
+ * Free default avatar from the DiceBear HTTP API. The seed is hashed so a
+ * display name or email never leaves the browser. Empty seeds share one
+ * friendly fallback avatar.
+ */
+export function defaultAvatarUrl(seed?: string | null): string {
+  const trimmed = (seed ?? "").trim().toLowerCase();
+  const key = trimmed.length > 0 ? hashAvatarSeed(trimmed) : "zone2-athlete";
+  // DiceBear expects the color list with raw commas (encoded commas fail
+  // query validation with HTTP 400). The palette is fixed hex, so it is safe.
+  const backgrounds = DEFAULT_AVATAR_BACKGROUNDS.join(",");
+  return `${DEFAULT_AVATAR_API_BASE}?seed=${encodeURIComponent(key)}&backgroundColor=${backgrounds}`;
 }
 
 /** Read a stored avatar. Missing, corrupt, or unexpected values return null. */

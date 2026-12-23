@@ -276,6 +276,9 @@ export function CalendarView({
     initialUploadOpen && providers.intervals,
   );
   const [searchOpen, setSearchOpen] = useState(false);
+  const [periodDirection, setPeriodDirection] = useState<
+    "next" | "previous" | "fade"
+  >("fade");
   const topBarSlot = useTopBarSlot();
   const topBarLeadingSlot = useTopBarLeadingSlot();
   const [notice, setNotice] = useState<{
@@ -603,26 +606,34 @@ export function CalendarView({
   }
 
   function changeView(next: CalendarViewMode) {
+    if (next !== view) setPeriodDirection("fade");
     setCalendarState({ view: next });
   }
 
-  function shiftPeriod(direction: -1 | 1) {
-    if (!anchorKey) return;
-    const next = shiftCalendarAnchor(view, anchorKey, direction);
+  function moveToAnchor(next: DateKey) {
+    if (anchorKey) {
+      setPeriodDirection(
+        next === anchorKey ? "fade" : next > anchorKey ? "next" : "previous",
+      );
+    }
     if (next < MIN_DATE_KEY) setCalendarState({ anchor: MIN_DATE_KEY });
     else if (next > MAX_DATE_KEY) setCalendarState({ anchor: MAX_DATE_KEY });
     else setCalendarState({ anchor: next });
   }
 
+  function shiftPeriod(direction: -1 | 1) {
+    if (!anchorKey) return;
+    setPeriodDirection(direction === 1 ? "next" : "previous");
+    moveToAnchor(shiftCalendarAnchor(view, anchorKey, direction));
+  }
+
   function goToToday() {
-    if (todayKey) setCalendarState({ anchor: todayKey });
+    if (todayKey) moveToAnchor(todayKey);
   }
 
   function handlePickDate(value: string) {
     if (!isValidDateKey(value)) return;
-    if (value < MIN_DATE_KEY) setCalendarState({ anchor: MIN_DATE_KEY });
-    else if (value > MAX_DATE_KEY) setCalendarState({ anchor: MAX_DATE_KEY });
-    else setCalendarState({ anchor: value });
+    moveToAnchor(value);
   }
 
   function clearSports() {
@@ -630,6 +641,7 @@ export function CalendarView({
   }
 
   function openWeek(weekStart: DateKey) {
+    setPeriodDirection("fade");
     setCalendarState({ anchor: weekStart, view: "week" });
   }
 
@@ -650,7 +662,7 @@ export function CalendarView({
 
   function handleSelectSearchDay(day: DateKey) {
     setSearchOpen(false);
-    setCalendarState({ anchor: day });
+    moveToAnchor(day);
     setSelectedDay(day);
   }
 
@@ -794,20 +806,7 @@ export function CalendarView({
         </div>
       ) : null}
 
-      {topBarLeadingSlot
-        ? createPortal(
-            <CalendarLeadingActions
-              onUpload={() => setUploadOpen(true)}
-              onSearch={() => setSearchOpen(true)}
-              onRefresh={handleRefresh}
-              refreshing={isFetching}
-              showUpload={intervalsConnected}
-            />,
-            topBarLeadingSlot,
-          )
-        : null}
-
-      {topBarSlot && intervalsConnected
+      {topBarLeadingSlot && intervalsConnected
         ? createPortal(
             <CalendarAddButton
               onAddEvent={() => {
@@ -815,6 +814,19 @@ export function CalendarView({
               }}
               disabled={!anchorKey}
               buttonRef={addEventButtonRef}
+            />,
+            topBarLeadingSlot,
+          )
+        : null}
+
+      {topBarSlot
+        ? createPortal(
+            <CalendarLeadingActions
+              onUpload={() => setUploadOpen(true)}
+              onSearch={() => setSearchOpen(true)}
+              onRefresh={handleRefresh}
+              refreshing={isFetching}
+              showUpload={intervalsConnected}
             />,
             topBarSlot,
           )
@@ -947,55 +959,67 @@ export function CalendarView({
                     view === "week" && "touch-pan-y",
                   )}
                 >
-                  {view === "week" ? (
-                    <WeekView
-                      anchorKey={anchorKey}
-                      todayKey={todayKey}
-                      weekStartsOn={weekStartsOn}
-                      activitiesByDate={activitiesByDate}
-                      eventsByDate={eventsByDate}
-                      metricsByDate={displayMetricsByDate}
-                      complianceByEvent={complianceByEvent}
-                      unitSystem={unitSystem}
-                      onSelectDay={handleSelectDay}
-                      hasSportFilters={hasSportFilters}
-                      inverted={inverted}
-                    />
-                  ) : view === "month" ? (
-                    <MonthView
-                      anchorKey={anchorKey}
-                      todayKey={todayKey}
-                      weekStartsOn={weekStartsOn}
-                      activitiesByDate={activitiesByDate}
-                      eventsByDate={eventsByDate}
-                      metricsByDate={displayMetricsByDate}
-                      complianceByEvent={complianceByEvent}
-                      unitSystem={unitSystem}
-                      onSelectDay={handleSelectDay}
-                      onClearFilters={clearSports}
-                      hasSportFilters={hasSportFilters}
-                      inverted={inverted}
-                    />
-                  ) : (
-                    <AgendaView
-                      anchorKey={anchorKey}
-                      todayKey={todayKey}
-                      calendarWindow={calendarWindow}
-                      activitiesByDate={activitiesByDate}
-                      eventsByDate={eventsByDate}
-                      metricsByDate={displayMetricsByDate}
-                      visibleActivities={visibleActivities}
-                      visibleEvents={visibleEvents}
-                      complianceByEvent={complianceByEvent}
-                      unitSystem={unitSystem}
-                      onSelectDay={handleSelectDay}
-                      onOpenWeek={openWeek}
-                      onClearFilters={clearSports}
-                      onToday={goToToday}
-                      hasSportFilters={hasSportFilters}
-                      inverted={inverted}
-                    />
-                  )}
+                  <div
+                    key={`${view}:${anchorKey}`}
+                    data-direction={
+                      inverted && periodDirection !== "fade"
+                        ? periodDirection === "next"
+                          ? "previous"
+                          : "next"
+                        : periodDirection
+                    }
+                    className="calendar-period-enter flex min-h-0 flex-1 flex-col"
+                  >
+                    {view === "week" ? (
+                      <WeekView
+                        anchorKey={anchorKey}
+                        todayKey={todayKey}
+                        weekStartsOn={weekStartsOn}
+                        activitiesByDate={activitiesByDate}
+                        eventsByDate={eventsByDate}
+                        metricsByDate={displayMetricsByDate}
+                        complianceByEvent={complianceByEvent}
+                        unitSystem={unitSystem}
+                        onSelectDay={handleSelectDay}
+                        hasSportFilters={hasSportFilters}
+                        inverted={inverted}
+                      />
+                    ) : view === "month" ? (
+                      <MonthView
+                        anchorKey={anchorKey}
+                        todayKey={todayKey}
+                        weekStartsOn={weekStartsOn}
+                        activitiesByDate={activitiesByDate}
+                        eventsByDate={eventsByDate}
+                        metricsByDate={displayMetricsByDate}
+                        complianceByEvent={complianceByEvent}
+                        unitSystem={unitSystem}
+                        onSelectDay={handleSelectDay}
+                        onClearFilters={clearSports}
+                        hasSportFilters={hasSportFilters}
+                        inverted={inverted}
+                      />
+                    ) : (
+                      <AgendaView
+                        anchorKey={anchorKey}
+                        todayKey={todayKey}
+                        calendarWindow={calendarWindow}
+                        activitiesByDate={activitiesByDate}
+                        eventsByDate={eventsByDate}
+                        metricsByDate={displayMetricsByDate}
+                        visibleActivities={visibleActivities}
+                        visibleEvents={visibleEvents}
+                        complianceByEvent={complianceByEvent}
+                        unitSystem={unitSystem}
+                        onSelectDay={handleSelectDay}
+                        onOpenWeek={openWeek}
+                        onClearFilters={clearSports}
+                        onToday={goToToday}
+                        hasSportFilters={hasSportFilters}
+                        inverted={inverted}
+                      />
+                    )}
+                  </div>
                 </div>
                 <DragOverlay dropAnimation={null}>
                   {draggedEvent ? (

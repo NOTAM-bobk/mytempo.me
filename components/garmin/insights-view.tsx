@@ -17,7 +17,9 @@ import {
   SleepStagesChart,
   StepsChart,
 } from "@/components/garmin/recovery-charts";
+import { AnimatedValue } from "@/components/ui/animated-value";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { Reveal } from "@/components/ui/reveal";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWellnessRange } from "@/hooks/use-fitness-data";
@@ -112,7 +114,7 @@ function LatestCell({
     <div className="min-w-0 bg-surface p-4">
       <dt className="truncate text-xs text-muted">{label}</dt>
       <dd className="display-number mt-1.5 text-[1.5rem] leading-none text-on-surface">
-        {value}
+        <AnimatedValue text={value} />
       </dd>
       <dd className="mt-1.5 truncate text-xs text-muted">{hint}</dd>
     </div>
@@ -124,7 +126,7 @@ function AverageCell({ label, value }: { label: string; value: string }) {
     <div className="min-w-0 rounded-lg border border-outline bg-surface-muted/40 px-3 py-2.5">
       <dt className="truncate text-[0.68rem] text-muted">{label}</dt>
       <dd className="tnum mt-1 truncate text-sm font-semibold text-on-surface">
-        {value}
+        <AnimatedValue text={value} />
       </dd>
     </div>
   );
@@ -439,6 +441,7 @@ export function GarminRecoverySection({
       ) : null}
 
       <section aria-label="Latest readings">
+        <Reveal>
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-outline bg-outline shadow-panel sm:grid-cols-3 lg:grid-cols-5">
           <LatestCell
             label="Sleep"
@@ -527,9 +530,11 @@ export function GarminRecoverySection({
             hint={caloriesDay ? formatDayShort(caloriesDay.date) : "No data"}
           />
         </dl>
+        </Reveal>
       </section>
 
       {hasAverages ? (
+        <Reveal>
         <section
           aria-labelledby="averages-heading"
           className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
@@ -611,9 +616,11 @@ export function GarminRecoverySection({
             />
           </dl>
         </section>
+        </Reveal>
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-2">
+        <Reveal className="min-w-0">
         <section
           aria-labelledby="signals-heading"
           className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
@@ -629,17 +636,25 @@ export function GarminRecoverySection({
               <p className="tnum text-xs text-muted">
                 Fitness{" "}
                 <span className="font-semibold text-on-surface">
-                  {pmc.ctl !== null ? pmc.ctl.toFixed(1) : "—"}
+                  <AnimatedValue
+                    text={pmc.ctl !== null ? pmc.ctl.toFixed(1) : "—"}
+                  />
                 </span>{" "}
                 · Fatigue{" "}
                 <span className="font-semibold text-on-surface">
-                  {pmc.atl !== null ? pmc.atl.toFixed(1) : "—"}
+                  <AnimatedValue
+                    text={pmc.atl !== null ? pmc.atl.toFixed(1) : "—"}
+                  />
                 </span>{" "}
                 · Form{" "}
                 <span className="font-semibold text-on-surface">
-                  {pmc.form !== null
-                    ? `${pmc.form > 0 ? "+" : ""}${pmc.form.toFixed(1)}`
-                    : "—"}
+                  <AnimatedValue
+                    text={
+                      pmc.form !== null
+                        ? `${pmc.form > 0 ? "+" : ""}${pmc.form.toFixed(1)}`
+                        : "—"
+                    }
+                  />
                 </span>
               </p>
             ) : null}
@@ -673,7 +688,9 @@ export function GarminRecoverySection({
             </p>
           )}
         </section>
+        </Reveal>
 
+        <Reveal className="min-w-0" delay={0.06}>
         <section
           aria-labelledby="tips-heading"
           className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
@@ -715,9 +732,11 @@ export function GarminRecoverySection({
             </p>
           )}
         </section>
+        </Reveal>
       </div>
 
       {hasSleep || hasHrv ? (
+        <Reveal>
         <section
           aria-labelledby="trend-heading"
           className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
@@ -750,6 +769,7 @@ export function GarminRecoverySection({
             <RecoveryChart days={days} />
           </div>
         </section>
+        </Reveal>
       ) : null}
 
       {hasSleepStages || hasSteps ? (
@@ -760,6 +780,7 @@ export function GarminRecoverySection({
           )}
         >
           {hasSleepStages ? (
+            <Reveal className="min-w-0">
             <section
               aria-labelledby="sleep-stages-heading"
               className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
@@ -806,9 +827,11 @@ export function GarminRecoverySection({
                 />
               </dl>
             </section>
+            </Reveal>
           ) : null}
 
           {hasSteps ? (
+            <Reveal className="min-w-0" delay={0.06}>
             <section
               aria-labelledby="steps-heading"
               className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
@@ -837,6 +860,7 @@ export function GarminRecoverySection({
                 <StepsChart days={days} />
               </div>
             </section>
+            </Reveal>
           ) : null}
         </div>
       ) : null}
@@ -849,6 +873,7 @@ export function GarminRecoverySection({
           )}
         >
           {hasRestingHr ? (
+            <Reveal className="min-w-0">
             <section
               aria-labelledby="resting-hr-heading"
               className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
@@ -876,9 +901,11 @@ export function GarminRecoverySection({
                 <RestingHrChart days={days} />
               </div>
             </section>
+            </Reveal>
           ) : null}
 
           {hasBatteryOrStress ? (
+            <Reveal className="min-w-0" delay={0.06}>
             <section
               aria-labelledby="battery-stress-heading"
               className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
@@ -909,6 +936,7 @@ export function GarminRecoverySection({
                 <BodyBatteryStressChart days={days} />
               </div>
             </section>
+            </Reveal>
           ) : null}
         </div>
       ) : null}
@@ -937,6 +965,7 @@ export function GarminRecentActivities({ rangeId }: { rangeId: GarminRangeId }) 
     return null;
   }
   return (
+    <Reveal>
     <section
       aria-labelledby="garmin-activities-heading"
       className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
@@ -966,5 +995,6 @@ export function GarminRecentActivities({ rangeId }: { rangeId: GarminRangeId }) 
         </p>
       )}
     </section>
+    </Reveal>
   );
 }

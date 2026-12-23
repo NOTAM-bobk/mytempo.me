@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { SectionError } from "@/components/fitness/section-error";
+import { AnimatedValue } from "@/components/ui/animated-value";
+import { Reveal } from "@/components/ui/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatHelp } from "@/components/ui/stat-help";
 import { formatDayShort, formatMonthYear } from "@/lib/calendar-format";
@@ -161,6 +163,7 @@ export function LifetimeTotals({
   const hasTiles = tiles.length > 0;
 
   return (
+    <Reveal>
     <section
       aria-labelledby="lifetime-heading"
       className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
@@ -210,7 +213,7 @@ export function LifetimeTotals({
         </div>
       ) : (
         <>
-          <dl className="stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {tiles.map((tile) => {
               const Icon = tile.icon;
               return (
@@ -230,7 +233,7 @@ export function LifetimeTotals({
                     ) : null}
                   </dt>
                   <dd className="display-number mt-2 break-words text-[clamp(1.05rem,4.2vw,1.5rem)] leading-none text-on-surface">
-                    {tile.value}
+                    <AnimatedValue text={tile.value} />
                   </dd>
                   <dd className="mt-1.5 truncate text-[0.7rem] text-muted">
                     {tile.hint}
@@ -248,5 +251,6 @@ export function LifetimeTotals({
         </>
       )}
     </section>
+    </Reveal>
   );
 }

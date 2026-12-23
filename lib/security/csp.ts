@@ -28,7 +28,7 @@ export function buildCsp(nonce: string, options: CspOptions): string {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${options.isDev ? " 'unsafe-eval'" : ""}`,
     `style-src ${styleSource}`,
     "style-src-attr 'unsafe-inline'",
-    `img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org ${GOOGLE_TAG_SOURCES}`,
+    `img-src 'self' blob: data: https://api.dicebear.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org ${GOOGLE_TAG_SOURCES}`,
     "font-src 'self'",
     `connect-src 'self' ${GOOGLE_TAG_SOURCES}${options.isDev ? " ws: wss:" : ""}`,
     "worker-src 'self'",

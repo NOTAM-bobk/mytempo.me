@@ -6,16 +6,12 @@ import { ChevronDown, Settings } from "lucide-react";
 import { CopyPublicIdButton } from "@/components/account/copy-public-id";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
-import { StreakBadge } from "@/components/app/streak-indicator";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
-import {
-  useActivityStreak,
-  useEquippedBadge,
-} from "@/hooks/use-progress-state";
+import { useEquippedBadge } from "@/hooks/use-progress-state";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import type { AccountInfo } from "@/lib/account/rules";
 import type { AccountMode, ThemePreference } from "@/lib/prefs";
@@ -49,14 +45,11 @@ export function AccountMenu({
   athleteName,
   pending,
   account = null,
-  showStreak = false,
 }: {
   providers: ProviderStatus;
   athleteName?: string;
   pending: boolean;
   account?: AccountInfo | null;
-  /** Show the streak number on the avatar when Progress and streaks are on. */
-  showStreak?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -68,9 +61,6 @@ export function AccountMenu({
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem(providers.intervals);
   const { badgeId, badge } = useEquippedBadge();
-  const streakView = useActivityStreak();
-  const streakOn = showStreak && preferences.streakEnabled && !pending;
-  const streakDays = streakOn ? streakView.streak.current : 0;
 
   useEffect(() => {
     if (!open) return;
@@ -122,10 +112,7 @@ export function AccountMenu({
       : providers.garmin
         ? "Garmin"
         : "Strava";
-  const streakLabel =
-    streakOn && streakView.ready && streakDays > 0
-      ? `. Activity streak: ${streakDays} ${streakDays === 1 ? "day" : "days"}`
-      : "";
+  const avatarSeed = account?.publicId ?? avatarName;
 
   return (
     <div ref={rootRef} className="relative">
@@ -135,7 +122,7 @@ export function AccountMenu({
         aria-expanded={open}
         aria-controls={panelId}
         aria-haspopup="true"
-        aria-label={`Account menu${streakLabel}`}
+        aria-label="Account menu"
         onClick={() => setOpen((value) => !value)}
         className={cn(
           "flex h-10 items-center gap-2 rounded-lg pl-1 pr-1 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:pr-1.5",
@@ -146,9 +133,13 @@ export function AccountMenu({
           {pending ? (
             <span className="skeleton block size-8 shrink-0 rounded-full" />
           ) : (
-            <AthleteAvatar name={avatarName} size="sm" badgeId={badgeId} />
+            <AthleteAvatar
+              name={avatarName}
+              seed={avatarSeed}
+              size="sm"
+              badgeId={badgeId}
+            />
           )}
-          {streakDays > 0 ? <StreakBadge /> : null}
         </span>
         <span className="hidden min-w-0 sm:block">
           {pending ? (
@@ -195,7 +186,12 @@ export function AccountMenu({
             {pending ? (
               <span className="skeleton block size-9 shrink-0 rounded-full" />
             ) : (
-              <AthleteAvatar name={avatarName} size="md" badgeId={badgeId} />
+              <AthleteAvatar
+                name={avatarName}
+                seed={avatarSeed}
+                size="md"
+                badgeId={badgeId}
+              />
             )}
             <div className="min-w-0">
               {pending ? (

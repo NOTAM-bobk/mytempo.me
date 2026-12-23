@@ -1,6 +1,8 @@
 "use client";
 
 import { WellnessTrendChart } from "@/components/fitness/wellness-trend-chart";
+import { AnimatedValue } from "@/components/ui/animated-value";
+import { Reveal } from "@/components/ui/reveal";
 import { StatHelp } from "@/components/ui/stat-help";
 import type { DateRange } from "@/lib/calendar";
 import { formatDayShort } from "@/lib/calendar-format";
@@ -68,60 +70,66 @@ export function WellnessSection({
 
   return (
     <section aria-labelledby="wellness-heading" className="space-y-3">
-      <div>
-        <h2
-          id="wellness-heading"
-          className="display-title text-[1.35rem] text-on-surface"
-        >
-          Wellness
-        </h2>
-        <p className="mt-0.5 text-xs text-muted">
-          Latest readings and daily trends from intervals.icu.
-        </p>
-      </div>
+      <Reveal>
+        <div>
+          <h2
+            id="wellness-heading"
+            className="display-title text-[1.35rem] text-on-surface"
+          >
+            Wellness
+          </h2>
+          <p className="mt-0.5 text-xs text-muted">
+            Latest readings and daily trends from intervals.icu.
+          </p>
+        </div>
+      </Reveal>
 
-      <dl className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-        {activeSeries.map((item) => {
-          const latest = item.latest;
-          if (!latest || latest.value === null) return null;
-          const rolling =
-            item.rolling !== null
-              ? formatWellnessValue(item.id, item.rolling, unitSystem)
-              : "—";
-          return (
-            <div
-              key={item.id}
-              className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-colors duration-200 hover:bg-surface-muted/50"
-            >
-              <dt className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
-                <span className="truncate">
-                  {getWellnessMetric(item.id).label}
-                </span>
-                {WELLNESS_HELP[item.id] ? (
-                  <StatHelp label={getWellnessMetric(item.id).label}>
-                    {WELLNESS_HELP[item.id]}
-                  </StatHelp>
-                ) : null}
-              </dt>
-              <dd className="display-number mt-1.5 break-words text-[1.5rem] leading-none text-on-surface">
-                {formatWellnessValue(item.id, latest.value, unitSystem)}
-              </dd>
-              <dd className="mt-1.5 text-xs text-muted">
-                {formatDayShort(latest.date)}
-              </dd>
-              <dd className="tnum mt-1.5 text-xs text-muted">
-                7-day avg{" "}
-                <span className="font-semibold text-on-surface">
-                  {rolling}
-                </span>
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
+      <Reveal>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          {activeSeries.map((item) => {
+            const latest = item.latest;
+            if (!latest || latest.value === null) return null;
+            const rolling =
+              item.rolling !== null
+                ? formatWellnessValue(item.id, item.rolling, unitSystem)
+                : "—";
+            return (
+              <div
+                key={item.id}
+                className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-colors duration-200 hover:bg-surface-muted/50"
+              >
+                <dt className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+                  <span className="truncate">
+                    {getWellnessMetric(item.id).label}
+                  </span>
+                  {WELLNESS_HELP[item.id] ? (
+                    <StatHelp label={getWellnessMetric(item.id).label}>
+                      {WELLNESS_HELP[item.id]}
+                    </StatHelp>
+                  ) : null}
+                </dt>
+                <dd className="display-number mt-1.5 break-words text-[1.5rem] leading-none text-on-surface">
+                  <AnimatedValue
+                    text={formatWellnessValue(item.id, latest.value, unitSystem)}
+                  />
+                </dd>
+                <dd className="mt-1.5 text-xs text-muted">
+                  {formatDayShort(latest.date)}
+                </dd>
+                <dd className="tnum mt-1.5 text-xs text-muted">
+                  7-day avg{" "}
+                  <span className="font-semibold text-on-surface">
+                    <AnimatedValue text={rolling} />
+                  </span>
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </Reveal>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {activeSeries.map((item) => {
+        {activeSeries.map((item, index) => {
           const definition = getWellnessMetric(item.id);
           const latest = item.latest;
           if (!latest || latest.value === null) return null;
@@ -135,8 +143,12 @@ export function WellnessSection({
               ? formatWellnessValue(item.id, item.rolling, unitSystem)
               : "—";
           return (
-            <section
+            <Reveal
               key={item.id}
+              className="min-w-0"
+              delay={(index % 2) * 0.06}
+            >
+            <section
               aria-labelledby={`wellness-trend-${item.id}`}
               className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-5"
             >
@@ -156,10 +168,16 @@ export function WellnessSection({
                 </div>
                 <div className="text-right">
                   <p className="tnum text-sm font-semibold text-on-surface">
-                    {formatWellnessValue(item.id, latest.value, unitSystem)}
+                    <AnimatedValue
+                      text={formatWellnessValue(
+                        item.id,
+                        latest.value,
+                        unitSystem,
+                      )}
+                    />
                   </p>
                   <p className="tnum text-[0.68rem] text-muted">
-                    7-day avg {rolling}
+                    7-day avg <AnimatedValue text={rolling} />
                   </p>
                 </div>
               </div>
@@ -197,6 +215,7 @@ export function WellnessSection({
                 </p>
               </div>
             </section>
+            </Reveal>
           );
         })}
       </div>

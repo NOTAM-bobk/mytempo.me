@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ChevronRight, Trophy } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
 import { formatDayShort } from "@/lib/calendar-format";
 import {
   formatPersonalRecordTime,
@@ -30,6 +31,7 @@ export function PersonalRecordsSection({
   if (sports.length === 0) return null;
 
   return (
+    <Reveal>
     <section
       aria-labelledby="prs-heading"
       className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
@@ -124,5 +126,6 @@ export function PersonalRecordsSection({
         ))}
       </div>
     </section>
+    </Reveal>
   );
 }

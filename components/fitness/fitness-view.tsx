@@ -9,7 +9,6 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { ActivityZones } from "@/components/activities/activity-zones";
-import CountUp from "@/components/reactbits/count-up";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { LifetimeTotals } from "@/components/fitness/lifetime-totals";
 import { PersonalRecordsSection } from "@/components/fitness/personal-records";
@@ -31,7 +30,9 @@ import {
   GarminRecoverySection,
 } from "@/components/garmin/insights-view";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { AnimatedValue } from "@/components/ui/animated-value";
 import { buttonClassName } from "@/components/ui/button";
+import { Reveal } from "@/components/ui/reveal";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatHelp } from "@/components/ui/stat-help";
@@ -114,8 +115,6 @@ const WORKLOAD_TONE_CLASS: Record<"good" | "watch" | "neutral", string> = {
 function MetricCard({
   label,
   value,
-  numeric,
-  decimals = 1,
   hint,
   help,
   status,
@@ -123,8 +122,6 @@ function MetricCard({
 }: {
   label: string;
   value: string;
-  numeric?: number;
-  decimals?: number;
   hint: string;
   help?: string;
   status?: string;
@@ -148,21 +145,10 @@ function MetricCard({
           </span>
         ) : null}
       </div>
-      {numeric !== undefined ? (
-        <CountUp
-          to={numeric}
-          from={0}
-          decimals={decimals}
-          duration={1.1}
-          easing="easeOut"
-          trigger="view"
-          className="display-number mt-2 block text-[clamp(1.65rem,5vw,2.1rem)] leading-none text-on-surface"
-        />
-      ) : (
-        <p className="display-number mt-2 text-[clamp(1.65rem,5vw,2.1rem)] leading-none text-on-surface">
-          {value}
-        </p>
-      )}
+      <AnimatedValue
+        text={value}
+        className="display-number mt-2 block text-[clamp(1.65rem,5vw,2.1rem)] leading-none text-on-surface"
+      />
       <p className="tnum mt-1.5 text-xs font-medium text-muted">{hint}</p>
     </div>
   );
@@ -487,14 +473,6 @@ export function FitnessView({
         <MascotBadge pose="run" size={52} className="hidden sm:inline-grid" />
       </header>
 
-      {garminConnected ? (
-        <GarminRecoverySection
-          intervalsConnected={intervalsConnected}
-          rangeId={garminRangeId}
-          onRangeChange={setGarminRangeId}
-        />
-      ) : null}
-
       {wellnessQuery.isPending ? (
         <SummarySkeleton />
       ) : wellnessQuery.isError ? (
@@ -541,57 +519,64 @@ export function FitnessView({
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <MetricCard
-                  label="Fitness"
-                  value={formatOneDecimal(pmcSummary?.ctl ?? null)}
-                  numeric={pmcSummary?.ctl ?? undefined}
-                  hint={
-                    pmcSummary
-                      ? `CTL · ${formatDayShort(pmcSummary.date)}`
-                      : "CTL"
-                  }
-                  help="Fitness (CTL) is your rolling 42-day training load. More load raises it, and rest days lower it slowly."
-                />
-                <MetricCard
-                  label="Fatigue"
-                  value={formatOneDecimal(pmcSummary?.atl ?? null)}
-                  numeric={pmcSummary?.atl ?? undefined}
-                  hint="ATL"
-                  help="Fatigue (ATL) is your rolling 7-day training load. It moves faster than fitness and shows your recent stress."
-                />
-                <MetricCard
-                  label="Form"
-                  value={
-                    pmcSummary?.form !== null && pmcSummary?.form !== undefined
-                      ? formatSigned(pmcSummary.form)
-                      : "—"
-                  }
-                  hint="Fitness − fatigue"
-                  help="Form (TSB) is fitness minus fatigue. Positive values mean fresher legs. Negative values mean you still carry fatigue."
-                  status={formState?.label}
-                  statusClass={
-                    formState ? FORM_TONE_CLASS[formState.tone] : undefined
-                  }
-                />
-                <MetricCard
-                  label="Ramp rate"
-                  value={
-                    pmcSummary?.rampRate !== null &&
-                    pmcSummary?.rampRate !== undefined
-                      ? formatSigned(pmcSummary.rampRate)
-                      : "—"
-                  }
-                  hint="CTL per week"
-                  help="Ramp rate is how much your fitness changes each week. A slow, steady rise is easier to hold. A fast rise raises injury risk."
-                  status={rampState?.label}
-                  statusClass={
-                    rampState ? RAMP_TONE_CLASS[rampState.tone] : undefined
-                  }
-                />
+                <Reveal className="min-w-0">
+                  <MetricCard
+                    label="Fitness"
+                    value={formatOneDecimal(pmcSummary?.ctl ?? null)}
+                    hint={
+                      pmcSummary
+                        ? `CTL · ${formatDayShort(pmcSummary.date)}`
+                        : "CTL"
+                    }
+                    help="Fitness (CTL) is your rolling 42-day training load. More load raises it, and rest days lower it slowly."
+                  />
+                </Reveal>
+                <Reveal className="min-w-0" delay={0.05}>
+                  <MetricCard
+                    label="Fatigue"
+                    value={formatOneDecimal(pmcSummary?.atl ?? null)}
+                    hint="ATL"
+                    help="Fatigue (ATL) is your rolling 7-day training load. It moves faster than fitness and shows your recent stress."
+                  />
+                </Reveal>
+                <Reveal className="min-w-0" delay={0.1}>
+                  <MetricCard
+                    label="Form"
+                    value={
+                      pmcSummary?.form !== null && pmcSummary?.form !== undefined
+                        ? formatSigned(pmcSummary.form)
+                        : "—"
+                    }
+                    hint="Fitness − fatigue"
+                    help="Form (TSB) is fitness minus fatigue. Positive values mean fresher legs. Negative values mean you still carry fatigue."
+                    status={formState?.label}
+                    statusClass={
+                      formState ? FORM_TONE_CLASS[formState.tone] : undefined
+                    }
+                  />
+                </Reveal>
+                <Reveal className="min-w-0" delay={0.15}>
+                  <MetricCard
+                    label="Ramp rate"
+                    value={
+                      pmcSummary?.rampRate !== null &&
+                      pmcSummary?.rampRate !== undefined
+                        ? formatSigned(pmcSummary.rampRate)
+                        : "—"
+                    }
+                    hint="CTL per week"
+                    help="Ramp rate is how much your fitness changes each week. A slow, steady rise is easier to hold. A fast rise raises injury risk."
+                    status={rampState?.label}
+                    statusClass={
+                      rampState ? RAMP_TONE_CLASS[rampState.tone] : undefined
+                    }
+                  />
+                </Reveal>
               </div>
 
               {tips.length > 0 ? <AdaptiveTips tips={tips} /> : null}
 
+              <Reveal>
               <section
                 aria-labelledby="pmc-heading"
                 className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
@@ -662,7 +647,9 @@ export function FitnessView({
                   </div>
                 )}
               </section>
+              </Reveal>
 
+              <Reveal>
               <section
                 aria-labelledby="workload-heading"
                 className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
@@ -684,9 +671,10 @@ export function FitnessView({
                   workloadLatest.ratio !== null &&
                   workloadState ? (
                     <div className="text-right">
-                      <p className="tnum display-number text-[1.5rem] leading-none text-on-surface">
-                        {workloadLatest.ratio.toFixed(1)}×
-                      </p>
+                      <AnimatedValue
+                        text={`${workloadLatest.ratio.toFixed(1)}×`}
+                        className="tnum display-number block text-[1.5rem] leading-none text-on-surface"
+                      />
                       <p className="mt-1 text-[0.68rem] font-medium text-muted">
                         {formatDayShort(workloadLatest.date)} ·{" "}
                         <span className={WORKLOAD_TONE_CLASS[workloadState.tone]}>
@@ -757,6 +745,7 @@ export function FitnessView({
                   </div>
                 )}
               </section>
+              </Reveal>
             </>
           )}
 
@@ -795,6 +784,7 @@ export function FitnessView({
         unitSystem={unitSystem}
       />
 
+      <Reveal>
       <section
         aria-labelledby="volume-heading"
         className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
@@ -876,11 +866,13 @@ export function FitnessView({
               <p className="tnum text-xs text-muted">
                 Total{" "}
                 <span className="font-semibold text-on-surface">
-                  {formatVolumeValue(
-                    volumeMetric,
-                    volumeSeries.total,
-                    unitSystem,
-                  )}
+                  <AnimatedValue
+                    text={formatVolumeValue(
+                      volumeMetric,
+                      volumeSeries.total,
+                      unitSystem,
+                    )}
+                  />
                 </span>
               </p>
             </div>
@@ -923,7 +915,9 @@ export function FitnessView({
           </div>
         )}
       </section>
+      </Reveal>
 
+      <Reveal>
       <section
         aria-labelledby="zones-heading"
         className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
@@ -969,11 +963,20 @@ export function FitnessView({
           />
         )}
       </section>
+      </Reveal>
 
       <PersonalRecordsSection
         sports={personalRecords}
         unitSystem={unitSystem}
       />
+
+      {garminConnected ? (
+        <GarminRecoverySection
+          intervalsConnected={intervalsConnected}
+          rangeId={garminRangeId}
+          onRangeChange={setGarminRangeId}
+        />
+      ) : null}
 
       {garminConnected ? (
         <GarminRecentActivities rangeId={garminRangeId} />

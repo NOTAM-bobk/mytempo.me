@@ -11,12 +11,23 @@ import type {
   ActivitySummary,
   ActivityZoneSet,
   ActivityZoneSummary,
+  AthleteCurve,
   AthleteProfile,
+  CurveKind,
+  CurvePoint,
   SportZoneGroup,
   WellnessDay,
 } from "@/lib/intervals/types";
 import type { ProxyTarget } from "@/lib/intervals/proxy-policy";
 import { addDays, isValidDateKey } from "@/lib/date-keys";
+import {
+  buildAthleteCurve,
+  computePaceCurvePoints,
+  computePowerCurvePoints,
+  curveLabel,
+  curveSpecRange,
+  daysBetweenKeys,
+} from "@/lib/curves";
 import { getSportGroup } from "@/lib/sports";
 import { GarminRequestError, garminGet } from "./server";
 import {
@@ -43,6 +54,18 @@ const LOAD_WARMUP_DAYS = 84;
 /** Chunks load one at a time so Garmin requests stay spaced out. */
 const CHUNK_CONCURRENCY = 1;
 const GARMIN_ACTIVITY_ID = /^g(\d{1,20})$/;
+/**
+ * Stream reads for one curve request. Garmin requests are spaced about one
+ * second apart, so curves use the newest sessions in each period and stay
+ * within a few requests. Curves are cached like other read resources.
+ */
+const MAX_CURVE_STREAMS = 6;
+/** More samples than charts need, so short best efforts stay close to real. */
+const CURVE_STREAM_CHART_SIZE = 5000;
+/** "All time" for Garmin reads the last 12 months to bound Garmin calls. */
+const GARMIN_ALL_CURVE_DAYS = 365;
+/** Runs shorter than this have no useful curve points beyond the easy end. */
+const CURVE_RUN_MIN_METERS = 400;
 
 type Options = { signal?: AbortSignal };
 
@@ -627,16 +650,32 @@ async function activityIntervals(
   return intervals;
 }
 
-async function activityStreams(
+type GarminDetailSeries = {
+  rows: number;
+  /** Seconds from the start, kept as floats for curve math. */
+  time: (number | null)[];
+  distance: (number | null)[];
+  watts: (number | null)[];
+  heartrate: (number | null)[];
+  speed: (number | null)[];
+  cadence: (number | null)[];
+  altitude: (number | null)[];
+  temp: (number | null)[];
+  latitude: (number | null)[];
+  longitude: (number | null)[];
+};
+
+async function activityDetailSeries(
   apiKey: string,
   garminId: string,
   options: Options,
-): Promise<ActivityStreams | null> {
+  maxChartSize: number,
+): Promise<GarminDetailSeries | null> {
   const raw = asRecord(
     await settled(
       garminGet(`/activity-service/activity/${garminId}/details`, apiKey, {
         signal: options.signal,
-        query: { maxChartSize: "2000", maxPolylineSize: "0" },
+        query: { maxChartSize: String(maxChartSize), maxPolylineSize: "0" },
       }),
     ),
   );
@@ -665,15 +704,19 @@ async function activityStreams(
   const firstStamp = stamps.find((value) => value !== null) ?? null;
   const time = rows.map((_row, index) => {
     const duration = durations[index];
-    if (duration !== null && duration !== undefined) return Math.round(duration);
+    if (typeof duration === "number" && Number.isFinite(duration)) return duration;
     const stamp = stamps[index];
-    if (stamp !== null && stamp !== undefined && firstStamp !== null) {
-      return Math.round((stamp - firstStamp) / 1000);
+    if (
+      typeof stamp === "number" &&
+      Number.isFinite(stamp) &&
+      firstStamp !== null
+    ) {
+      return (stamp - firstStamp) / 1000;
     }
-    return index;
+    return null;
   });
   return {
-    originalLength: rows.length,
+    rows: rows.length,
     time,
     distance: column("sumDistance"),
     watts: column("directPower"),
@@ -685,6 +728,190 @@ async function activityStreams(
     latitude: column("directLatitude"),
     longitude: column("directLongitude"),
   };
+}
+
+async function activityStreams(
+  apiKey: string,
+  garminId: string,
+  options: Options,
+): Promise<ActivityStreams | null> {
+  const series = await activityDetailSeries(apiKey, garminId, options, 2000);
+  if (!series) return null;
+  const time = series.time.map((value, index) =>
+    value === null ? index : Math.round(value),
+  );
+  return {
+    originalLength: series.rows,
+    time,
+    distance: series.distance,
+    watts: series.watts,
+    heartrate: series.heartrate,
+    speed: series.speed,
+    cadence: series.cadence,
+    altitude: series.altitude,
+    temp: series.temp,
+    latitude: series.latitude,
+    longitude: series.longitude,
+  };
+}
+
+type CurveWindow = {
+  spec: string;
+  oldest: string;
+  newest: string;
+  allTime: boolean;
+};
+
+/**
+ * Compute power or pace curves from Garmin activity streams for one or two
+ * periods. Only the newest qualifying sessions in each period are read, so a
+ * curve covers recent best efforts without many Garmin requests.
+ */
+async function garminCurves(
+  kind: CurveKind,
+  specs: readonly string[],
+  apiKey: string,
+  options: Options,
+): Promise<AthleteCurve[]> {
+  if (specs.length === 0 || specs.length > 2) return [];
+  const today = utcTodayKey();
+  const windows: CurveWindow[] = [];
+  for (const spec of specs) {
+    if (spec === "all") {
+      windows.push({
+        spec,
+        oldest: addDays(today, -(GARMIN_ALL_CURVE_DAYS - 1)),
+        newest: today,
+        allTime: true,
+      });
+      continue;
+    }
+    const range = curveSpecRange(spec);
+    if (!range) return [];
+    windows.push({
+      spec,
+      oldest: range.oldest,
+      newest: range.newest,
+      allTime: false,
+    });
+  }
+  const overallOldest = windows.reduce(
+    (min, window) => (window.oldest < min ? window.oldest : min),
+    windows[0]!.oldest,
+  );
+  const overallNewest = windows.reduce(
+    (max, window) => (window.newest > max ? window.newest : max),
+    windows[0]!.newest,
+  );
+  const summaries = summariesFrom(
+    await searchActivities(apiKey, overallOldest, overallNewest, options),
+  );
+  const perWindow = windows.map((window) => {
+    const candidates = summaries
+      .filter((activity) => {
+        const date = dateOf(activity.startDateLocal);
+        if (!date || date < window.oldest || date > window.newest) return false;
+        if (kind === "power") {
+          return (
+            getSportGroup(activity.type) === "ride" &&
+            pos(activity.averageWatts) !== null
+          );
+        }
+        return (
+          getSportGroup(activity.type) === "run" &&
+          (activity.distanceMeters ?? 0) >= CURVE_RUN_MIN_METERS
+        );
+      })
+      .reverse()
+      .slice(0, Math.max(1, Math.floor(MAX_CURVE_STREAMS / windows.length)));
+    return { window, candidates };
+  });
+
+  const selected = new Map<string, ActivitySummary>();
+  for (const entry of perWindow) {
+    for (const activity of entry.candidates) selected.set(activity.id, activity);
+  }
+  const computed = new Map<string, CurvePoint[]>();
+  for (const activity of selected.values()) {
+    const garminId = parseGarminActivityId(activity.id);
+    if (!garminId) continue;
+    let series: GarminDetailSeries | null;
+    try {
+      series = await activityDetailSeries(
+        apiKey,
+        garminId,
+        options,
+        CURVE_STREAM_CHART_SIZE,
+      );
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      if (
+        error instanceof GarminRequestError &&
+        (error.kind === "unauthorized" ||
+          error.kind === "forbidden" ||
+          error.kind === "rate_limited")
+      ) {
+        throw error;
+      }
+      continue;
+    }
+    if (!series) continue;
+    const points =
+      kind === "power"
+        ? computePowerCurvePoints(series.time, series.watts, activity.id)
+        : computePaceCurvePoints(
+            series.time,
+            series.distance,
+            series.speed,
+            activity.id,
+          );
+    if (points.length > 0) computed.set(activity.id, points);
+  }
+
+  const curves: AthleteCurve[] = [];
+  for (const { window, candidates } of perWindow) {
+    const used = candidates.filter((activity) => computed.has(activity.id));
+    if (used.length === 0) continue;
+    const range = curveSpecRange(window.spec);
+    const dates = used
+      .map((activity) => dateOf(activity.startDateLocal))
+      .filter((date): date is string => date !== null)
+      .sort();
+    let startDateLocal = range?.oldest ?? dates[0] ?? window.oldest;
+    let endDateLocal = range?.newest ?? dates[dates.length - 1] ?? window.newest;
+    let days: number | null = range?.days ?? GARMIN_ALL_CURVE_DAYS;
+    if (window.allTime && dates.length > 0) {
+      startDateLocal = dates[0]!;
+      endDateLocal = dates[dates.length - 1]!;
+      days = daysBetweenKeys(startDateLocal, endDateLocal) ?? days;
+    }
+    const curve = buildAthleteCurve(
+      window.spec,
+      kind,
+      used.map((activity) => ({
+        activityId: activity.id,
+        points: computed.get(activity.id)!,
+      })),
+      {
+        label:
+          window.spec === "all" ? "Last 12 months" : curveLabel(window.spec),
+        startDateLocal,
+        endDateLocal,
+        days,
+        movingTimeSeconds: Math.round(
+          used.reduce(
+            (sum, activity) => sum + (activity.movingTimeSeconds ?? 0),
+            0,
+          ),
+        ),
+        trainingLoad: Math.round(
+          used.reduce((sum, activity) => sum + (activity.trainingLoad ?? 0), 0),
+        ),
+      },
+    );
+    if (curve) curves.push(curve);
+  }
+  return curves;
 }
 
 function eventsInRange(
@@ -777,8 +1004,14 @@ export async function buildGarminProxyPayload(
     }
     case "sportSettings":
       return { sportSettings: await fetchGarminSportSettings(apiKey, options) };
-    case "athleteCurves":
-      return { curves: [] };
+    case "athleteCurves": {
+      const kind = target.curveKind;
+      const specs = (target.query?.curves ?? "").split(",").filter(Boolean);
+      if ((kind !== "power" && kind !== "pace") || specs.length === 0) {
+        return { curves: [] };
+      }
+      return { curves: await garminCurves(kind, specs, apiKey, options) };
+    }
     case "activitiesAround": {
       const id = parseGarminActivityId(target.query?.activity_id);
       if (!id) return null;

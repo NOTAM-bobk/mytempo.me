@@ -12,8 +12,9 @@ const ADD_CHIP_CLASS =
 
 /**
  * Upload, search, and refresh for the calendar. Rendered through a portal
- * into the left side of the app top bar, so phones and desktops use the same
- * controls. On phones each control keeps a 36px touch target.
+ * into the right side of the app top bar beside the account avatar, so phones
+ * and desktops use the same controls. On phones each control keeps a 36px
+ * touch target.
  */
 export function CalendarLeadingActions({
   onUpload,
@@ -110,7 +111,7 @@ export function CalendarLeadingActions({
   );
 }
 
-/** Primary Add event button, rendered in the right side of the app top bar. */
+/** Primary Add event button, rendered in the left side of the app top bar. */
 export function CalendarAddButton({
   onAddEvent,
   disabled,

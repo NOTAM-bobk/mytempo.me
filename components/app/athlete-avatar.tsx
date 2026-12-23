@@ -1,8 +1,9 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { UserRound } from "lucide-react";
 import { useProfileAvatar } from "@/components/providers/profile-avatar-provider";
+import { defaultAvatarUrl } from "@/lib/profile-avatar";
 import { getAvatarBadge, getBadgeRingTier } from "@/lib/progress/shop";
 import { cn, getInitials } from "@/lib/utils";
 
@@ -23,11 +24,14 @@ const ringWidths = {
 
 export function AthleteAvatar({
   name,
+  seed,
   size = "md",
   className,
   badgeId = null,
 }: {
   name?: string | null;
+  /** Stable value for the default DiceBear avatar. Never pass an email. */
+  seed?: string | null;
   size?: keyof typeof sizeClasses;
   className?: string;
   /** Equipped avatar badge from the Progress shop. */
@@ -36,6 +40,11 @@ export function AthleteAvatar({
   const { avatarUrl } = useProfileAvatar();
   const badge = getAvatarBadge(badgeId);
   const ringTier = badge ? getBadgeRingTier(badge.costXp) : null;
+  const defaultSrc = avatarUrl ? null : defaultAvatarUrl(seed ?? name);
+  const src = avatarUrl ?? defaultSrc!;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = src.length > 0 && failedSrc !== src;
+  const isDefault = defaultSrc !== null && showImage;
 
   return (
     <span
@@ -43,6 +52,7 @@ export function AthleteAvatar({
       data-avatar-badge={badge?.id}
       data-ring-tier={ringTier?.id}
       data-custom-avatar={avatarUrl ? "true" : undefined}
+      data-default-avatar={isDefault ? "true" : undefined}
       className={cn(
         "relative grid shrink-0 place-items-center rounded-full",
         sizeClasses[size],
@@ -62,13 +72,16 @@ export function AthleteAvatar({
         />
       ) : null}
       <span className="relative grid size-full place-items-center overflow-hidden rounded-full bg-surface-container font-medium text-on-surface ring-1 ring-outline">
-        {avatarUrl ? (
-          // The icon is a device-local data URL, so it needs no image loader.
+        {showImage ? (
+          // Custom icons are device-local data URLs; the default comes from
+          // the DiceBear avatar API. Neither needs an image loader.
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={avatarUrl}
+            src={src}
             alt=""
             draggable={false}
+            referrerPolicy="no-referrer"
+            onError={() => setFailedSrc(src)}
             className="size-full object-cover"
           />
         ) : name ? (
