@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AUTOMATION_TEMPLATES,
   automationRuleSchema,
@@ -17,7 +17,13 @@ import {
   ruleHasIntervalsActions,
   ruleHasWritableActions,
 } from "@/lib/strava/automation";
-import { parseStravaWebhookEvent } from "@/lib/strava/webhook";
+import {
+  checkStravaWebhookSubscription,
+  ensureStravaWebhookSubscription,
+  parseStravaWebhookEvent,
+  processStravaWebhookEvent,
+} from "@/lib/strava/webhook";
+import { createSessionToken } from "@/lib/session";
 
 function templateRule(id: string): AutomationRule {
   const template = AUTOMATION_TEMPLATES.find((item) => item.id === id);
@@ -87,6 +93,16 @@ describe("automation flag and type actions", () => {
         sportType: "Ride",
       }),
     ).toEqual({ commute: true, trainer: true, sportType: "Ride" });
+    expect(
+      composeStravaUpdate({
+        tags: [],
+        commute: true,
+        existingDescription: "Old note",
+      }),
+    ).toEqual({
+      commute: true,
+      description: "Old note\n\nedited by zone2.fyi",
+    });
     expect(
       composeStravaUpdate({ tags: [], sportType: "NotASport" }),
     ).toEqual({});
@@ -182,5 +198,179 @@ describe("Strava webhook events", () => {
         owner_id: 1,
       }),
     ).toBeNull();
+  });
+});
+
+describe("Strava webhook subscription", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("creates one push subscription for this host's webhook URL", async () => {
+    vi.stubEnv("STRAVA_CLIENT_ID", "12345");
+    vi.stubEnv("STRAVA_CLIENT_SECRET", "secret-123456");
+    vi.stubEnv("STRAVA_WEBHOOK_VERIFY_TOKEN", "verify-token-123");
+    const calls: Array<{ url: string; method: string; body: string | null }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? "GET";
+        calls.push({
+          url,
+          method,
+          body: typeof init?.body === "string" ? init.body : null,
+        });
+        if (method === "GET") {
+          return new Response("[]", { status: 200 });
+        }
+        return new Response(JSON.stringify({ id: 1 }), { status: 201 });
+      }),
+    );
+
+    const request = new Request("https://zone2.fyi/api/automations/config", {
+      method: "POST",
+    });
+    expect(await ensureStravaWebhookSubscription(request)).toEqual({
+      ok: true,
+      status: "created",
+    });
+    const post = calls.find((call) => call.method === "POST");
+    expect(post?.url).toBe(
+      "https://www.strava.com/api/v3/push_subscriptions",
+    );
+    const form = new URLSearchParams(post?.body ?? "");
+    expect(form.get("callback_url")).toBe(
+      "https://zone2.fyi/api/strava/webhook",
+    );
+    expect(form.get("verify_token")).toBe("verify-token-123");
+  });
+
+  it("reports a missing verify token and a missing subscription", async () => {
+    vi.stubEnv("STRAVA_CLIENT_ID", "12345");
+    vi.stubEnv("STRAVA_CLIENT_SECRET", "secret-123456");
+    vi.stubEnv("STRAVA_WEBHOOK_VERIFY_TOKEN", "");
+    const request = new Request("https://zone2.fyi/api/automations/config");
+    expect(await checkStravaWebhookSubscription(request)).toEqual({
+      ok: false,
+      reason: "no_verify_token",
+    });
+
+    vi.stubEnv("STRAVA_WEBHOOK_VERIFY_TOKEN", "verify-token-123");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("[]", { status: 200 })),
+    );
+    expect(await checkStravaWebhookSubscription(request)).toEqual({
+      ok: false,
+      reason: "not_subscribed",
+    });
+  });
+});
+
+describe("Strava webhook background run", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("runs stored rules for a new upload and adds the zone2.fyi credit", async () => {
+    const now = Math.floor(Date.now() / 1_000);
+    vi.stubEnv("STRAVA_CLIENT_ID", "12345");
+    vi.stubEnv("STRAVA_CLIENT_SECRET", "strava-client-secret-1234567890");
+    vi.stubEnv("SUPABASE_URL", "https://supabase.test");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-key-1234567890");
+
+    const token = await createSessionToken({
+      stravaAccessToken: "strava-access-token-1234567890",
+      stravaRefreshToken: "strava-refresh-token-1234567890",
+      stravaExpiresAt: now + 3_600,
+      stravaAthleteId: "555",
+      stravaConnectedAt: now - 86_400,
+      stravaScope: "read,profile:read_all,activity:read_all,activity:write",
+    });
+    const rule = templateRule("mark-commutes");
+    const row = {
+      id: "row-1",
+      strava_athlete_id: "555",
+      intervals_athlete_id: null,
+      session_token: token,
+      rules: [rule],
+      units: "metric",
+      state: {
+        stravaProcessedIds: [],
+        ruleActivatedAt: {},
+      },
+      updated_at: "2026-12-23T00:00:00.000Z",
+    };
+    const activity = {
+      id: 777,
+      name: "Morning Ride",
+      description: "Easy spin.",
+      sport_type: "Ride",
+      type: "Ride",
+      start_date: "2026-12-23T06:00:00Z",
+      start_date_local: "2026-12-23T07:00:00",
+      distance: 5000,
+      moving_time: 1800,
+    };
+    const calls: Array<{ url: string; method: string; body: string | null }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? "GET";
+        const body = typeof init?.body === "string" ? init.body : null;
+        calls.push({ url, method, body });
+        if (url.startsWith("https://supabase.test/rest/v1/mytempo_automation_accounts")) {
+          if (method === "PATCH") return new Response("[]", { status: 200 });
+          return new Response(JSON.stringify([row]), { status: 200 });
+        }
+        if (
+          url === "https://www.strava.com/api/v3/activities/777" &&
+          method === "GET"
+        ) {
+          return new Response(JSON.stringify(activity), { status: 200 });
+        }
+        if (
+          url === "https://www.strava.com/api/v3/activities/777" &&
+          method === "PUT"
+        ) {
+          return new Response(
+            JSON.stringify({ ...activity, ...JSON.parse(body ?? "{}") }),
+            { status: 200 },
+          );
+        }
+        return new Response(JSON.stringify({ message: "unexpected" }), {
+          status: 500,
+        });
+      }),
+    );
+
+    const event = parseStravaWebhookEvent({
+      object_type: "activity",
+      aspect_type: "create",
+      object_id: 777,
+      owner_id: 555,
+    });
+    expect(event).not.toBeNull();
+    expect(await processStravaWebhookEvent(event!)).toEqual({
+      ran: true,
+      updated: 1,
+    });
+
+    const put = calls.find((call) => call.method === "PUT");
+    expect(JSON.parse(put?.body ?? "{}")).toEqual({
+      commute: true,
+      description: "Easy spin.\n\nedited by zone2.fyi",
+    });
+    const patch = calls.find(
+      (call) => call.method === "PATCH" && call.url.includes("supabase.test"),
+    );
+    const saved = JSON.parse(patch?.body ?? "{}") as {
+      state?: { stravaProcessedIds?: string[] };
+    };
+    expect(saved.state?.stravaProcessedIds).toContain("777");
   });
 });

@@ -89,6 +89,76 @@ export type WebhookSetupResult =
   | { ok: true; status: "created" | "exists" }
   | { ok: false; reason: string };
 
+/** Status shown in the app for upload-triggered Strava automation. */
+export type StravaWebhookStatus = {
+  active: boolean;
+  reason: string | null;
+};
+
+export function stravaWebhookStatusFromSetup(
+  result: WebhookSetupResult,
+): StravaWebhookStatus {
+  return result.ok
+    ? { active: true, reason: null }
+    : { active: false, reason: result.reason };
+}
+
+type StravaPushSubscription = { id?: unknown; callback_url?: unknown };
+
+async function listStravaPushSubscriptions(config: {
+  clientId: string;
+  clientSecret: string;
+}): Promise<
+  | { ok: true; existing: StravaPushSubscription[] }
+  | { ok: false; reason: string }
+> {
+  const listUrl = new URL(PUSH_SUBSCRIPTIONS_URL);
+  listUrl.searchParams.set("client_id", config.clientId);
+  listUrl.searchParams.set("client_secret", config.clientSecret);
+  const list = await stravaPushRequest(listUrl.toString(), { method: "GET" });
+  if (!list.ok) return { ok: false, reason: "list_failed" };
+  const existing = Array.isArray(list.body)
+    ? (list.body as StravaPushSubscription[])
+    : [];
+  return { ok: true, existing };
+}
+
+function hasSubscriptionForUrl(
+  existing: readonly StravaPushSubscription[],
+  callbackUrl: string,
+): boolean {
+  return existing.some(
+    (item) =>
+      typeof item?.callback_url === "string" &&
+      item.callback_url.replace(/\/+$/, "") === callbackUrl,
+  );
+}
+
+/**
+ * Read-only check for the push subscription that points at this host. Strava
+ * allows one subscription per API application, so this also reports when
+ * another host holds it. It never creates a subscription.
+ */
+export async function checkStravaWebhookSubscription(
+  request: Request,
+): Promise<WebhookSetupResult> {
+  const config = getStravaConfig();
+  if (!config) return { ok: false, reason: "strava_not_configured" };
+  const verifyToken = stravaWebhookVerifyToken();
+  if (!verifyToken) return { ok: false, reason: "no_verify_token" };
+  const callbackUrl = resolveStravaWebhookUrl(request);
+  if (!callbackUrl) return { ok: false, reason: "no_https_callback" };
+  const list = await listStravaPushSubscriptions(config);
+  if (!list.ok) return list;
+  if (hasSubscriptionForUrl(list.existing, callbackUrl)) {
+    return { ok: true, status: "exists" };
+  }
+  if (list.existing.length > 0) {
+    return { ok: false, reason: "other_subscription" };
+  }
+  return { ok: false, reason: "not_subscribed" };
+}
+
 /**
  * Make sure this deployment has a Strava push subscription. Safe to call
  * after every rule save: it does nothing when the subscription already points
@@ -105,25 +175,12 @@ export async function ensureStravaWebhookSubscription(
   const callbackUrl = resolveStravaWebhookUrl(request);
   if (!callbackUrl) return { ok: false, reason: "no_https_callback" };
 
-  const listUrl = new URL(PUSH_SUBSCRIPTIONS_URL);
-  listUrl.searchParams.set("client_id", config.clientId);
-  listUrl.searchParams.set("client_secret", config.clientSecret);
-  const list = await stravaPushRequest(listUrl.toString(), { method: "GET" });
-  if (!list.ok) return { ok: false, reason: "list_failed" };
-
-  const existing = Array.isArray(list.body)
-    ? (list.body as Array<{ id?: unknown; callback_url?: unknown }>)
-    : [];
-  if (
-    existing.some(
-      (item) =>
-        typeof item?.callback_url === "string" &&
-        item.callback_url.replace(/\/+$/, "") === callbackUrl,
-    )
-  ) {
+  const list = await listStravaPushSubscriptions(config);
+  if (!list.ok) return list;
+  if (hasSubscriptionForUrl(list.existing, callbackUrl)) {
     return { ok: true, status: "exists" };
   }
-  if (existing.length > 0) {
+  if (list.existing.length > 0) {
     return { ok: false, reason: "other_subscription" };
   }
 
