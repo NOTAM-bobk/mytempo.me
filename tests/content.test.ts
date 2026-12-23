@@ -9,9 +9,33 @@ import {
   getLatestArticles,
 } from "@/lib/content/blog";
 import { getComparison } from "@/lib/content/comparisons";
+import { GLOSSARY } from "@/lib/content/glossary";
 import { SITE_URL } from "@/lib/content/site";
+import { TOPIC_PAGES, getTopicByPath, topicPath } from "@/lib/content/topics";
 
-const INTERNAL_PATHS = new Set(["/", "/blog", "/compare", "/privacy", "/terms", "/cookies", "/security"]);
+
+const INTERNAL_PATHS = new Set([
+  "/",
+  "/blog",
+  "/compare",
+  "/features",
+  "/integrations",
+  "/glossary",
+  "/signup",
+  "/privacy",
+  "/terms",
+  "/cookies",
+  "/security",
+]);
+
+function expectValidInternalLink(href: string) {
+  const blogMatch = /^\/blog\/([^/]+)$/.exec(href);
+  const compareMatch = /^\/compare\/([^/]+)$/.exec(href);
+  if (blogMatch) expect(getArticle(blogMatch[1] ?? ""), href).toBeDefined();
+  else if (compareMatch) expect(getComparison(compareMatch[1] ?? ""), href).toBeDefined();
+  else if (/^\/(features|integrations|for)\/[^/]+$/.test(href)) expect(getTopicByPath(href), href).toBeDefined();
+  else expect(INTERNAL_PATHS.has(href), href).toBe(true);
+}
 
 function collectStrings(value: unknown): string[] {
   if (typeof value === "string") return [value];
@@ -95,13 +119,7 @@ describe("content catalogue", () => {
         expect(getComparison(related)).toBeDefined();
       }
       for (const text of collectStrings(article)) {
-        for (const href of internalLinks([text])) {
-          const blogMatch = /^\/blog\/([^/]+)$/.exec(href);
-          const compareMatch = /^\/compare\/([^/]+)$/.exec(href);
-          if (blogMatch) expect(getArticle(blogMatch[1] ?? "")).toBeDefined();
-          else if (compareMatch) expect(getComparison(compareMatch[1] ?? "")).toBeDefined();
-          else expect(INTERNAL_PATHS.has(href)).toBe(true);
-        }
+        for (const href of internalLinks([text])) expectValidInternalLink(href);
       }
     }
   });
@@ -147,6 +165,36 @@ describe("content catalogue", () => {
     }
   });
 
+  it("has complete, valid feature, integration, and audience pages", () => {
+    const paths = TOPIC_PAGES.map(topicPath);
+    expect(new Set(paths).size).toBe(paths.length);
+    const titles = TOPIC_PAGES.map((topic) => topic.title);
+    expect(new Set(titles).size).toBe(titles.length);
+    for (const topic of TOPIC_PAGES) {
+      expect(topic.slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+      expect(topic.title.length).toBeGreaterThan(20);
+      expect(topic.title.length).toBeLessThanOrEqual(70);
+      expect(topic.description.length).toBeGreaterThan(70);
+      expect(topic.description.length).toBeLessThanOrEqual(170);
+      expect(topic.answer.length).toBeGreaterThan(80);
+      expect(topic.highlights.length).toBeGreaterThanOrEqual(3);
+      expect(topic.sections.length).toBeGreaterThanOrEqual(1);
+      expect(topic.faqs.length).toBeGreaterThanOrEqual(2);
+      for (const related of topic.relatedTopics) {
+        expect(getTopicByPath(related), related).toBeDefined();
+      }
+      for (const related of topic.relatedArticles) expect(getArticle(related), related).toBeDefined();
+      for (const related of topic.relatedComparisons) expect(getComparison(related), related).toBeDefined();
+      for (const text of collectStrings(topic)) {
+        for (const href of internalLinks([text])) expectValidInternalLink(href);
+      }
+    }
+    for (const term of GLOSSARY) {
+      expect(term.id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+      if (term.link) expectValidInternalLink(term.link.href);
+    }
+  });
+
   it("publishes sitemap, robots, and llms.txt for all content", async () => {
     const urls = sitemap().map((entry) => entry.url);
     expect(urls).toContain(`${SITE_URL}/blog`);
@@ -157,6 +205,10 @@ describe("content catalogue", () => {
     for (const comparison of ["intervals-icu", "trainingpeaks", "strava", "garmin-connect", "final-surge"]) {
       expect(urls).toContain(`${SITE_URL}/compare/${comparison}`);
     }
+    for (const topic of TOPIC_PAGES) {
+      expect(urls).toContain(`${SITE_URL}${topicPath(topic)}`);
+    }
+    expect(urls).toContain(`${SITE_URL}/glossary`);
     expect(new Set(urls).size).toBe(urls.length);
     for (const entry of sitemap()) {
       expect(entry.lastModified).toBeTruthy();
@@ -170,6 +222,8 @@ describe("content catalogue", () => {
     expect(llms).toContain("# zone2.fyi");
     expect(llms).toContain("## Comparisons");
     expect(llms).toContain("## Training guides");
+    expect(llms).toContain("## Features");
+    for (const topic of TOPIC_PAGES) expect(llms).toContain(topicPath(topic));
     for (const article of ARTICLES) {
       expect(llms).toContain(`/blog/${article.slug}`);
     }

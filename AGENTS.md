@@ -26,7 +26,7 @@ The app is full of old "splitline" / "mytempo" internal names (cookies, storage 
 | `/automation` | Strava/intervals.icu rules and scheduled recaps/workouts |
 | `/settings` | Account, profile, connections, appearance, calendar, progress, offline, notifications, HR zones |
 | `/coach`, `/athletes`, `/athletes/[publicId]`, `/coach/calendar`, `/clubs` | Coach mode: Today home, athletes, coach calendar (Clubs is "coming soon") |
-| `/blog`, `/blog/[slug]`, `/compare`, `/compare/[slug]` | Public content (`app/(content)`), SEO pages, `/sitemap.xml`, `/robots.txt`, `/llms.txt` |
+| `/blog`, `/blog/[slug]`, `/compare`, `/compare/[slug]`, `/features`, `/features/[slug]`, `/integrations`, `/integrations/[slug]`, `/for/[slug]`, `/glossary` | Public content (`app/(content)`), SEO pages, `/sitemap.xml`, `/robots.txt`, `/llms.txt`. Feature, integration, and audience page copy lives in `lib/content/topics/`; glossary terms in `lib/content/glossary.ts`; share metadata via `shareMetadata()` in `lib/content/site.ts` |
 | `/privacy`, `/cookies`, `/security`, `/terms` | Legal pages |
 
 App API routes live under `app/api/` (account, activities, activity-files, ai, auth, automations, coach, garmin, garmin-mcp, intervals, messages, strava, weather).

@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/content/site";
 import { LegalPage, LegalSection } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Cookies",
-  description: "How zone2.fyi uses cookies and local storage.",
+  description:
+    "Which cookies and local storage zone2.fyi uses for sign-in and settings, and how to manage or clear them in your browser.",
   alternates: { canonical: "/cookies" },
+  ...shareMetadata({
+    title: "Cookies · zone2.fyi",
+    description:
+      "Which cookies and local storage zone2.fyi uses for sign-in and settings, and how to manage or clear them in your browser.",
+    path: "/cookies",
+  }),
 };
 
 export default function CookiesPage() {

@@ -17,8 +17,7 @@ import {
 } from "@/lib/content/schema";
 import {
   formatContentDate,
-  readingTimeLabel,
-} from "@/lib/content/site";
+  readingTimeLabel, shareMetadata } from "@/lib/content/site";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -35,20 +34,14 @@ export async function generateMetadata({
     title: article.title,
     description: article.description,
     alternates: { canonical: url },
-    openGraph: {
-      type: "article",
-      siteName: "zone2.fyi",
+    ...shareMetadata({
       title: `${article.title} · zone2.fyi`,
       description: article.description,
-      url,
+      path: url,
+      type: "article",
       publishedTime: article.publishedAt,
       modifiedTime: article.updatedAt,
-    },
-    twitter: {
-      card: "summary",
-      title: `${article.title} · zone2.fyi`,
-      description: article.description,
-    },
+    }),
   };
 }
 

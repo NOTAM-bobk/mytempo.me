@@ -341,7 +341,10 @@ const PRIVACY_POINTS = [
 ] as const;
 
 const FOOTER_LEARN_LINKS: readonly LandingLink[] = [
+  { href: "/features", label: "Features" },
+  { href: "/integrations", label: "Integrations" },
   { href: "/blog", label: "Training blog" },
+  { href: "/glossary", label: "Glossary" },
   { href: "/compare", label: "Compare tools" },
   { href: "/compare/intervals-icu", label: "vs intervals.icu" },
   { href: "/compare/trainingpeaks", label: "vs TrainingPeaks" },

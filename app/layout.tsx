@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "allo-font/friendly";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/app/service-worker-register";
+import { SHARE_IMAGE } from "@/lib/content/site";
 import { getThemeInitScript } from "@/lib/prefs";
 
 export const dynamic = "force-dynamic";
@@ -53,11 +54,14 @@ export const metadata: Metadata = {
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     url: SITE_URL,
+    locale: "en_US",
+    images: [SHARE_IMAGE],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
+    images: [SHARE_IMAGE.url],
   },
   icons: {
     icon: [

@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/content/site";
 import { LegalPage, LegalSection } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Security",
-  description: "How zone2.fyi protects your keys and training data.",
+  description:
+    "How zone2.fyi protects your training data: connection keys encrypted with AES-256-GCM, kept on the server, and stored in httpOnly session cookies.",
   alternates: { canonical: "/security" },
+  ...shareMetadata({
+    title: "Security · zone2.fyi",
+    description:
+      "How zone2.fyi protects your training data: connection keys encrypted with AES-256-GCM, kept on the server, and stored in httpOnly session cookies.",
+    path: "/security",
+  }),
 };
 
 export default function SecurityPage() {

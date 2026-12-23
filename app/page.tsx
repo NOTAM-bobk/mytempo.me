@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { redirect } from "next/navigation";
+import { JsonLd } from "@/components/content/json-ld";
 import { LandingPage } from "@/components/marketing/landing-page";
+import { siteGraphSchema } from "@/lib/content/schema";
+import { shareMetadata } from "@/lib/content/site";
 import {
   providersFromSession,
   sessionHomePath,
@@ -9,7 +12,7 @@ import { readSessionFromCookies } from "@/lib/session-server";
 
 const SITE_TITLE = "zone2.fyi — Your training week, at your own tempo";
 const SITE_DESCRIPTION =
-  "zone2.fyi is a private training dashboard for endurance athletes. It brings intervals.icu and Garmin Connect together: plan sessions, read every activity, and follow fitness and recovery in one place.";
+  "A private training dashboard for runners, cyclists, and triathletes. Bring intervals.icu and Garmin Connect together to plan, review, and follow recovery.";
 
 // The landing page always uses the white surface, so its browser chrome and
 // native controls match it even when the app theme is dark.
@@ -25,18 +28,7 @@ export const metadata: Metadata = {
   title: { absolute: SITE_TITLE },
   description: SITE_DESCRIPTION,
   alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    siteName: "zone2.fyi",
-    title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
-    url: "/",
-  },
-  twitter: {
-    card: "summary",
-    title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
-  },
+  ...shareMetadata({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: "/" }),
 };
 
 export default async function HomePage() {
@@ -47,5 +39,10 @@ export default async function HomePage() {
     );
   }
 
-  return <LandingPage />;
+  return (
+    <>
+      <JsonLd data={siteGraphSchema} />
+      <LandingPage />
+    </>
+  );
 }

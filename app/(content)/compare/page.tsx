@@ -5,7 +5,7 @@ import { Breadcrumbs } from "@/components/content/content-blocks";
 import { JsonLd } from "@/components/content/json-ld";
 import { COMPARISONS } from "@/lib/content/comparisons";
 import { collectionSchema } from "@/lib/content/schema";
-import { CONTENT_UPDATED, formatContentDate } from "@/lib/content/site";
+import { CONTENT_UPDATED, formatContentDate, shareMetadata } from "@/lib/content/site";
 
 const title = "Compare zone2.fyi with intervals.icu, TrainingPeaks, and more";
 const description =
@@ -15,18 +15,7 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/compare" },
-  openGraph: {
-    type: "website",
-    siteName: "zone2.fyi",
-    title: `${title} · zone2.fyi`,
-    description,
-    url: "/compare",
-  },
-  twitter: {
-    card: "summary",
-    title: `${title} · zone2.fyi`,
-    description,
-  },
+  ...shareMetadata({ title: `${title} · zone2.fyi`, description, path: "/compare" }),
 };
 
 const QUICK_PICKS = [

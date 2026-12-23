@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/content/site";
 import { LegalPage, LegalSection } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Privacy",
-  description: "How zone2.fyi handles your accounts and training data.",
+  description:
+    "How zone2.fyi handles your account and training data: what is stored, what is never stored, how connection keys are encrypted, and how to delete it all.",
   alternates: { canonical: "/privacy" },
+  ...shareMetadata({
+    title: "Privacy · zone2.fyi",
+    description:
+      "How zone2.fyi handles your account and training data: what is stored, what is never stored, how connection keys are encrypted, and how to delete it all.",
+    path: "/privacy",
+  }),
 };
 
 export default function PrivacyPage() {
