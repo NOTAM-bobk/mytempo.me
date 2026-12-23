@@ -97,7 +97,7 @@ export function SportDropdown({
           id={panelId}
           role="group"
           aria-label="Filter by sport"
-          className="menu-enter absolute right-0 top-[calc(100%+0.375rem)] z-50 w-56 max-w-[calc(100vw-1.5rem)] rounded-xl border border-outline bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-1.5 shadow-panel backdrop-blur-xl md:left-0 md:right-auto"
+          className="menu-enter absolute right-0 top-[calc(100%+0.375rem)] z-50 w-56 max-w-[calc(100vw-1.5rem)] rounded-xl bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-1.5 shadow-panel backdrop-blur-xl md:left-0 md:right-auto"
         >
           <button
             type="button"

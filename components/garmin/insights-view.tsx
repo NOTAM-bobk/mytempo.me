@@ -439,7 +439,7 @@ export function GarminRecoverySection({
       ) : null}
 
       <section aria-label="Latest readings">
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-outline bg-outline shadow-panel sm:grid-cols-3 lg:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-outline shadow-panel sm:grid-cols-3 lg:grid-cols-5">
           <LatestCell
             label="Sleep"
             value={formatSleep(latestSleep?.value ?? null)}

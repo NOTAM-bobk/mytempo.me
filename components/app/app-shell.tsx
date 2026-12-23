@@ -37,7 +37,6 @@ import {
   SidebarNav,
 } from "@/components/app/sidebar-nav";
 import { usePreferences } from "@/components/providers/preferences-provider";
-import { Beam } from "@/components/ui/beam";
 import { Brand } from "@/components/ui/brand";
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import type { AccountInfo } from "@/lib/account/rules";
@@ -485,7 +484,7 @@ export function AppShell({
           {isCalendar ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-4.5rem)]"
+              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col md:mx-2 md:my-2 md:h-[calc(100dvh-5rem)] md:overflow-hidden md:rounded-3xl md:bg-surface md:shadow-panel"
             >
               {children}
             </div>
@@ -513,10 +512,9 @@ export function AppShell({
           inert={moreOpen || undefined}
           className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
         >
-          <Beam size="line" colorVariant="colorful" strength={0.7} className="rounded-[1.75rem]">
           <ul
             className={cn(
-              "mx-auto flex items-stretch rounded-[1.75rem] bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] shadow-panel backdrop-blur-xl",
+              "tabbar-3d mx-auto flex items-stretch rounded-[1.75rem] backdrop-blur-xl",
               tabCount === 1 ? "max-w-xs px-4" : "w-full",
             )}
           >
@@ -597,7 +595,6 @@ export function AppShell({
               </li>
             ) : null}
           </ul>
-          </Beam>
         </nav>
       ) : null}
 

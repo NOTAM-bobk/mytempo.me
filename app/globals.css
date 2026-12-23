@@ -9,26 +9,34 @@
      light, taken from the Border Beam composer: a near-black stage, raised
      #1d1d1d panels, hairline inset rings and pill chips. Light mode keeps the
      same depth model on porcelain. Data and sport colours are unchanged. */
-  --background: light-dark(#efefed, #0d0d0f);
-  --surface: light-dark(#fcfcfb, #1a1a1c);
-  --surface-muted: light-dark(#f3f3f1, #212124);
-  --surface-container: light-dark(#ebebe8, #26262a);
-  --surface-high: light-dark(#e2e2df, #2d2d32);
-  --surface-strong: light-dark(#d6d6d2, #36363c);
-  --on-surface: light-dark(#141416, #ececef);
-  --muted: light-dark(#4f5157, #a3a6ad);
-  --faint: light-dark(#63666c, #8b9099);
+  --background: light-dark(#eceef1, #0d0d0f);
+  --surface: light-dark(#ffffff, #1a1a1c);
+  --surface-muted: light-dark(#f6f7f9, #212124);
+  --surface-container: light-dark(#eff1f4, #26262a);
+  --surface-high: light-dark(#e7eaee, #2d2d32);
+  --surface-strong: light-dark(#d9dde3, #36363c);
+  --on-surface: light-dark(#0f1115, #ececef);
+  --muted: light-dark(#525761, #a3a6ad);
+  --faint: light-dark(#666b75, #8b9099);
 
-  /* 3D bevel: an inset ring, a lit top edge, a faint inner glow and a soft
-     drop. Shared by panels, chips, the shell and the beam-wrapped parts. */
-  --bevel-ring: light-dark(rgba(20, 22, 28, 0.07), rgba(44, 47, 54, 0.52));
-  --bevel-top: light-dark(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.04));
-  --bevel-glow: light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.02));
-  --bevel-drop: light-dark(rgba(16, 18, 24, 0.06), rgba(0, 0, 0, 0.45));
-  --chip: light-dark(rgba(20, 22, 28, 0.035), rgba(255, 255, 255, 0.04));
-  --chip-hover: light-dark(rgba(20, 22, 28, 0.06), rgba(255, 255, 255, 0.07));
-  --chip-ring: light-dark(rgba(20, 22, 28, 0.06), rgba(255, 255, 255, 0.02));
-  --chip-top: light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.04));
+  /* 3D bevel. Dark mode is lifted by inner light: an inset ring, a lit top
+     edge and a faint inner glow. Light mode is lifted by real shadow: a
+     crisp hairline, a white top edge and a soft layered drop. */
+  --bevel-ring: light-dark(rgba(15, 20, 32, 0.075), rgba(44, 47, 54, 0.52));
+  --bevel-top: light-dark(rgba(255, 255, 255, 1), rgba(255, 255, 255, 0.04));
+  --bevel-glow: light-dark(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.02));
+  --bevel-drop: light-dark(rgba(15, 20, 35, 0.06), rgba(0, 0, 0, 0.45));
+  --panel-drop: 0 1px 2px var(--bevel-drop);
+  --lift-drop: 0 6px 18px -8px var(--bevel-drop);
+  --chip: light-dark(rgba(15, 20, 35, 0.045), rgba(255, 255, 255, 0.04));
+  --chip-hover: light-dark(rgba(15, 20, 35, 0.07), rgba(255, 255, 255, 0.07));
+  --chip-ring: light-dark(rgba(15, 20, 35, 0.06), rgba(255, 255, 255, 0.02));
+  --chip-top: light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.04));
+  --chip-drop: 0 0 0 0 transparent;
+  /* The selected pill in segmented controls: white and raised in light mode,
+     a lighter graphite step in dark mode. */
+  --seg-on: light-dark(#ffffff, #2d2d32);
+  --well: light-dark(#f1f3f6, color-mix(in oklab, var(--background) 55%, var(--surface)));
   --placeholder: light-dark(#8a8c92, #5a5a5e);
 
   --primary: light-dark(#b84212, #ff9a70);
@@ -206,6 +214,13 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
+
+  /* Light mode depth comes from layered soft shadow instead of inner glow. */
+  --panel-drop: 0 1px 2px rgba(15, 20, 35, 0.04),
+    0 8px 24px -12px rgba(15, 20, 35, 0.12);
+  --lift-drop: 0 2px 4px rgba(15, 20, 35, 0.04),
+    0 14px 32px -14px rgba(15, 20, 35, 0.18);
+  --chip-drop: 0 1px 1px rgba(15, 20, 35, 0.04);
 }
 
 :root[data-theme="dark"] {
@@ -305,12 +320,12 @@
 
   /* Surfaces are lifted by inner light (the Beam bevel), not heavy drops. */
   --shadow-lift: inset 0 0 0 1px var(--bevel-ring),
-    inset 0 1px 0 0 var(--bevel-top), 0 6px 18px -8px var(--bevel-drop);
+    inset 0 1px 0 0 var(--bevel-top), var(--lift-drop);
   --shadow-panel: inset 0 0 0 1px var(--bevel-ring),
     inset 0 1px 0 0 var(--bevel-top), inset 0 0 50px 0 var(--bevel-glow),
-    0 1px 2px var(--bevel-drop);
+    var(--panel-drop);
   --shadow-chip: inset 0 0 0 1px var(--chip-ring),
-    inset 0 1px 0 0 var(--chip-top);
+    inset 0 1px 0 0 var(--chip-top), var(--chip-drop);
 }
 
 @layer base {
@@ -373,9 +388,10 @@
 }
 
 @layer components {
-  /* Beam primitives. surface-3d is a raised graphite panel, chip-3d a pill
-     control, well-3d a recessed field. Use them with the beam wrapper in
-     components/ui/beam.tsx for the parts that should glow. */
+  /* 3D primitives. surface-3d is a raised panel, chip-3d a pill control,
+     well-3d a recessed field, tabbar-3d the floating phone tab bar. The
+     animated beam (components/ui/beam.tsx) is kept for the AI composer
+     while it is in use; everything else relies on the static bevel. */
   .surface-3d {
     background: var(--surface);
     box-shadow: var(--shadow-panel);
@@ -392,8 +408,13 @@
     background: var(--chip-hover);
   }
 
+  .tabbar-3d {
+    background: color-mix(in oklab, var(--surface) 86%, transparent);
+    box-shadow: var(--shadow-lift);
+  }
+
   .well-3d {
-    background: color-mix(in oklab, var(--background) 55%, var(--surface));
+    background: var(--well);
     box-shadow:
       inset 0 0 0 1px var(--bevel-ring),
       inset 0 1px 2px 0 var(--bevel-drop);

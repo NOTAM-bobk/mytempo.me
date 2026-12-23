@@ -63,7 +63,7 @@ export function SegmentedControl<T extends string>({
                 "block whitespace-nowrap rounded-full px-3 text-center text-[0.8125rem] font-medium leading-none transition-[background-color,color,box-shadow] duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary",
                 size === "md" ? "py-2" : "py-1.5",
                 checked
-                  ? "bg-surface-high text-on-surface shadow-chip"
+                  ? "bg-[var(--seg-on)] text-on-surface shadow-chip"
                   : "text-muted hover:text-on-surface",
               )}
             >

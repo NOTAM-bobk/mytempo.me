@@ -448,7 +448,7 @@ export function EventEditor({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[620px] flex-col overflow-hidden border border-outline bg-surface text-on-surface rounded-xl shadow-panel sm:max-h-[88dvh] sm:rounded-xl">
+        <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[620px] flex-col overflow-hidden bg-surface text-on-surface rounded-xl shadow-panel sm:max-h-[88dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
               <h2

@@ -688,7 +688,7 @@ function HeatmapCanvas({
       />
       {status === "ready" ? (
         <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex items-start justify-between gap-2">
-          <span className="inline-flex min-w-0 max-w-[calc(100%-8.5rem)] items-center gap-1.5 rounded-full border border-outline/70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface shadow-panel backdrop-blur-md">
+          <span className="inline-flex min-w-0 max-w-[calc(100%-8.5rem)] items-center gap-1.5 rounded-full /70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface shadow-panel backdrop-blur-md">
             <CalendarDays
               aria-hidden="true"
               className="size-3.5 shrink-0 text-muted"
@@ -696,7 +696,7 @@ function HeatmapCanvas({
             />
             <span className="truncate">{exportLabel}</span>
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-outline/70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.65rem] font-medium leading-none text-muted shadow-panel backdrop-blur-md">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full /70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.65rem] font-medium leading-none text-muted shadow-panel backdrop-blur-md">
             Less
             <span
               aria-hidden="true"

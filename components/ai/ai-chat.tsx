@@ -362,6 +362,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   const [attaching, setAttaching] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [composerFocused, setComposerFocused] = useState(false);
   const speechSupported = useSyncExternalStore(
     subscribeSpeechSupport,
     getSpeechSupportClientSnapshot,
@@ -1121,7 +1122,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
       : [];
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col bg-background">
+    <div className="relative flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center justify-end gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
         <div className="flex shrink-0 items-center gap-1.5">
           <MascotPosePicker
@@ -1172,7 +1173,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                     type="button"
                     onClick={() => handleSend(prompt, false)}
                     disabled={isLocked || !todayKey}
-                    className="rounded-full border border-outline bg-surface px-3.5 py-2 text-[0.8125rem] font-medium text-on-surface shadow-panel transition-[background-color,border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 motion-reduce:hover:translate-y-0"
+                    className="rounded-full bg-surface px-3.5 py-2 text-[0.8125rem] font-medium text-on-surface shadow-panel transition-[background-color,border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 motion-reduce:hover:translate-y-0"
                   >
                     {prompt}
                   </button>
@@ -1467,7 +1468,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
         </div>
       </div>
 
-      <div className="shrink-0 bg-background px-3 pb-3 pt-1 sm:px-6 sm:pb-5">
+      <div className="shrink-0 bg-[linear-gradient(to_bottom,transparent,var(--background)_45%)] px-3 pb-3 pt-1 sm:px-6 sm:pb-5">
         <div className="mx-auto w-full max-w-3xl">
           {rateLimit ? (
             <InlineAlert tone="info" role="status" className="mb-2.5">
@@ -1502,9 +1503,21 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
             </InlineAlert>
           ) : null}
 
-          <Beam size="md" colorVariant="colorful">
+          {/* The beam runs only while the composer is in use: focused,
+              listening or waiting on a reply. At rest it keeps the bevel. */}
+          <Beam
+            size="md"
+            colorVariant="colorful"
+            active={composerFocused || isPending || listening}
+          >
           <form
             onSubmit={handleSubmit}
+            onFocus={() => setComposerFocused(true)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setComposerFocused(false);
+              }
+            }}
             noValidate
             className="rounded-[1.25rem] surface-3d p-1.5 transition-colors duration-150"
           >

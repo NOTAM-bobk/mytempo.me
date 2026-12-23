@@ -421,7 +421,7 @@ export function BrainCanvas({
 
       <div
         data-brain-control
-        className="absolute right-3 top-3 z-[60] flex items-center gap-1 rounded-xl border border-outline bg-surface/90 p-1 shadow-panel backdrop-blur-sm"
+        className="absolute right-3 top-3 z-[60] flex items-center gap-1 rounded-xl bg-surface/90 p-1 shadow-panel backdrop-blur-sm"
       >
         <button
           type="button"
@@ -570,7 +570,7 @@ export function BrainCanvas({
 
       {nodes.length === 0 ? (
         <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center px-6">
-          <div className="max-w-xs rounded-2xl border border-outline bg-surface/90 px-4 py-3 text-center shadow-panel backdrop-blur-sm">
+          <div className="max-w-xs rounded-2xl bg-surface/90 px-4 py-3 text-center shadow-panel backdrop-blur-sm">
             <p className="text-sm font-semibold text-on-surface">
               Your brain is empty for now
             </p>

@@ -269,7 +269,7 @@ function ActivityNavCard({
     <Link
       href={`/activities/${encodeURIComponent(activity.id)}`}
       className={cn(
-        "group flex min-w-0 items-center gap-3 border border-outline bg-surface p-4 rounded-xl shadow-panel transition-colors hover:bg-surface-muted",
+        "group flex min-w-0 items-center gap-3 bg-surface p-4 rounded-xl shadow-panel transition-colors hover:bg-surface-muted",
         direction === "next" && "sm:flex-row-reverse sm:text-right",
       )}
     >
@@ -709,7 +709,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
               {heroStats.map((stat) => (
                 <div
                   key={stat.label}
-                  className="min-w-0 border border-outline bg-surface p-4 rounded-xl shadow-panel"
+                  className="min-w-0 bg-surface p-4 rounded-xl shadow-panel"
                 >
                   <dt className="truncate text-xs font-medium text-muted">
                     {stat.label}

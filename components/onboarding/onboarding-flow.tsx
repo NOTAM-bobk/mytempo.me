@@ -255,7 +255,7 @@ export function OnboardingFlow({
 
   return (
     <main className="min-h-dvh bg-background px-3 py-3 sm:px-6 sm:py-6 lg:grid lg:place-items-center lg:px-8 lg:py-8">
-      <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-[1.75rem] border border-outline bg-surface shadow-panel lg:grid-cols-[19rem_minmax(0,1fr)]">
+      <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-[1.75rem] bg-surface shadow-panel lg:grid-cols-[19rem_minmax(0,1fr)]">
         <aside className="relative flex flex-col justify-between overflow-hidden bg-[#0b2428] px-5 py-5 text-[#eef5f2] sm:px-7 sm:py-7 lg:min-h-[42rem] lg:px-8 lg:py-9">
           <div>
             <div className="flex items-center gap-2.5">
