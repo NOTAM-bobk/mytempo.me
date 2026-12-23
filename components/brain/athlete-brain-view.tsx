@@ -10,11 +10,11 @@ import {
 } from "react";
 import { Plus, Save, Trash2, X } from "lucide-react";
 import { BrainCanvas } from "@/components/brain/brain-canvas";
+import { BRAIN_CATEGORY_LABELS } from "@/components/brain/brain-palette";
 import { MascotBadge } from "@/components/ui/mascot";
 import { Button } from "@/components/ui/button";
 import { useBrainNodes } from "@/hooks/use-athlete-brain";
 import {
-  BRAIN_CATEGORIES,
   BRAIN_CATEGORY_OPTIONS,
   BRAIN_DETAIL_MAX,
   BRAIN_SOURCE_LABELS,
@@ -24,10 +24,6 @@ import {
   type BrainNode,
 } from "@/lib/brain";
 import { cn } from "@/lib/utils";
-
-const CATEGORY_LABELS: Record<BrainCategory, string> = Object.fromEntries(
-  BRAIN_CATEGORY_OPTIONS.map((option) => [option.value, option.label]),
-) as Record<BrainCategory, string>;
 
 const CATEGORY_COLOR: Record<BrainCategory, string> = {
   profile: "var(--primary)",
@@ -49,7 +45,7 @@ function SourceBadge({ node }: { node: BrainNode }) {
         className="size-2 rounded-full"
         style={{ backgroundColor: CATEGORY_COLOR[node.category] }}
       />
-      {BRAIN_SOURCE_LABELS[node.source]} · {CATEGORY_LABELS[node.category]}
+      {BRAIN_SOURCE_LABELS[node.source]} · {BRAIN_CATEGORY_LABELS[node.category]}
     </span>
   );
 }
@@ -334,16 +330,17 @@ function BrainEntryDialog({
 }
 
 /**
- * Athlete Brain page: a large 3D canvas of facts about the athlete from
- * activities, the AI, and the athlete. Saves to the zone2 account when
- * backend sync is on, with a local copy on this device.
+ * Athlete Brain page: a particle brain whose dots are facts about the
+ * athlete from activities, the AI, and the athlete. Hover a dot to read its
+ * note and click it to open. Saves to the zone2 account when backend sync is
+ * on, with a local copy on this device.
  */
 export function AthleteBrainView({
   intervalsConnected,
 }: {
   intervalsConnected: boolean;
 }) {
-  const { nodes, factsPending, addEntry, updateEntry, removeEntry, setPosition } =
+  const { nodes, factsPending, addEntry, updateEntry, removeEntry } =
     useBrainNodes(intervalsConnected);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<BrainDialogState | null>(null);
@@ -420,7 +417,7 @@ export function AthleteBrainView({
           links={links}
           selectedId={selectedId}
           onSelect={handleSelect}
-          onMove={setPosition}
+          loading={factsPending}
         />
         {!intervalsConnected ? (
           <p className="mt-2 text-xs leading-relaxed text-muted">
@@ -428,30 +425,6 @@ export function AthleteBrainView({
             facts automatically.
           </p>
         ) : null}
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-xl border border-outline bg-surface-muted/40 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div>
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted">
-            Box colours
-          </p>
-          <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-muted">
-            {BRAIN_CATEGORIES.map((category) => (
-              <li key={category} className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: CATEGORY_COLOR[category] }}
-                />
-                {CATEGORY_LABELS[category]}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="max-w-md text-xs leading-relaxed text-muted sm:text-right">
-          Click a box to open its details. Drag a box to move it. Drag the
-          background to turn the brain.
-        </p>
       </div>
 
       {activeDialog ? (
