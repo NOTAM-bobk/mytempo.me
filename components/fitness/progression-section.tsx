@@ -284,7 +284,7 @@ export function ProgressionSection({
                     aria-pressed={active}
                     onClick={() => setSelectedSport(item.group)}
                     className={cn(
-                      "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                      "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       active
                         ? SPORT_TONES[item.group].chipActive
                         : SPORT_TONES[item.group].chipIdle,

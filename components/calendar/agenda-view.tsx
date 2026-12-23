@@ -105,7 +105,7 @@ function AgendaDay({
         type="button"
         onClick={() => onSelectDay(day)}
         aria-label={`Open day insights for ${dayLabel}`}
-        className="group flex w-full items-center justify-between gap-2 rounded-lg py-0.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="group flex w-full items-center justify-between gap-2 rounded-lg py-0.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <span className="inline-flex flex-wrap items-center gap-2">
           <span

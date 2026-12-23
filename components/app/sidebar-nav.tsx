@@ -152,7 +152,7 @@ export function SidebarNav({
                     : undefined
                 }
                 className={cn(
-                  "group flex h-11 items-center gap-3 rounded-xl font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  "group flex h-11 items-center gap-3 rounded-xl font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   collapsed ? "justify-center px-0" : "px-3 text-sm",
                   active
                     ? "chip-3d rounded-xl text-on-surface"

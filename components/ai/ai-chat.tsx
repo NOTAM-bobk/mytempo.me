@@ -1173,7 +1173,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                     type="button"
                     onClick={() => handleSend(prompt, false)}
                     disabled={isLocked || !todayKey}
-                    className="rounded-full bg-surface px-3.5 py-2 text-[0.8125rem] font-medium text-on-surface shadow-panel transition-[background-color,border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 motion-reduce:hover:translate-y-0"
+                    className="rounded-full bg-surface px-3.5 py-2 text-[0.8125rem] font-medium text-on-surface shadow-panel transition-[background-color,border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 motion-reduce:hover:translate-y-0"
                   >
                     {prompt}
                   </button>
@@ -1407,7 +1407,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                               type="button"
                               onClick={() => void copyEntry(entry.id, entry.content)}
                               aria-label="Copy answer"
-                              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             >
                               {copiedId === entry.id ? (
                                 <Check
@@ -1430,7 +1430,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                                 onClick={() => regenerate(entry.id)}
                                 disabled={isLocked || !todayKey}
                                 aria-label="Regenerate answer"
-                                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                               >
                                 <RefreshCw
                                   aria-hidden="true"
@@ -1451,7 +1451,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                                 type="button"
                                 onClick={() => handleSend(prompt, false)}
                                 disabled={isLocked || !todayKey}
-                                className="rounded-full border border-outline bg-surface px-2.5 py-1.5 text-xs font-medium text-on-surface transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                                className="rounded-full border border-outline bg-surface px-2.5 py-1.5 text-xs font-medium text-on-surface transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                               >
                                 {prompt}
                               </button>
@@ -1565,7 +1565,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                           onClick={() => removeAttachment(index)}
                           disabled={isLocked || attaching}
                           aria-label={`Remove ${attachment.name}`}
-                          className="grid size-6 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-high hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                          className="grid size-6 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-high hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                         >
                           <X
                             aria-hidden="true"
@@ -1609,7 +1609,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                 }
                 aria-label="Add images or files"
                 title="Add images or files"
-                className="chip-3d grid size-11 shrink-0 place-items-center text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
+                className="chip-3d grid size-11 shrink-0 place-items-center text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {attaching ? (
                   <LoaderCircle
@@ -1661,7 +1661,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                   aria-pressed={listening}
                   title={listening ? "Stop voice input" : "Voice input"}
                   className={cn(
-                    "grid size-11 shrink-0 place-items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40",
+                    "grid size-11 shrink-0 place-items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40",
                     listening
                       ? "border-primary bg-primary-container text-primary"
                       : "border-outline bg-surface text-on-surface hover:bg-surface-muted",
@@ -1684,7 +1684,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                   type="button"
                   onClick={stopGenerating}
                   aria-label="Stop generating"
-                  className="grid size-11 shrink-0 place-items-center rounded-full border border-outline bg-surface text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="grid size-11 shrink-0 place-items-center rounded-full border border-outline bg-surface text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <Square
                     aria-hidden="true"
@@ -1702,7 +1702,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                     !todayKey ||
                     (input.trim().length === 0 && attachments.length === 0)
                   }
-                  className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35"
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <ArrowUp
                     aria-hidden="true"

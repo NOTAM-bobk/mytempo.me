@@ -224,7 +224,7 @@ function SheetActivityCard({
       href={`/activities/${encodeURIComponent(activity.id)}`}
       aria-label={`${activity.name}. Open activity insights`}
       className={cn(
-        "group block rounded-2xl border p-4 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+        "group block rounded-2xl border p-4 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         limited
           ? "border-dashed border-outline-strong bg-transparent hover:bg-surface-muted/60"
           : "border-outline bg-surface-muted/60 hover:border-outline-strong hover:bg-surface-muted",

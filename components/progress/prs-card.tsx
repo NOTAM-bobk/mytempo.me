@@ -79,7 +79,7 @@ export function PrsCard({
               <button
                 type="button"
                 onClick={onViewAll}
-                className="rounded-md font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="rounded-md font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 +{remaining} more
               </button>

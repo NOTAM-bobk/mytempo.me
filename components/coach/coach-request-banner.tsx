@@ -79,7 +79,7 @@ export function CoachRequestBanner({ enabled }: { enabled: boolean }) {
             type="button"
             aria-label="Dismiss coach request"
             onClick={() => setHiddenIds((ids) => [...ids, current.id])}
-            className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <X aria-hidden="true" className="size-4" strokeWidth={1.75} />
           </button>

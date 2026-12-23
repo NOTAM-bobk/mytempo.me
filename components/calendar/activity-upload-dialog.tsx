@@ -61,7 +61,7 @@ const FIELD_TO_ERROR: Record<string, ManualActivityFormField> = {
 
 function fieldClass(hasError: boolean): string {
   return cn(
-    "h-11 w-full rounded-xl border bg-surface px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+    "h-11 w-full rounded-xl border bg-surface px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
     hasError ? "border-error" : "border-outline",
   );
 }
@@ -644,7 +644,7 @@ export function ActivityUploadDialog({
                       placeholder="Session notes."
                       aria-invalid={uploadDescriptionError ? true : undefined}
                       className={cn(
-                        "min-h-20 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+                        "min-h-20 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
                         uploadDescriptionError ? "border-error" : "border-outline",
                       )}
                     />
@@ -877,7 +877,7 @@ export function ActivityUploadDialog({
                       placeholder="Session notes."
                       aria-invalid={errors.description ? true : undefined}
                       className={cn(
-                        "min-h-20 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+                        "min-h-20 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
                         errors.description ? "border-error" : "border-outline",
                       )}
                     />

@@ -721,7 +721,7 @@ export function MyTempoInbox({
                             }
                             aria-current={active ? "true" : undefined}
                             className={cn(
-                              "group flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+                              "group flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
                               active
                                 ? "bg-primary-container/70 ring-1 ring-inset ring-[color-mix(in_oklab,var(--primary)_25%,transparent)]"
                                 : "hover:bg-surface-muted/70",
@@ -816,7 +816,7 @@ export function MyTempoInbox({
                           }
                           aria-current={active ? "true" : undefined}
                           className={cn(
-                            "group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+                            "group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
                             active
                               ? "bg-primary-container/60"
                               : "hover:bg-surface-muted/70",

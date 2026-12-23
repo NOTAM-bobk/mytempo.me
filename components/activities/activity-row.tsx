@@ -80,7 +80,7 @@ export function ActivityRow({
       <Link
         href={`/activities/${encodeURIComponent(activity.id)}`}
         aria-label={`View details for ${activity.name}`}
-        className="absolute inset-0 z-10 rounded-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+        className="absolute inset-0 z-10 rounded-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
       />
       <SportTile group={group} size="md" muted={limited} className="mt-0.5" />
 
@@ -123,7 +123,7 @@ export function ActivityRow({
               rel="noopener noreferrer"
               aria-label={`Open ${activity.name} in intervals.icu (opens in a new tab)`}
               title="Open in intervals.icu (new tab)"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-2 text-[0.7rem] font-semibold text-on-surface transition-colors duration-150 hover:border-primary hover:bg-surface-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-2 text-[0.7rem] font-semibold text-on-surface transition-colors duration-150 hover:border-primary hover:bg-surface-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <ArrowUpRight aria-hidden="true" className="size-3.5" />
               <span className="hidden sm:inline">intervals.icu</span>

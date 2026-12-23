@@ -105,7 +105,7 @@ export function MascotPosePicker({
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={`Chat hare pose: ${meta.label}. Change pose`}
-        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-outline bg-surface pl-1.5 pr-2.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-outline bg-surface pl-1.5 pr-2.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Mascot pose={value} size={24} className="rounded-lg" />
         <span className="hidden sm:inline">{meta.label}</span>
@@ -153,7 +153,7 @@ export function MascotPosePicker({
                   onClick={() => choose(pose)}
                   onKeyDown={(event) => handleOptionKeyDown(event, index)}
                   className={cn(
-                    "flex flex-col items-center gap-1 rounded-xl p-1.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                    "flex flex-col items-center gap-1 rounded-xl p-1.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     selected
                       ? "bg-primary-container/50"
                       : "hover:bg-surface-muted",

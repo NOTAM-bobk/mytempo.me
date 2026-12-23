@@ -53,7 +53,7 @@ function BreadcrumbTrail({
               {crumb.href && !last ? (
                 <Link
                   href={crumb.href}
-                  className="truncate rounded-md font-medium text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="truncate rounded-md font-medium text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {crumb.label}
                 </Link>

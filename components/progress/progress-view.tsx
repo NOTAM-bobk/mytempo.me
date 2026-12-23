@@ -108,7 +108,7 @@ function ArrowButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-40"
+      className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40"
     >
       {direction === "previous" ? (
         <ChevronLeft aria-hidden="true" className="size-4" />
@@ -137,7 +137,7 @@ function ProgressToggle({
       disabled={disabled}
       onClick={onToggle}
       className={cn(
-        "inline-flex h-8 items-center gap-2 rounded-full border border-outline-strong bg-surface pl-2.5 pr-1.5 text-xs font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+        "inline-flex h-8 items-center gap-2 rounded-full border border-outline-strong bg-surface pl-2.5 pr-1.5 text-xs font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
       )}
     >
       <Power
@@ -458,7 +458,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
             onClick={() => setRanksOpen(true)}
             aria-haspopup="dialog"
             aria-label={`View all ranks. Current rank: ${rank.current.name}`}
-            className="group -mx-1.5 flex min-w-0 items-center gap-3 rounded-xl px-1.5 py-1 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="group -mx-1.5 flex min-w-0 items-center gap-3 rounded-xl px-1.5 py-1 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <span
               aria-hidden="true"
@@ -527,7 +527,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
             <button
               type="button"
               onClick={handleOpenShop}
-              className="mt-1.5 rounded-md text-left text-xs font-semibold text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="mt-1.5 rounded-md text-left text-xs font-semibold text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {availableXp.toLocaleString("en-US")} XP available · Open shop
             </button>
@@ -638,7 +638,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "relative shrink-0 rounded-t-lg px-1.5 py-2.5 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:px-3 sm:text-sm",
+                  "relative shrink-0 rounded-t-lg px-1.5 py-2.5 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:px-3 sm:text-sm",
                   selected
                     ? "text-on-surface"
                     : "text-muted hover:text-on-surface",

@@ -241,7 +241,7 @@ function FileRow({
       <Link
         href={`/activities/files/${file.id}`}
         aria-label={`View details for ${file.title}`}
-        className="absolute inset-0 z-10 rounded-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+        className="absolute inset-0 z-10 rounded-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
       />
       <SportTile
         group={getSportGroup(file.sport)}
@@ -593,7 +593,7 @@ export function ActivityFilesView() {
             <p className="mt-2 text-sm text-on-surface">
               <label
                 htmlFor="activity-file-input"
-                className="cursor-pointer font-semibold text-secondary underline-offset-4 hover:underline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary"
+                className="cursor-pointer font-semibold text-secondary underline-offset-4 hover:underline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring"
               >
                 Choose a file
               </label>{" "}
@@ -627,7 +627,7 @@ export function ActivityFilesView() {
                 maxLength={ACTIVITY_FILE_TITLE_MAX}
                 onChange={(event) => setTitle(event.target.value)}
                 placeholder="Uses the name inside the file or the start time"
-                className="h-9 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface placeholder:text-muted transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="h-9 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface placeholder:text-muted transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               />
             </label>
             <Button type="submit" disabled={uploadMutation.isPending || !selectedFile}>

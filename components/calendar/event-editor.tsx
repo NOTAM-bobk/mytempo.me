@@ -65,7 +65,7 @@ const API_FIELD_TO_FORM: Record<string, EventFormField> = {
 
 function fieldClass(hasError: boolean): string {
   return cn(
-    "h-11 w-full rounded-xl border bg-surface px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+    "h-11 w-full rounded-xl border bg-surface px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
     hasError ? "border-error" : "border-outline",
   );
 }
@@ -499,7 +499,7 @@ export function EventEditor({
                     type="button"
                     onClick={() => setLibraryOpen(true)}
                     disabled={isBusy}
-                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                   >
                     <Library aria-hidden="true" className="size-4" strokeWidth={1.8} />
                     Get from library
@@ -924,7 +924,7 @@ export function EventEditor({
                       descriptionHint,
                     )}
                     className={cn(
-                      "min-h-24 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+                      "min-h-24 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
                       errors.description ? "border-error" : "border-outline",
                     )}
                   />

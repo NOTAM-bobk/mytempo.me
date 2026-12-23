@@ -504,7 +504,7 @@ export function OnboardingFlow({
                       aria-controls="wearable-panel"
                       onClick={() => setActiveWearable(wearable.id)}
                       className={cn(
-                        "rounded-xl border p-4 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                        "rounded-xl border p-4 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                         selected
                           ? "border-primary bg-primary-container/45"
                           : "border-outline bg-surface-muted/35 hover:bg-surface-muted",
@@ -590,7 +590,7 @@ export function OnboardingFlow({
                 <button
                   type="button"
                   onClick={() => goToStep(2)}
-                  className="rounded-md text-sm font-medium text-muted underline-offset-4 transition-colors hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="rounded-md text-sm font-medium text-muted underline-offset-4 transition-colors hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   I&apos;ll connect later
                 </button>
@@ -812,7 +812,7 @@ export function OnboardingFlow({
                       type="button"
                       onClick={() => goToStep(1)}
                       aria-label="Change wearable"
-                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       Change
                     </button>
@@ -826,7 +826,7 @@ export function OnboardingFlow({
                       type="button"
                       onClick={() => goToStep(2)}
                       aria-label="Change units and appearance"
-                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       Change
                     </button>
@@ -842,7 +842,7 @@ export function OnboardingFlow({
                       type="button"
                       onClick={() => goToStep(2)}
                       aria-label="Change appearance"
-                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       Change
                     </button>
@@ -856,7 +856,7 @@ export function OnboardingFlow({
                       type="button"
                       onClick={() => goToStep(2)}
                       aria-label="Change calendar settings"
-                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       Change
                     </button>
@@ -875,7 +875,7 @@ export function OnboardingFlow({
                       type="button"
                       onClick={() => goToStep(0)}
                       aria-label="Change name and public account"
-                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       Change
                     </button>

@@ -4,23 +4,25 @@ import { cn } from "@/lib/utils";
 export type ButtonVariant = "primary" | "tonal" | "outline" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg" | "icon";
 
+// shadcn/ui Button, rounded variant: pill shape, shadow-xs, a 3px ring on
+// focus and primary/90 on hover.
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-full font-medium leading-none transition-[background-color,border-color,color,box-shadow] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium leading-none outline-none transition-all duration-150 disabled:pointer-events-none disabled:opacity-50 focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:pointer-events-none [&_svg]:shrink-0";
 
 const variants: Record<ButtonVariant, string> = {
-  primary:
-    "bg-primary text-on-primary shadow-[inset_0_1px_0_0_rgba(255,255,255,0.22),inset_0_-1px_0_0_rgba(0,0,0,0.12),0_6px_16px_-8px_color-mix(in_oklab,var(--primary)_70%,transparent)] hover:bg-primary-hover",
-  tonal: "chip-3d text-on-surface",
+  primary: "bg-primary text-on-primary shadow-xs hover:bg-primary/90",
+  tonal: "bg-surface-container text-on-surface shadow-xs hover:bg-surface-container/80",
   outline:
-    "bg-surface text-on-surface shadow-panel hover:bg-surface-muted",
-  ghost: "text-muted hover:bg-[var(--chip-hover)] hover:text-on-surface",
-  danger: "bg-error-surface text-on-error-surface hover:bg-error/15",
+    "border border-input bg-background text-on-surface shadow-xs hover:bg-surface-container dark:bg-input/30 dark:hover:bg-input/50",
+  ghost: "text-on-surface hover:bg-surface-container dark:hover:bg-surface-container/60",
+  danger:
+    "bg-error text-white shadow-xs hover:bg-error/90 focus-visible:ring-error/30 dark:bg-error/60",
 };
 
 const sizes: Record<ButtonSize, string> = {
-  sm: "h-8 px-3.5 text-[0.8125rem]",
+  sm: "h-8 gap-1.5 px-3 text-[0.8125rem]",
   md: "h-9 px-4 text-sm",
-  lg: "h-10 px-5 text-sm",
+  lg: "h-10 px-6 text-sm",
   icon: "size-9 p-0",
 };
 

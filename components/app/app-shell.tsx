@@ -387,7 +387,7 @@ export function AppShell({
               aria-controls="app-sidebar"
               title={collapsed ? "Open sidebar" : "Close sidebar"}
               className={cn(
-                "flex h-11 w-full items-center rounded-xl font-medium text-muted transition-colors duration-150 hover:bg-[var(--chip)] hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "flex h-11 w-full items-center rounded-xl font-medium text-muted transition-colors duration-150 hover:bg-[var(--chip)] hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 collapsed
                   ? "justify-center px-0"
                   : "justify-between gap-2 px-3 text-sm",
@@ -526,7 +526,7 @@ export function AppShell({
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className="group relative flex h-16 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+                    className="group relative flex h-16 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {active ? (
                       <span
@@ -565,7 +565,7 @@ export function AppShell({
                   aria-haspopup="dialog"
                   aria-expanded={moreOpen}
                   aria-controls="mobile-more"
-                  className="group relative flex h-16 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+                  className="group relative flex h-16 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   {moreActive ? (
                     <span
@@ -628,7 +628,7 @@ export function AppShell({
                 type="button"
                 onClick={closeMore}
                 aria-label="Close menu"
-                className="chip-3d grid size-9 place-items-center text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="chip-3d grid size-9 place-items-center text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <X
                   aria-hidden="true"
@@ -648,7 +648,7 @@ export function AppShell({
                         href={item.href}
                         onClick={closeMore}
                         aria-current={active ? "page" : undefined}
-                        className="flex h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-[var(--chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        className="flex h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-[var(--chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         <Icon
                           aria-hidden="true"

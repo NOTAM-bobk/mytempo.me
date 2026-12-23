@@ -224,7 +224,7 @@ export function ActivityGearCard({
                           type="button"
                           onClick={() => removeFromActivity(item.id)}
                           aria-label={`Remove ${item.name} from this activity`}
-                          className="grid size-6 shrink-0 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                          className="grid size-6 shrink-0 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
                           <X aria-hidden="true" className="size-3.5" strokeWidth={2} />
                         </button>

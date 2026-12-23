@@ -121,7 +121,7 @@ function AthleteRow({
             ) : (
               <Link
                 href={`/athletes/${encodeURIComponent(athlete.publicId)}`}
-                className="truncate rounded-md text-sm font-semibold text-on-surface underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="truncate rounded-md text-sm font-semibold text-on-surface underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {athlete.name}
               </Link>

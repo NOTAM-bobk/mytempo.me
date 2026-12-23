@@ -31,7 +31,7 @@ function PresetCard({
       aria-checked={selected}
       onClick={onSelect}
       className={cn(
-        "w-full rounded-xl border px-3.5 py-3 text-left transition-[border-color,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+        "w-full rounded-xl border px-3.5 py-3 text-left transition-[border-color,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         selected
           ? "border-primary bg-primary-container/50"
           : "border-outline bg-surface hover:bg-surface-muted",
@@ -170,7 +170,7 @@ export function QuestDialog({
                     onChange={(event) =>
                       setRaceId(event.target.value === "" ? null : event.target.value)
                     }
-                    className="mt-1.5 h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <option value="">No race</option>
                     {upcomingRaces.map((race) => {

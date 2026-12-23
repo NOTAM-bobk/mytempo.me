@@ -5,45 +5,52 @@
 :root {
   color-scheme: light dark;
 
-  /* Beam design system. Graphite glass surfaces lifted by soft inner
-     light, taken from the Border Beam composer: a near-black stage, raised
-     #1d1d1d panels, hairline inset rings and pill chips. Light mode keeps the
-     same depth model on porcelain. Data and sport colours are unchanged. */
-  --background: light-dark(#eceef1, #0d0d0f);
-  --surface: light-dark(#ffffff, #1a1a1c);
-  --surface-muted: light-dark(#f6f7f9, #212124);
-  --surface-container: light-dark(#eff1f4, #26262a);
-  --surface-high: light-dark(#e7eaee, #2d2d32);
-  --surface-strong: light-dark(#d9dde3, #36363c);
-  --on-surface: light-dark(#0f1115, #ececef);
-  --muted: light-dark(#525761, #a3a6ad);
-  --faint: light-dark(#666b75, #8b9099);
+  /* shadcn/ui design system (new-york, neutral base). Flat neutral
+     surfaces separated by hairline borders instead of glow: a white or
+     near-black page, cards one step up, muted wells and secondary pills.
+     Values follow ui.shadcn.com's neutral theme; data and sport colours are
+     unchanged. */
+  --background: light-dark(#ffffff, #0a0a0a);
+  --surface: light-dark(#ffffff, #171717);
+  --surface-muted: light-dark(#fafafa, #1c1c1c);
+  --surface-container: light-dark(#f5f5f5, #262626);
+  --surface-high: light-dark(#efefef, #2e2e2e);
+  --surface-strong: light-dark(#e5e5e5, #404040);
+  --on-surface: light-dark(#0a0a0a, #fafafa);
+  --muted: light-dark(#737373, #a1a1a1);
+  --faint: light-dark(#737373, #8a8a8a);
 
-  /* 3D bevel. Dark mode is lifted by inner light: an inset ring, a lit top
-     edge and a faint inner glow. Light mode is lifted by real shadow: a
-     crisp hairline, a white top edge and a soft layered drop. */
-  --bevel-ring: light-dark(rgba(15, 20, 32, 0.075), rgba(44, 47, 54, 0.52));
-  --bevel-top: light-dark(rgba(255, 255, 255, 1), rgba(255, 255, 255, 0.04));
-  --bevel-glow: light-dark(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.02));
-  --bevel-drop: light-dark(rgba(15, 20, 35, 0.06), rgba(0, 0, 0, 0.45));
-  --panel-drop: 0 1px 2px var(--bevel-drop);
-  --lift-drop: 0 6px 18px -8px var(--bevel-drop);
-  --chip: light-dark(rgba(15, 20, 35, 0.045), rgba(255, 255, 255, 0.04));
-  --chip-hover: light-dark(rgba(15, 20, 35, 0.07), rgba(255, 255, 255, 0.07));
-  --chip-ring: light-dark(rgba(15, 20, 35, 0.06), rgba(255, 255, 255, 0.02));
-  --chip-top: light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.04));
-  --chip-drop: 0 0 0 0 transparent;
-  /* The selected pill in segmented controls: white and raised in light mode,
-     a lighter graphite step in dark mode. */
-  --seg-on: light-dark(#ffffff, #2d2d32);
-  --well: light-dark(#f1f3f6, color-mix(in oklab, var(--background) 55%, var(--surface)));
-  --placeholder: light-dark(#8a8c92, #5a5a5e);
+  /* shadcn border, input and ring tokens. */
+  --border: light-dark(#e5e5e5, rgba(255, 255, 255, 0.1));
+  --input: light-dark(#e5e5e5, rgba(255, 255, 255, 0.15));
+  --ring: light-dark(#a1a1a1, #737373);
 
-  --primary: light-dark(#b84212, #ff9a70);
-  --primary-hover: light-dark(#9c350c, #ffab87);
-  --on-primary: light-dark(#ffffff, #3b1200);
-  --primary-container: light-dark(#fbe4da, #43200f);
-  --on-primary-container: light-dark(#481704, #ffdccf);
+  /* The "3d" primitives keep their names but now render shadcn depth: a
+     1px border ring and a barely-there shadow-xs. */
+  --bevel-ring: var(--border);
+  --bevel-top: transparent;
+  --bevel-glow: transparent;
+  --bevel-drop: light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.3));
+  --panel-drop: 0 1px 2px 0 var(--bevel-drop);
+  --lift-drop: 0 10px 15px -3px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.5)),
+    0 4px 6px -4px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.4));
+  --chip: light-dark(#f5f5f5, #262626);
+  --chip-hover: light-dark(#ebebeb, #303030);
+  --chip-ring: transparent;
+  --chip-top: transparent;
+  --chip-drop: 0 1px 2px 0 light-dark(rgba(0, 0, 0, 0.04), transparent);
+  /* The active tab in segmented controls (shadcn Tabs). */
+  --seg-on: light-dark(#ffffff, color-mix(in oklab, #ffffff 9%, #171717));
+  --well: light-dark(transparent, color-mix(in oklab, #ffffff 4.5%, transparent));
+  --placeholder: light-dark(#737373, #8a8a8a);
+
+  /* Primary is the shadcn neutral: near-black on light, near-white on dark.
+     Coloured accents remain available from Settings. */
+  --primary: light-dark(#171717, #e5e5e5);
+  --primary-hover: light-dark(#2b2b2b, #d4d4d4);
+  --on-primary: light-dark(#fafafa, #171717);
+  --primary-container: light-dark(#f5f5f5, #262626);
+  --on-primary-container: light-dark(#171717, #fafafa);
 
   --secondary: light-dark(#0b6b60, #5fe0cc);
   --on-secondary: light-dark(#ffffff, #003731);
@@ -60,18 +67,18 @@
   --freeze: light-dark(#0e7490, #7dd3fc);
   --freeze-soft: light-dark(#dff1f5, #0d3340);
 
-  --error: light-dark(#b3261e, #ffb4ab);
-  --error-surface: light-dark(#fdece9, #3a1512);
+  --error: light-dark(#e7000b, #ff6467);
+  --error-surface: light-dark(#fef2f2, #2a1215);
   --on-error-surface: light-dark(#7a1a14, #ffb4ab);
   --error-container: light-dark(#ffdad6, #93000a);
   --on-error-container: light-dark(#410002, #ffdad6);
 
-  --outline: light-dark(rgba(20, 22, 28, 0.09), rgba(255, 255, 255, 0.07));
-  --outline-strong: light-dark(rgba(20, 22, 28, 0.2), rgba(255, 255, 255, 0.16));
+  --outline: var(--border);
+  --outline-strong: var(--input);
 
   /* Brand mark and data accents used by the shell, landing, and empty states. */
-  --brand: light-dark(#e8562a, #ff8a5c);
-  --on-brand: #1d0700;
+  --brand: light-dark(#171717, #fafafa);
+  --on-brand: light-dark(#fafafa, #171717);
   --data: light-dark(#0b6b60, #5fe0cc);
   --data-soft: light-dark(#dcf5ef, #0a3430);
 
@@ -176,6 +183,16 @@
 
 /* Accent themes change the primary family and the brand mark. Neutrals,
    sport colours, and data colours stay the same. */
+:root[data-accent="papaya"] {
+  --primary: light-dark(#c2410c, #ff9a70);
+  --primary-hover: light-dark(#a3360a, #ffab87);
+  --on-primary: light-dark(#ffffff, #3b1200);
+  --primary-container: light-dark(#fff1ea, #3b1c10);
+  --on-primary-container: light-dark(#481704, #ffdccf);
+  --brand: light-dark(#e8562a, #ff8a5c);
+  --on-brand: #1d0700;
+}
+
 :root[data-accent="teal"] {
   --primary: light-dark(#0b6b60, #5fe0cc);
   --primary-hover: light-dark(#085a50, #7eead9);
@@ -214,13 +231,6 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-
-  /* Light mode depth comes from layered soft shadow instead of inner glow. */
-  --panel-drop: 0 1px 2px rgba(15, 20, 35, 0.04),
-    0 8px 24px -12px rgba(15, 20, 35, 0.12);
-  --lift-drop: 0 2px 4px rgba(15, 20, 35, 0.04),
-    0 14px 32px -14px rgba(15, 20, 35, 0.18);
-  --chip-drop: 0 1px 1px rgba(15, 20, 35, 0.04);
 }
 
 :root[data-theme="dark"] {
@@ -262,14 +272,14 @@
 }
 
 @theme inline {
-  --font-sans: "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+  --font-sans: var(--font-geist-sans), "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     sans-serif;
-  --font-display: "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+  --font-display: var(--font-geist-sans), "Allo", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     sans-serif;
 
-  /* Allo carries the display voice too, so hierarchy comes from size and
-     spacing instead of a second typeface. Beam radii: soft 20px panels and
-     36px pill chips, stepping down for nested parts. */
+  /* Geist, shadcn's typeface, with Allo kept as a fallback. Radii follow
+     shadcn's rounded style: large cards, pill controls, stepping down for
+     nested parts. */
   --radius-4xl: 1.75rem;
   --radius-3xl: 1.25rem;
   --radius-2xl: 1rem;
@@ -309,6 +319,9 @@
   --color-on-error-container: var(--on-error-container);
   --color-outline: var(--outline);
   --color-outline-strong: var(--outline-strong);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-brand: var(--brand);
   --color-on-brand: var(--on-brand);
   --color-data: var(--data);
@@ -318,14 +331,11 @@
   --color-lane-citron: var(--lane-citron);
   --color-on-lane: var(--on-lane);
 
-  /* Surfaces are lifted by inner light (the Beam bevel), not heavy drops. */
-  --shadow-lift: inset 0 0 0 1px var(--bevel-ring),
-    inset 0 1px 0 0 var(--bevel-top), var(--lift-drop);
-  --shadow-panel: inset 0 0 0 1px var(--bevel-ring),
-    inset 0 1px 0 0 var(--bevel-top), inset 0 0 50px 0 var(--bevel-glow),
-    var(--panel-drop);
-  --shadow-chip: inset 0 0 0 1px var(--chip-ring),
-    inset 0 1px 0 0 var(--chip-top), var(--chip-drop);
+  /* shadcn depth: a hairline border ring plus shadow-xs; floating layers
+     (menus, the tab bar) add shadow-lg. */
+  --shadow-lift: inset 0 0 0 1px var(--border), var(--lift-drop);
+  --shadow-panel: inset 0 0 0 1px var(--border), var(--panel-drop);
+  --shadow-chip: var(--chip-drop);
 }
 
 @layer base {
@@ -353,9 +363,14 @@
     color: var(--on-primary);
   }
 
+  /* shadcn focus ring: a soft 3px halo in the ring colour. */
   :focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 3px;
+    outline: 2px solid color-mix(in oklab, var(--ring) 70%, transparent);
+    outline-offset: 2px;
+  }
+
+  * {
+    border-color: var(--border);
   }
 
   button,
@@ -388,10 +403,10 @@
 }
 
 @layer components {
-  /* 3D primitives. surface-3d is a raised panel, chip-3d a pill control,
-     well-3d a recessed field, tabbar-3d the floating phone tab bar. The
-     animated beam (components/ui/beam.tsx) is kept for the AI composer
-     while it is in use; everything else relies on the static bevel. */
+  /* 3D primitives, restyled as shadcn parts. surface-3d is a Card
+     (bg-card, border, shadow-xs), chip-3d a secondary Button, well-3d an
+     Input or Tabs list, tabbar-3d a floating popover-style bar. The animated
+     beam (components/ui/beam.tsx) is kept for the AI composer while in use. */
   .surface-3d {
     background: var(--surface);
     box-shadow: var(--shadow-panel);
@@ -400,7 +415,7 @@
   .chip-3d {
     background: var(--chip);
     box-shadow: var(--shadow-chip);
-    border-radius: 36px;
+    border-radius: 9999px;
     transition: background-color 150ms ease;
   }
 
@@ -409,30 +424,19 @@
   }
 
   .tabbar-3d {
-    background: color-mix(in oklab, var(--surface) 86%, transparent);
+    background: color-mix(in oklab, var(--surface) 92%, transparent);
     box-shadow: var(--shadow-lift);
+    backdrop-filter: blur(12px);
   }
 
   .well-3d {
     background: var(--well);
-    box-shadow:
-      inset 0 0 0 1px var(--bevel-ring),
-      inset 0 1px 2px 0 var(--bevel-drop);
+    box-shadow: inset 0 0 0 1px var(--input), var(--panel-drop);
   }
 
+  /* shadcn pages sit on a plain background, no gradient glow. */
   .stage-glow {
-    background:
-      radial-gradient(
-        1200px 520px at 12% -10%,
-        color-mix(in oklab, var(--primary) 9%, transparent),
-        transparent 60%
-      ),
-      radial-gradient(
-        900px 480px at 100% 0%,
-        color-mix(in oklab, var(--secondary) 7%, transparent),
-        transparent 60%
-      ),
-      var(--background);
+    background: var(--background);
   }
 
   .display-hero {
@@ -944,8 +948,8 @@
   }
 
   .sheet-dialog::backdrop {
-    background: rgb(2 12 15 / 0.58);
-    backdrop-filter: blur(8px);
+    background: rgb(0 0 0 / 0.5);
+    backdrop-filter: blur(2px);
     animation: sheet-fade 0.2s ease-out both;
   }
 
@@ -969,13 +973,9 @@
   border-radius: 0 999px 999px 0;
   background: linear-gradient(
     90deg,
-    color-mix(in oklab, var(--primary) 80%, white),
     var(--primary),
-    var(--secondary, var(--primary))
+    var(--primary)
   );
-  box-shadow:
-    0 0 10px color-mix(in oklab, var(--primary) 65%, transparent),
-    0 0 4px color-mix(in oklab, var(--primary) 45%, transparent);
   transition: width 180ms ease-out;
 }
 

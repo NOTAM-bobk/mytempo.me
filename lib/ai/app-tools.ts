@@ -664,7 +664,7 @@ const PREFERENCES_TOOL_DEFINITION: AppToolDefinition = {
         },
         accent: {
           type: "string",
-          enum: ["papaya", "teal", "blue", "violet", "rose"],
+          enum: ["neutral", "papaya", "teal", "blue", "violet", "rose"],
           description: "App accent color.",
         },
         background: {

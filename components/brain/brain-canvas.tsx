@@ -429,7 +429,7 @@ export function BrainCanvas({
           onClick={() =>
             setZoom((current) => Math.min(MAX_ZOOM, current * 1.14))
           }
-          className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Plus aria-hidden="true" className="size-4" />
         </button>
@@ -439,7 +439,7 @@ export function BrainCanvas({
           onClick={() =>
             setZoom((current) => Math.max(MIN_ZOOM, current / 1.14))
           }
-          className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Minus aria-hidden="true" className="size-4" />
         </button>
@@ -451,7 +451,7 @@ export function BrainCanvas({
             setPitch(DEFAULT_PITCH);
             setZoom(1);
           }}
-          className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <RotateCcw aria-hidden="true" className="size-4" />
         </button>

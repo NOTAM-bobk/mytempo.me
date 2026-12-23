@@ -143,7 +143,7 @@ export function ConnectionKeySettings({
               disabled={busy !== null}
               onClick={() => void changeStorage(option.id)}
               className={cn(
-                "flex items-start gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+                "flex items-start gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
                 selected
                   ? "border-primary/60 bg-primary-container/30"
                   : "border-outline bg-surface hover:border-outline-strong hover:bg-surface-muted/60",
@@ -219,7 +219,7 @@ export function ConnectionKeySettings({
             type="button"
             disabled={busy !== null}
             onClick={() => setConfirmingDelete(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-outline px-3 text-xs font-medium text-muted transition-colors hover:border-error/50 hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-outline px-3 text-xs font-medium text-muted transition-colors hover:border-error/50 hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
           >
             <Trash2 aria-hidden="true" className="size-3.5" />
             Delete saved keys

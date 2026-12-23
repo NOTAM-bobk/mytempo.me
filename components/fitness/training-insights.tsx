@@ -102,7 +102,7 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
             {tip.href ? (
               <Link
                 href={tip.href}
-                className="inline-flex w-fit shrink-0 items-center gap-1 rounded-md text-xs font-semibold text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:pt-0.5"
+                className="inline-flex w-fit shrink-0 items-center gap-1 rounded-md text-xs font-semibold text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:pt-0.5"
               >
                 {tip.linkLabel ?? "Open"}
                 <ArrowRight aria-hidden="true" className="size-3.5" />

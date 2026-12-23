@@ -108,7 +108,7 @@ export function CalendarSearchDialog({
                 placeholder="Search the whole site"
                 autoComplete="off"
                 aria-controls={listId}
-                className="h-11 w-full rounded-2xl surface-3d pl-9 pr-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="h-11 w-full rounded-2xl surface-3d pl-9 pr-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               />
             </label>
           </div>
@@ -134,7 +134,7 @@ export function CalendarSearchDialog({
                 <ul className="space-y-1">
                   {results.map((result) => {
                     const className =
-                      "group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 hover:bg-surface-muted/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary";
+                      "group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 hover:bg-surface-muted/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring";
                     const isCalendarResult =
                       result.kind === "activity" || result.kind === "event";
                     const badge = isCalendarResult

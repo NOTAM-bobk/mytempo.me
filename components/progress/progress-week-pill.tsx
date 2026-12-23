@@ -123,7 +123,7 @@ export function ProgressWeekPill({ providers }: { providers: ProviderStatus }) {
       href="/progress"
       title={title}
       aria-label={title}
-      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-outline bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-outline bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <span
         aria-hidden="true"

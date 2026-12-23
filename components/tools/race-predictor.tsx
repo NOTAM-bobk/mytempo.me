@@ -145,7 +145,7 @@ export function RacePredictor() {
                     />
                     <span
                       className={cn(
-                        "block rounded-lg border px-3 py-1.5 text-xs font-medium leading-none transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary",
+                        "block rounded-lg border px-3 py-1.5 text-xs font-medium leading-none transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
                         checked
                           ? "border-primary bg-primary-container text-on-primary-container"
                           : "border-outline bg-surface text-muted hover:text-on-surface",
@@ -207,7 +207,7 @@ export function RacePredictor() {
               const className = cn(
                 "min-w-0 rounded-2xl surface-3d p-4 shadow-panel",
                 canOpenWorkout &&
-                  "group block transition-[border-color,background-color] duration-150 hover:border-primary hover:bg-surface-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  "group block transition-[border-color,background-color] duration-150 hover:border-primary hover:bg-surface-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               );
               const body = (
                 <>

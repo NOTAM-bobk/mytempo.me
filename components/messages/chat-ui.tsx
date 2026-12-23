@@ -233,7 +233,7 @@ export function MessagesTopBar({
                   onClick={onBack}
                   aria-label={backLabel}
                   title={backLabel}
-                  className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:size-9"
+                  className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-9"
                 >
                   <ArrowLeft
                     aria-hidden="true"
@@ -278,7 +278,7 @@ export function MessagesTopBar({
                       aria-label={option.fullLabel}
                       title={option.fullLabel}
                       className={cn(
-                        "h-7 rounded-md px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-8 sm:px-2.5 sm:text-xs",
+                        "h-7 rounded-md px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-2.5 sm:text-xs",
                         active
                           ? "bg-surface text-on-surface"
                           : "text-muted hover:text-on-surface",
@@ -296,7 +296,7 @@ export function MessagesTopBar({
                 disabled={newChatDisabled}
                 aria-label={newChatLabel}
                 title={newChatTitle ?? newChatLabel}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-3"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-3"
               >
                 <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
                 <span className="hidden sm:inline">{newChatLabel}</span>
@@ -307,7 +307,7 @@ export function MessagesTopBar({
                 disabled={refreshing}
                 aria-label="Refresh messages"
                 title="Refresh messages"
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 sm:h-9 sm:px-2.5"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:h-9 sm:px-2.5"
               >
                 <RefreshCw
                   aria-hidden="true"
@@ -349,7 +349,7 @@ export function ConversationSearch({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         autoComplete="off"
-        className="h-9 w-full rounded-lg border border-outline bg-surface-muted/60 pl-9 pr-8 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/75 focus:border-primary focus:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="h-9 w-full rounded-lg border border-outline bg-surface-muted/60 pl-9 pr-8 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/75 focus:border-ring focus:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       />
       {value ? (
         <button

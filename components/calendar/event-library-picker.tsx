@@ -131,7 +131,7 @@ export function EventLibraryPicker({
               type="button"
               onClick={onClose}
               aria-label="Close workout library"
-              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <X aria-hidden="true" className="size-4" strokeWidth={1.9} />
             </button>
@@ -156,7 +156,7 @@ export function EventLibraryPicker({
                 placeholder="Search saved workouts"
                 autoComplete="off"
                 spellCheck={false}
-                className="h-10 w-full rounded-2xl surface-3d pl-9 pr-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="h-10 w-full rounded-2xl surface-3d pl-9 pr-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               />
             </div>
           </div>
@@ -178,7 +178,7 @@ export function EventLibraryPicker({
                 </p>
                 <Link
                   href="/planning"
-                  className="mt-3 inline-flex h-9 items-center rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="mt-3 inline-flex h-9 items-center rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   Open Planning
                 </Link>
@@ -199,7 +199,7 @@ export function EventLibraryPicker({
                         type="button"
                         disabled={!summary.valid}
                         onClick={() => onSelect(entry)}
-                        className="group flex w-full items-start gap-3 rounded-2xl border border-outline bg-surface-muted/35 px-3.5 py-3 text-left transition-colors hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+                        className="group flex w-full items-start gap-3 rounded-2xl border border-outline bg-surface-muted/35 px-3.5 py-3 text-left transition-colors hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <span
                           aria-hidden="true"
@@ -260,7 +260,7 @@ export function EventLibraryPicker({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               Cancel
             </button>

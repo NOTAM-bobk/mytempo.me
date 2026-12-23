@@ -138,7 +138,7 @@ export function AccountMenu({
         aria-label={`Account menu${streakLabel}`}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "flex h-10 items-center gap-2 rounded-lg pl-1 pr-1 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:pr-1.5",
+          "flex h-10 items-center gap-2 rounded-lg pl-1 pr-1 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:pr-1.5",
           open && "bg-surface-muted",
         )}
       >
@@ -253,7 +253,7 @@ export function AccountMenu({
             <Link
               href="/settings"
               onClick={() => setOpen(false)}
-              className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Settings
                 aria-hidden="true"

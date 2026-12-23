@@ -63,8 +63,8 @@ export function CopyPublicIdButton({
       title={failed ? "Could not copy. Select the ID and copy it." : "Copy public ID"}
       className={cn(
         showLabel
-          ? "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline-strong bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          : "grid size-7 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-surface hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+          ? "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline-strong bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          : "grid size-7 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-surface hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         className,
       )}
     >

@@ -113,7 +113,7 @@ export function GearChip({
           type="button"
           onClick={onRemove}
           aria-label={removeLabel ?? `Remove ${name}`}
-          className="grid size-5 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-container hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="grid size-5 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-container hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <X aria-hidden="true" className="size-3" strokeWidth={2} />
         </button>

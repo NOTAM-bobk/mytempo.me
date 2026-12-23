@@ -122,7 +122,7 @@ export function ToolsView({
                   document.getElementById(`tool-tab-${next.value}`)?.focus();
                 }}
                 className={cn(
-                  "relative shrink-0 whitespace-nowrap px-2.5 py-2.5 text-sm font-medium transition-colors duration-150 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary",
+                  "relative shrink-0 whitespace-nowrap px-2.5 py-2.5 text-sm font-medium transition-colors duration-150 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
                   active
                     ? "text-on-surface after:bg-primary"
                     : "text-muted after:bg-transparent hover:text-on-surface",

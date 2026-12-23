@@ -133,7 +133,7 @@ export function CoachDayDialog({
               onClick={requestClose}
               disabled={deleting}
               aria-label="Close day panel"
-              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
             >
               <X aria-hidden="true" className="size-4" strokeWidth={1.9} />
             </button>
@@ -241,7 +241,7 @@ export function CoachDayDialog({
                               }}
                               disabled={deleting}
                               aria-label={`Remove ${event.name} from ${groupLabel(names)}`}
-                              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                             >
                               <Trash2
                                 aria-hidden="true"

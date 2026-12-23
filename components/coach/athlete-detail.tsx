@@ -210,7 +210,7 @@ export function AthleteDetail({ athletePublicId }: { athletePublicId: string }) 
     return (
       <Link
         href="/athletes"
-        className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-muted transition-colors hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-muted transition-colors hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.8} />
         Athletes

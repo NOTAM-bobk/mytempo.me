@@ -406,7 +406,7 @@ export function InstagramPost() {
                       onClick={() => handleSelect(activity.id)}
                       aria-pressed={isSelected}
                       className={cn(
-                        "flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                        "flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                         isSelected
                           ? "border-primary bg-primary-container/30"
                           : "border-outline bg-surface hover:bg-surface-muted/60",
@@ -459,7 +459,7 @@ export function InstagramPost() {
                     aria-pressed={active}
                     onClick={() => updateOptions({ style: style.id })}
                     className={cn(
-                      "flex flex-col items-stretch gap-1.5 rounded-lg border p-2 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                      "flex flex-col items-stretch gap-1.5 rounded-lg border p-2 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       active
                         ? "border-primary bg-primary-container/25 ring-1 ring-primary"
                         : "border-outline bg-surface hover:bg-surface-muted/60",
@@ -540,7 +540,7 @@ export function InstagramPost() {
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "grid size-8 place-items-center rounded-full border-2 border-surface shadow-panel transition-transform duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary peer-hover:scale-105",
+                          "grid size-8 place-items-center rounded-full border-2 border-surface shadow-panel transition-transform duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-hover:scale-105",
                           checked && "ring-2 ring-primary ring-offset-2 ring-offset-surface",
                         )}
                         style={{ backgroundColor: mood.accent }}
@@ -640,7 +640,7 @@ export function InstagramPost() {
               rows={2}
               maxLength={120}
               placeholder="Add your own line, such as a race, shout-out, or @handle"
-              className="mt-1.5 w-full resize-y rounded-2xl surface-3d px-3 py-2 text-sm font-normal text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="mt-1.5 w-full resize-y rounded-2xl surface-3d px-3 py-2 text-sm font-normal text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             />
             <p className="mt-1 text-[0.68rem] text-muted">
               Up to 3 lines. Shown at the bottom of the post.

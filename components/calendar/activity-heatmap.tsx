@@ -1155,7 +1155,7 @@ export function ActivityHeatmap({
               <li key={route.activity.id} className="min-w-0 bg-surface">
                 <Link
                   href={`/activities/${encodeURIComponent(route.activity.id)}`}
-                  className="group flex h-full items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                  className="group flex h-full items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                 >
                   <SportTile group={route.group} size="sm" />
                   <span className="min-w-0 flex-1">
@@ -1180,7 +1180,7 @@ export function ActivityHeatmap({
             <button
               type="button"
               onClick={() => setShowAllList((value) => !value)}
-              className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {showAllList
                 ? "Show fewer activities"

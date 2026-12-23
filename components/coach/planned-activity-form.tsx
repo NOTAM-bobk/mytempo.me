@@ -305,7 +305,7 @@ export function PlannedActivityForm({
                 type="button"
                 onClick={selectAllAthletes}
                 disabled={busy}
-                className="rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                className="rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
               >
                 Select all
               </button>
@@ -316,7 +316,7 @@ export function PlannedActivityForm({
                   setAthleteError(null);
                 }}
                 disabled={busy || selectedAthletes.size === 0}
-                className="rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
+                className="rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-40"
               >
                 Clear
               </button>
@@ -333,7 +333,7 @@ export function PlannedActivityForm({
                   aria-pressed={checked}
                   disabled={busy}
                   className={cn(
-                    "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50",
+                    "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50",
                     checked
                       ? "border-primary bg-primary-container text-on-primary-container"
                       : "border-outline bg-surface text-on-surface hover:bg-surface-muted",

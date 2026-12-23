@@ -230,7 +230,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                     aria-checked={selected}
                     onClick={() => selectTemplate(option.id)}
                     className={cn(
-                      "flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                      "flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       selected
                         ? "border-primary bg-primary-container/25 shadow-panel"
                         : "border-outline bg-surface hover:border-outline-strong hover:bg-surface-muted/60",

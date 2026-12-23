@@ -87,7 +87,7 @@ export function ActivityChip({
       href={`/activities/${encodeURIComponent(activity.id)}`}
       aria-label={`${activity.name}${details ? `, ${details}` : ""}, load ${load}. Open activity insights`}
       className={cn(
-        "group flex w-full items-stretch overflow-hidden rounded-lg border bg-surface text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+        "group flex w-full items-stretch overflow-hidden rounded-lg border bg-surface text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         limited
           ? "border-dashed border-outline-strong hover:bg-surface-muted/60"
           : "border-outline hover:border-outline-strong hover:bg-surface-muted/50",

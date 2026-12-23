@@ -1160,7 +1160,7 @@ export function AutomationView({
                         title={rule.enabled ? "Turn off" : "Turn on"}
                         onClick={() => handleToggle(rule)}
                         className={cn(
-                          "relative h-6 w-11 rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                          "relative h-6 w-11 rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                           rule.enabled
                             ? "border-primary bg-primary"
                             : "border-outline-strong bg-surface-muted",
