@@ -194,7 +194,7 @@ export function CoachDayDialog({
                     return (
                       <li
                         key={group.key}
-                        className="rounded-xl border border-outline bg-surface p-3"
+                        className="rounded-2xl surface-3d p-3"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">

@@ -124,7 +124,7 @@ export function MascotPosePicker({
           id={panelId}
           aria-label="Hare pose"
           role="group"
-          className="absolute right-0 z-50 mt-2 w-[18.5rem] rounded-2xl border border-outline bg-surface p-3 shadow-lift"
+          className="absolute right-0 z-50 mt-2 w-[18.5rem] rounded-2xl surface-3d p-3 shadow-lift"
         >
           <div className="flex items-baseline justify-between gap-2 px-0.5 pb-2">
             <p className="text-xs font-semibold text-on-surface">Hare pose</p>

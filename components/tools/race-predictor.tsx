@@ -205,7 +205,7 @@ export function RacePredictor() {
               const canOpenWorkout =
                 prediction.isAnchor && effortActivityId !== null;
               const className = cn(
-                "min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel",
+                "min-w-0 rounded-2xl surface-3d p-4 shadow-panel",
                 canOpenWorkout &&
                   "group block transition-[border-color,background-color] duration-150 hover:border-primary hover:bg-surface-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
               );
@@ -272,7 +272,7 @@ export function RacePredictor() {
   return (
     <section
       aria-labelledby="race-predictor-heading"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <h2

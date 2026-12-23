@@ -261,7 +261,7 @@ export function PlannedActivityForm({
       noValidate
       aria-label={editing ? "Edit planned activity" : "Add planned activity"}
       className={cn(
-        "rounded-2xl border border-outline bg-surface p-4 sm:p-5",
+        "rounded-2xl surface-3d p-4 sm:p-5",
         multi ? "rounded-xl" : "shadow-panel",
       )}
     >

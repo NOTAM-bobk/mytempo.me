@@ -332,7 +332,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
     return (
       <div className="space-y-5 sm:space-y-6">
         <ProgressToolbar />
-        <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+        <section className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6">
           <EmptyPanel
             pose="cheer"
             icon={Award}
@@ -353,7 +353,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
     return (
       <div className="space-y-5 sm:space-y-6">
         <ProgressToolbar />
-        <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+        <section className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6">
           <EmptyPanel
             pose="cheer"
             icon={Award}
@@ -450,7 +450,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
 
       <section
         aria-label="Rank and XP"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+        className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5"
       >
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <button
@@ -608,7 +608,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
       <section
         ref={detailsRef}
         aria-label="Progress details"
-        className="scroll-mt-20 overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+        className="scroll-mt-20 overflow-hidden rounded-2xl surface-3d shadow-panel"
       >
         <div
           role="tablist"

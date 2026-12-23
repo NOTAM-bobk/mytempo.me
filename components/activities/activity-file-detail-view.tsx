@@ -185,7 +185,7 @@ function DetailSkeleton() {
     >
       <span className="sr-only">Loading activity file...</span>
       <div aria-hidden="true" className="space-y-6">
-        <div className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-7">
+        <div className="rounded-2xl surface-3d p-5 shadow-panel sm:p-7">
           <Skeleton className="h-4 w-28" rounded="md" />
           <div className="mt-6 flex items-start gap-4">
             <Skeleton className="size-12 shrink-0" rounded="2xl" />
@@ -201,7 +201,7 @@ function DetailSkeleton() {
             <Skeleton key={index} className="h-24" rounded="2xl" />
           ))}
         </div>
-        <div className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+        <div className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6">
           <Skeleton className="h-5 w-28" rounded="md" />
           <Skeleton className="mt-4 h-28 w-full" rounded="2xl" />
           <Skeleton className="mt-4 h-28 w-full" rounded="2xl" />
@@ -216,7 +216,7 @@ function StreamsSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading stream charts"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
     >
       <span className="sr-only">Loading stream charts...</span>
       <div aria-hidden="true">
@@ -237,7 +237,7 @@ function NotFoundPanel() {
   return (
     <section
       aria-labelledby="activity-file-not-found"
-      className="rounded-xl border border-outline bg-surface p-6 shadow-panel sm:p-8"
+      className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
     >
       <h1
         id="activity-file-not-found"
@@ -355,7 +355,7 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
 
   return (
     <div className="space-y-6">
-      <header className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-7">
+      <header className="rounded-2xl surface-3d p-5 shadow-panel sm:p-7">
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
@@ -475,7 +475,7 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
       {file.status !== "ready" ? (
         <section
           aria-labelledby="activity-file-status-heading"
-          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
         >
           {file.status === "failed" ? (
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -549,7 +549,7 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
         {heroStats.map((stat) => (
           <div
             key={stat.label}
-            className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel"
+            className="min-w-0 rounded-2xl surface-3d p-4 shadow-panel"
           >
             <dt className="truncate text-xs font-medium text-muted">
               {stat.label}
@@ -568,7 +568,7 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
 
       <section
         aria-labelledby="activity-file-stats-heading"
-        className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+        className="overflow-hidden rounded-2xl surface-3d shadow-panel"
       >
         <div className="px-5 pb-4 pt-5 sm:px-6">
           <h2
@@ -631,7 +631,7 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
       ) : streamsQuery.isError ? (
         <section
           aria-label="Stream data error"
-          className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
         >
           <div
             role="alert"
@@ -663,7 +663,7 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
         <>
           <section
             aria-labelledby="file-streams-heading"
-            className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+            className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
           >
             <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
               <div className="min-w-0">
@@ -701,7 +701,7 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
           {hasRoute ? (
             <section
               aria-labelledby="file-route-heading"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <h2
                 id="file-route-heading"
@@ -720,7 +720,7 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
           {splits.length > 0 ? (
             <section
               aria-labelledby="file-splits-heading"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <h2
                 id="file-splits-heading"

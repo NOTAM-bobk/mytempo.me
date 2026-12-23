@@ -117,7 +117,7 @@ export function RuleEditor({
     <section
       id="automation-editor"
       aria-labelledby="automation-editor-heading"
-      className="scroll-mt-20 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+      className="scroll-mt-20 rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
     >
       <div className="flex items-start justify-between gap-3">
         <div>

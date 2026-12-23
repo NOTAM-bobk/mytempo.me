@@ -523,7 +523,7 @@ export function SettingsPanel({
 
       <section
         aria-labelledby="connections-heading"
-        className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+        className="overflow-hidden rounded-2xl surface-3d shadow-panel"
       >
         <div className="px-5 pt-5 sm:px-6 sm:pt-6">
           <h2
@@ -1019,7 +1019,7 @@ export function SettingsPanel({
 
       <section
         aria-labelledby="source-code-heading"
-        className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-6"
+        className="rounded-2xl surface-3d p-5 shadow-panel sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-6"
       >
         <div className="min-w-0">
           <h2

@@ -167,7 +167,7 @@ export function ActivityGearCard({
   return (
     <section
       aria-labelledby="activity-gear-heading"
-      className="rounded-xl border border-outline bg-surface px-4 py-3.5 shadow-panel sm:px-5"
+      className="rounded-2xl surface-3d px-4 py-3.5 shadow-panel sm:px-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 basis-60 items-start gap-3">

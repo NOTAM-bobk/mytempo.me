@@ -69,7 +69,7 @@ function FiltersSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading activity filters"
-      className="rounded-xl border border-outline bg-surface p-3 shadow-panel sm:p-4"
+      className="rounded-2xl surface-3d p-3 shadow-panel sm:p-4"
     >
       <span className="sr-only">Loading filters...</span>
       <div aria-hidden="true">
@@ -99,7 +99,7 @@ function ListSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading activities"
-      className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+      className="overflow-hidden rounded-2xl surface-3d shadow-panel"
     >
       <span className="sr-only">Loading activities...</span>
       <div aria-hidden="true" className="divide-y divide-outline">
@@ -325,7 +325,7 @@ export function ActivitiesView({
     <div className="space-y-5 sm:space-y-6">
       <section
         aria-label="Activity filters"
-        className="rounded-xl border border-outline bg-surface p-3 shadow-panel sm:p-4"
+        className="rounded-2xl surface-3d p-3 shadow-panel sm:p-4"
       >
         <div className="flex flex-col gap-3">
           <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_13rem_auto]">
@@ -573,7 +573,7 @@ export function ActivitiesView({
       ) : totalCount === 0 ? (
         <section
           aria-label="No activities"
-          className="flex flex-col items-center rounded-xl border border-outline bg-surface px-5 py-10 text-center shadow-panel sm:px-8 sm:py-12"
+          className="flex flex-col items-center rounded-2xl surface-3d px-5 py-10 text-center shadow-panel sm:px-8 sm:py-12"
         >
           {rangeActivities.length === 0 ? (
             <>
@@ -628,7 +628,7 @@ export function ActivitiesView({
         <>
           <ul
             aria-label="Activities"
-            className="divide-y divide-outline overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+            className="divide-y divide-outline overflow-hidden rounded-2xl surface-3d shadow-panel"
           >
             {filtered.slice(0, visibleCount).map((activity, index) => (
               <ActivityRow

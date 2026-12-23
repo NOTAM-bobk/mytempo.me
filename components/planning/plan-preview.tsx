@@ -165,7 +165,7 @@ export function PlanPreview({
 
   return (
     <div className="space-y-4">
-      <section className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel">
+      <section className="overflow-hidden rounded-2xl surface-3d shadow-panel">
         <div className="space-y-4 p-5 sm:p-6">
           <div>
             {plan.title ? (
@@ -241,7 +241,7 @@ export function PlanPreview({
 
       <section
         aria-label="Week by week plan"
-        className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+        className="overflow-hidden rounded-2xl surface-3d shadow-panel"
       >
         <div className="border-b border-outline px-4 py-3.5 sm:px-5">
           <h3 className="text-sm font-semibold text-on-surface">

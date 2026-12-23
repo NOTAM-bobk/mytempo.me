@@ -156,7 +156,7 @@ export function EventLibraryPicker({
                 placeholder="Search saved workouts"
                 autoComplete="off"
                 spellCheck={false}
-                className="h-10 w-full rounded-xl border border-outline bg-surface pl-9 pr-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="h-10 w-full rounded-2xl surface-3d pl-9 pr-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               />
             </div>
           </div>

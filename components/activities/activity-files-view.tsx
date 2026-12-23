@@ -83,12 +83,12 @@ function UploadSkeleton() {
     >
       <span className="sr-only">Loading activity files...</span>
       <div aria-hidden="true" className="space-y-5">
-        <div className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6">
+        <div className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6">
           <Skeleton className="h-5 w-40" rounded="md" />
           <Skeleton className="mt-2 h-3 w-80 max-w-full" rounded="md" />
           <Skeleton className="mt-4 h-24 w-full" rounded="2xl" />
         </div>
-        <div className="rounded-xl border border-outline bg-surface shadow-panel">
+        <div className="rounded-2xl surface-3d shadow-panel">
           {Array.from({ length: 4 }, (_, index) => (
             <div
               key={index}
@@ -116,7 +116,7 @@ function FitnessCard({ daily }: { daily: readonly DailyFitnessRow[] }) {
   return (
     <section
       aria-labelledby="daily-fitness-heading"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
@@ -497,7 +497,7 @@ export function ActivityFilesView() {
         <ActivityFilesTabs />
         <section
           aria-labelledby="activity-files-unavailable"
-          className="rounded-xl border border-outline bg-surface p-6 shadow-panel sm:p-8"
+          className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
         >
           <MascotBadge pose="rest" size={56} className="mb-4" />
           <h1
@@ -529,7 +529,7 @@ export function ActivityFilesView() {
 
       <section
         aria-labelledby="upload-file-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -687,7 +687,7 @@ export function ActivityFilesView() {
         </div>
 
         {files.length === 0 ? (
-          <div className="flex flex-col items-center rounded-xl border border-outline bg-surface px-5 py-10 text-center shadow-panel sm:px-8">
+          <div className="flex flex-col items-center rounded-2xl surface-3d px-5 py-10 text-center shadow-panel sm:px-8">
             <MascotBadge pose="rest" size={56} className="mb-3" />
             <p className="text-sm font-semibold text-on-surface">
               No activity files yet
@@ -700,7 +700,7 @@ export function ActivityFilesView() {
         ) : (
           <ul
             aria-label="Activity files"
-            className="divide-y divide-outline overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+            className="divide-y divide-outline overflow-hidden rounded-2xl surface-3d shadow-panel"
           >
             {files.map((file, index) => (
               <FileRow

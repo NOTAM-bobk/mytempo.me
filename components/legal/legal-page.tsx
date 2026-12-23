@@ -26,7 +26,7 @@ export function LegalSection({
   return (
     <section
       id={sectionId(title)}
-      className="scroll-mt-6 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+      className="scroll-mt-6 rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
     >
       <h2 className="display-title text-xl text-on-surface">{title}</h2>
       <div className="mt-3 text-[0.95rem] leading-relaxed text-muted">

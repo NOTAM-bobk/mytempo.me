@@ -76,7 +76,7 @@ function PlannedEventCard({
   }
 
   return (
-    <li className="rounded-2xl border border-outline bg-surface p-4 shadow-panel">
+    <li className="rounded-2xl surface-3d p-4 shadow-panel">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">

@@ -130,7 +130,7 @@ export function SignOutButton({
               if (event.target === event.currentTarget) setConfirmOpen(false);
             }}
           >
-            <div className="sheet-panel w-full max-w-sm rounded-2xl border border-outline bg-surface p-5 text-on-surface shadow-panel sm:p-6">
+            <div className="sheet-panel w-full max-w-sm rounded-2xl surface-3d p-5 text-on-surface shadow-panel sm:p-6">
               <span
                 aria-hidden="true"
                 className="grid size-11 place-items-center rounded-xl bg-error-surface text-on-error-surface"

@@ -47,7 +47,7 @@ export function CoachRequestBanner({ enabled }: { enabled: boolean }) {
       aria-label="Coach request"
       className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 md:bottom-6"
     >
-      <div className="toast-enter pointer-events-auto w-full max-w-lg rounded-2xl border border-outline bg-surface p-3.5 shadow-panel">
+      <div className="toast-enter pointer-events-auto w-full max-w-lg rounded-2xl surface-3d p-3.5 shadow-panel">
         <div className="flex items-start gap-3">
           <span
             aria-hidden="true"

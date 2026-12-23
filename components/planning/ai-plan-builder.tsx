@@ -111,7 +111,7 @@ export function AiPlanBuilder({
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel">
+      <div className="overflow-hidden rounded-2xl surface-3d shadow-panel">
         <form
           onSubmit={handleSubmit}
           noValidate

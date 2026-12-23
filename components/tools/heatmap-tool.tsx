@@ -215,7 +215,7 @@ export function HeatmapTool({
   return (
     <section
       aria-labelledby="heatmap-tool-heading"
-      className="rounded-xl border border-outline bg-surface p-4 sm:p-6"
+      className="rounded-2xl surface-3d p-4 sm:p-6"
     >
       <div className="flex flex-col gap-4">
         <div>

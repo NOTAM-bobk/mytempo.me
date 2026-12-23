@@ -41,7 +41,7 @@ export function QuestBanner({
       <section
         aria-busy="true"
         aria-label="Loading quest"
-        className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+        className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
       >
         <Skeleton className="h-4 w-28" rounded="md" />
         <Skeleton className="mt-2.5 h-6 w-48" rounded="md" />
@@ -54,7 +54,7 @@ export function QuestBanner({
     return (
       <section
         aria-labelledby="quest-cta-heading"
-        className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+        className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-start gap-3">
@@ -104,7 +104,7 @@ export function QuestBanner({
   return (
     <section
       aria-labelledby="quest-heading"
-      className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">

@@ -60,6 +60,7 @@ import { toBrainChatEntry } from "@/lib/brain";
 import { DEFAULT_CHAT_MASCOT_POSE } from "@/lib/mascot";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
+import { Beam } from "@/components/ui/beam";
 
 type ChatEntryAttachment = {
   kind: "image" | "file";
@@ -1198,7 +1199,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                           {entry.attachments.map((attachment, index) => (
                             <li
                               key={`${entry.id}-attachment-${index}`}
-                              className="flex max-w-[14rem] items-center gap-2 rounded-2xl border border-outline bg-surface px-2 py-1.5 text-xs text-on-surface shadow-panel"
+                              className="flex max-w-[14rem] items-center gap-2 rounded-2xl surface-3d px-2 py-1.5 text-xs text-on-surface shadow-panel"
                             >
                               {attachment.kind === "image" ? (
                                 attachment.dataUrl ? (
@@ -1501,10 +1502,11 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
             </InlineAlert>
           ) : null}
 
+          <Beam size="md" colorVariant="colorful">
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="rounded-[1.6rem] border border-outline bg-surface p-1.5 shadow-panel transition-colors duration-150 focus-within:border-primary/60"
+            className="rounded-[1.25rem] surface-3d p-1.5 transition-colors duration-150"
           >
             {attachments.length > 0 || attachmentError ? (
               <div className="px-2 pb-1 pt-1.5">
@@ -1594,7 +1596,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                 }
                 aria-label="Add images or files"
                 title="Add images or files"
-                className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
+                className="chip-3d grid size-11 shrink-0 place-items-center text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {attaching ? (
                   <LoaderCircle
@@ -1698,6 +1700,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
               )}
             </div>
           </form>
+          </Beam>
         </div>
       </div>
     </div>

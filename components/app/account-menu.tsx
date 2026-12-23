@@ -189,7 +189,7 @@ export function AccountMenu({
       {open ? (
         <div
           id={panelId}
-          className="menu-enter absolute right-0 top-[calc(100%+0.375rem)] z-50 w-[17.5rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+          className="menu-enter absolute right-0 top-[calc(100%+0.375rem)] z-50 w-[17.5rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl surface-3d shadow-panel"
         >
           <div className="flex items-center gap-3 px-3.5 py-3">
             {pending ? (

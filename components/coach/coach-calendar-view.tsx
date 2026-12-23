@@ -335,7 +335,7 @@ export function CoachCalendarView() {
       ) : (
         <section
           aria-label="Coach calendar"
-          className="overflow-hidden rounded-xl border border-outline bg-surface"
+          className="overflow-hidden rounded-2xl surface-3d"
         >
           <div className="flex items-center justify-between gap-2 border-b border-outline px-4 py-2.5 sm:px-5">
             <h2 className="text-sm font-semibold text-on-surface">

@@ -32,7 +32,7 @@ export function PersonalRecordsSection({
   return (
     <section
       aria-labelledby="prs-heading"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+      className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
     >
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>

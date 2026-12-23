@@ -75,7 +75,7 @@ function CollapsedTooltip({ tooltip }: { tooltip: TooltipState | null }) {
     <div
       aria-hidden="true"
       data-sidebar-tooltip=""
-      className="pointer-events-none fixed z-[60] hidden max-w-60 -translate-y-1/2 rounded-lg border border-outline bg-surface px-2.5 py-1.5 text-xs text-on-surface shadow-panel md:block"
+      className="pointer-events-none fixed z-[60] hidden max-w-60 -translate-y-1/2 rounded-xl surface-3d px-2.5 py-1.5 text-xs text-on-surface md:block"
       style={{ top: tooltip.top, left: tooltip.left }}
     >
       <span className="block font-medium">{tooltip.label}</span>
@@ -155,8 +155,8 @@ export function SidebarNav({
                   "group flex h-11 items-center gap-3 rounded-xl font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                   collapsed ? "justify-center px-0" : "px-3 text-sm",
                   active
-                    ? "bg-surface-muted text-on-surface"
-                    : "text-muted hover:bg-surface-muted/60 hover:text-on-surface",
+                    ? "chip-3d rounded-xl text-on-surface"
+                    : "text-muted hover:bg-[var(--chip)] hover:text-on-surface",
                 )}
               >
                 <Icon

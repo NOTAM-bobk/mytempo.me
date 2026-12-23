@@ -29,7 +29,7 @@ export function CollapsibleSection({
   return (
     <section
       aria-labelledby={id}
-      className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+      className="overflow-hidden rounded-2xl surface-3d shadow-panel"
     >
       <h2 id={id} className="text-base font-semibold text-on-surface">
         <button

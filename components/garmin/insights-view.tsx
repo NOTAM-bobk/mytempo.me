@@ -347,7 +347,7 @@ export function GarminRecoverySection({
         {sectionHeader}
         <section
           role="alert"
-          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
@@ -532,7 +532,7 @@ export function GarminRecoverySection({
       {hasAverages ? (
         <section
           aria-labelledby="averages-heading"
-          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2
@@ -616,7 +616,7 @@ export function GarminRecoverySection({
       <div className="grid gap-5 lg:grid-cols-2">
         <section
           aria-labelledby="signals-heading"
-          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2
@@ -676,7 +676,7 @@ export function GarminRecoverySection({
 
         <section
           aria-labelledby="tips-heading"
-          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2
@@ -720,7 +720,7 @@ export function GarminRecoverySection({
       {hasSleep || hasHrv ? (
         <section
           aria-labelledby="trend-heading"
-          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -762,7 +762,7 @@ export function GarminRecoverySection({
           {hasSleepStages ? (
             <section
               aria-labelledby="sleep-stages-heading"
-              className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -811,7 +811,7 @@ export function GarminRecoverySection({
           {hasSteps ? (
             <section
               aria-labelledby="steps-heading"
-              className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -851,7 +851,7 @@ export function GarminRecoverySection({
           {hasRestingHr ? (
             <section
               aria-labelledby="resting-hr-heading"
-              className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -881,7 +881,7 @@ export function GarminRecoverySection({
           {hasBatteryOrStress ? (
             <section
               aria-labelledby="battery-stress-heading"
-              className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -939,7 +939,7 @@ export function GarminRecentActivities({ rangeId }: { rangeId: GarminRangeId }) 
   return (
     <section
       aria-labelledby="garmin-activities-heading"
-      className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2

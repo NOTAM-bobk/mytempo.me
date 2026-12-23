@@ -182,7 +182,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel">
+      <div className="overflow-hidden rounded-2xl surface-3d shadow-panel">
         <div className="space-y-6 px-5 py-5 sm:px-6 sm:py-6">
           <div className="flex items-start gap-3">
             <span

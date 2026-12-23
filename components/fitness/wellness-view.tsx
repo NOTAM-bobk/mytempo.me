@@ -91,7 +91,7 @@ export function WellnessSection({
           return (
             <div
               key={item.id}
-              className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-colors duration-200 hover:bg-surface-muted/50"
+              className="min-w-0 rounded-2xl surface-3d p-4 shadow-panel transition-colors duration-200 hover:bg-surface-muted/50"
             >
               <dt className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
                 <span className="truncate">
@@ -138,7 +138,7 @@ export function WellnessSection({
             <section
               key={item.id}
               aria-labelledby={`wellness-trend-${item.id}`}
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-5"
+              className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-5"
             >
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                 <div className="min-w-0">

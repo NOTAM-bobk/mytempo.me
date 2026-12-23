@@ -436,7 +436,7 @@ export function WorkoutBuilder({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel">
+    <div className="overflow-hidden rounded-2xl surface-3d shadow-panel">
           <div className="flex items-start gap-3 px-5 py-5 sm:px-6 sm:py-6">
             <span
               aria-hidden="true"

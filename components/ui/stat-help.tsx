@@ -122,7 +122,7 @@ export function StatHelp({
               role="dialog"
               aria-label={`About ${label}`}
               tabIndex={-1}
-              className="menu-enter fixed z-[80] w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-outline bg-surface p-3 text-xs leading-relaxed text-muted shadow-panel outline-none"
+              className="menu-enter fixed z-[80] w-64 max-w-[calc(100vw-1rem)] rounded-2xl surface-3d p-3 text-xs leading-relaxed text-muted shadow-panel outline-none"
               style={{
                 left: position.left,
                 top: position.top,

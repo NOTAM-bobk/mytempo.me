@@ -39,7 +39,7 @@ const CATEGORY_COLOR: Record<BrainCategory, string> = {
 };
 
 const FIELD_CLASS =
-  "w-full rounded-xl border border-outline bg-surface px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60";
+  "w-full rounded-2xl surface-3d px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60";
 
 function SourceBadge({ node }: { node: BrainNode }) {
   return (
@@ -371,7 +371,7 @@ export function AthleteBrainView({
 
   return (
     <div className="space-y-5">
-      <header className="rounded-2xl border border-outline bg-surface px-5 py-5 shadow-panel sm:px-6 sm:py-6">
+      <header className="rounded-2xl surface-3d px-5 py-5 shadow-panel sm:px-6 sm:py-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">

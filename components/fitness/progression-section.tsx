@@ -144,7 +144,7 @@ export function ProgressionSection({
 
       <section
         aria-labelledby="fitness-progression-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
       >
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
@@ -225,7 +225,7 @@ export function ProgressionSection({
 
       <section
         aria-labelledby="sport-progression-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
       >
         <div className="min-w-0">
           <h3

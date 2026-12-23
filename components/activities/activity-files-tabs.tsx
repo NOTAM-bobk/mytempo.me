@@ -28,7 +28,7 @@ export function ActivityFilesTabs() {
 
   return (
     <nav aria-label="Activity views">
-      <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-outline bg-surface p-1 shadow-panel">
+      <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-2xl surface-3d p-1 shadow-panel">
         {TABS.map((tab) => {
           const active = tab.isActive(path);
           return (

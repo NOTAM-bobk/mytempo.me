@@ -301,7 +301,7 @@ export function InstagramPost() {
     return (
       <section
         aria-label="Instagram post error"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
       >
         <SectionError
           title="Activities could not load"
@@ -317,7 +317,7 @@ export function InstagramPost() {
     return (
       <section
         aria-label="No activities to post"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
       >
         <EmptyPanel
           pose="search"
@@ -341,7 +341,7 @@ export function InstagramPost() {
         {/* Activity picker */}
         <section
           aria-labelledby="insta-activity-heading"
-          className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+          className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5"
         >
           <div className="flex items-start gap-3">
             <span
@@ -438,7 +438,7 @@ export function InstagramPost() {
         {/* Design options */}
         <section
           aria-labelledby="insta-design-heading"
-          className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+          className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5"
         >
           <h2
             id="insta-design-heading"
@@ -640,7 +640,7 @@ export function InstagramPost() {
               rows={2}
               maxLength={120}
               placeholder="Add your own line, such as a race, shout-out, or @handle"
-              className="mt-1.5 w-full resize-y rounded-xl border border-outline bg-surface px-3 py-2 text-sm font-normal text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="mt-1.5 w-full resize-y rounded-2xl surface-3d px-3 py-2 text-sm font-normal text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             />
             <p className="mt-1 text-[0.68rem] text-muted">
               Up to 3 lines. Shown at the bottom of the post.
@@ -749,7 +749,7 @@ export function InstagramPost() {
       {/* Preview */}
       <section
         aria-labelledby="insta-preview-heading"
-        className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5 lg:sticky lg:top-20"
+        className="min-w-0 rounded-2xl surface-3d p-4 shadow-panel sm:p-5 lg:sticky lg:top-20"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2

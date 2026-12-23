@@ -40,7 +40,7 @@ export function GearCard({
   const percent = Math.min(100, Math.max(0, Math.round(stat.progress * 100)));
 
   return (
-    <article className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5">
+    <article className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-container text-muted">

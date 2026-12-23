@@ -115,7 +115,7 @@ function ActivityDetailSkeleton() {
     >
       <span className="sr-only">Loading activity...</span>
       <div aria-hidden="true" className="space-y-6 sm:space-y-8">
-        <div className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-7">
+        <div className="rounded-2xl surface-3d p-5 shadow-panel sm:p-7">
           <div className="flex items-center justify-between gap-3">
             <Skeleton className="h-4 w-24" rounded="md" />
             <div className="flex gap-2">
@@ -137,7 +137,7 @@ function ActivityDetailSkeleton() {
             <Skeleton key={index} className="h-24" rounded="2xl" />
           ))}
         </div>
-        <div className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+        <div className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6">
           <Skeleton className="h-5 w-28" rounded="md" />
           <div className="mt-4 space-y-4">
             {Array.from({ length: 3 }, (_, index) => (
@@ -191,7 +191,7 @@ function IntervalsSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading laps"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
     >
       <span className="sr-only">Loading laps...</span>
       <div aria-hidden="true">
@@ -211,7 +211,7 @@ function NotFoundPanel() {
   return (
     <section
       aria-labelledby="activity-not-found"
-      className="rounded-xl border border-outline bg-surface p-6 shadow-panel sm:p-8"
+      className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
     >
       <h1
         id="activity-not-found"
@@ -479,7 +479,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <header className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-7">
+      <header className="rounded-2xl surface-3d p-5 shadow-panel sm:p-7">
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
@@ -725,7 +725,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {statGroups.length > 0 ? (
             <section
               aria-labelledby="activity-stats-heading"
-              className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+              className="overflow-hidden rounded-2xl surface-3d shadow-panel"
             >
               <div className="px-5 pb-4 pt-5 sm:px-6">
                 <h2
@@ -797,7 +797,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             <div
               aria-busy="true"
               aria-label="Loading stream charts"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <span className="sr-only">Loading stream charts...</span>
               <div aria-hidden="true">
@@ -818,7 +818,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           ) : showStreamsError ? (
             <section
               aria-label="Stream data error"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <SectionError
                 title="Stream data could not load"
@@ -830,7 +830,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           ) : hasStreams && streams ? (
             <section
               aria-labelledby="streams-heading"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <h2
                 id="streams-heading"
@@ -868,7 +868,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && streams && hasRoute ? (
             <section
               aria-labelledby="route-heading"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <h2
                 id="route-heading"
@@ -889,7 +889,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {showIntervalsError ? (
             <section
               aria-label="Laps error"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <SectionError
                 title="Laps could not load"
@@ -903,7 +903,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && intervals.length > 0 ? (
             <section
               aria-labelledby="intervals-heading"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2
@@ -935,7 +935,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && hasZones ? (
             <section
               aria-labelledby="zones-heading"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <h2
                 id="zones-heading"
@@ -954,7 +954,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && splits.length > 0 ? (
             <section
               aria-labelledby="splits-heading"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <h2
                 id="splits-heading"

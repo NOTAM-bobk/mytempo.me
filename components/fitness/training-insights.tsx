@@ -68,7 +68,7 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
   return (
     <section
       aria-labelledby="adaptive-tips-heading"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2
@@ -141,7 +141,7 @@ export function FitnessInsights({
         {insights.map((insight) => (
           <li
             key={insight.id}
-            className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong"
+            className="min-w-0 rounded-2xl surface-3d p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">

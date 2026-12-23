@@ -17,7 +17,7 @@ export default function AppError({
       <PageHeading title="Something went wrong" icon={TriangleAlert}>
         <MascotBadge pose="oops" size={48} />
       </PageHeading>
-      <section className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+      <section className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6">
         <div className="flex items-start gap-3.5">
           <TriangleAlert
             aria-hidden="true"
