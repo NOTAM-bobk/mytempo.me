@@ -71,6 +71,15 @@ describe("getBreadcrumbs", () => {
     expect(getActivityIdFromPath("/calendar")).toBeNull();
   });
 
+  it("names the coach home and coach calendar", () => {
+    expect(getBreadcrumbs("/coach")).toEqual([
+      { href: "/coach", label: "Today" },
+    ]);
+    expect(getBreadcrumbs("/coach/calendar")).toEqual([
+      { href: "/coach/calendar", label: "Calendar" },
+    ]);
+  });
+
   it("returns no crumbs for the landing page", () => {
     expect(getBreadcrumbs("/")).toEqual([]);
     expect(getPageTitle("/")).toBe("");

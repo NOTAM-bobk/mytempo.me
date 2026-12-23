@@ -25,7 +25,7 @@ The app is full of old "splitline" / "mytempo" internal names (cookies, storage 
 | `/ai` | Full-screen AI coach chat |
 | `/automation` | Strava/intervals.icu rules and scheduled recaps/workouts |
 | `/settings` | Account, profile, connections, appearance, calendar, progress, offline, notifications, HR zones |
-| `/athletes`, `/athletes/[publicId]`, `/coach/calendar`, `/clubs` | Coach mode (Clubs is "coming soon") |
+| `/coach`, `/athletes`, `/athletes/[publicId]`, `/coach/calendar`, `/clubs` | Coach mode: Today home, athletes, coach calendar (Clubs is "coming soon") |
 | `/blog`, `/blog/[slug]`, `/compare`, `/compare/[slug]` | Public content (`app/(content)`), SEO pages, `/sitemap.xml`, `/robots.txt`, `/llms.txt` |
 | `/privacy`, `/cookies`, `/security`, `/terms` | Legal pages |
 

@@ -65,12 +65,16 @@ export function getBreadcrumbs(
   if (!section) return [];
 
   // Coach pages sit under /coach. The top bar already shows a Coach tag, so
-  // the coach calendar reads as a single "Calendar" crumb.
+  // /coach reads as "Today" and the coach calendar as a single "Calendar"
+  // crumb.
   if (section === "coach") {
     if (segments[1] === "calendar") {
       return [{ href: "/coach/calendar", label: "Calendar" }];
     }
-    return [{ href: "/coach/calendar", label: SECTION_LABELS.coach ?? "Coach" }];
+    if (!segments[1]) {
+      return [{ href: "/coach", label: "Today" }];
+    }
+    return [{ href: "/coach", label: SECTION_LABELS.coach ?? "Coach" }];
   }
 
   const sectionHref = `/${section}`;

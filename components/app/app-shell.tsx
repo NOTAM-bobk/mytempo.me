@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bot,
   Brain,
+  CalendarCheck,
   CalendarDays,
   ChevronRight,
   ClipboardList,
@@ -47,6 +48,7 @@ import { cn } from "@/lib/utils";
 
 type CoachNavId =
   | "athletes"
+  | "coach-today"
   | "coach-calendar"
   | "clubs"
   | "workout-library";
@@ -65,6 +67,8 @@ type ShellNavItem = {
   phoneBar?: boolean;
   /** Small tag at the end of the row, such as "Soon". */
   badge?: string;
+  /** Match the path exactly, for section home routes like /coach. */
+  exact?: boolean;
 };
 
 /**
@@ -151,10 +155,19 @@ const SHELL_NAV: readonly ShellNavItem[] = [
 ];
 
 /**
- * Coach mode sidebar: manage athletes first, then clubs (coming soon), the
- * coach workout library, and messages.
+ * Coach mode sidebar: Today's overview first, then the calendar, athletes,
+ * clubs (coming soon), the coach workout library, and messages. The phone
+ * bar keeps the four daily pages; workouts and clubs sit in More.
  */
 const COACH_NAV: readonly ShellNavItem[] = [
+  {
+    id: "coach-today",
+    href: "/coach",
+    label: "Today",
+    icon: CalendarCheck,
+    phoneBar: true,
+    exact: true,
+  },
   {
     id: "coach-calendar",
     href: "/coach/calendar",
@@ -182,7 +195,6 @@ const COACH_NAV: readonly ShellNavItem[] = [
     label: "Workout library",
     shortLabel: "Workouts",
     icon: Dumbbell,
-    phoneBar: true,
   },
   {
     id: "messages",
@@ -213,7 +225,7 @@ export function AppShell({
   const { data: athlete, isPending } = useAthleteProfile(providers.intervals);
   const isCoachMode = preferences.accountMode === "coach";
   const homeHref = isCoachMode
-    ? "/athletes"
+    ? "/coach"
     : providers.intervals
       ? "/calendar"
       : providers.garmin
@@ -245,9 +257,9 @@ export function AppShell({
   );
   const navItems = sidebarItems.filter((item) => item.phoneBar);
   const moreItems = sidebarItems.filter((item) => !item.phoneBar);
-  const moreActive = moreItems.some((item) =>
-    isActivePath(pathname, item.href),
-  );
+  const isItemActive = (item: ShellNavItem) =>
+    item.exact ? pathname === item.href : isActivePath(pathname, item.href);
+  const moreActive = moreItems.some(isItemActive);
   const tabCount = navItems.length + (moreItems.length > 0 ? 1 : 0);
   const accountPending = providers.intervals && isPending;
 
@@ -516,7 +528,7 @@ export function AppShell({
             )}
           >
             {navItems.map((item) => {
-              const active = isActivePath(pathname, item.href);
+              const active = isItemActive(item);
               const Icon = item.icon;
               return (
                 <li key={item.href} className="min-w-0 flex-1">
@@ -637,7 +649,7 @@ export function AppShell({
             <nav aria-label="More pages">
               <ul role="list" className="flex list-none flex-col gap-0.5">
                 {moreItems.map((item) => {
-                  const active = isActivePath(pathname, item.href);
+                  const active = isItemActive(item);
                   const Icon = item.icon;
                   return (
                     <li key={item.href}>

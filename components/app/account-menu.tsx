@@ -118,14 +118,12 @@ export function AccountMenu({
         : "Strava";
   const avatarSeed = account?.publicId ?? avatarName;
 
-  // Switching mode reloads on that mode's calendar, so the coach gets the
-  // coach calendar and the athlete gets their own.
+  // Switching mode reloads on that mode's home, so the coach starts on the
+  // Today page and the athlete gets their own calendar.
   function handleAccountModeChange(accountMode: AccountMode) {
     if (accountMode === preferences.accountMode) return;
     setPreference({ accountMode });
-    window.location.assign(
-      accountMode === "coach" ? "/coach/calendar" : "/calendar",
-    );
+    window.location.assign(accountMode === "coach" ? "/coach" : "/calendar");
   }
 
   return (

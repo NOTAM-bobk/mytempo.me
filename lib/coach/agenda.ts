@@ -1,5 +1,8 @@
 import { getEventCoveredDays } from "@/lib/calendar";
-import type { CoachCalendarEvent } from "@/lib/coach/types";
+import type {
+  CoachAthleteOption,
+  CoachCalendarEvent,
+} from "@/lib/coach/types";
 import type { DateKey } from "@/lib/date-keys";
 import type { EventWriteInput } from "@/lib/planning";
 
@@ -10,6 +13,60 @@ export function filterCoachEventsByAthlete(
 ): CoachCalendarEvent[] {
   if (!athletePublicId) return [...events];
   return events.filter((entry) => entry.athlete.publicId === athletePublicId);
+}
+
+/** One accepted athlete and the sessions they have on a day. */
+export type CoachAthleteDayPlan = {
+  athlete: CoachAthleteOption;
+  sessions: CoachCalendarEvent[];
+};
+
+export type CoachDayRoster = {
+  /** Accepted athletes with at least one session, sorted by name. */
+  withSessions: CoachAthleteDayPlan[];
+  /** Accepted athletes with nothing planned, sorted by name. */
+  withoutSessions: CoachAthleteOption[];
+};
+
+/**
+ * Today home roster: split accepted athletes into those with sessions on the
+ * day and those with nothing planned yet. Each athlete's sessions sort by
+ * start time.
+ */
+export function buildCoachDayRoster(
+  athletes: readonly CoachAthleteOption[],
+  events: readonly CoachCalendarEvent[],
+  day: DateKey,
+): CoachDayRoster {
+  const sessionsByAthlete = new Map<string, CoachCalendarEvent[]>();
+  for (const entry of events) {
+    if (!getEventCoveredDays(entry.event).includes(day)) continue;
+    const list = sessionsByAthlete.get(entry.athlete.publicId);
+    if (list) list.push(entry);
+    else sessionsByAthlete.set(entry.athlete.publicId, [entry]);
+  }
+
+  const sorted = [...athletes].sort(
+    (a, b) =>
+      a.name.localeCompare(b.name) || a.publicId.localeCompare(b.publicId),
+  );
+  const withSessions: CoachAthleteDayPlan[] = [];
+  const withoutSessions: CoachAthleteOption[] = [];
+  for (const athlete of sorted) {
+    const sessions = sessionsByAthlete.get(athlete.publicId) ?? [];
+    if (sessions.length === 0) {
+      withoutSessions.push(athlete);
+      continue;
+    }
+    sessions.sort(
+      (a, b) =>
+        a.event.startDateLocal.localeCompare(b.event.startDateLocal) ||
+        a.event.name.localeCompare(b.event.name) ||
+        a.id.localeCompare(b.id),
+    );
+    withSessions.push({ athlete, sessions });
+  }
+  return { withSessions, withoutSessions };
 }
 
 /**

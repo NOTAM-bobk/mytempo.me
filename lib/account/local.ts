@@ -4,7 +4,11 @@ import {
 } from "@/lib/account/data";
 import { AUTOMATION_STORAGE_KEY } from "@/lib/automation";
 import { BRAIN_STORAGE_KEY } from "@/lib/brain";
-import { PREFERENCES_STORAGE_KEY } from "@/lib/prefs";
+import {
+  parsePreferences,
+  PREFERENCES_STORAGE_KEY,
+  type Preferences,
+} from "@/lib/prefs";
 import { PROGRESS_STORAGE_KEY } from "@/lib/progress/ledger";
 
 /** Local storage keys synced to the signed-in zone2 account. */
@@ -22,6 +26,21 @@ export const ACCOUNT_SYNC_EVENTS: Record<AccountDataSection, string> = {
   brain: "mytempo:athlete-brain-changed",
   automation: "mytempo:automation-changed",
 };
+
+/**
+ * Settings to keep on this device when the signed-in account's saved copy
+ * loads. The server copy wins for every field except account mode: the mode
+ * is picked on this device and must survive a reload.
+ */
+export function mergeSyncedSettings(
+  serverSettings: unknown,
+  localRaw: string | null,
+): Preferences {
+  const server = parsePreferences(JSON.stringify(serverSettings ?? null));
+  if (localRaw === null) return server;
+  const local = parsePreferences(localRaw);
+  return { ...server, accountMode: local.accountMode };
+}
 
 /**
  * Remove account-synced local data after sign out. The next account that

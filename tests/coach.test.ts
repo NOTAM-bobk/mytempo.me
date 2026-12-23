@@ -24,6 +24,7 @@ import {
   CoachStoreError,
 } from "@/lib/coach/supabase";
 import {
+  buildCoachDayRoster,
   filterCoachEventsByAthlete,
   groupCoachEventsByDay,
 } from "@/lib/coach/agenda";
@@ -485,6 +486,83 @@ describe("coach storage", () => {
       ),
     ).toEqual(["Avery Stone"]);
     expect(filterCoachEventsByAthlete(entries, null)).toHaveLength(2);
+  });
+
+  it("splits accepted athletes into today's sessions and nothing planned yet", () => {
+    const today = "2026-12-24";
+    const entries: CoachCalendarEvent[] = [
+      {
+        id: EVENT_ID,
+        event: {
+          ...EVENT_INPUT,
+          name: "Evening spin",
+          startDateLocal: "2026-12-24T18:00:00",
+          endDateLocal: null,
+        },
+        createdAt: NOW_ISO,
+        updatedAt: NOW_ISO,
+        athlete: { publicId: ATHLETE_PUBLIC, name: "Avery Stone" },
+      },
+      {
+        id: SECOND_EVENT_ID,
+        event: {
+          ...EVENT_INPUT,
+          name: "Morning run",
+          startDateLocal: "2026-12-24T06:30:00",
+          endDateLocal: null,
+        },
+        createdAt: NOW_ISO,
+        updatedAt: NOW_ISO,
+        athlete: { publicId: ATHLETE_PUBLIC, name: "Avery Stone" },
+      },
+      {
+        id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+        event: {
+          ...EVENT_INPUT,
+          name: "Yesterday only",
+          startDateLocal: "2026-12-23T07:00:00",
+          endDateLocal: null,
+        },
+        createdAt: NOW_ISO,
+        updatedAt: NOW_ISO,
+        athlete: { publicId: SECOND_ATHLETE_PUBLIC, name: "Sam Riley" },
+      },
+      {
+        id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+        event: {
+          ...EVENT_INPUT,
+          name: "Training camp",
+          startDateLocal: "2026-12-23T00:00:00",
+          endDateLocal: "2026-12-25T00:00:00",
+        },
+        createdAt: NOW_ISO,
+        updatedAt: NOW_ISO,
+        athlete: { publicId: CONTACT_PUBLIC, name: "Maya Chen" },
+      },
+    ];
+    const roster = buildCoachDayRoster(
+      [
+        { publicId: SECOND_ATHLETE_PUBLIC, name: "Sam Riley" },
+        { publicId: ATHLETE_PUBLIC, name: "Avery Stone" },
+        { publicId: CONTACT_PUBLIC, name: "Maya Chen" },
+      ],
+      entries,
+      today,
+    );
+
+    expect(roster.withSessions.map((plan) => plan.athlete.name)).toEqual([
+      "Avery Stone",
+      "Maya Chen",
+    ]);
+    expect(
+      roster.withSessions[0]?.sessions.map((entry) => entry.event.name),
+    ).toEqual(["Morning run", "Evening spin"]);
+    expect(
+      roster.withSessions[1]?.sessions.map((entry) => entry.event.name),
+    ).toEqual(["Training camp"]);
+    expect(roster.withoutSessions.map((athlete) => athlete.name)).toEqual([
+      "Sam Riley",
+    ]);
   });
 
   it("lists accepted coaching contacts with the latest message preview", async () => {
