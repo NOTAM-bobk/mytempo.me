@@ -281,7 +281,7 @@ export function PlannedActivityForm({
                 : "Plan an activity for your athletes"}
           </h3>
           <p className="mt-0.5 text-xs leading-relaxed text-muted">
-            {multi
+            {athletes && athletes.length > 1
               ? "Choose who sees it on their calendar. It says it comes from you, and they cannot edit it there."
               : "It shows on their calendar and says it is from you. They cannot edit it there."}
           </p>

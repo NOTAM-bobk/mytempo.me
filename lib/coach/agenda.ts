@@ -3,6 +3,15 @@ import type { CoachCalendarEvent } from "@/lib/coach/types";
 import type { DateKey } from "@/lib/date-keys";
 import type { EventWriteInput } from "@/lib/planning";
 
+/** Keep planned activities for one athlete. A null id keeps every athlete. */
+export function filterCoachEventsByAthlete(
+  events: readonly CoachCalendarEvent[],
+  athletePublicId: string | null,
+): CoachCalendarEvent[] {
+  if (!athletePublicId) return [...events];
+  return events.filter((entry) => entry.athlete.publicId === athletePublicId);
+}
+
 /**
  * One planned activity on the coach calendar. The same session sent to
  * several athletes is stored once per athlete, so the calendar groups those

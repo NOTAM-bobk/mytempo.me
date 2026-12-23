@@ -114,6 +114,16 @@ export function AccountMenu({
         : "Strava";
   const avatarSeed = account?.publicId ?? avatarName;
 
+  // Switching mode reloads on that mode's calendar, so the coach gets the
+  // coach calendar and the athlete gets their own.
+  function handleAccountModeChange(accountMode: AccountMode) {
+    if (accountMode === preferences.accountMode) return;
+    setPreference({ accountMode });
+    window.location.assign(
+      accountMode === "coach" ? "/coach/calendar" : "/calendar",
+    );
+  }
+
   return (
     <div ref={rootRef} className="relative">
       <button
@@ -270,7 +280,7 @@ export function AccountMenu({
                 labelledBy={modeLabelId}
                 value={preferences.accountMode}
                 options={ACCOUNT_MODE_OPTIONS}
-                onChange={(accountMode) => setPreference({ accountMode })}
+                onChange={handleAccountModeChange}
               />
             </div>
             <div className="flex items-center justify-between gap-3">

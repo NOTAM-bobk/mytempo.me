@@ -23,7 +23,10 @@ import {
   sendDirectMessage,
   CoachStoreError,
 } from "@/lib/coach/supabase";
-import { groupCoachEventsByDay } from "@/lib/coach/agenda";
+import {
+  filterCoachEventsByAthlete,
+  groupCoachEventsByDay,
+} from "@/lib/coach/agenda";
 import type { CoachCalendarEvent } from "@/lib/coach/types";
 import type { AccountInfo } from "@/lib/account/rules";
 import {
@@ -475,6 +478,13 @@ describe("coach storage", () => {
       "Sam Riley",
     ]);
     expect(byDay.get("2026-12-27")).toBeUndefined();
+
+    expect(
+      filterCoachEventsByAthlete(entries, ATHLETE_PUBLIC).map(
+        (entry) => entry.athlete.name,
+      ),
+    ).toEqual(["Avery Stone"]);
+    expect(filterCoachEventsByAthlete(entries, null)).toHaveLength(2);
   });
 
   it("lists accepted coaching contacts with the latest message preview", async () => {

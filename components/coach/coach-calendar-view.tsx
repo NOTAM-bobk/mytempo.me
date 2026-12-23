@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Plus,
+  Users,
 } from "lucide-react";
 import { PageHeading } from "@/components/app/page-heading";
 import { CoachSetupPanel } from "@/components/coach/athletes-view";
@@ -28,8 +30,10 @@ import {
   formatCalendarTitle,
   formatDayLong,
   formatDayNumber,
+  getEventTimeLabel,
 } from "@/lib/calendar-format";
 import {
+  filterCoachEventsByAthlete,
   groupCoachEventsByDay,
   type CoachDayGroup,
 } from "@/lib/coach/agenda";
@@ -39,6 +43,7 @@ import {
   MIN_DATE_KEY,
   type DateKey,
 } from "@/lib/date-keys";
+import { getEventCategoryLabel } from "@/lib/planning";
 import { getSportGroup } from "@/lib/sports";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +59,7 @@ const WEEKDAY_NAMES = [
 
 const MAX_DESKTOP_GROUPS = 3;
 const MAX_MOBILE_DOTS = 4;
+const ALL_ATHLETES = "all";
 
 const STEP_CLASS =
   "grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-40";
@@ -70,6 +76,15 @@ function whoLabel(group: CoachDayGroup): string {
   return `${group.entries.length} athletes`;
 }
 
+/** Under an activity: who it is for, or the time when one athlete is picked. */
+function dayCardSubtitle(group: CoachDayGroup, singleAthlete: boolean): string {
+  if (!singleAthlete) return whoLabel(group);
+  return (
+    getEventTimeLabel(group.event.startDateLocal) ??
+    getEventCategoryLabel(group.event.category)
+  );
+}
+
 function CalendarSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading coach calendar" className="space-y-4">
@@ -77,16 +92,19 @@ function CalendarSkeleton() {
         <Skeleton className="h-8 w-40" rounded="md" />
         <Skeleton className="h-9 w-28" rounded="md" />
       </div>
-      <Skeleton className="h-5 w-64" rounded="md" />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Skeleton className="h-9 w-64" rounded="md" />
+        <Skeleton className="h-9 w-full sm:ml-auto sm:w-52" rounded="md" />
+      </div>
       <Skeleton className="h-[26rem] w-full" rounded="lg" />
     </div>
   );
 }
 
 /**
- * Coach calendar: one month of planned activities across every accepted
- * athlete. Click a day to see what is planned and add an activity for one or
- * more athletes.
+ * Coach calendar: one month of planned activities for every accepted
+ * athlete, or for one athlete picked in the athlete filter. Click a day to
+ * see what is planned and add an activity.
  */
 export function CoachCalendarView() {
   const todayKey = useTodayKey();
@@ -118,12 +136,20 @@ export function CoachCalendarView() {
   const planEnabled = Boolean(overview?.configured) && accepted.length > 0;
   const planQuery = useCoachCalendarPlan(range, planEnabled);
   const events = useMemo(() => planQuery.data ?? [], [planQuery.data]);
+
+  const [athleteFilter, setAthleteFilter] = useState(ALL_ATHLETES);
+  const selectedAthlete =
+    accepted.find((item) => item.publicId === athleteFilter) ?? null;
+  const visibleEvents = useMemo(
+    () => filterCoachEventsByAthlete(events, selectedAthlete?.publicId ?? null),
+    [events, selectedAthlete],
+  );
   const groupsByDay = useMemo(
     () =>
       range
-        ? groupCoachEventsByDay(events, range.from, range.to)
+        ? groupCoachEventsByDay(visibleEvents, range.from, range.to)
         : new Map<DateKey, CoachDayGroup[]>(),
-    [events, range],
+    [visibleEvents, range],
   );
 
   const [selectedDay, setSelectedDay] = useState<DateKey | null>(null);
@@ -169,6 +195,11 @@ export function CoachCalendarView() {
 
   function goToToday() {
     if (todayKey) setAnchorClamped(todayKey);
+  }
+
+  function handleAthleteFilterChange(value: string) {
+    setAthleteFilter(value);
+    setSelectedDay(null);
   }
 
   if (overviewQuery.isPending && !overview) {
@@ -236,7 +267,7 @@ export function CoachCalendarView() {
     return <CalendarSkeleton />;
   }
 
-  const hasEvents = events.length > 0;
+  const hasEvents = visibleEvents.length > 0;
 
   return (
     <div className="space-y-5">
@@ -253,12 +284,6 @@ export function CoachCalendarView() {
           Add activity
         </button>
       </PageHeading>
-
-      <p className="max-w-2xl text-sm leading-relaxed text-muted">
-        Click a day to see what is planned and add an activity. One activity
-        can go on the calendars of several athletes at once. Each athlete sees
-        it with your name.
-      </p>
 
       {notice ? (
         <InlineAlert tone="success" role="status" className="text-sm">
@@ -308,12 +333,36 @@ export function CoachCalendarView() {
             Today
           </button>
         </div>
-        <p className="tnum text-xs text-muted sm:ml-1">{periodLabel}</p>
-        <p className="tnum text-xs text-muted sm:ml-auto">
-          {accepted.length === 1
-            ? `Planning for ${accepted[0]!.name}`
-            : `Planning for ${accepted.length} athletes`}
-        </p>
+        <div className="flex min-w-0 items-center gap-3 sm:contents">
+          <p className="tnum shrink-0 text-xs text-muted sm:ml-1">
+            {periodLabel}
+          </p>
+          <label className="relative inline-flex h-9 min-w-0 flex-1 items-center sm:ml-auto sm:w-[13.5rem] sm:flex-none">
+            <span className="sr-only">Show activities for</span>
+            <Users
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 size-4 text-muted"
+            />
+            <select
+              value={selectedAthlete?.publicId ?? ALL_ATHLETES}
+              onChange={(event) =>
+                handleAthleteFilterChange(event.target.value)
+              }
+              className="h-9 w-full min-w-0 cursor-pointer appearance-none truncate rounded-lg border border-outline-strong bg-surface pl-8 pr-8 text-base font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm"
+            >
+              <option value={ALL_ATHLETES}>All athletes</option>
+              {accepted.map((athlete) => (
+                <option key={athlete.publicId} value={athlete.publicId}>
+                  {athlete.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2.5 size-4 text-muted"
+            />
+          </label>
+        </div>
       </div>
 
       {planQuery.isError && !planQuery.data ? (
@@ -452,7 +501,10 @@ export function CoachCalendarView() {
                                 {group.event.name}
                               </span>
                               <span className="block truncate text-[0.62rem] leading-tight text-muted">
-                                {whoLabel(group)}
+                                {dayCardSubtitle(
+                                  group,
+                                  selectedAthlete !== null,
+                                )}
                               </span>
                             </span>
                           </span>
@@ -473,10 +525,10 @@ export function CoachCalendarView() {
 
       {selectedDay ? (
         <CoachDayDialog
-          key={selectedDay}
+          key={`${selectedDay}:${selectedAthlete?.publicId ?? ALL_ATHLETES}`}
           day={selectedDay}
           groups={selectedGroups}
-          athletes={accepted}
+          athletes={selectedAthlete ? [selectedAthlete] : accepted}
           onClose={() => setSelectedDay(null)}
           onSaved={(message) => {
             setSelectedDay(null);
