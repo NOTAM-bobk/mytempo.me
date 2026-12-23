@@ -129,7 +129,7 @@ function SetupState({
   ];
 
   return (
-    <div className="relative mx-3 mb-3 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-outline bg-surface sm:mx-6 sm:mb-5">
+    <div className="relative min-h-0 flex-1 overflow-y-auto bg-surface">
       <div className="mx-auto flex max-w-xl flex-col items-center px-5 py-8 text-center sm:px-8 sm:py-10">
         <MascotBadge pose="plan" size={72} />
         <p className="mt-4 text-xs font-medium text-muted">Zone2 Group</p>
@@ -187,7 +187,7 @@ function ListSkeleton() {
     <div
       aria-label="Loading Zone2 Group chats"
       aria-busy="true"
-      className="mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface sm:mx-6 sm:mb-5"
+      className="flex min-h-0 flex-1 overflow-hidden bg-surface"
     >
       <aside className="flex w-full flex-col border-outline md:w-[21rem] md:border-r lg:w-[23rem]">
         <div className="border-b border-outline p-4">
@@ -597,7 +597,7 @@ export function MyTempoInbox({
   const newGroupDisabled = readOnly || !overview;
 
   return (
-    <div className="relative mx-auto flex h-full min-h-0 w-full max-w-[1500px] flex-col">
+    <div className="relative flex h-full min-h-0 w-full flex-col">
       <MessagesTopBar
         onBack={() => {
           if (selected) openChat(null);
@@ -635,7 +635,7 @@ export function MyTempoInbox({
       />
 
       {notice ? (
-        <div className="relative mx-3 mb-2 sm:mx-6">
+        <div className="relative px-3 pt-2 sm:px-5">
           <InlineAlert tone="success" role="status" className="text-xs">
             {notice}
           </InlineAlert>
@@ -645,7 +645,7 @@ export function MyTempoInbox({
       {loadingOverview ? (
         <ListSkeleton />
       ) : overviewError && !overview ? (
-        <div className="relative mx-3 mb-3 flex min-h-0 flex-1 items-center justify-center overflow-y-auto rounded-2xl border border-outline bg-surface p-6 sm:mx-6 sm:mb-5">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-y-auto bg-surface p-6">
           <div className="w-full max-w-sm text-center">
             <MascotBadge pose="oops" size={64} className="mx-auto" />
             <h2 className="display-title mt-4 text-xl text-on-surface">
@@ -677,7 +677,7 @@ export function MyTempoInbox({
           intervalsConnected={intervalsConnected}
         />
       ) : overview ? (
-        <div className="relative mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface sm:mx-6 sm:mb-5">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden bg-surface">
           <aside
             aria-label="Zone2 conversations"
             className={cn(
@@ -686,28 +686,13 @@ export function MyTempoInbox({
             )}
           >
             <div className="shrink-0 border-b border-outline p-3 sm:p-4">
-              <div className="flex items-center justify-between gap-2 pb-2">
-                <p className="pl-1 text-sm font-semibold text-on-surface">
-                  Chats
-                </p>
-                <Button
-                  variant="tonal"
-                  size="sm"
-                  onClick={() => setDialog("new-group")}
-                  disabled={newGroupDisabled}
-                  title={
-                    readOnly
-                      ? "Demo mode is read-only. Create a zone2 account to create groups."
-                      : undefined
-                  }
-                >
-                  <Plus
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={2}
-                  />
-                  New group
-                </Button>
+              <div className="flex items-center gap-2 pb-2.5">
+                <p className="text-sm font-semibold text-on-surface">Chats</p>
+                {hasConversations ? (
+                  <span className="tnum rounded-full bg-surface-container px-2 py-0.5 text-[0.68rem] font-semibold leading-none text-muted">
+                    {overview.groups.length + overview.contacts.length}
+                  </span>
+                ) : null}
               </div>
               <ConversationSearch
                 value={query}
@@ -736,9 +721,9 @@ export function MyTempoInbox({
                             }
                             aria-current={active ? "true" : undefined}
                             className={cn(
-                              "group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+                              "group flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
                               active
-                                ? "bg-primary-container/60"
+                                ? "bg-primary-container/70 ring-1 ring-inset ring-[color-mix(in_oklab,var(--primary)_25%,transparent)]"
                                 : "hover:bg-surface-muted/70",
                             )}
                           >
@@ -878,13 +863,13 @@ export function MyTempoInbox({
           <section
             aria-label={selected ? `Chat: ${selectedTitle}` : "Conversation"}
             className={cn(
-              "min-w-0 flex-1 flex-col",
+              "min-w-0 flex-1 flex-col bg-surface-muted/25",
               selected ? "flex" : "hidden md:flex",
             )}
           >
             {selected ? (
               <>
-                <div className="flex shrink-0 items-center gap-2.5 border-b border-outline px-3 py-2 sm:px-4">
+                <div className="flex shrink-0 items-center gap-2.5 border-b border-outline bg-surface px-4 py-2.5 sm:px-5">
                   <ChatAvatar
                     kind={selected.kind === "group" ? "group" : "private"}
                     name={selectedTitle}
@@ -998,17 +983,19 @@ export function MyTempoInbox({
                       : "Create a group for your crew, add people by public ID or name, and keep the plan in one place."
                 }
                 action={
-                  <Button
-                    onClick={() => setDialog("new-group")}
-                    disabled={newGroupDisabled}
-                  >
-                    <Plus
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={2}
-                    />
-                    New group
-                  </Button>
+                  !hasConversations ? (
+                    <Button
+                      onClick={() => setDialog("new-group")}
+                      disabled={newGroupDisabled}
+                    >
+                      <Plus
+                        aria-hidden="true"
+                        className="size-4"
+                        strokeWidth={2}
+                      />
+                      New group
+                    </Button>
+                  ) : undefined
                 }
               />
             )}

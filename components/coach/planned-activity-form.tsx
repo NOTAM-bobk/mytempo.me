@@ -1,22 +1,31 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { CalendarPlus, LoaderCircle } from "lucide-react";
+import { CalendarPlus, Check, LoaderCircle } from "lucide-react";
 import { PlanningField } from "@/components/planning/planning-field";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { inputClassName } from "@/components/ui/secret-input";
-import { useCoachWorkouts, useSaveCoachEvent } from "@/hooks/use-coach";
+import {
+  useCoachWorkouts,
+  useSaveCoachEvent,
+  useSaveCoachEvents,
+} from "@/hooks/use-coach";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError } from "@/lib/api-client";
-import type { CoachPlannedEvent } from "@/lib/coach/types";
+import type {
+  CoachAthleteOption,
+  CoachPlannedEvent,
+} from "@/lib/coach/types";
 import { workoutEntryToActivitySeed } from "@/lib/coach/workouts";
 import {
   MAX_DATE_KEY,
   MIN_DATE_KEY,
   dateKeyFromLocalDate,
+  type DateKey,
 } from "@/lib/date-keys";
+import { cn } from "@/lib/utils";
 import {
   EVENT_CATEGORY_OPTIONS,
   buildEventWriteInput,
@@ -41,12 +50,21 @@ import { distanceUnitLabel } from "@/lib/units";
 export function PlannedActivityForm({
   athletePublicId,
   athleteName,
+  athletes = null,
+  initialDate = null,
   editing,
   onDone,
   onCancel,
 }: {
-  athletePublicId: string;
-  athleteName: string;
+  athletePublicId?: string;
+  athleteName?: string;
+  /**
+   * Accepted athletes to choose from. When set, one activity can go on
+   * several calendars at once, and `athletePublicId` is not used.
+   */
+  athletes?: readonly CoachAthleteOption[] | null;
+  /** Day clicked on the coach calendar. Defaults to today. */
+  initialDate?: DateKey | null;
   editing: CoachPlannedEvent | null;
   onDone: (message: string) => void;
   onCancel: () => void;
@@ -56,25 +74,35 @@ export function PlannedActivityForm({
   const distanceUnit = distanceUnitLabel(unitSystem);
   const todayKey = useTodayKey();
   const saveEvent = useSaveCoachEvent();
+  const saveEvents = useSaveCoachEvents();
   const workoutsQuery = useCoachWorkouts(true);
   const savedWorkouts = workoutsQuery.data?.workouts ?? [];
+  const multi = athletes !== null;
+  const singleAthleteName = athleteName ?? "this athlete";
 
   const [form, setForm] = useState<EventFormValues>(() =>
     editing
       ? eventToFormValues({ id: editing.id, ...editing.event }, unitSystem)
       : defaultEventForm(
-          todayKey ?? dateKeyFromLocalDate(new Date()),
+          initialDate ?? todayKey ?? dateKeyFromLocalDate(new Date()),
           "WORKOUT",
         ),
   );
   const [errors, setErrors] = useState<EventFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [selectedWorkoutId, setSelectedWorkoutId] = useState("");
+  const [selectedAthletes, setSelectedAthletes] = useState<Set<string>>(
+    () =>
+      new Set(
+        athletes && athletes.length === 1 ? [athletes[0]!.publicId] : [],
+      ),
+  );
+  const [athleteError, setAthleteError] = useState<string | null>(null);
 
   const marker = isAllDayEventCategory(form.category);
   const supportsSport = eventCategorySupportsSport(form.category);
   const supportsTargets = eventCategorySupportsTargets(form.category);
-  const busy = saveEvent.isPending;
+  const busy = saveEvent.isPending || saveEvents.isPending;
 
   function fieldId(field: string): string {
     return `${formId}-${field}`;
@@ -141,6 +169,24 @@ export function PlannedActivityForm({
     }));
   }
 
+  function toggleAthlete(publicId: string) {
+    setAthleteError(null);
+    setFormError(null);
+    setSelectedAthletes((previous) => {
+      const next = new Set(previous);
+      if (next.has(publicId)) next.delete(publicId);
+      else next.add(publicId);
+      return next;
+    });
+  }
+
+  function selectAllAthletes() {
+    if (!athletes) return;
+    setAthleteError(null);
+    setFormError(null);
+    setSelectedAthletes(new Set(athletes.map((item) => item.publicId)));
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -151,17 +197,54 @@ export function PlannedActivityForm({
       setFormError("Check the highlighted fields and try again.");
       return;
     }
+    if (multi && selectedAthletes.size === 0) {
+      setAthleteError("Choose at least one athlete.");
+      setFormError("Check the highlighted fields and try again.");
+      return;
+    }
     setErrors({});
+    setAthleteError(null);
     try {
+      if (editing) {
+        if (!athletePublicId) {
+          setFormError("Choose an athlete.");
+          return;
+        }
+        await saveEvent.mutateAsync({
+          athlete: athletePublicId,
+          eventId: editing.id,
+          event: built.input,
+        });
+        onDone(
+          `Updated "${built.input.name}". The change is on ${singleAthleteName}'s calendar.`,
+        );
+        return;
+      }
+      if (athletes) {
+        const chosen = athletes.filter((item) =>
+          selectedAthletes.has(item.publicId),
+        );
+        await saveEvents.mutateAsync({
+          athletes: chosen.map((item) => item.publicId),
+          event: built.input,
+        });
+        onDone(
+          chosen.length === 1
+            ? `Planned "${built.input.name}" for ${chosen[0]?.name ?? "your athlete"}. It is on their calendar now.`
+            : `Planned "${built.input.name}" for ${chosen.length} athletes. It is on their calendars now.`,
+        );
+        return;
+      }
+      if (!athletePublicId) {
+        setFormError("Choose an athlete.");
+        return;
+      }
       await saveEvent.mutateAsync({
         athlete: athletePublicId,
-        eventId: editing?.id,
         event: built.input,
       });
       onDone(
-        editing
-          ? `Updated "${built.input.name}". The change is on ${athleteName}'s calendar.`
-          : `Planned "${built.input.name}" for ${athleteName}. It is on their calendar now.`,
+        `Planned "${built.input.name}" for ${singleAthleteName}. It is on their calendar now.`,
       );
     } catch (caught) {
       setFormError(
@@ -177,7 +260,10 @@ export function PlannedActivityForm({
       onSubmit={handleSubmit}
       noValidate
       aria-label={editing ? "Edit planned activity" : "Add planned activity"}
-      className="rounded-2xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+      className={cn(
+        "rounded-2xl border border-outline bg-surface p-4 sm:p-5",
+        multi ? "rounded-xl" : "shadow-panel",
+      )}
     >
       <div className="flex items-start gap-2.5">
         <span
@@ -188,11 +274,16 @@ export function PlannedActivityForm({
         </span>
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-on-surface">
-            {editing ? "Edit planned activity" : `Plan an activity for ${athleteName}`}
+            {editing
+              ? "Edit planned activity"
+              : athletes && athletes.length === 1
+                ? `Plan an activity for ${athletes[0]!.name}`
+                : "Plan an activity for your athletes"}
           </h3>
           <p className="mt-0.5 text-xs leading-relaxed text-muted">
-            It shows on their calendar and says it is from you. They cannot edit
-            it there.
+            {multi
+              ? "Choose who sees it on their calendar. It says it comes from you, and they cannot edit it there."
+              : "It shows on their calendar and says it is from you. They cannot edit it there."}
           </p>
         </div>
       </div>
@@ -201,6 +292,85 @@ export function PlannedActivityForm({
         <InlineAlert tone="error" className="mt-3.5 text-xs">
           {formError}
         </InlineAlert>
+      ) : null}
+
+      {athletes ? (
+        <fieldset className="mt-4 rounded-xl border border-outline bg-surface-muted/35 p-3.5 sm:p-4">
+          <legend className="px-1 text-xs font-semibold text-on-surface">
+            Shows on
+          </legend>
+          {athletes.length > 1 ? (
+            <div className="flex justify-end gap-1">
+              <button
+                type="button"
+                onClick={selectAllAthletes}
+                disabled={busy}
+                className="rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+              >
+                Select all
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedAthletes(new Set());
+                  setAthleteError(null);
+                }}
+                disabled={busy || selectedAthletes.size === 0}
+                className="rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
+              >
+                Clear
+              </button>
+            </div>
+          ) : null}
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {athletes.map((option) => {
+              const checked = selectedAthletes.has(option.publicId);
+              return (
+                <button
+                  key={option.publicId}
+                  type="button"
+                  onClick={() => toggleAthlete(option.publicId)}
+                  aria-pressed={checked}
+                  disabled={busy}
+                  className={cn(
+                    "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50",
+                    checked
+                      ? "border-primary bg-primary-container text-on-primary-container"
+                      : "border-outline bg-surface text-on-surface hover:bg-surface-muted",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "grid size-4 shrink-0 place-items-center rounded border",
+                      checked
+                        ? "border-primary bg-primary text-on-primary"
+                        : "border-outline-strong bg-surface",
+                    )}
+                  >
+                    {checked ? (
+                      <Check className="size-3" strokeWidth={2.6} />
+                    ) : null}
+                  </span>
+                  <span className="max-w-48 truncate">{option.name}</span>
+                </button>
+              );
+            })}
+          </div>
+          {athleteError ? (
+            <p role="alert" className="mt-1.5 text-xs font-medium text-error">
+              {athleteError}
+            </p>
+          ) : (
+            <p className="mt-1.5 text-[0.68rem] leading-relaxed text-muted">
+              {selectedAthletes.size === 0
+                ? "Choose at least one athlete."
+                : selectedAthletes.size === 1
+                  ? "It shows on 1 athlete's calendar."
+                  : `It goes on ${selectedAthletes.size} calendars.`}
+            </p>
+          )}
+        </fieldset>
       ) : null}
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">

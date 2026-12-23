@@ -1,0 +1,94 @@
+import { getEventCoveredDays } from "@/lib/calendar";
+import type { CoachCalendarEvent } from "@/lib/coach/types";
+import type { DateKey } from "@/lib/date-keys";
+import type { EventWriteInput } from "@/lib/planning";
+
+/**
+ * One planned activity on the coach calendar. The same session sent to
+ * several athletes is stored once per athlete, so the calendar groups those
+ * rows back into one card with every athlete it shows on.
+ */
+export type CoachDayGroup = {
+  /** Stable key for the activity details, identical across athletes. */
+  key: string;
+  event: EventWriteInput;
+  entries: CoachCalendarEvent[];
+};
+
+/** Identity of an activity across athlete copies. */
+export function coachPlanGroupKey(event: EventWriteInput): string {
+  return JSON.stringify([
+    event.category,
+    event.type,
+    event.name,
+    event.description,
+    event.startDateLocal,
+    event.endDateLocal,
+    event.plannedTimeSeconds,
+    event.plannedDistanceMeters,
+    event.plannedLoad,
+  ]);
+}
+
+function compareGroups(a: CoachDayGroup, b: CoachDayGroup): number {
+  return (
+    a.event.startDateLocal.localeCompare(b.event.startDateLocal) ||
+    a.event.name.localeCompare(b.event.name) ||
+    a.key.localeCompare(b.key)
+  );
+}
+
+function sortEntries(entries: CoachCalendarEvent[]): CoachCalendarEvent[] {
+  return entries.sort(
+    (a, b) =>
+      a.athlete.name.localeCompare(b.athlete.name) || a.id.localeCompare(b.id),
+  );
+}
+
+/** Group planned activities by each day they cover within a visible range. */
+export function groupCoachEventsByDay(
+  events: readonly CoachCalendarEvent[],
+  from: DateKey,
+  to: DateKey,
+): Map<DateKey, CoachDayGroup[]> {
+  const byDay = new Map<DateKey, Map<string, CoachDayGroup>>();
+  for (const entry of events) {
+    const key = coachPlanGroupKey(entry.event);
+    for (const day of getEventCoveredDays(entry.event)) {
+      if (day < from || day > to) continue;
+      let groups = byDay.get(day);
+      if (!groups) {
+        groups = new Map<string, CoachDayGroup>();
+        byDay.set(day, groups);
+      }
+      const group = groups.get(key);
+      if (group) group.entries.push(entry);
+      else groups.set(key, { key, event: entry.event, entries: [entry] });
+    }
+  }
+  const result = new Map<DateKey, CoachDayGroup[]>();
+  for (const [day, groups] of byDay) {
+    const list = Array.from(groups.values()).sort(compareGroups);
+    for (const group of list) sortEntries(group.entries);
+    result.set(day, list);
+  }
+  return result;
+}
+
+/** Planned activities for one day, grouped across athletes. */
+export function groupCoachEventsForDay(
+  events: readonly CoachCalendarEvent[],
+  day: DateKey,
+): CoachDayGroup[] {
+  const groups = new Map<string, CoachDayGroup>();
+  for (const entry of events) {
+    if (!getEventCoveredDays(entry.event).includes(day)) continue;
+    const key = coachPlanGroupKey(entry.event);
+    const group = groups.get(key);
+    if (group) group.entries.push(entry);
+    else groups.set(key, { key, event: entry.event, entries: [entry] });
+  }
+  const list = Array.from(groups.values()).sort(compareGroups);
+  for (const group of list) sortEntries(group.entries);
+  return list;
+}

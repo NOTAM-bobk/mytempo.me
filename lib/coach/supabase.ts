@@ -8,6 +8,7 @@ import type {
   AcceptedCoach,
   CoachAthlete,
   CoachAthleteStatus,
+  CoachCalendarEvent,
   CoachPlannedEvent,
   IncomingCoachRequest,
 } from "@/lib/coach/types";
@@ -620,22 +621,115 @@ export async function listCoachEventsForAthlete(input: {
     );
 }
 
+/**
+ * Planned activities this coach added for any accepted athlete in a date
+ * range. Each item carries the athlete's public ID and name for the coach
+ * calendar.
+ */
+export async function listCoachCalendarPlan(input: {
+  coachAccountId: string;
+  from: DateKey;
+  to: DateKey;
+}): Promise<CoachCalendarEvent[]> {
+  const links = await rest<LinkRow[]>("mytempo_coach_athletes", {
+    query: {
+      select: "athlete_account_id",
+      coach_account_id: `eq.${input.coachAccountId}`,
+      status: "eq.accepted",
+      limit: "200",
+    },
+  });
+  const athleteIds = Array.from(
+    new Set(
+      (Array.isArray(links) ? links : [])
+        .map((row) => asString(row.athlete_account_id, 40))
+        .filter(isUuid),
+    ),
+  );
+  if (athleteIds.length === 0) return [];
+
+  const [rows, refs] = await Promise.all([
+    rest<CoachEventRow[]>("mytempo_coach_events", {
+      query: {
+        select: EVENT_COLUMNS,
+        coach_account_id: `eq.${input.coachAccountId}`,
+        athlete_account_id: `in.(${athleteIds.join(",")})`,
+        order: "created_at.desc",
+        limit: "500",
+      },
+    }),
+    accountRefsByIds(athleteIds),
+  ]);
+  const events: CoachCalendarEvent[] = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const planned = toCoachEvent(row);
+    if (!planned) continue;
+    const athlete = refs.get(asString(row.athlete_account_id, 40));
+    if (!athlete) continue;
+    const touchesRange = getEventCoveredDays(planned.event).some(
+      (day) => day >= input.from && day <= input.to,
+    );
+    if (!touchesRange) continue;
+    events.push({
+      ...planned,
+      athlete: { publicId: athlete.publicId, name: athlete.name },
+    });
+  }
+  return events.sort(
+    (a, b) =>
+      a.event.startDateLocal.localeCompare(b.event.startDateLocal) ||
+      a.athlete.name.localeCompare(b.athlete.name) ||
+      a.id.localeCompare(b.id),
+  );
+}
+
+/** Add one planned activity for several accepted athletes in one write. */
+export async function createCoachEvents(input: {
+  coachAccountId: string;
+  athletePublicIds: readonly string[];
+  event: EventWriteInput;
+}): Promise<CoachPlannedEvent[]> {
+  const publicIds = Array.from(new Set(input.athletePublicIds));
+  const athletes = await Promise.all(
+    publicIds.map((athletePublicId) =>
+      resolveAcceptedAthlete({
+        coachAccountId: input.coachAccountId,
+        athletePublicId,
+      }),
+    ),
+  );
+  const inserted = await rest<CoachEventRow[]>("mytempo_coach_events", {
+    method: "POST",
+    prefer: "return=representation",
+    body: athletes.map((athlete) => ({
+      coach_account_id: input.coachAccountId,
+      athlete_account_id: athlete.id,
+      payload: input.event,
+    })),
+  });
+  const saved = (Array.isArray(inserted) ? inserted : [])
+    .map(toCoachEvent)
+    .filter((event): event is CoachPlannedEvent => event !== null);
+  if (saved.length !== athletes.length) {
+    throw new CoachStoreError(
+      502,
+      "coach_store_error",
+      "Coaching storage did not save the planned activity. Try again.",
+    );
+  }
+  return saved;
+}
+
 export async function createCoachEvent(input: {
   coachAccountId: string;
   athletePublicId: string;
   event: EventWriteInput;
 }): Promise<CoachPlannedEvent> {
-  const athlete = await resolveAcceptedAthlete(input);
-  const inserted = await rest<CoachEventRow[]>("mytempo_coach_events", {
-    method: "POST",
-    prefer: "return=representation",
-    body: {
-      coach_account_id: input.coachAccountId,
-      athlete_account_id: athlete.id,
-      payload: input.event,
-    },
+  const [saved] = await createCoachEvents({
+    coachAccountId: input.coachAccountId,
+    athletePublicIds: [input.athletePublicId],
+    event: input.event,
   });
-  const saved = toCoachEvent(Array.isArray(inserted) ? inserted[0] : null);
   if (!saved) {
     throw new CoachStoreError(
       502,

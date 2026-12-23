@@ -19,6 +19,7 @@ const SECTION_LABELS: Record<string, string> = {
   planning: "Planning",
   settings: "Settings",
   athletes: "Athletes",
+  coach: "Coach",
   clubs: "Clubs",
   "workout-library": "Workout library",
 };
@@ -62,6 +63,15 @@ export function getBreadcrumbs(
   const segments = path.split("/").filter(Boolean);
   const section = segments[0];
   if (!section) return [];
+
+  // Coach pages sit under /coach. The top bar already shows a Coach tag, so
+  // the coach calendar reads as a single "Calendar" crumb.
+  if (section === "coach") {
+    if (segments[1] === "calendar") {
+      return [{ href: "/coach/calendar", label: "Calendar" }];
+    }
+    return [{ href: "/coach/calendar", label: SECTION_LABELS.coach ?? "Coach" }];
+  }
 
   const sectionHref = `/${section}`;
   const sectionLabel = SECTION_LABELS[section] ?? "Home";

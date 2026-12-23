@@ -17,11 +17,14 @@ import {
 } from "@/lib/coach/rules";
 import {
   listCoachCalendarEvents,
+  listCoachCalendarPlan,
   listDirectContacts,
   respondCoachRequest,
   sendDirectMessage,
   CoachStoreError,
 } from "@/lib/coach/supabase";
+import { groupCoachEventsByDay } from "@/lib/coach/agenda";
+import type { CoachCalendarEvent } from "@/lib/coach/types";
 import type { AccountInfo } from "@/lib/account/rules";
 import {
   SESSION_COOKIE_NAME,
@@ -37,8 +40,11 @@ const ATHLETE_ID = "22222222-2222-4222-8222-222222222222";
 const COACH_PUBLIC = "Z2-CACH2345";
 const ATHLETE_PUBLIC = "Z2-ME234567";
 const CONTACT_PUBLIC = "Z2-MAYA2345";
+const SECOND_ATHLETE_ID = "33333333-3333-4333-8333-333333333333";
+const SECOND_ATHLETE_PUBLIC = "Z2-SAM23456";
 const LINK_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const EVENT_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const SECOND_EVENT_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const NOW_ISO = "2026-12-22T09:00:00.000Z";
 
 const COACH_ACCOUNT = {
@@ -247,6 +253,31 @@ describe("coaching rules", () => {
     ).toBe(false);
   });
 
+  it("accepts one planned activity for a list of athletes", () => {
+    const many = coachEventCreateSchema.safeParse({
+      athletes: ["z2-me234567", CONTACT_PUBLIC],
+      event: EVENT_INPUT,
+    });
+    expect(many.success).toBe(true);
+    if (many.success) {
+      expect(many.data.athletes).toEqual([ATHLETE_PUBLIC, CONTACT_PUBLIC]);
+    }
+    expect(
+      coachEventCreateSchema.safeParse({ athletes: [], event: EVENT_INPUT })
+        .success,
+    ).toBe(false);
+    expect(
+      coachEventCreateSchema.safeParse({ event: EVENT_INPUT }).success,
+    ).toBe(false);
+    expect(
+      coachEventCreateSchema.safeParse({
+        athlete: ATHLETE_PUBLIC,
+        athletes: [CONTACT_PUBLIC],
+        event: EVENT_INPUT,
+      }).success,
+    ).toBe(false);
+  });
+
   it("validates saved coach workouts", () => {
     const parsed = coachWorkoutSaveSchema.safeParse({
       form: { name: "Threshold 5 x 5", sport: "running" },
@@ -346,6 +377,104 @@ describe("coach storage", () => {
     expect(text).not.toContain(COACH_ID);
     expect(text).not.toContain(ATHLETE_ID);
     expect(text).not.toContain("coach@example.com");
+  });
+
+  it("lists planned activities for every accepted athlete in a range", async () => {
+    installFetch(({ url, method }) => {
+      if (tableOf(url) === "mytempo_coach_athletes" && method === "GET") {
+        return json([{ athlete_account_id: ATHLETE_ID }]);
+      }
+      if (tableOf(url) === "mytempo_coach_events" && method === "GET") {
+        return json([
+          {
+            id: EVENT_ID,
+            coach_account_id: COACH_ID,
+            athlete_account_id: ATHLETE_ID,
+            payload: EVENT_INPUT,
+            created_at: NOW_ISO,
+            updated_at: NOW_ISO,
+          },
+          {
+            id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            coach_account_id: COACH_ID,
+            athlete_account_id: ATHLETE_ID,
+            payload: {
+              ...EVENT_INPUT,
+              name: "Far future",
+              startDateLocal: "2027-03-01T07:00:00",
+            },
+            created_at: NOW_ISO,
+            updated_at: NOW_ISO,
+          },
+          {
+            id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+            coach_account_id: COACH_ID,
+            athlete_account_id: ATHLETE_ID,
+            payload: { broken: true },
+            created_at: NOW_ISO,
+            updated_at: NOW_ISO,
+          },
+        ]);
+      }
+      if (tableOf(url) === "mytempo_accounts" && method === "GET") {
+        return json([
+          {
+            id: ATHLETE_ID,
+            public_id: ATHLETE_PUBLIC,
+            display_name: "Avery Stone",
+            email: "athlete@example.com",
+          },
+        ]);
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+
+    const events = await listCoachCalendarPlan({
+      coachAccountId: COACH_ID,
+      from: "2026-12-21",
+      to: "2026-12-27",
+    });
+    expect(events).toEqual([
+      {
+        id: EVENT_ID,
+        event: EVENT_INPUT,
+        createdAt: NOW_ISO,
+        updatedAt: NOW_ISO,
+        athlete: { publicId: ATHLETE_PUBLIC, name: "Avery Stone" },
+      },
+    ]);
+    const text = JSON.stringify(events);
+    expect(text).not.toContain(COACH_ID);
+    expect(text).not.toContain(ATHLETE_ID);
+    expect(text).not.toContain("athlete@example.com");
+  });
+
+  it("groups the same activity across athletes into one day card", () => {
+    const entries: CoachCalendarEvent[] = [
+      {
+        id: SECOND_EVENT_ID,
+        event: EVENT_INPUT,
+        createdAt: NOW_ISO,
+        updatedAt: NOW_ISO,
+        athlete: { publicId: SECOND_ATHLETE_PUBLIC, name: "Sam Riley" },
+      },
+      {
+        id: EVENT_ID,
+        event: EVENT_INPUT,
+        createdAt: NOW_ISO,
+        updatedAt: NOW_ISO,
+        athlete: { publicId: ATHLETE_PUBLIC, name: "Avery Stone" },
+      },
+    ];
+    const byDay = groupCoachEventsByDay(entries, "2026-12-21", "2026-12-27");
+    const groups = byDay.get("2026-12-24") ?? [];
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.event.name).toBe("Easy zone 2");
+    expect(groups[0]?.entries.map((entry) => entry.athlete.name)).toEqual([
+      "Avery Stone",
+      "Sam Riley",
+    ]);
+    expect(byDay.get("2026-12-27")).toBeUndefined();
   });
 
   it("lists accepted coaching contacts with the latest message preview", async () => {
@@ -756,6 +885,143 @@ describe("coach API routes", () => {
       makeRequest("/api/coach/events?athlete=bad"),
     );
     expect(missingAthlete.status).toBe(400);
+  });
+
+  it("reads the coach calendar plan for a date range", async () => {
+    await signIn(COACH_ACCOUNT);
+    installFetch(({ url, method }) => {
+      if (tableOf(url) === "mytempo_coach_athletes" && method === "GET") {
+        return json([{ athlete_account_id: ATHLETE_ID }]);
+      }
+      if (tableOf(url) === "mytempo_coach_events" && method === "GET") {
+        return json([
+          {
+            id: EVENT_ID,
+            coach_account_id: COACH_ID,
+            athlete_account_id: ATHLETE_ID,
+            payload: EVENT_INPUT,
+            created_at: NOW_ISO,
+            updated_at: NOW_ISO,
+          },
+        ]);
+      }
+      if (tableOf(url) === "mytempo_accounts" && method === "GET") {
+        return json([
+          {
+            id: ATHLETE_ID,
+            public_id: ATHLETE_PUBLIC,
+            display_name: "Avery Stone",
+          },
+        ]);
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+
+    const invalid = await getCoachEvents(
+      makeRequest("/api/coach/events?oldest=2026-12-27&newest=2026-12-21"),
+    );
+    expect(invalid.status).toBe(400);
+
+    const response = await getCoachEvents(
+      makeRequest("/api/coach/events?oldest=2026-12-21&newest=2026-12-27"),
+    );
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.events).toHaveLength(1);
+    expect(payload.events[0]).toMatchObject({
+      id: EVENT_ID,
+      event: { name: "Easy zone 2", startDateLocal: "2026-12-24T07:00:00" },
+      athlete: { publicId: ATHLETE_PUBLIC, name: "Avery Stone" },
+    });
+  });
+
+  it("adds one planned activity for several accepted athletes", async () => {
+    await signIn(COACH_ACCOUNT);
+    const { calls } = installFetch(({ url, method, body }) => {
+      if (tableOf(url) === "mytempo_accounts" && method === "GET") {
+        const publicId = url.searchParams.get("public_id");
+        if (publicId === `eq.${ATHLETE_PUBLIC}`) {
+          return json([
+            {
+              id: ATHLETE_ID,
+              public_id: ATHLETE_PUBLIC,
+              display_name: "Avery Stone",
+            },
+          ]);
+        }
+        if (publicId === `eq.${SECOND_ATHLETE_PUBLIC}`) {
+          return json([
+            {
+              id: SECOND_ATHLETE_ID,
+              public_id: SECOND_ATHLETE_PUBLIC,
+              display_name: "Sam Riley",
+            },
+          ]);
+        }
+        return json([]);
+      }
+      if (tableOf(url) === "mytempo_coach_athletes" && method === "GET") {
+        const athlete = url.searchParams.get("athlete_account_id");
+        return json(
+          athlete === `eq.${ATHLETE_ID}` || athlete === `eq.${SECOND_ATHLETE_ID}`
+            ? [{ id: LINK_ID }]
+            : [],
+        );
+      }
+      if (tableOf(url) === "mytempo_coach_events" && method === "POST") {
+        const rows = Array.isArray(body)
+          ? (body as Array<{ athlete_account_id: string; payload: unknown }>)
+          : [];
+        return json(
+          rows.map((row, index) => ({
+            id:
+              index === 0
+                ? EVENT_ID
+                : `${SECOND_EVENT_ID.slice(0, 35)}${index}`,
+            coach_account_id: COACH_ID,
+            athlete_account_id: row.athlete_account_id,
+            payload: row.payload,
+            created_at: NOW_ISO,
+            updated_at: NOW_ISO,
+          })),
+          201,
+        );
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+
+    const response = await postCoachEvent(
+      makeRequest("/api/coach/events", {
+        method: "POST",
+        body: {
+          athletes: [ATHLETE_PUBLIC, SECOND_ATHLETE_PUBLIC],
+          event: EVENT_INPUT,
+        },
+      }),
+    );
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.events).toHaveLength(2);
+    expect(payload.events.map((item: { id: string }) => item.id)).toEqual([
+      EVENT_ID,
+      `${SECOND_EVENT_ID.slice(0, 35)}1`,
+    ]);
+    const inserted = calls.find(
+      (call) =>
+        call.method === "POST" && tableOf(call.url) === "mytempo_coach_events",
+    );
+    expect(inserted?.body).toEqual([
+      {
+        coach_account_id: COACH_ID,
+        athlete_account_id: ATHLETE_ID,
+        payload: EVENT_INPUT,
+      },
+      {
+        coach_account_id: COACH_ID,
+        athlete_account_id: SECOND_ATHLETE_ID,
+        payload: EVENT_INPUT,
+      },
+    ]);
   });
 });
 

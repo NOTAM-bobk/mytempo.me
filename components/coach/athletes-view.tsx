@@ -31,7 +31,7 @@ function pageError(caught: unknown, fallback: string): string {
   return caught instanceof Error ? caught.message : fallback;
 }
 
-function CoachSetupPanel() {
+export function CoachSetupPanel() {
   return (
     <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/40 p-5 sm:p-6">
       <MascotBadge pose="plan" size={52} />

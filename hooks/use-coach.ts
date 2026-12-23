@@ -10,6 +10,7 @@ import { apiJson } from "@/lib/api-client";
 import type { DateRange } from "@/lib/calendar";
 import type {
   CoachAthleteStatus,
+  CoachCalendarEvent,
   CoachOverview,
   CoachPlannedEvent,
 } from "@/lib/coach/types";
@@ -26,6 +27,7 @@ export const coachKeys = {
     ["coach", "events", athletePublicId] as const,
   calendar: (from: string, to: string) =>
     ["coach", "calendar", from, to] as const,
+  plan: (from: string, to: string) => ["coach", "plan", from, to] as const,
   workouts: ["coach", "workouts"] as const,
 };
 
@@ -95,6 +97,33 @@ export function useCoachCalendarEvents(
     refetchInterval: 30_000,
     placeholderData: keepPreviousData,
     retry: false,
+  });
+}
+
+/**
+ * Planned activities this coach added for every accepted athlete in a date
+ * range. Powers the coach calendar.
+ */
+export function useCoachCalendarPlan(
+  range: DateRange | null,
+  enabled: boolean,
+) {
+  return useQuery<CoachCalendarEvent[], Error>({
+    queryKey: range
+      ? coachKeys.plan(range.from, range.to)
+      : (["coach", "plan", "idle"] as const),
+    queryFn: async () => {
+      if (!range) return [];
+      const data = await apiJson<{ ok: true; events: CoachCalendarEvent[] }>(
+        `/api/coach/events?oldest=${encodeURIComponent(range.from)}&newest=${encodeURIComponent(range.to)}`,
+      );
+      return data.events;
+    },
+    enabled: enabled && range !== null,
+    staleTime: 15_000,
+    placeholderData: keepPreviousData,
+    retry: shouldRetryApiQuery,
+    retryDelay: apiRetryDelay,
   });
 }
 
@@ -202,6 +231,30 @@ export function useSaveCoachEvent() {
             method: "POST",
             body: JSON.stringify({ athlete, event }),
           }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: coachKeys.all });
+    },
+  });
+}
+
+export type SaveCoachEventsInput = {
+  athletes: string[];
+  event: EventWriteInput;
+};
+
+/** Add one planned activity to the calendars of several athletes at once. */
+export function useSaveCoachEvents() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    { ok: true; events: CoachPlannedEvent[] },
+    Error,
+    SaveCoachEventsInput
+  >({
+    mutationFn: (input) =>
+      apiJson("/api/coach/events", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: coachKeys.all });
     },

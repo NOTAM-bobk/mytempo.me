@@ -263,7 +263,7 @@ export function MessagesTopBar({
               <div
                 role="group"
                 aria-label="Message source"
-                className="flex shrink-0 rounded-lg border border-outline bg-surface-muted p-0.5"
+                className="hidden shrink-0 rounded-lg border border-outline bg-surface-muted p-0.5 sm:flex"
               >
                 {switchOptions.map((option) => {
                   const active = option.value === source;
@@ -296,10 +296,10 @@ export function MessagesTopBar({
                 disabled={newChatDisabled}
                 aria-label={newChatLabel}
                 title={newChatTitle ?? newChatLabel}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-2.5"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-3"
               >
                 <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
-                <span className="hidden lg:inline">{newChatLabel}</span>
+                <span className="hidden sm:inline">{newChatLabel}</span>
               </button>
               <button
                 type="button"
@@ -434,12 +434,12 @@ export function MessageThread({
       onScroll={handleScroll}
       aria-busy={loading || undefined}
       aria-label="Messages"
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5 sm:py-5"
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6 sm:py-5"
     >
       {loading && messages.length === 0 ? (
         <div
           aria-label="Loading messages"
-          className="mx-auto flex w-full max-w-2xl flex-col gap-4"
+          className="mx-auto flex w-full max-w-3xl flex-col gap-4"
         >
           <div className="skeleton h-9 w-44 self-start rounded-2xl" />
           <div className="skeleton h-14 w-3/5 self-end rounded-2xl" />
@@ -465,12 +465,12 @@ export function MessageThread({
           {empty}
         </div>
       ) : (
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
           {dayGroups.map((group) => (
             <section key={group.day} aria-label={formatDayLabel(group.day)}>
-              <div className="mb-3.5 flex items-center gap-3" aria-hidden="true">
+              <div className="mb-4 flex items-center gap-3" aria-hidden="true">
                 <span className="h-px flex-1 bg-outline" />
-                <span className="rounded-full border border-outline bg-surface-muted/70 px-2.5 py-0.5 text-[0.65rem] font-medium text-muted">
+                <span className="text-[0.68rem] font-medium text-muted">
                   {formatDayLabel(group.day)}
                 </span>
                 <span className="h-px flex-1 bg-outline" />
@@ -507,7 +507,7 @@ export function MessageThread({
                         ) : null}
                         <div
                           className={cn(
-                            "rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
+                            "rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
                             mine
                               ? "rounded-br-md bg-primary text-on-primary"
                               : "rounded-bl-md border border-outline bg-surface text-on-surface",
@@ -518,7 +518,7 @@ export function MessageThread({
                             {message.content}
                           </p>
                         </div>
-                        <p className="mt-1 px-1 text-[0.63rem] leading-none text-muted">
+                        <p className="mt-1 px-1 text-[0.65rem] leading-none text-muted">
                           {pending
                             ? "Sending..."
                             : formatBubbleTime(message.createdAt)}
@@ -601,7 +601,8 @@ export function Composer({
   }
 
   return (
-    <div className="shrink-0 border-t border-outline bg-surface px-3 pb-3 pt-2.5 sm:px-5 sm:pb-4">
+    <div className="shrink-0 border-t border-outline bg-surface px-3 pb-3 pt-2.5 sm:px-6 sm:pb-4">
+      <div className="mx-auto w-full max-w-3xl">
       {error ? (
         <InlineAlert tone="error" className="mb-2.5">
           {error}
@@ -616,7 +617,7 @@ export function Composer({
         onSubmit={handleSubmit}
         noValidate
         className={cn(
-          "rounded-2xl border border-outline bg-surface-muted/40 p-2 transition-colors focus-within:border-primary/50",
+          "rounded-2xl border border-outline bg-surface-muted/50 p-2 transition-colors focus-within:border-primary/50 focus-within:bg-surface",
           disabled && "opacity-70",
         )}
       >
@@ -670,6 +671,7 @@ export function Composer({
             {value.length}/{MESSAGE_MAX_CHARS}
           </span>
         ) : null}
+      </div>
       </div>
     </div>
   );

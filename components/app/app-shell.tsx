@@ -45,7 +45,11 @@ import { isNavItemId, type NavItemId } from "@/lib/prefs";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
-type CoachNavId = "athletes" | "clubs" | "workout-library";
+type CoachNavId =
+  | "athletes"
+  | "coach-calendar"
+  | "clubs"
+  | "workout-library";
 
 type ShellNavItem = {
   id: NavItemId | CoachNavId;
@@ -151,6 +155,13 @@ const SHELL_NAV: readonly ShellNavItem[] = [
  * coach workout library, and messages.
  */
 const COACH_NAV: readonly ShellNavItem[] = [
+  {
+    id: "coach-calendar",
+    href: "/coach/calendar",
+    label: "Calendar",
+    icon: CalendarDays,
+    phoneBar: true,
+  },
   {
     id: "athletes",
     href: "/athletes",
@@ -418,6 +429,17 @@ export function AppShell({
                 className="md:hidden"
               />
             )}
+            {isCoachMode ? (
+              <span
+                title="Coach mode"
+                className={cn(
+                  "inline-flex h-6 shrink-0 items-center rounded-md bg-primary-container px-2 text-[0.7rem] font-semibold leading-none text-on-primary-container",
+                  isMessages && "max-md:hidden",
+                )}
+              >
+                Coach
+              </span>
+            ) : null}
             {isCalendar || isMessages ? null : (
               <TopBarBreadcrumb pathname={pathname} />
             )}
