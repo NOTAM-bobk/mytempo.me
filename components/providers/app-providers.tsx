@@ -13,15 +13,23 @@ import type { AccountInfo } from "@/lib/account/rules";
 export function AppProviders({
   children,
   account = null,
-  initialAccountData = null,
-  initialAvatar = null,
+  initialAccountData,
+  initialAvatar,
   avatarSync = false,
   keysNeedSync = false,
 }: {
   children: React.ReactNode;
   account?: AccountInfo | null;
+  /**
+   * Saved account data from the server. Leave undefined to let the client
+   * fetch it after first paint. Null means the server already checked and
+   * there is nothing to sync (no store, or a demo session).
+   */
   initialAccountData?: AccountDataSnapshot | null;
-  /** Profile icon saved on the signed-in account, loaded on the server. */
+  /**
+   * Profile icon saved on the signed-in account. Leave undefined to load it
+   * after first paint.
+   */
   initialAvatar?: string | null;
   /** True when the signed-in account stores the profile icon on the backend. */
   avatarSync?: boolean;

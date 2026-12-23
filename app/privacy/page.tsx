@@ -287,15 +287,15 @@ export default function PrivacyPage() {
           such as MissingMCP, the sign-in happens on that server&apos;s own page
           and zone2.fyi stores only the access token it returns. The MCP server
           is a separate service with its own privacy practices. Read-only
-          servers let the AI assistant read Garmin data. Only tools for the
+          servers let the AI Coach read Garmin data. Only tools for the
           athlete&apos;s data, creating workouts, and scheduling workouts are
-          offered to the AI assistant.
+          offered to the AI Coach.
         </p>
       </LegalSection>
 
-      <LegalSection title="AI assistant (optional)">
+      <LegalSection title="AI Coach (optional)">
         <p>
-          When you use the AI assistant, your chat messages and a training
+          When you use the AI Coach, your chat messages and a training
           snapshot are sent to the AI provider you configure. zone2.fyi
           supports OpenAI, Google AI Studio (Gemini), Groq, OpenRouter, xAI,
           Mistral, DeepSeek, Together, Cerebras, and other OpenAI-compatible

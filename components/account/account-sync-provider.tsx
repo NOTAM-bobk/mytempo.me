@@ -37,6 +37,8 @@ type AccountSyncValue = {
   error: string | null;
   lastSyncedAt: string | null;
   enabled: boolean;
+  loading: boolean;
+  loadFailed: boolean;
   retry: () => void;
 };
 
@@ -45,6 +47,8 @@ const DEFAULT_SYNC_VALUE: AccountSyncValue = {
   error: null,
   lastSyncedAt: null,
   enabled: false,
+  loading: false,
+  loadFailed: false,
   retry: () => {},
 };
 
@@ -104,21 +108,29 @@ export function AccountSyncProvider({
   children,
 }: {
   account: AccountInfo | null;
-  initialData: AccountDataSnapshot | null;
+  /**
+   * Saved account data from the server. Undefined means it was not preloaded
+   * and should load after first paint; null means there is nothing to sync.
+   */
+  initialData?: AccountDataSnapshot | null;
   children: React.ReactNode;
 }) {
   const accountId = account?.id ?? null;
-  const syncAvailable = Boolean(account && initialData !== null);
-  const [status, setStatus] = useState<AccountSyncStatus>(
-    account && !syncAvailable ? "unavailable" : "idle",
+  const [snapshot, setSnapshot] = useState<AccountDataSnapshot | null>(
+    initialData ?? null,
   );
+  const [loadPending, setLoadPending] = useState(initialData === undefined);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const syncAvailable = Boolean(account && snapshot !== null);
+  const syncLoading = Boolean(account && loadPending && !loadFailed);
+  const [status, setStatus] = useState<AccountSyncStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(
     initialData?.updatedAt ?? null,
   );
   const hydratedRef = useRef(false);
   const hydratedAccountRef = useRef<string | null>(null);
-  const initialDataRef = useRef(initialData);
   const lastSentRef = useRef<Map<AccountDataSection, string>>(new Map());
   const inFlightRef = useRef(0);
   const timersRef = useRef<Map<AccountDataSection, ReturnType<typeof setTimeout>>>(
@@ -155,16 +167,36 @@ export function AccountSyncProvider({
     [accountId],
   );
 
-  // Keep the latest server snapshot available without making server refreshes
-  // rerun hydration and overwrite unsaved local edits.
+  // When the server did not preload the account copy, fetch it after first
+  // paint so the app shell and page can render right away.
   useEffect(() => {
-    initialDataRef.current = initialData;
-  }, [initialData]);
+    if (initialData !== undefined || !accountId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await apiJson<{
+          ok: true;
+          data: AccountDataSnapshot;
+        }>("/api/account/data");
+        if (cancelled) return;
+        setSnapshot(response.data);
+        setLastSyncedAt(response.data.updatedAt ?? null);
+        setLoadFailed(false);
+      } catch {
+        if (!cancelled) setLoadFailed(true);
+      } finally {
+        if (!cancelled) setLoadPending(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId, initialData, loadAttempt]);
 
   // Hydrate local stores from the server copy, or seed the server copy from
   // local values when a section has never been saved. Runs once per account.
   useEffect(() => {
-    if (!syncAvailable || !accountId) {
+    if (!syncAvailable || !accountId || !snapshot) {
       if (!accountId) {
         hydratedAccountRef.current = null;
         hydratedRef.current = false;
@@ -172,8 +204,6 @@ export function AccountSyncProvider({
       return;
     }
     if (hydratedAccountRef.current === accountId) return;
-    const snapshot = initialDataRef.current;
-    if (!snapshot) return;
     hydratedAccountRef.current = accountId;
     hydratedRef.current = false;
     lastSentRef.current = new Map();
@@ -213,7 +243,7 @@ export function AccountSyncProvider({
     return () => {
       for (const timer of timers) window.clearTimeout(timer);
     };
-  }, [accountId, pushSection, syncAvailable]);
+  }, [accountId, pushSection, snapshot, syncAvailable]);
 
   // Watch local store changes and save them after a short pause.
   useEffect(() => {
@@ -273,6 +303,12 @@ export function AccountSyncProvider({
   }, [accountId, pushSection, syncAvailable]);
 
   const retry = useCallback(() => {
+    if (loadFailed && accountId && initialData === undefined) {
+      setLoadFailed(false);
+      setLoadPending(true);
+      setLoadAttempt((attempt) => attempt + 1);
+      return;
+    }
     if (!syncAvailable || !accountId) return;
     for (const section of ACCOUNT_DATA_SECTIONS) {
       let raw: string | null = null;
@@ -285,21 +321,34 @@ export function AccountSyncProvider({
       const value = readSectionValue(section, raw);
       void pushSection(section, value, serializeValue(section, value));
     }
-  }, [accountId, pushSection, syncAvailable]);
+  }, [accountId, initialData, loadFailed, pushSection, syncAvailable]);
 
   const value = useMemo<AccountSyncValue>(
     () => ({
       status: syncAvailable
         ? status
         : account
-          ? "unavailable"
+          ? syncLoading
+            ? "idle"
+            : "unavailable"
           : "idle",
       error,
       lastSyncedAt,
       enabled: syncAvailable,
+      loading: syncLoading,
+      loadFailed,
       retry,
     }),
-    [account, error, lastSyncedAt, retry, status, syncAvailable],
+    [
+      account,
+      error,
+      lastSyncedAt,
+      loadFailed,
+      retry,
+      status,
+      syncAvailable,
+      syncLoading,
+    ],
   );
 
   return (

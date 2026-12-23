@@ -4,7 +4,7 @@ import { providersFromSession } from "@/lib/providers";
 import { requireSession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
-  title: "AI",
+  title: "AI Coach",
 };
 
 export default async function AiPage() {

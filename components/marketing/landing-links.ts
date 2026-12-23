@@ -28,7 +28,7 @@ export const INSIDE_LINKS: readonly InsideLink[] = [
   { href: "#fitness", label: "Fitness & wellness", icon: TrendingUp },
   { href: "#recovery", label: "Recovery", icon: HeartPulse },
   { href: "#progress", label: "Progress", icon: Trophy },
-  { href: "#ai", label: "AI assistant", icon: MessageSquareText },
+  { href: "#ai", label: "AI Coach", icon: MessageSquareText },
   { href: "#brain", label: "Athlete Brain", icon: Brain },
   { href: "#messages", label: "Messages", icon: MessagesSquare },
   { href: "#tools", label: "Tools", icon: Wrench },

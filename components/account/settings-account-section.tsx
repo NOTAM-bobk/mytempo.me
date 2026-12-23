@@ -18,6 +18,37 @@ import { ApiClientError, apiJson } from "@/lib/api-client";
 function SyncStatusLine() {
   const sync = useAccountSync();
   if (!sync.enabled) {
+    if (sync.loading) {
+      return (
+        <p
+          role="status"
+          className="inline-flex items-center gap-1.5 text-xs text-muted"
+        >
+          <LoaderCircle
+            aria-hidden="true"
+            className="size-3.5 animate-spin motion-reduce:animate-none"
+          />
+          Loading your account data...
+        </p>
+      );
+    }
+    if (sync.loadFailed) {
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-xs leading-relaxed text-error">
+            Could not load your account data.
+          </p>
+          <button
+            type="button"
+            onClick={sync.retry}
+            className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <RefreshCw aria-hidden="true" className="size-3" />
+            Try again
+          </button>
+        </div>
+      );
+    }
     return (
       <p className="text-xs leading-relaxed text-muted">
         Backend sync is not set up on this deployment. Add Supabase storage and

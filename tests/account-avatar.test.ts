@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import {
   DELETE as deleteAvatar,
+  GET as getAvatar,
   PUT as putAvatar,
 } from "@/app/api/account/avatar/route";
 import { loadAccountAvatar } from "@/lib/account/server-data";
@@ -186,6 +187,37 @@ describe("account profile icon route", () => {
     );
     expect(anonymousDelete.status).toBe(401);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("returns the saved icon to the signed-in account only", async () => {
+    const { calls } = installFetch(() => json([{ avatar: AVATAR }]));
+    const anonymous = await getAvatar();
+    expect(anonymous.status).toBe(401);
+    expect(calls).toHaveLength(0);
+
+    mockSession = await readSessionToken(
+      await createSessionToken({
+        account: {
+          id: "22222222-2222-4222-8222-222222222222",
+          email: "get@example.com",
+          publicId: "Z2-GET23456",
+          displayName: "Get Tester",
+          namePublic: false,
+        },
+      }),
+    );
+    const response = await getAvatar();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ ok: true, avatar: AVATAR });
+    expect(calls[0]?.url.pathname).toBe("/rest/v1/mytempo_account_data");
+
+    installFetch(() =>
+      json([{ avatar: "data:text/html;base64,PHNjcmlwdD4=" }]),
+    );
+    const unsafe = await getAvatar();
+    expect(unsafe.status).toBe(200);
+    expect(await unsafe.json()).toEqual({ ok: true, avatar: null });
   });
 
   it("loads only a safe saved icon for server rendering", async () => {
