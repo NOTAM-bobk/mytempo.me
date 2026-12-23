@@ -133,46 +133,6 @@ const DND_ACCESSIBILITY = {
   screenReaderInstructions: { draggable: "" },
 };
 
-function CalendarSkeleton() {
-  return (
-    <div
-      aria-busy="true"
-      aria-label="Loading calendar"
-      className="flex h-full min-h-0 flex-col"
-    >
-      <span className="sr-only">Loading your calendar...</span>
-      <div
-        aria-hidden="true"
-        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline px-3 py-2 sm:px-4">
-          <div className="flex gap-2">
-            <Skeleton className="h-8 w-16" rounded="md" />
-            <Skeleton className="h-8 w-36" rounded="md" />
-            <Skeleton className="h-8 w-16" rounded="md" />
-          </div>
-          <div className="flex gap-2">
-            <Skeleton className="h-8 w-36" rounded="md" />
-            <Skeleton className="h-8 w-24" rounded="md" />
-          </div>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col p-2 sm:p-3">
-          <div className="grid grid-cols-7 gap-1.5">
-            {Array.from({ length: 7 }, (_, index) => (
-              <Skeleton key={index} className="h-6" rounded="md" />
-            ))}
-          </div>
-          <div className="mt-2 grid min-h-0 flex-1 grid-cols-7 gap-1.5">
-            {Array.from({ length: 35 }, (_, index) => (
-              <Skeleton key={index} className="min-h-16" rounded="lg" />
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function CalendarBodySkeleton({ view }: { view: CalendarViewMode }) {
   return (
     <div
@@ -597,8 +557,9 @@ export function CalendarView({
         key={control.direction}
         type="button"
         onClick={() => shiftPeriod(control.direction)}
+        disabled={!anchorKey || !calendarWindow}
         aria-label={control.label}
-        className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface md:size-8"
+        className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface disabled:opacity-40 md:size-8"
       >
         <Icon aria-hidden="true" className="size-4" />
       </button>
@@ -832,10 +793,7 @@ export function CalendarView({
           )
         : null}
 
-      {!todayKey || !anchorKey || !calendarWindow ? (
-        <CalendarSkeleton />
-      ) : (
-        <>
+      <>
           <section
             aria-label="Training calendar"
             className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
@@ -856,7 +814,7 @@ export function CalendarView({
                     <input
                       type="date"
                       aria-label="Jump to date"
-                      value={anchorKey}
+                      value={anchorKey ?? ""}
                       min={MIN_DATE_KEY}
                       max={MAX_DATE_KEY}
                       onChange={(event) => handlePickDate(event.target.value)}
@@ -867,7 +825,7 @@ export function CalendarView({
                   <button
                     type="button"
                     onClick={goToToday}
-                    disabled={todayInView}
+                    disabled={todayInView || !todayKey}
                     className={cn(
                       "inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-[13px] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-40 md:h-8 md:text-xs",
                       todayInView && "hidden md:inline-flex",
@@ -940,7 +898,7 @@ export function CalendarView({
                   isRetrying={isFetching}
                 />
               </div>
-            ) : showBodySkeleton ? (
+            ) : showBodySkeleton || !anchorKey || !todayKey || !calendarWindow ? (
               <CalendarBodySkeleton view={view} />
             ) : (
               <DndContext
@@ -961,6 +919,7 @@ export function CalendarView({
                 >
                   <div
                     key={`${view}:${anchorKey}`}
+                    data-calendar-grid=""
                     data-direction={
                       inverted && periodDirection !== "fade"
                         ? periodDirection === "next"
@@ -1069,7 +1028,7 @@ export function CalendarView({
             />
           ) : null}
 
-          {uploadOpen && intervalsConnected ? (
+          {uploadOpen && intervalsConnected && anchorKey ? (
             <ActivityUploadDialog
               defaultDate={anchorKey}
               stravaConnected={Boolean(providers.strava)}
@@ -1087,8 +1046,7 @@ export function CalendarView({
               onSelectDay={handleSelectSearchDay}
             />
           ) : null}
-        </>
-      )}
+      </>
     </div>
   );
 }

@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   ArrowLeft,
-  ArrowUpRight,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -22,10 +22,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { ActivityAnalytics } from "@/components/activities/activity-analytics";
-import { ActivityChart } from "@/components/activities/activity-chart";
 import { ActivityIntervals } from "@/components/activities/activity-intervals";
-import { ActivityMap } from "@/components/activities/activity-map";
 import { ActivityGearCard } from "@/components/activities/activity-gear-card";
 import { ActivitySplits } from "@/components/activities/activity-splits";
 import { ActivityWeatherCard } from "@/components/activities/activity-weather-card";
@@ -72,6 +69,70 @@ import {
   type UnitSystem,
 } from "@/lib/units";
 import { cn } from "@/lib/utils";
+
+// Analytics, stream charts, and the Leaflet route map are heavy chunks. Load
+// each one on demand so the activity header and stats show right away.
+function AnalyticsLoading() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading activity analytics"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+    >
+      <span className="sr-only">Loading activity analytics...</span>
+      <Skeleton className="h-5 w-36" rounded="md" />
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <Skeleton className="h-20 w-full" rounded="xl" />
+        <Skeleton className="h-20 w-full" rounded="xl" />
+        <Skeleton className="h-20 w-full" rounded="xl" />
+      </div>
+    </div>
+  );
+}
+
+function ChartLoading() {
+  return (
+    <div aria-busy="true" aria-label="Loading stream charts" className="space-y-4">
+      <span className="sr-only">Loading stream charts...</span>
+      <Skeleton className="h-12 w-full" rounded="2xl" />
+      <Skeleton className="h-28 w-full" rounded="2xl" />
+      <Skeleton className="h-28 w-full" rounded="2xl" />
+    </div>
+  );
+}
+
+function MapLoading() {
+  return (
+    <div aria-busy="true" aria-label="Loading route map">
+      <span className="sr-only">Loading route map...</span>
+      <Skeleton className="h-72 w-full" rounded="2xl" />
+    </div>
+  );
+}
+
+const ActivityAnalytics = dynamic(
+  () =>
+    import("@/components/activities/activity-analytics").then(
+      (mod) => mod.ActivityAnalytics,
+    ),
+  { loading: () => <AnalyticsLoading /> },
+);
+
+const ActivityChart = dynamic(
+  () =>
+    import("@/components/activities/activity-chart").then(
+      (mod) => mod.ActivityChart,
+    ),
+  { loading: () => <ChartLoading /> },
+);
+
+const ActivityMap = dynamic(
+  () =>
+    import("@/components/activities/activity-map").then(
+      (mod) => mod.ActivityMap,
+    ),
+  { loading: () => <MapLoading /> },
+);
 
 const GROUP_ICONS: Record<DetailStatGroup["id"], LucideIcon> = {
   overview: Gauge,
@@ -389,10 +450,6 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
     ],
   );
 
-  const externalUrl = `https://intervals.icu/activities/${encodeURIComponent(
-    activityId,
-  )}`;
-
   async function handleCopyLink() {
     try {
       if (!navigator.clipboard?.writeText) {
@@ -572,16 +629,6 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                       : "Copy link"}
                 </span>
               </button>
-              <a
-                href={externalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonClassName({ variant: "outline", size: "sm" })}
-              >
-                <span className="hidden sm:inline">Open in intervals.icu</span>
-                <span className="sm:hidden">intervals.icu</span>
-                <ArrowUpRight aria-hidden="true" className="size-4" />
-              </a>
             </div>
           </div>
 
@@ -680,26 +727,16 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
               Strava keeps this activity private
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-              intervals.icu shares only a limited entry for Strava
-              activities. Open it in intervals.icu to see the full session.
+              intervals.icu shares only a limited entry for Strava activities.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-                <a
-                  href={externalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonClassName()}
-                >
-                  Open in intervals.icu
-                  <ArrowUpRight aria-hidden="true" className="size-4" />
-                </a>
-                <Link
-                  href="/activities"
-                  className={buttonClassName({ variant: "outline" })}
-                >
-                  Back to activities
-                </Link>
-              </div>
+              <Link
+                href="/activities"
+                className={buttonClassName({ variant: "outline" })}
+              >
+                Back to activities
+              </Link>
+            </div>
           </div>
         </section>
       ) : (

@@ -64,36 +64,6 @@ function clampDate(value: string, todayKey: DateKey): DateKey {
   return value;
 }
 
-function FiltersSkeleton() {
-  return (
-    <div
-      aria-busy="true"
-      aria-label="Loading activity filters"
-      className="rounded-2xl surface-3d p-3 shadow-panel sm:p-4"
-    >
-      <span className="sr-only">Loading filters...</span>
-      <div aria-hidden="true">
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_13rem]">
-          <Skeleton className="h-9 w-full" rounded="lg" />
-          <Skeleton className="h-9 w-full" rounded="lg" />
-        </div>
-        <Skeleton className="mt-4 h-3 w-24" rounded="full" />
-        <div className="mt-2 flex flex-wrap gap-2">
-          {Array.from({ length: 6 }, (_, index) => (
-            <Skeleton key={index} className="h-8 w-16" rounded="lg" />
-          ))}
-        </div>
-        <Skeleton className="mt-4 h-3 w-14" rounded="full" />
-        <div className="mt-2 flex flex-wrap gap-2">
-          {Array.from({ length: 5 }, (_, index) => (
-            <Skeleton key={index} className="h-8 w-20" rounded="lg" />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function ListSkeleton() {
   return (
     <div
@@ -226,28 +196,21 @@ export function ActivitiesView({
     return orderSportGroups(found);
   }, [rangeActivities, selectedSports]);
 
-  if (!todayKey || !range) {
-    return (
-      <div className="space-y-5">
-        <FiltersSkeleton />
-        <ListSkeleton />
-      </div>
-    );
-  }
-
   const hasSearch = search.trim().length > 0;
   const hasSearchOrSport = hasSearch || selectedSports.size > 0;
   const hasActiveFilters =
     hasSearchOrSport || dateMode !== "3m" || sort !== "date-desc";
-  const showInitialSkeleton = isPending && !data;
+  // The filter controls render in the server HTML; only the list waits for data.
+  const showInitialSkeleton = !todayKey || !range || (isPending && !data);
   const showDataError = isError && !data;
   const showRangeError = isError && Boolean(data) && !isPlaceholderData;
   const totalCount = filtered.length;
   const shownCount = Math.min(visibleCount, totalCount);
-  const rangeSummary =
-    range.from === range.to
+  const rangeSummary = range
+    ? range.from === range.to
       ? formatDayLong(range.from)
-      : formatDateRange(range.from, range.to);
+      : formatDateRange(range.from, range.to)
+    : "";
   const hasMore = totalCount > visibleCount;
 
   function clearDeepLink() {
@@ -431,7 +394,7 @@ export function ActivitiesView({
                     type="date"
                     value={customFrom}
                     min={MIN_DATE_KEY}
-                    max={todayKey}
+                    max={todayKey ?? undefined}
                     onChange={(event) => handleCustomFrom(event.target.value)}
                     className="tnum h-9 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   />
@@ -444,7 +407,7 @@ export function ActivitiesView({
                     type="date"
                     value={customTo}
                     min={MIN_DATE_KEY}
-                    max={todayKey}
+                    max={todayKey ?? undefined}
                     onChange={(event) => handleCustomTo(event.target.value)}
                     className="tnum h-9 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   />
@@ -635,7 +598,7 @@ export function ActivitiesView({
                 key={activity.id}
                 activity={activity}
                 unitSystem={unitSystem}
-                todayKey={todayKey}
+                todayKey={todayKey ?? ""}
                 index={index}
               />
             ))}

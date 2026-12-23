@@ -1120,7 +1120,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
         <section className="relative flex w-full max-w-sm flex-col items-center text-center">
           <MascotBadge pose="think" size={80} />
           <h1 className="display-title mt-4 text-[1.6rem] text-on-surface">
-            Set up AI
+            Set up AI Coach
           </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-muted">
             Add an AI key in Settings to start chatting.
@@ -1154,39 +1154,12 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
       ? buildFollowUps(entries)
       : [];
 
-  const headerStatus = isPending
-    ? statusLabel || "Thinking..."
-    : rateLimit
-      ? `Next message in ${formatRetryWait(rateLimitSeconds)}`
-      : "Ready · ask about your training";
-
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-background">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-outline/70 px-3 py-2.5 sm:px-6 sm:py-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="relative grid size-9 shrink-0 place-items-center rounded-xl border border-outline bg-surface shadow-panel">
-            <Mascot pose={chatPose} size={26} />
-            <span
-              aria-hidden="true"
-              className={cn(
-                "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-background",
-                isPending
-                  ? "animate-pulse bg-primary motion-reduce:animate-none"
-                  : rateLimit
-                    ? "bg-tertiary"
-                    : "bg-secondary",
-              )}
-            />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold leading-tight text-on-surface">
-              Athlete assistant
-            </p>
-            <p className="truncate text-[0.7rem] leading-tight text-muted">
-              {headerStatus}
-            </p>
-          </div>
-        </div>
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-outline/70 px-4 py-2.5 sm:px-6 sm:py-3">
+        <p className="truncate text-sm font-semibold text-on-surface">
+          AI Coach
+        </p>
         <div className="flex shrink-0 items-center gap-1.5">
           <MascotPosePicker
             value={chatPose}
@@ -1227,21 +1200,9 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                 />
                 <MascotBadge pose={chatPose} size={104} />
               </div>
-              <span className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-outline bg-surface/80 px-2.5 py-1 text-[0.68rem] font-medium text-muted shadow-panel">
-                <span
-                  aria-hidden="true"
-                  className="size-1.5 rounded-full bg-secondary"
-                />
-                Ready when you are
-              </span>
-              <h2 className="display-title mt-3 text-[1.65rem] leading-tight text-on-surface sm:text-[1.95rem]">
+              <h2 className="display-title mt-5 text-[1.65rem] leading-tight text-on-surface sm:text-[1.95rem]">
                 What should we look at?
               </h2>
-              <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
-                Ask about your training, recovery, races, or calendar. I can
-                analyze your data, give coaching advice, and prepare changes
-                for you to confirm.
-              </p>
               <div className="stagger mt-6 grid w-full max-w-2xl gap-2.5 sm:grid-cols-2">
                 {SUGGESTION_CARDS.map((card) => {
                   const Icon = card.icon;

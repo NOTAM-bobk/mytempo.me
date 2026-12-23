@@ -92,7 +92,7 @@ const CONNECTIONS: readonly ConnectionMeta[] = [
   },
   {
     id: "ai",
-    name: "AI assistant",
+    name: "AI Coach",
     summary: "Chat to plan and create workouts",
     icon: Sparkles,
     iconClass: "bg-tertiary-container text-on-tertiary-container",

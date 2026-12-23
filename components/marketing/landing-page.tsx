@@ -102,7 +102,7 @@ const SHOTS = {
     src: "/screenshots/screen-ai.webp",
     width: 1440,
     height: 900,
-    alt: "The AI assistant page asking “What should we look at?” with prompts about training load, overtraining, and recovery.",
+    alt: "The AI Coach page asking “What should we look at?” with prompts about training load, overtraining, and recovery.",
   },
   brain: {
     src: "/screenshots/screen-brain.webp",
@@ -267,7 +267,7 @@ const TILES: readonly FeatureTile[] = [
   },
   {
     id: "ai",
-    kicker: "AI assistant",
+    kicker: "AI Coach",
     icon: MessageSquareText,
     title: "Ask your own data",
     body: "Connect your own AI provider and ask how the week went. It reads activities, wellness, and planned events, and can prepare calendar changes; nothing changes until you confirm.",
