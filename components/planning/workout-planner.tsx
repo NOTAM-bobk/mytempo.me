@@ -121,7 +121,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
               onClick={() => setMode(item.id)}
               onKeyDown={handleTabKeyDown}
               className={cn(
-                "flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 active
                   ? "border-primary bg-primary-container/25 shadow-panel"
                   : "border-outline bg-surface hover:border-outline-strong hover:bg-surface-muted/60",

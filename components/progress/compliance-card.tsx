@@ -143,7 +143,7 @@ export function ComplianceCard({
     return (
       <section
         aria-labelledby="compliance-heading"
-        className="flex flex-col rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+        className="flex flex-col rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
       >
         <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
           Weekly compliance
@@ -179,7 +179,7 @@ export function ComplianceCard({
   return (
     <section
       aria-labelledby="compliance-heading"
-      className="flex flex-col rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+      className="flex flex-col rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
     >
       <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
         Weekly compliance

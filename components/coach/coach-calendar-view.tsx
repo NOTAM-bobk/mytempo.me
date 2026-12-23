@@ -56,7 +56,7 @@ const MAX_DESKTOP_GROUPS = 3;
 const MAX_MOBILE_DOTS = 4;
 
 const STEP_CLASS =
-  "grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40";
+  "grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-40";
 
 type PlanStyle = CSSProperties & { "--plan": string };
 
@@ -289,7 +289,7 @@ export function CoachCalendarView() {
               min={MIN_DATE_KEY}
               max={MAX_DATE_KEY}
               onChange={(event) => handlePickDate(event.target.value)}
-              className="tnum h-9 w-full min-w-0 rounded-lg border border-outline bg-transparent pl-8 pr-2 text-base font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-[10.5rem] sm:text-sm"
+              className="tnum h-9 w-full min-w-0 rounded-lg border border-outline bg-transparent pl-8 pr-2 text-base font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-[10.5rem] sm:text-sm"
             />
           </label>
           <button
@@ -303,7 +303,7 @@ export function CoachCalendarView() {
           <button
             type="button"
             onClick={goToToday}
-            className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-[13px] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-[13px] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             Today
           </button>
@@ -335,7 +335,7 @@ export function CoachCalendarView() {
       ) : (
         <section
           aria-label="Coach calendar"
-          className="overflow-hidden rounded-xl border border-outline bg-surface"
+          className="overflow-hidden rounded-2xl surface-3d"
         >
           <div className="flex items-center justify-between gap-2 border-b border-outline px-4 py-2.5 sm:px-5">
             <h2 className="text-sm font-semibold text-on-surface">
@@ -380,7 +380,7 @@ export function CoachCalendarView() {
                   onClick={() => setSelectedDay(day)}
                   aria-label={`${formatDayLong(day)}, ${countLabel}. Open to plan or add.`}
                   className={cn(
-                    "group flex min-h-[4.75rem] min-w-0 flex-col gap-1 p-1.5 text-left transition-colors focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary sm:min-h-[8rem] sm:p-2",
+                    "group flex min-h-[4.75rem] min-w-0 flex-col gap-1 p-1.5 text-left transition-colors focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring sm:min-h-[8rem] sm:p-2",
                     inMonth
                       ? "bg-surface hover:bg-surface-muted/50"
                       : "bg-surface-muted/40 hover:bg-surface-muted/70",

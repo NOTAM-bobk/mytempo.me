@@ -321,7 +321,7 @@ export function AppShell({
 
   return (
     <TopBarSlotProvider leading={topBarLeadingEl} actions={topBarSlotEl}>
-    <div className="min-h-dvh bg-background">
+    <div className="stage-glow min-h-dvh">
       <TopProgressBar />
       <NotificationWatcher
         enabled={providers.intervals || providers.garmin}
@@ -350,7 +350,7 @@ export function AppShell({
         aria-label="Sidebar"
         inert={moreOpen || undefined}
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-outline bg-surface transition-[width] duration-200 ease-out md:flex",
+          "surface-3d fixed inset-y-2 left-2 z-40 hidden flex-col overflow-hidden rounded-3xl transition-[width] duration-200 ease-out md:flex",
           collapsed ? "w-[4.5rem]" : "w-56",
         )}
       >
@@ -374,7 +374,7 @@ export function AppShell({
 
         <div
           className={cn(
-            "shrink-0 border-t border-outline",
+            "shrink-0 border-t border-[var(--bevel-ring)]",
             collapsed ? "p-2" : "p-3",
           )}
         >
@@ -387,7 +387,7 @@ export function AppShell({
               aria-controls="app-sidebar"
               title={collapsed ? "Open sidebar" : "Close sidebar"}
               className={cn(
-                "flex h-11 w-full items-center rounded-lg font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "flex h-11 w-full items-center rounded-xl font-medium text-muted transition-colors duration-150 hover:bg-[var(--chip)] hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 collapsed
                   ? "justify-center px-0"
                   : "justify-between gap-2 px-3 text-sm",
@@ -416,10 +416,10 @@ export function AppShell({
         inert={moreOpen || undefined}
         className={cn(
           "flex min-h-dvh flex-col transition-[padding-left] duration-200 ease-out",
-          collapsed ? "md:pl-[4.5rem]" : "md:pl-56",
+          collapsed ? "md:pl-[5.5rem]" : "md:pl-[15rem]",
         )}
       >
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-outline bg-[color-mix(in_oklab,var(--surface)_82%,transparent)] px-4 backdrop-blur-md md:px-6">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-outline bg-[color-mix(in_oklab,var(--background)_72%,transparent)] px-4 backdrop-blur-xl md:top-2 md:mx-2 md:mt-2 md:rounded-2xl md:border-0 md:bg-[color-mix(in_oklab,var(--surface)_78%,transparent)] md:px-5 md:shadow-panel">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {isMessages ? null : (
               <Brand
@@ -433,7 +433,7 @@ export function AppShell({
               <span
                 title="Coach mode"
                 className={cn(
-                  "inline-flex h-6 shrink-0 items-center rounded-md bg-primary-container px-2 text-[0.7rem] font-semibold leading-none text-on-primary-container",
+                  "inline-flex h-6 shrink-0 items-center rounded-full bg-primary-container px-2.5 text-[0.7rem] font-semibold leading-none text-on-primary-container",
                   isMessages && "max-md:hidden",
                 )}
               >
@@ -481,14 +481,14 @@ export function AppShell({
           {isCalendar ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-3.5rem)]"
+              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col md:mx-2 md:my-2 md:h-[calc(100dvh-5rem)] md:overflow-hidden md:rounded-3xl md:bg-surface md:shadow-panel"
             >
               {children}
             </div>
           ) : isAi || isMessages ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:h-[calc(100dvh-3.5rem)]"
+              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:h-[calc(100dvh-4.5rem)]"
             >
               {children}
             </div>
@@ -507,11 +507,11 @@ export function AppShell({
         <nav
           aria-label="Primary"
           inert={moreOpen || undefined}
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-outline bg-[color-mix(in_oklab,var(--surface)_84%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
         >
           <ul
             className={cn(
-              "mx-auto flex items-stretch",
+              "tabbar-3d mx-auto flex items-stretch rounded-[1.75rem] backdrop-blur-xl",
               tabCount === 1 ? "max-w-xs px-4" : "w-full",
             )}
           >
@@ -523,25 +523,25 @@ export function AppShell({
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+                    className="group relative flex h-16 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {active ? (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
+                        className="chip-3d absolute inset-x-1.5 inset-y-1.5 rounded-[1.25rem]"
                       />
                     ) : null}
                     <Icon
                       aria-hidden="true"
                       className={cn(
-                        "size-5 shrink-0",
+                        "relative size-5 shrink-0",
                         active ? "text-primary" : "text-muted",
                       )}
                       strokeWidth={active ? 2 : 1.75}
                     />
                     <span
                       className={cn(
-                        "max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
+                        "relative max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
                         active
                           ? "font-medium text-on-surface"
                           : "text-muted",
@@ -562,25 +562,25 @@ export function AppShell({
                   aria-haspopup="dialog"
                   aria-expanded={moreOpen}
                   aria-controls="mobile-more"
-                  className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+                  className="group relative flex h-16 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   {moreActive ? (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
+                      className="chip-3d absolute inset-x-1.5 inset-y-1.5 rounded-[1.25rem]"
                     />
                   ) : null}
                   <Ellipsis
                     aria-hidden="true"
                     className={cn(
-                      "size-5 shrink-0",
+                      "relative size-5 shrink-0",
                       moreActive ? "text-primary" : "text-muted",
                     )}
                     strokeWidth={moreActive ? 2 : 1.75}
                   />
                   <span
                     className={cn(
-                      "max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
+                      "relative max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
                       moreActive
                         ? "font-medium text-on-surface"
                         : "text-muted",
@@ -612,7 +612,7 @@ export function AppShell({
           />
           <div
             ref={sheetRef}
-            className="sheet-panel absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-outline bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 shadow-panel"
+            className="sheet-panel surface-3d absolute inset-x-0 bottom-0 rounded-t-3xl px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 shadow-panel"
           >
             <div
               aria-hidden="true"
@@ -625,7 +625,7 @@ export function AppShell({
                 type="button"
                 onClick={closeMore}
                 aria-label="Close menu"
-                className="grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="chip-3d grid size-9 place-items-center text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <X
                   aria-hidden="true"
@@ -645,7 +645,7 @@ export function AppShell({
                         href={item.href}
                         onClick={closeMore}
                         aria-current={active ? "page" : undefined}
-                        className="flex h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        className="flex h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-[var(--chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         <Icon
                           aria-hidden="true"

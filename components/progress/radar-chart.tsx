@@ -233,7 +233,7 @@ export function RadarChart({ axes }: { axes: readonly RadarAxis[] }) {
                 onFocus={() => setActiveKey(axis.key)}
                 aria-pressed={selected}
                 className={cn(
-                  "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   selected && "bg-surface-muted",
                 )}
               >

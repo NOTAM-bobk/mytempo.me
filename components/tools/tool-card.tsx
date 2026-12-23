@@ -18,7 +18,7 @@ export function ToolCard({
   return (
     <section
       aria-labelledby={headingId}
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
     >
       <div className="flex items-start gap-3">
         <span

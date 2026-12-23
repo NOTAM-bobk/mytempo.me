@@ -790,7 +790,7 @@ export function AutomationView({
       {stravaConnected || providers.intervals ? (
         <section
           aria-labelledby="strava-run-heading"
-          className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+          className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
@@ -966,7 +966,7 @@ export function AutomationView({
             {savedRecaps.map((recap) => (
               <li
                 key={recap.id}
-                className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+                className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="text-sm font-semibold text-on-surface">
@@ -1008,7 +1008,7 @@ export function AutomationView({
             {savedPlanned.map((record) => (
               <li
                 key={record.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline bg-surface px-4 py-3 shadow-panel"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl surface-3d px-4 py-3 shadow-panel"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-container/40 text-primary">
@@ -1117,7 +1117,7 @@ export function AutomationView({
               return (
                 <li
                   key={rule.id}
-                  className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+                  className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -1160,7 +1160,7 @@ export function AutomationView({
                         title={rule.enabled ? "Turn off" : "Turn on"}
                         onClick={() => handleToggle(rule)}
                         className={cn(
-                          "relative h-6 w-11 rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                          "relative h-6 w-11 rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                           rule.enabled
                             ? "border-primary bg-primary"
                             : "border-outline-strong bg-surface-muted",
@@ -1510,7 +1510,7 @@ export function AutomationView({
           {AUTOMATION_TEMPLATES.map((template) => (
             <article
               key={template.id}
-              className="flex flex-col rounded-xl border border-outline bg-surface p-4 shadow-panel"
+              className="flex flex-col rounded-2xl surface-3d p-4 shadow-panel"
             >
               <div className="flex items-center gap-2">
                 <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-container/40 text-primary">

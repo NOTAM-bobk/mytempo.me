@@ -860,7 +860,7 @@ export function CalendarView({
                       min={MIN_DATE_KEY}
                       max={MAX_DATE_KEY}
                       onChange={(event) => handlePickDate(event.target.value)}
-                      className="tnum h-9 w-full min-w-0 rounded-lg border border-outline bg-transparent pl-8 pr-2 text-base font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:h-8 md:w-[10.5rem] md:text-xs"
+                      className="tnum h-9 w-full min-w-0 rounded-lg border border-outline bg-transparent pl-8 pr-2 text-base font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-8 md:w-[10.5rem] md:text-xs"
                     />
                   </label>
                   {secondPeriodStep ? renderPeriodStep(secondPeriodStep) : null}

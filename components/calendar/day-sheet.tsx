@@ -224,7 +224,7 @@ function SheetActivityCard({
       href={`/activities/${encodeURIComponent(activity.id)}`}
       aria-label={`${activity.name}. Open activity insights`}
       className={cn(
-        "group block rounded-2xl border p-4 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+        "group block rounded-2xl border p-4 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         limited
           ? "border-dashed border-outline-strong bg-transparent hover:bg-surface-muted/60"
           : "border-outline bg-surface-muted/60 hover:border-outline-strong hover:bg-surface-muted",
@@ -483,7 +483,7 @@ export function DaySheet({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[88dvh] w-full max-w-[600px] flex-col overflow-hidden border border-outline bg-surface text-on-surface rounded-xl shadow-panel sm:max-h-[85dvh] sm:rounded-xl">
+        <div className="sheet-panel pointer-events-auto flex max-h-[88dvh] w-full max-w-[600px] flex-col overflow-hidden bg-surface text-on-surface rounded-xl shadow-panel sm:max-h-[85dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
               <p className="text-xs font-medium text-muted">

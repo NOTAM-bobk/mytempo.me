@@ -225,7 +225,7 @@ export function ConnectForm() {
               />
               <span
                 className={cn(
-                  "block rounded-md px-2 py-2 text-center text-[13px] font-medium leading-none transition-colors duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary",
+                  "block rounded-md px-2 py-2 text-center text-[13px] font-medium leading-none transition-colors duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
                   checked
                     ? "bg-surface text-on-surface shadow-panel"
                     : "text-muted hover:text-on-surface",

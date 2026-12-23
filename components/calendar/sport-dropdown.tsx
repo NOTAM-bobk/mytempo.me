@@ -7,7 +7,7 @@ import { SPORT_GROUPS, type SportGroupId } from "@/lib/sports";
 import { cn } from "@/lib/utils";
 
 const ROW_CLASS =
-  "flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:h-9";
+  "flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9";
 
 /**
  * Compact sport picker for the calendar toolbar. No selected sports means
@@ -75,7 +75,7 @@ export function SportDropdown({
         aria-label={`Sport filter: ${label}`}
         title="Filter by sport"
         className={cn(
-          "inline-flex h-9 max-w-[11rem] items-center gap-1.5 rounded-lg border-0 px-2 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:h-8 md:border md:px-2.5 md:text-xs",
+          "inline-flex h-9 max-w-[11rem] items-center gap-1.5 rounded-lg border-0 px-2 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-8 md:border md:px-2.5 md:text-xs",
           open || activeGroups.length > 0
             ? "bg-surface-muted text-on-surface md:border-outline-strong md:bg-surface"
             : "text-muted hover:bg-surface-muted hover:text-on-surface md:border-outline md:bg-transparent",
@@ -97,7 +97,7 @@ export function SportDropdown({
           id={panelId}
           role="group"
           aria-label="Filter by sport"
-          className="menu-enter absolute right-0 top-[calc(100%+0.375rem)] z-50 w-56 max-w-[calc(100vw-1.5rem)] rounded-xl border border-outline bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-1.5 shadow-panel backdrop-blur-xl md:left-0 md:right-auto"
+          className="menu-enter absolute right-0 top-[calc(100%+0.375rem)] z-50 w-56 max-w-[calc(100vw-1.5rem)] rounded-xl bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-1.5 shadow-panel backdrop-blur-xl md:left-0 md:right-auto"
         >
           <button
             type="button"
@@ -181,7 +181,7 @@ export function SportDropdown({
                   onChange(new Set());
                   setOpen(false);
                 }}
-                className="flex h-8 w-full items-center rounded-lg px-2 text-xs font-medium text-secondary transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="flex h-8 w-full items-center rounded-lg px-2 text-xs font-medium text-secondary transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Clear sports
               </button>

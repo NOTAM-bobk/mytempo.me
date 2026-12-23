@@ -4,7 +4,7 @@ import { DEFAULT_CHAT_MASCOT_POSE, MASCOT_POSES } from "@/lib/mascot";
 
 export const UNIT_SYSTEMS = ["metric", "imperial"] as const;
 export const THEMES = ["system", "light", "dark"] as const;
-export const ACCENTS = ["papaya", "teal", "blue", "violet", "rose"] as const;
+export const ACCENTS = ["neutral", "papaya", "teal", "blue", "violet", "rose"] as const;
 export const BACKGROUNDS = [
   "default",
   "sand",
@@ -41,7 +41,7 @@ export const NAV_ITEM_IDS = [
 export const preferencesSchema = z.object({
   units: z.enum(UNIT_SYSTEMS).nullable(),
   theme: z.enum(THEMES),
-  accent: z.enum(ACCENTS).default("papaya"),
+  accent: z.enum(ACCENTS).default("neutral"),
   background: z.enum(BACKGROUNDS).default("default"),
   firstDayOfWeek: z.union([z.literal(0), z.literal(1)]),
   defaultCalendarView: z.enum(CALENDAR_VIEWS).default("month"),
@@ -126,7 +126,7 @@ export const PREFERENCES_STORAGE_KEY = "splitline:preferences:v2";
 export const DEFAULT_PREFERENCES: Preferences = {
   units: null,
   theme: "system",
-  accent: "papaya",
+  accent: "neutral",
   background: "default",
   firstDayOfWeek: 1,
   defaultCalendarView: "month",
@@ -158,6 +158,7 @@ export const ACCENT_OPTIONS: readonly {
   label: string;
   swatch: string;
 }[] = [
+  { value: "neutral", label: "Neutral", swatch: "#171717" },
   { value: "papaya", label: "Papaya", swatch: "#c9491b" },
   { value: "teal", label: "Teal", swatch: "#0f8578" },
   { value: "blue", label: "Blue", swatch: "#2f6fde" },
@@ -172,7 +173,7 @@ export const BACKGROUND_OPTIONS: readonly {
   swatch: string;
   darkSwatch: string;
 }[] = [
-  { value: "default", label: "Default", swatch: "#e2e5de", darkSwatch: "#050f12" },
+  { value: "default", label: "Default", swatch: "#ffffff", darkSwatch: "#0a0a0a" },
   { value: "sand", label: "Sand", swatch: "#eee3cf", darkSwatch: "#14110b" },
   { value: "sage", label: "Sage", swatch: "#dfe9df", darkSwatch: "#0a1410" },
   { value: "sky", label: "Sky", swatch: "#dfe9f4", darkSwatch: "#08121a" },
@@ -221,14 +222,14 @@ export function getThemeInitScript(): string {
     'var dark=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);' +
     'var root=document.documentElement;root.setAttribute("data-theme",dark?"dark":"light");' +
     `var accents=${accents};var a=p&&p.accent;` +
-    'root.setAttribute("data-accent",accents.includes(a)?a:"papaya");' +
+    'root.setAttribute("data-accent",accents.includes(a)?a:"neutral");' +
     `var backgrounds=${backgrounds};var b=p&&p.background;` +
     'root.setAttribute("data-background",backgrounds.includes(b)?b:"default");' +
     "}catch(e){" +
     'var prefersDark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;' +
     'var fallback=document.documentElement;' +
     'fallback.setAttribute("data-theme",prefersDark?"dark":"light");' +
-    'fallback.setAttribute("data-accent","papaya");' +
+    'fallback.setAttribute("data-accent","neutral");' +
     'fallback.setAttribute("data-background","default");' +
     "}})();"
   );

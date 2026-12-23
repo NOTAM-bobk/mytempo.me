@@ -47,7 +47,7 @@ export function CoachRequestBanner({ enabled }: { enabled: boolean }) {
       aria-label="Coach request"
       className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 md:bottom-6"
     >
-      <div className="toast-enter pointer-events-auto w-full max-w-lg rounded-2xl border border-outline bg-surface p-3.5 shadow-panel">
+      <div className="toast-enter pointer-events-auto w-full max-w-lg rounded-2xl surface-3d p-3.5 shadow-panel">
         <div className="flex items-start gap-3">
           <span
             aria-hidden="true"
@@ -79,7 +79,7 @@ export function CoachRequestBanner({ enabled }: { enabled: boolean }) {
             type="button"
             aria-label="Dismiss coach request"
             onClick={() => setHiddenIds((ids) => [...ids, current.id])}
-            className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="-mr-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <X aria-hidden="true" className="size-4" strokeWidth={1.75} />
           </button>

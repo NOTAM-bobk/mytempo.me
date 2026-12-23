@@ -34,7 +34,7 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-labelledby={labelledBy}
       className={cn(
-        "inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-outline bg-surface-muted p-0.5",
+        "inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-surface-container p-[3px] text-muted",
         disabled && "opacity-60",
         className,
       )}
@@ -60,10 +60,10 @@ export function SegmentedControl<T extends string>({
             />
             <span
               className={cn(
-                "block whitespace-nowrap rounded-md px-2.5 text-center text-[0.8125rem] font-medium leading-none transition-[background-color,color,box-shadow] duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary",
+                "block whitespace-nowrap rounded-full border border-transparent px-3 text-center text-[0.8125rem] font-medium leading-none transition-[background-color,color,box-shadow] duration-150 peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50",
                 size === "md" ? "py-2" : "py-1.5",
                 checked
-                  ? "bg-surface text-on-surface shadow-panel"
+                  ? "bg-[var(--seg-on)] text-on-surface shadow-sm dark:border-input"
                   : "text-muted hover:text-on-surface",
               )}
             >

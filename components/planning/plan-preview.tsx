@@ -165,7 +165,7 @@ export function PlanPreview({
 
   return (
     <div className="space-y-4">
-      <section className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel">
+      <section className="overflow-hidden rounded-2xl surface-3d shadow-panel">
         <div className="space-y-4 p-5 sm:p-6">
           <div>
             {plan.title ? (
@@ -241,7 +241,7 @@ export function PlanPreview({
 
       <section
         aria-label="Week by week plan"
-        className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+        className="overflow-hidden rounded-2xl surface-3d shadow-panel"
       >
         <div className="border-b border-outline px-4 py-3.5 sm:px-5">
           <h3 className="text-sm font-semibold text-on-surface">
@@ -259,7 +259,7 @@ export function PlanPreview({
                 open={index < defaultOpenWeeks || week.phase === "race"}
                 className="group"
               >
-                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3.5 transition-colors hover:bg-surface-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:px-5 [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3.5 transition-colors hover:bg-surface-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:px-5 [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-sm font-semibold text-on-surface">
                       Week {week.weekNumber}

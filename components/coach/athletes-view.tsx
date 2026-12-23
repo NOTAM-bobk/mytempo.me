@@ -44,14 +44,14 @@ export function CoachSetupPanel() {
         storage once, then add your first athlete.
       </p>
       <ol className="mt-4 space-y-2 text-sm text-on-surface">
-        <li className="rounded-xl border border-outline bg-surface px-3.5 py-2.5">
+        <li className="rounded-2xl surface-3d px-3.5 py-2.5">
           1. Run{" "}
           <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem]">
             {COACHING_MIGRATION}
           </code>{" "}
           in the Supabase SQL editor.
         </li>
-        <li className="rounded-xl border border-outline bg-surface px-3.5 py-2.5">
+        <li className="rounded-2xl surface-3d px-3.5 py-2.5">
           2. Set{" "}
           <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem]">
             SUPABASE_URL
@@ -109,7 +109,7 @@ function AthleteRow({
 }) {
   const pending = athlete.status === "pending";
   return (
-    <li className="rounded-2xl border border-outline bg-surface p-3.5 shadow-panel sm:p-4">
+    <li className="rounded-2xl surface-3d p-3.5 shadow-panel sm:p-4">
       <div className="flex flex-wrap items-center gap-3">
         <AthleteAvatar name={athlete.name} size="md" />
         <div className="min-w-0 flex-1">
@@ -121,7 +121,7 @@ function AthleteRow({
             ) : (
               <Link
                 href={`/athletes/${encodeURIComponent(athlete.publicId)}`}
-                className="truncate rounded-md text-sm font-semibold text-on-surface underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="truncate rounded-md text-sm font-semibold text-on-surface underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {athlete.name}
               </Link>
@@ -313,7 +313,7 @@ export function AthletesView() {
           id="add-athlete-form"
           onSubmit={handleAdd}
           noValidate
-          className="rounded-2xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+          className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5"
         >
           <div className="flex items-start gap-2.5">
             <span
@@ -409,7 +409,7 @@ export function AthletesView() {
           ))}
         </div>
       ) : overviewQuery.isError && !overview ? (
-        <div className="rounded-2xl border border-outline bg-surface p-6 text-center shadow-panel">
+        <div className="rounded-2xl surface-3d p-6 text-center shadow-panel">
           <MascotBadge pose="oops" size={56} className="mx-auto" />
           <h2 className="display-title mt-3 text-xl text-on-surface">
             Could not load your athletes

@@ -41,7 +41,7 @@ function ZonesSkeleton() {
         {Array.from({ length: 2 }, (_, index) => (
           <div
             key={index}
-            className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+            className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
           >
             <Skeleton className="h-6 w-40" rounded="md" />
             <div className="mt-4 flex flex-wrap gap-2">
@@ -188,7 +188,7 @@ function SportZoneCard({
   return (
     <section
       aria-labelledby={`zone-group-${group.id}`}
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
@@ -292,7 +292,7 @@ export function ZonesViewer() {
     return (
       <section
         aria-label="Training zones error"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
       >
         <SectionError
           title="Training zones could not load"
@@ -308,7 +308,7 @@ export function ZonesViewer() {
     return (
       <section
         aria-label="No training zones"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
       >
         <EmptyPanel
           pose="search"

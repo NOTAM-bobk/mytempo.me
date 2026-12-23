@@ -61,7 +61,7 @@ const FIELD_TO_ERROR: Record<string, ManualActivityFormField> = {
 
 function fieldClass(hasError: boolean): string {
   return cn(
-    "h-11 w-full rounded-xl border bg-surface px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+    "h-11 w-full rounded-xl border bg-surface px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
     hasError ? "border-error" : "border-outline",
   );
 }
@@ -517,7 +517,7 @@ export function ActivityUploadDialog({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[620px] flex-col overflow-hidden rounded-xl border border-outline bg-surface text-on-surface shadow-panel sm:max-h-[88dvh] sm:rounded-xl">
+        <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[620px] flex-col overflow-hidden rounded-2xl surface-3d text-on-surface shadow-panel sm:max-h-[88dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
               <p className="text-xs font-medium text-muted">
@@ -587,7 +587,7 @@ export function ActivityUploadDialog({
                         setServerError(null);
                       }}
                       aria-invalid={fileError ? true : undefined}
-                      className="block w-full cursor-pointer rounded-xl border border-outline bg-surface text-sm text-on-surface file:mr-3 file:cursor-pointer file:rounded-l-xl file:border-0 file:bg-surface-muted file:px-4 file:py-3 file:text-sm file:font-medium file:text-on-surface hover:file:bg-surface-strong disabled:opacity-60"
+                      className="block w-full cursor-pointer rounded-2xl surface-3d text-sm text-on-surface file:mr-3 file:cursor-pointer file:rounded-l-xl file:border-0 file:bg-surface-muted file:px-4 file:py-3 file:text-sm file:font-medium file:text-on-surface hover:file:bg-surface-strong disabled:opacity-60"
                     />
                     {fileSummary ? (
                       <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
@@ -644,7 +644,7 @@ export function ActivityUploadDialog({
                       placeholder="Session notes."
                       aria-invalid={uploadDescriptionError ? true : undefined}
                       className={cn(
-                        "min-h-20 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+                        "min-h-20 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
                         uploadDescriptionError ? "border-error" : "border-outline",
                       )}
                     />
@@ -670,7 +670,7 @@ export function ActivityUploadDialog({
                         setServerError(null);
                       }}
                       aria-invalid={calendarFileError ? true : undefined}
-                      className="block w-full cursor-pointer rounded-xl border border-outline bg-surface text-sm text-on-surface file:mr-3 file:cursor-pointer file:rounded-l-xl file:border-0 file:bg-surface-muted file:px-4 file:py-3 file:text-sm file:font-medium file:text-on-surface hover:file:bg-surface-strong disabled:opacity-60"
+                      className="block w-full cursor-pointer rounded-2xl surface-3d text-sm text-on-surface file:mr-3 file:cursor-pointer file:rounded-l-xl file:border-0 file:bg-surface-muted file:px-4 file:py-3 file:text-sm file:font-medium file:text-on-surface hover:file:bg-surface-strong disabled:opacity-60"
                     />
                     {calendarFileSummary ? (
                       <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
@@ -877,7 +877,7 @@ export function ActivityUploadDialog({
                       placeholder="Session notes."
                       aria-invalid={errors.description ? true : undefined}
                       className={cn(
-                        "min-h-20 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+                        "min-h-20 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
                         errors.description ? "border-error" : "border-outline",
                       )}
                     />

@@ -65,6 +65,7 @@ import { toBrainChatEntry } from "@/lib/brain";
 import { DEFAULT_CHAT_MASCOT_POSE } from "@/lib/mascot";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
+import { Beam } from "@/components/ui/beam";
 
 type ChatEntryAttachment = {
   kind: "image" | "file";
@@ -394,6 +395,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   const [attaching, setAttaching] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [composerFocused, setComposerFocused] = useState(false);
   const speechSupported = useSyncExternalStore(
     subscribeSpeechSupport,
     getSpeechSupportClientSnapshot,
@@ -1159,11 +1161,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
       : "Ready · ask about your training";
 
   return (
-    <div className="relative isolate flex h-full min-h-0 flex-col overflow-hidden bg-background">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-[radial-gradient(60%_100%_at_50%_0%,color-mix(in_oklab,var(--primary)_10%,transparent),transparent_75%)]"
-      />
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-background">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-outline/70 px-3 py-2.5 sm:px-6 sm:py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="relative grid size-9 shrink-0 place-items-center rounded-xl border border-outline bg-surface shadow-panel">
@@ -1253,7 +1251,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                       type="button"
                       onClick={() => handleSend(card.prompt, false)}
                       disabled={isLocked || !todayKey}
-                      className="group flex items-start gap-3 rounded-xl border border-outline bg-surface p-3.5 text-left shadow-panel transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                      className="group flex items-start gap-3 rounded-xl border border-outline bg-surface p-3.5 text-left shadow-panel transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                     >
                       <span
                         aria-hidden="true"
@@ -1280,7 +1278,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                     type="button"
                     onClick={() => handleSend(prompt, false)}
                     disabled={isLocked || !todayKey}
-                    className="rounded-full border border-outline bg-surface/80 px-3.5 py-2 text-[0.8125rem] font-medium text-on-surface shadow-panel transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                    className="rounded-full bg-surface px-3.5 py-2 text-[0.8125rem] font-medium text-on-surface shadow-panel transition-[background-color,border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 motion-reduce:hover:translate-y-0"
                   >
                     {prompt}
                   </button>
@@ -1307,7 +1305,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                           {entry.attachments.map((attachment, index) => (
                             <li
                               key={`${entry.id}-attachment-${index}`}
-                              className="flex max-w-[14rem] items-center gap-2 rounded-2xl border border-outline bg-surface px-2 py-1.5 text-xs text-on-surface shadow-panel"
+                              className="flex max-w-[14rem] items-center gap-2 rounded-2xl surface-3d px-2 py-1.5 text-xs text-on-surface shadow-panel"
                             >
                               {attachment.kind === "image" ? (
                                 attachment.dataUrl ? (
@@ -1522,7 +1520,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                               type="button"
                               onClick={() => void copyEntry(entry.id, entry.content)}
                               aria-label="Copy answer"
-                              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             >
                               {copiedId === entry.id ? (
                                 <Check
@@ -1545,7 +1543,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                                 onClick={() => regenerate(entry.id)}
                                 disabled={isLocked || !todayKey}
                                 aria-label="Regenerate answer"
-                                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                               >
                                 <RefreshCw
                                   aria-hidden="true"
@@ -1566,7 +1564,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                                 type="button"
                                 onClick={() => handleSend(prompt, false)}
                                 disabled={isLocked || !todayKey}
-                                className="rounded-full border border-outline bg-surface px-2.5 py-1.5 text-xs font-medium text-on-surface transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                                className="rounded-full border border-outline bg-surface px-2.5 py-1.5 text-xs font-medium text-on-surface transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                               >
                                 {prompt}
                               </button>
@@ -1583,7 +1581,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
         </div>
       </div>
 
-      <div className="relative shrink-0 bg-background px-3 pb-3 pt-1 sm:px-6 sm:pb-5">
+      <div className="shrink-0 bg-[linear-gradient(to_bottom,transparent,var(--background)_45%)] px-3 pb-3 pt-1 sm:px-6 sm:pb-5">
         <div className="mx-auto w-full max-w-3xl">
           {rateLimit ? (
             <InlineAlert tone="info" role="status" className="mb-2.5">
@@ -1618,10 +1616,23 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
             </InlineAlert>
           ) : null}
 
+          {/* The beam runs only while the composer is in use: focused,
+              listening or waiting on a reply. At rest it keeps the bevel. */}
+          <Beam
+            size="md"
+            colorVariant="colorful"
+            active={composerFocused || isPending || listening}
+          >
           <form
             onSubmit={handleSubmit}
+            onFocus={() => setComposerFocused(true)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setComposerFocused(false);
+              }
+            }}
             noValidate
-            className="rounded-[1.6rem] border border-outline bg-surface p-1.5 shadow-panel transition-[border-color,box-shadow] duration-150 focus-within:border-primary/60 focus-within:shadow-lift"
+            className="rounded-[1.25rem] surface-3d p-1.5 transition-colors duration-150"
           >
             {attachments.length > 0 || attachmentError ? (
               <div className="px-2 pb-1 pt-1.5">
@@ -1667,7 +1678,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                           onClick={() => removeAttachment(index)}
                           disabled={isLocked || attaching}
                           aria-label={`Remove ${attachment.name}`}
-                          className="grid size-6 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-high hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                          className="grid size-6 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-high hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                         >
                           <X
                             aria-hidden="true"
@@ -1711,7 +1722,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                 }
                 aria-label="Add images or files"
                 title="Add images or files"
-                className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
+                className="chip-3d grid size-11 shrink-0 place-items-center text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {attaching ? (
                   <LoaderCircle
@@ -1763,7 +1774,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                   aria-pressed={listening}
                   title={listening ? "Stop voice input" : "Voice input"}
                   className={cn(
-                    "grid size-11 shrink-0 place-items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40",
+                    "grid size-11 shrink-0 place-items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40",
                     listening
                       ? "border-primary bg-primary-container text-primary"
                       : "border-outline bg-surface text-on-surface hover:bg-surface-muted",
@@ -1786,7 +1797,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                   type="button"
                   onClick={stopGenerating}
                   aria-label="Stop generating"
-                  className="grid size-11 shrink-0 place-items-center rounded-full border border-outline bg-surface text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="grid size-11 shrink-0 place-items-center rounded-full border border-outline bg-surface text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <Square
                     aria-hidden="true"
@@ -1804,7 +1815,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                     !todayKey ||
                     (input.trim().length === 0 && attachments.length === 0)
                   }
-                  className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition-[opacity,transform] duration-150 hover:scale-[1.04] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:scale-100 motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <ArrowUp
                     aria-hidden="true"
@@ -1815,6 +1826,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
               )}
             </div>
           </form>
+          </Beam>
           <p className="mt-2 hidden text-center text-[0.68rem] leading-relaxed text-muted sm:block">
             Enter to send · Shift+Enter for a new line · AI can make mistakes,
             so check important details.

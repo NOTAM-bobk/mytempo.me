@@ -154,7 +154,7 @@ export function MessagesView({
                 key={option.id}
                 type="button"
                 onClick={() => goTo(option.id)}
-                className="flex h-full flex-col rounded-xl border border-outline bg-surface p-5 text-left transition-colors duration-150 hover:border-outline-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="flex h-full flex-col rounded-2xl surface-3d p-5 text-left transition-colors duration-150 hover:border-outline-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <span className="flex items-center gap-3">
                   <span

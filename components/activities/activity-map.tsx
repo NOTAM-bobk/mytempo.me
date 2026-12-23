@@ -307,7 +307,7 @@ export function ActivityMap({
       />
       {status === "ready" ? (
         <div className="pointer-events-none absolute left-3 top-3 z-[500]">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-outline/70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface shadow-panel backdrop-blur-md">
+          <span className="inline-flex items-center gap-1.5 rounded-full /70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface shadow-panel backdrop-blur-md">
             <Route
               aria-hidden="true"
               className="size-3.5 shrink-0 text-muted"

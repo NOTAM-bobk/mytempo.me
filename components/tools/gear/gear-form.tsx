@@ -130,7 +130,7 @@ export function GearForm({
     <section
       id="gear-form"
       aria-labelledby="gear-form-heading"
-      className="scroll-mt-20 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+      className="scroll-mt-20 rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -149,7 +149,7 @@ export function GearForm({
           type="button"
           onClick={onClose}
           aria-label="Close gear form"
-          className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <X aria-hidden="true" className="size-4" />
         </button>

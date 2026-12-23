@@ -104,7 +104,7 @@ export function ActivityStreakCard({
   return (
     <section
       aria-labelledby="activity-streak-heading"
-      className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+      className="overflow-hidden rounded-2xl surface-3d shadow-panel"
     >
       <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-stretch lg:gap-6">
         <div className="flex flex-col justify-between gap-5 rounded-xl bg-streak-soft/70 p-4 sm:p-5">

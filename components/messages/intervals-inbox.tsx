@@ -512,7 +512,7 @@ export function IntervalsInbox({
                           onClick={() => openChat(chat.id)}
                           aria-current={active ? "true" : undefined}
                           className={cn(
-                            "group flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+                            "group flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
                             active
                               ? "bg-data-soft ring-1 ring-inset ring-[color-mix(in_oklab,var(--data)_25%,transparent)]"
                               : "hover:bg-surface-muted/70",

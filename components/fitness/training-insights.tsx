@@ -71,7 +71,7 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
     <Reveal>
     <section
       aria-labelledby="adaptive-tips-heading"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2
@@ -105,7 +105,7 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
             {tip.href ? (
               <Link
                 href={tip.href}
-                className="inline-flex w-fit shrink-0 items-center gap-1 rounded-md text-xs font-semibold text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:pt-0.5"
+                className="inline-flex w-fit shrink-0 items-center gap-1 rounded-md text-xs font-semibold text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:pt-0.5"
               >
                 {tip.linkLabel ?? "Open"}
                 <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -148,7 +148,7 @@ export function FitnessInsights({
         {insights.map((insight) => (
           <li
             key={insight.id}
-            className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong"
+            className="min-w-0 rounded-2xl surface-3d p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">

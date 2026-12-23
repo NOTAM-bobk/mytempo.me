@@ -34,7 +34,7 @@ export function PersonalRecordsSection({
     <Reveal>
     <section
       aria-labelledby="prs-heading"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+      className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
     >
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -110,7 +110,7 @@ export function PersonalRecordsSection({
                       <Link
                         href={`/activities/${encodeURIComponent(record.activity.id)}`}
                         aria-label={`Open ${record.activity.name}`}
-                        className="grid size-7 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        className="grid size-7 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         <ChevronRight
                           aria-hidden="true"

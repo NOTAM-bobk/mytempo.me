@@ -349,7 +349,7 @@ export function GarminRecoverySection({
         {sectionHeader}
         <section
           role="alert"
-          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
@@ -442,7 +442,7 @@ export function GarminRecoverySection({
 
       <section aria-label="Latest readings">
         <Reveal>
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-outline bg-outline shadow-panel sm:grid-cols-3 lg:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-outline shadow-panel sm:grid-cols-3 lg:grid-cols-5">
           <LatestCell
             label="Sleep"
             value={formatSleep(latestSleep?.value ?? null)}
@@ -537,7 +537,7 @@ export function GarminRecoverySection({
         <Reveal>
         <section
           aria-labelledby="averages-heading"
-          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2
@@ -623,7 +623,7 @@ export function GarminRecoverySection({
         <Reveal className="min-w-0">
         <section
           aria-labelledby="signals-heading"
-          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2
@@ -693,7 +693,7 @@ export function GarminRecoverySection({
         <Reveal className="min-w-0" delay={0.06}>
         <section
           aria-labelledby="tips-heading"
-          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2
@@ -739,7 +739,7 @@ export function GarminRecoverySection({
         <Reveal>
         <section
           aria-labelledby="trend-heading"
-          className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -783,7 +783,7 @@ export function GarminRecoverySection({
             <Reveal className="min-w-0">
             <section
               aria-labelledby="sleep-stages-heading"
-              className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -834,7 +834,7 @@ export function GarminRecoverySection({
             <Reveal className="min-w-0" delay={0.06}>
             <section
               aria-labelledby="steps-heading"
-              className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -876,7 +876,7 @@ export function GarminRecoverySection({
             <Reveal className="min-w-0">
             <section
               aria-labelledby="resting-hr-heading"
-              className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -908,7 +908,7 @@ export function GarminRecoverySection({
             <Reveal className="min-w-0" delay={0.06}>
             <section
               aria-labelledby="battery-stress-heading"
-              className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -968,7 +968,7 @@ export function GarminRecentActivities({ rangeId }: { rangeId: GarminRangeId }) 
     <Reveal>
     <section
       aria-labelledby="garmin-activities-heading"
-      className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2

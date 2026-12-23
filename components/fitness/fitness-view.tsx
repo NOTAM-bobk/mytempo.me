@@ -128,7 +128,7 @@ function MetricCard({
   statusClass?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong">
+    <div className="min-w-0 rounded-2xl surface-3d p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <p className="text-xs font-medium text-muted">{label}</p>
@@ -168,7 +168,7 @@ function SummarySkeleton() {
             <Skeleton key={index} className="h-40" rounded="2xl" />
           ))}
         </div>
-        <div className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6">
+        <div className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6">
           <Skeleton className="h-5 w-48" rounded="md" />
           <Skeleton className="mt-2 h-3 w-72 max-w-full" rounded="md" />
           <Skeleton className="mt-5 h-[300px] w-full" rounded="2xl" />
@@ -188,7 +188,7 @@ function PageSkeleton() {
       <SummarySkeleton />
       <div
         aria-hidden="true"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
       >
         <Skeleton className="h-5 w-40" rounded="md" />
         <Skeleton className="mt-2 h-3 w-64 max-w-full" rounded="md" />
@@ -478,7 +478,7 @@ export function FitnessView({
       ) : wellnessQuery.isError ? (
         <section
           aria-label="Fitness data error"
-          className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
         >
           <SectionError
             title="Fitness and wellness data could not load"
@@ -493,7 +493,7 @@ export function FitnessView({
             <>
               <section
                 aria-label="No fitness data"
-                className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+                className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
               >
                 <EmptyPanel
                   pose="stretch"
@@ -579,7 +579,7 @@ export function FitnessView({
               <Reveal>
               <section
                 aria-labelledby="pmc-heading"
-                className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+                className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
               >
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
@@ -652,7 +652,7 @@ export function FitnessView({
               <Reveal>
               <section
                 aria-labelledby="workload-heading"
-                className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+                className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
               >
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
@@ -787,7 +787,7 @@ export function FitnessView({
       <Reveal>
       <section
         aria-labelledby="volume-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
       >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -920,7 +920,7 @@ export function FitnessView({
       <Reveal>
       <section
         aria-labelledby="zones-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
       >
         <div className="mb-4">
           <h2

@@ -221,13 +221,13 @@ export function GearTracker() {
 
         {hasGear ? (
           <dl className="grid grid-cols-3 gap-3">
-            <div className="rounded-xl border border-outline bg-surface px-4 py-3 shadow-panel">
+            <div className="rounded-2xl surface-3d px-4 py-3 shadow-panel">
               <dt className="text-xs font-medium text-muted">Gear</dt>
               <dd className="display-number tnum mt-1 text-lg text-on-surface">
                 {state.gear.length}
               </dd>
             </div>
-            <div className="rounded-xl border border-outline bg-surface px-4 py-3 shadow-panel">
+            <div className="rounded-2xl surface-3d px-4 py-3 shadow-panel">
               <dt className="text-xs font-medium text-muted">
                 Activities counted
               </dt>
@@ -235,7 +235,7 @@ export function GearTracker() {
                 {countedActivities}
               </dd>
             </div>
-            <div className="rounded-xl border border-outline bg-surface px-4 py-3 shadow-panel">
+            <div className="rounded-2xl surface-3d px-4 py-3 shadow-panel">
               <dt className="text-xs font-medium text-muted">Alerts</dt>
               <dd className="display-number tnum mt-1 text-lg text-on-surface">
                 {alertGear.length > 0

@@ -31,7 +31,7 @@ function PresetCard({
       aria-checked={selected}
       onClick={onSelect}
       className={cn(
-        "w-full rounded-xl border px-3.5 py-3 text-left transition-[border-color,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+        "w-full rounded-xl border px-3.5 py-3 text-left transition-[border-color,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         selected
           ? "border-primary bg-primary-container/50"
           : "border-outline bg-surface hover:bg-surface-muted",
@@ -114,7 +114,7 @@ export function QuestDialog({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-xl border border-outline bg-surface text-on-surface shadow-panel">
+        <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl surface-3d text-on-surface shadow-panel">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
               <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
@@ -170,7 +170,7 @@ export function QuestDialog({
                     onChange={(event) =>
                       setRaceId(event.target.value === "" ? null : event.target.value)
                     }
-                    className="mt-1.5 h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-outline bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <option value="">No race</option>
                     {upcomingRaces.map((race) => {

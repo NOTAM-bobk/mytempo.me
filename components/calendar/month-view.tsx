@@ -93,7 +93,7 @@ function MonthActivityBar({
       aria-label={ariaLabel}
       title={ariaLabel}
       style={sportStyle(SPORT_COLORS[group])}
-      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-[5px] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-[5px] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
     >
       <span
         aria-hidden="true"
@@ -184,7 +184,7 @@ function MonthEventBar({
       aria-label={ariaLabel}
       title={ariaLabel}
       style={sportStyle(color)}
-      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-[5px] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-[5px] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
     >
       <span
         aria-hidden="true"
@@ -259,7 +259,7 @@ function MonthDayCell({
           : "border-outline/60 bg-surface-muted/30",
         isToday &&
           inMonth &&
-          "border-[color-mix(in_oklab,var(--primary)_55%,transparent)] bg-[color-mix(in_oklab,var(--primary)_6%,var(--surface))] ring-2 ring-inset ring-[color-mix(in_oklab,var(--primary)_40%,transparent)]",
+          "border-ring bg-surface-container/60 ring-[3px] ring-inset ring-ring/25",
         isOver &&
           "border-secondary/60 bg-secondary-container/30 ring-2 ring-inset ring-secondary/60",
       )}
@@ -268,7 +268,7 @@ function MonthDayCell({
         type="button"
         onClick={open}
         aria-label={ariaLabel}
-        className="absolute inset-0 z-0 rounded-lg focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+        className="absolute inset-0 z-0 rounded-lg focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
       />
       <div className="pointer-events-none relative z-0 flex items-center gap-1.5 px-1.5 pt-1.5 sm:px-2.5 sm:pt-2.5">
         <span

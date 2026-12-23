@@ -997,7 +997,7 @@ export function ActivityChart({
         aria-label="Activity stream charts"
         aria-describedby={summaryId}
         onKeyDown={handleKeyDown}
-        className="mt-4 space-y-4 rounded-2xl outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+        className="mt-4 space-y-4 rounded-2xl outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       >
         {panels.map((panel, index) => (
           <div key={panel.id}>

@@ -149,7 +149,7 @@ export function ProgressionSection({
       <Reveal>
       <section
         aria-labelledby="fitness-progression-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
       >
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
@@ -232,7 +232,7 @@ export function ProgressionSection({
       <Reveal>
       <section
         aria-labelledby="sport-progression-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
       >
         <div className="min-w-0">
           <h3
@@ -291,7 +291,7 @@ export function ProgressionSection({
                     aria-pressed={active}
                     onClick={() => setSelectedSport(item.group)}
                     className={cn(
-                      "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                      "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       active
                         ? SPORT_TONES[item.group].chipActive
                         : SPORT_TONES[item.group].chipIdle,

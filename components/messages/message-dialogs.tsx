@@ -79,7 +79,7 @@ function ModalDialog({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-t-2xl border border-outline bg-surface text-on-surface shadow-panel sm:max-h-[85dvh] sm:rounded-xl">
+        <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-t-2xl bg-surface text-on-surface shadow-panel sm:max-h-[85dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
               <p className="text-xs font-medium text-muted">
@@ -96,7 +96,7 @@ function ModalDialog({
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <X aria-hidden="true" className="size-4" strokeWidth={1.9} />
             </button>
@@ -138,7 +138,7 @@ function PersonList({
               onClick={() => onPick(person)}
               aria-pressed={selected}
               className={cn(
-                "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
+                "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
                 selected
                   ? "bg-primary-container/70 text-on-surface"
                   : "text-on-surface hover:bg-surface-muted",
@@ -507,7 +507,7 @@ export function NewIntervalsChatDialog({
               onClick={() => switchMode("people")}
               aria-pressed={mode === "people"}
               className={cn(
-                "rounded-md px-2 py-2 text-center text-[13px] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "rounded-md px-2 py-2 text-center text-[13px] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 mode === "people"
                   ? "bg-surface text-on-surface shadow-panel"
                   : "text-muted hover:text-on-surface",
@@ -520,7 +520,7 @@ export function NewIntervalsChatDialog({
               onClick={() => switchMode("id")}
               aria-pressed={mode === "id"}
               className={cn(
-                "rounded-md px-2 py-2 text-center text-[13px] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "rounded-md px-2 py-2 text-center text-[13px] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 mode === "id"
                   ? "bg-surface text-on-surface shadow-panel"
                   : "text-muted hover:text-on-surface",
@@ -544,7 +544,7 @@ export function NewIntervalsChatDialog({
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Search people"
                   autoComplete="off"
-                  className="h-10 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-3 text-sm text-on-surface outline-none placeholder:text-faint focus:border-primary focus:ring-2 focus:ring-primary/25"
+                  className="h-10 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-3 text-sm text-on-surface outline-none placeholder:text-faint focus:border-ring focus:ring-[3px] focus:ring-ring/50"
                 />
               </label>
               <PersonList
@@ -889,7 +889,7 @@ export function NewGroupDialog({
                       type="button"
                       onClick={() => removeMember(member.id)}
                       aria-label={`Remove ${member.name || member.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-outline-strong bg-surface-muted/60 py-1 pl-2.5 pr-1.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-outline-strong bg-surface-muted/60 py-1 pl-2.5 pr-1.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       {member.name || member.id}
                       <X
@@ -915,7 +915,7 @@ export function NewGroupDialog({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search by public ID or name"
                 autoComplete="off"
-                className="h-10 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-3 text-sm text-on-surface outline-none placeholder:text-faint focus:border-primary focus:ring-2 focus:ring-primary/25"
+                className="h-10 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-3 text-sm text-on-surface outline-none placeholder:text-faint focus:border-ring focus:ring-[3px] focus:ring-ring/50"
               />
             </label>
             <DirectoryStatus
@@ -1182,7 +1182,7 @@ export function AddMemberDialog({
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by public ID or name"
               autoComplete="off"
-              className="h-10 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-3 text-sm text-on-surface outline-none placeholder:text-faint focus:border-primary focus:ring-2 focus:ring-primary/25"
+              className="h-10 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-3 text-sm text-on-surface outline-none placeholder:text-faint focus:border-ring focus:ring-[3px] focus:ring-ring/50"
             />
           </label>
           <DirectoryStatus

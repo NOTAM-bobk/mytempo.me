@@ -526,7 +526,7 @@ export function SettingsPanel({
 
       <section
         aria-labelledby="connections-heading"
-        className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+        className="overflow-hidden rounded-2xl surface-3d shadow-panel"
       >
         <div className="px-5 pt-5 sm:px-6 sm:pt-6">
           <h2
@@ -566,7 +566,7 @@ export function SettingsPanel({
                   aria-controls={`connection-panel-${connection.id}`}
                   onClick={() => toggleConnection(connection.id)}
                   className={cn(
-                    "group flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors duration-150 hover:bg-surface-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:px-6",
+                    "group flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors duration-150 hover:bg-surface-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:px-6",
                     open && "bg-surface-muted/40",
                   )}
                 >
@@ -940,7 +940,7 @@ export function SettingsPanel({
                 <button
                   type="button"
                   onClick={() => setPreference({ hiddenNavItems: [] })}
-                  className="rounded-md text-xs font-medium text-secondary underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="rounded-md text-xs font-medium text-secondary underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   Show all
                 </button>
@@ -1022,7 +1022,7 @@ export function SettingsPanel({
 
       <section
         aria-labelledby="source-code-heading"
-        className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-6"
+        className="rounded-2xl surface-3d p-5 shadow-panel sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-6"
       >
         <div className="min-w-0">
           <h2

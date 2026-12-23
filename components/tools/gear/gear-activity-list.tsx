@@ -99,7 +99,7 @@ export function GearActivityList({
         <div
           aria-busy="true"
           aria-label="Loading activities"
-          className="space-y-2 rounded-xl border border-outline bg-surface p-4 shadow-panel"
+          className="space-y-2 rounded-2xl surface-3d p-4 shadow-panel"
         >
           <span className="sr-only">Loading recent activities...</span>
           {Array.from({ length: 4 }, (_, index) => (
@@ -128,7 +128,7 @@ export function GearActivityList({
           counting mileage.
         </p>
       ) : (
-        <ul className="divide-y divide-outline overflow-hidden rounded-xl border border-outline bg-surface shadow-panel">
+        <ul className="divide-y divide-outline overflow-hidden rounded-2xl surface-3d shadow-panel">
           {visible.map((activity) => {
             const day = getActivityDateKey(activity);
             const distance =

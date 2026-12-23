@@ -39,7 +39,7 @@ const CATEGORY_COLOR: Record<BrainCategory, string> = {
 };
 
 const FIELD_CLASS =
-  "w-full rounded-xl border border-outline bg-surface px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60";
+  "w-full rounded-2xl surface-3d px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
 
 function SourceBadge({ node }: { node: BrainNode }) {
   return (
@@ -158,7 +158,7 @@ function BrainEntryDialog({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[540px] flex-col overflow-hidden rounded-t-2xl border border-outline bg-surface text-on-surface shadow-panel sm:max-h-[86dvh] sm:rounded-xl">
+        <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[540px] flex-col overflow-hidden rounded-t-2xl bg-surface text-on-surface shadow-panel sm:max-h-[86dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
               <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
@@ -180,7 +180,7 @@ function BrainEntryDialog({
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <X aria-hidden="true" className="size-4" strokeWidth={1.9} />
             </button>
@@ -371,7 +371,7 @@ export function AthleteBrainView({
 
   return (
     <div className="space-y-5">
-      <header className="rounded-2xl border border-outline bg-surface px-5 py-5 shadow-panel sm:px-6 sm:py-6">
+      <header className="rounded-2xl surface-3d px-5 py-5 shadow-panel sm:px-6 sm:py-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">

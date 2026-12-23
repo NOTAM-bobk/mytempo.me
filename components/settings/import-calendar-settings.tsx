@@ -153,7 +153,7 @@ export function ImportCalendarSettings() {
               setFile(event.target.files?.[0] ?? null);
               setMessage(null);
             }}
-            className="block w-full cursor-pointer rounded-xl border border-outline bg-surface text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-l-xl file:border-0 file:border-r file:border-outline file:bg-surface-muted file:px-3 file:py-2.5 file:text-xs file:font-medium file:text-on-surface hover:file:bg-surface-strong"
+            className="block w-full cursor-pointer rounded-2xl surface-3d text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-l-xl file:border-0 file:border-r file:border-outline file:bg-surface-muted file:px-3 file:py-2.5 file:text-xs file:font-medium file:text-on-surface hover:file:bg-surface-strong"
           />
           <div className="flex flex-wrap items-center gap-2">
             <button

@@ -225,7 +225,7 @@ function WeekActivityBlock({
       aria-label={ariaLabel}
       title={ariaLabel}
       style={sportStyle(SPORT_COLORS[group])}
-      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
     >
       <span
         aria-hidden="true"
@@ -315,7 +315,7 @@ function WeekEventBlock({
       aria-label={ariaLabel}
       title={ariaLabel}
       style={sportStyle(color)}
-      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
     >
       <span
         aria-hidden="true"
@@ -384,7 +384,7 @@ function WeekTimedActivity({
       title={ariaLabel}
       style={sportStyle(SPORT_COLORS[group])}
       className={cn(
-        "pointer-events-auto flex h-full w-full min-w-0 overflow-hidden rounded-md border text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
+        "pointer-events-auto flex h-full w-full min-w-0 overflow-hidden rounded-md border text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
         limited
           ? "border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-surface"
           : "border-[color:color-mix(in_oklab,var(--sport)_28%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_15%,var(--surface))]",
@@ -463,7 +463,7 @@ function WeekTimedEvent({
       aria-label={ariaLabel}
       title={ariaLabel}
       style={sportStyle(color)}
-      className="pointer-events-auto flex h-full w-full min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_9%,var(--surface))] text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+      className="pointer-events-auto flex h-full w-full min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_9%,var(--surface))] text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
     >
       <span className="w-1 shrink-0 bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
       <span className="min-w-0 flex-1 px-1.5 py-1 lg:px-2">
@@ -600,7 +600,7 @@ function WeekDayColumn({
         type="button"
         onClick={() => onSelectDay(day)}
         aria-label={`Open day insights for ${dayLabel}`}
-        className="absolute inset-0 z-0 rounded-none focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+        className="absolute inset-0 z-0 rounded-none focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
       />
 
       <div
@@ -729,7 +729,7 @@ function MobileWeekDay({
         type="button"
         onClick={() => onSelectDay(day)}
         aria-label={`Open day insights for ${dayLabel}`}
-        className="flex w-full items-center justify-between gap-2 px-4 pb-2 pt-3 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+        className="flex w-full items-center justify-between gap-2 px-4 pb-2 pt-3 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
       >
         <span className="flex min-w-0 items-baseline gap-2">
           <span

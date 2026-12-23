@@ -69,7 +69,7 @@ function FiltersSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading activity filters"
-      className="rounded-xl border border-outline bg-surface p-3 shadow-panel sm:p-4"
+      className="rounded-2xl surface-3d p-3 shadow-panel sm:p-4"
     >
       <span className="sr-only">Loading filters...</span>
       <div aria-hidden="true">
@@ -99,7 +99,7 @@ function ListSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading activities"
-      className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+      className="overflow-hidden rounded-2xl surface-3d shadow-panel"
     >
       <span className="sr-only">Loading activities...</span>
       <div aria-hidden="true" className="divide-y divide-outline">
@@ -325,7 +325,7 @@ export function ActivitiesView({
     <div className="space-y-5 sm:space-y-6">
       <section
         aria-label="Activity filters"
-        className="rounded-xl border border-outline bg-surface p-3 shadow-panel sm:p-4"
+        className="rounded-2xl surface-3d p-3 shadow-panel sm:p-4"
       >
         <div className="flex flex-col gap-3">
           <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_13rem_auto]">
@@ -341,7 +341,7 @@ export function ActivitiesView({
                 placeholder="Search by activity name"
                 aria-label="Search activities by name"
                 autoComplete="off"
-                className="h-9 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-9 text-sm text-on-surface placeholder:text-muted transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="h-9 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-9 text-sm text-on-surface placeholder:text-muted transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               />
               {search ? (
                 <button
@@ -364,7 +364,7 @@ export function ActivitiesView({
               <select
                 value={sort}
                 onChange={(event) => setSort(parseSort(event.target.value))}
-                className="h-9 w-full appearance-none rounded-lg border border-outline-strong bg-surface pl-9 pr-8 text-[0.8125rem] font-medium text-on-surface transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="h-9 w-full appearance-none rounded-lg border border-outline-strong bg-surface pl-9 pr-8 text-[0.8125rem] font-medium text-on-surface transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {ACTIVITY_SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -409,7 +409,7 @@ export function ActivitiesView({
                     aria-pressed={active}
                     onClick={() => selectRangeMode(option.value)}
                     className={cn(
-                      "inline-flex h-8 items-center rounded-lg border px-2.5 text-xs transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                      "inline-flex h-8 items-center rounded-lg border px-2.5 text-xs transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       active
                         ? "border-transparent bg-on-surface font-semibold text-surface shadow-panel"
                         : "border-outline bg-transparent font-medium text-muted hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface",
@@ -433,7 +433,7 @@ export function ActivitiesView({
                     min={MIN_DATE_KEY}
                     max={todayKey}
                     onChange={(event) => handleCustomFrom(event.target.value)}
-                    className="tnum h-9 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="tnum h-9 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   />
                 </label>
                 <label className="block min-w-0">
@@ -446,7 +446,7 @@ export function ActivitiesView({
                     min={MIN_DATE_KEY}
                     max={todayKey}
                     onChange={(event) => handleCustomTo(event.target.value)}
-                    className="tnum h-9 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="tnum h-9 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   />
                 </label>
               </div>
@@ -573,7 +573,7 @@ export function ActivitiesView({
       ) : totalCount === 0 ? (
         <section
           aria-label="No activities"
-          className="flex flex-col items-center rounded-xl border border-outline bg-surface px-5 py-10 text-center shadow-panel sm:px-8 sm:py-12"
+          className="flex flex-col items-center rounded-2xl surface-3d px-5 py-10 text-center shadow-panel sm:px-8 sm:py-12"
         >
           {rangeActivities.length === 0 ? (
             <>
@@ -628,7 +628,7 @@ export function ActivitiesView({
         <>
           <ul
             aria-label="Activities"
-            className="divide-y divide-outline overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+            className="divide-y divide-outline overflow-hidden rounded-2xl surface-3d shadow-panel"
           >
             {filtered.slice(0, visibleCount).map((activity, index) => (
               <ActivityRow

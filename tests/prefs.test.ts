@@ -17,7 +17,7 @@ describe("preferences", () => {
     expect(DEFAULT_PREFERENCES).toEqual({
       units: null,
       theme: "system",
-      accent: "papaya",
+      accent: "neutral",
       background: "default",
       firstDayOfWeek: 1,
       defaultCalendarView: "month",
@@ -114,7 +114,7 @@ describe("preferences", () => {
     expect(parsePreferences(stored)).toEqual({
       units: null,
       theme: "dark",
-      accent: "papaya",
+      accent: "neutral",
       background: "default",
       firstDayOfWeek: 0,
       defaultCalendarView: "month",
@@ -283,6 +283,7 @@ describe("preferences", () => {
     expect(script).toContain("data-background");
     expect(script).toContain("lavender");
     expect(script).toContain("papaya");
+    expect(script).toContain("neutral");
     expect(script).not.toContain("apiKey");
     expect(script).not.toContain("<");
     expect(script).not.toContain(">");

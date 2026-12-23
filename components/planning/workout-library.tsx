@@ -89,7 +89,7 @@ function WorkoutLibraryCard({
   }
 
   return (
-    <li className="rounded-2xl border border-outline bg-surface p-4 shadow-panel sm:p-5">
+    <li className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="break-words text-base font-semibold text-on-surface">
@@ -229,7 +229,7 @@ export function WorkoutLibrary({
   onOpenBuilder: () => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel">
+    <div className="overflow-hidden rounded-2xl surface-3d shadow-panel">
       <div className="flex items-start gap-3 px-5 py-5 sm:px-6 sm:py-6">
         <span
           aria-hidden="true"
