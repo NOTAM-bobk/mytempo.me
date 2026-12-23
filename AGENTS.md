@@ -37,7 +37,7 @@ App API routes live under `app/api/` (account, activities, activity-files, ai, a
 - **Package manager:** npm (`package-lock.json`). Node `>=22.19.0`. Use `npm ci`; do not add or upgrade deps without need.
 - **Data:** TanStack Query v5, Zod v4. **Charts/maps:** Recharts, uPlot, Leaflet/OpenStreetMap. **Auth:** Better Auth 1.7. **Files:** `@garmin/fitsdk`.
 - **Tests:** Vitest (`vitest.config.mts`, node env, `tests/**/*.test.ts`).
-- **Hosting:** Vercel (`next build`, `vercel.json` crons) and Cloudflare Workers via OpenNext (`wrangler.jsonc`, Worker name `mytempo`, `.open-next/`). No Node-only APIs that break on Workers; no ISR/cached routes (in-memory OpenNext config).
+- **Hosting:** Vercel (`next build`, `vercel.json` crons) and Cloudflare Workers via OpenNext (`wrangler.jsonc`, custom entry `worker.ts`, Worker name `mytempo`, `.open-next/`). `worker.ts` re-exports the OpenNext fetch handler and adds the hourly `0 * * * *` Cron Trigger for `/api/automations/cron`. No Node-only APIs that break on Workers; no ISR/cached routes (in-memory OpenNext config).
 
 ```bash
 npm ci
@@ -123,7 +123,7 @@ Demo data is `lib/demo/` only: deterministic sample athlete, read-only. Never us
 - **Supabase bandwidth rules:** select named columns, never `*`. Batch/debounce local edits before sync (`accountSyncLimiter` 120/min). Chat polling is incremental (messages at/after newest on screen; group list reads one latest message per group; own profile from session cookie), 12–20 s while visible, no realtime websocket. Activity file list/detail read only Postgres summary tables; streams decoded only on demand. Keep provider history out of Supabase.
 - **Server caches:** `lib/server-cache.ts` `TtlCache` is per server instance, with in-flight dedupe and `bypass` — a speed layer, never the source of truth. Keep caches bounded (`maxEntries`). Client `apiJson` sends `cache: "no-store"`, sets `X-Skip-Cache: 1` for 5 s after manual refresh (`requestFreshData()`). Server must honor `X-Skip-Cache` on cached read routes.
 - **Rate limits** (`lib/security/rate-limit.ts`, in-memory sliding windows per session/IP per instance — a quota guard, not global): proxied intervals/Garmin reads 120/min; calendar writes 30/min; AI chat 20/min + 60/h + 200/day; messages writes 20/min; coach writes 60/min per account; Garmin MCP workout writes 20/min; web search 20/min; weather 30/min; Strava automation scans 10/min; activity files 30/min; connect 10/10 min per IP; demo 60/10 min; signup 10/10 min; login 20/10 min; profile edits 30/min; account sync 120/min. Better Auth has its own limits. Return `{ error: { code, message, field? } }` via `lib/http.ts` `jsonError(...)` with `Cache-Control: no-store` and `Retry-After` on 429.
-- **Cron/background:** `vercel.json` calls `/api/automations/cron` and `/api/activity-files/cron` hourly with `Authorization: Bearer <CRON_SECRET>`. On Workers these need an external scheduler (Vercel Cron does not run there). Both return 503 without Supabase.
+- **Cron/background:** `vercel.json` calls `/api/automations/cron` and `/api/activity-files/cron` hourly with `Authorization: Bearer <CRON_SECRET>`. On Workers, the `0 * * * *` Cron Trigger in `wrangler.jsonc` calls `/api/automations/cron` hourly through the custom entry `worker.ts` (same Bearer secret; keeps stored sessions fresh). `/api/activity-files/cron` still needs an external scheduler on Workers. Both routes return 503 without Supabase.
 
 ## Coding conventions
 

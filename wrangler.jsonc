@@ -2,12 +2,18 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // The Worker name must match the Worker in the Cloudflare dashboard.
   "name": "mytempo",
-  "main": ".open-next/worker.js",
+  // Custom entry: re-exports the OpenNext fetch handler and adds the hourly
+  // scheduled handler that calls /api/automations/cron.
+  "main": "./worker.ts",
   "compatibility_date": "2026-12-18",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS",
+  },
+  "triggers": {
+    // Hourly automation check at minute 0 (UTC), the same as vercel.json.
+    "crons": ["0 * * * *"],
   },
   "observability": {
     "enabled": true,
