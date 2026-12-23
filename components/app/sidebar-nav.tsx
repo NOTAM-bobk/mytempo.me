@@ -15,6 +15,8 @@ export type SidebarNavItem = {
   description?: string;
   /** Small tag at the end of the row, such as "Soon". */
   badge?: string;
+  /** Match the path exactly, for section home routes like /coach. */
+  exact?: boolean;
 };
 
 type TooltipState = {
@@ -108,7 +110,9 @@ export function SidebarNav({
     <nav aria-label="Primary" className={className}>
       <ul role="list" className="flex list-none flex-col gap-0.5">
         {items.map((item) => {
-          const active = isActivePath(pathname, item.href);
+          const active = item.exact
+            ? pathname === item.href
+            : isActivePath(pathname, item.href);
           const Icon = item.icon;
           return (
             <li key={item.href}>

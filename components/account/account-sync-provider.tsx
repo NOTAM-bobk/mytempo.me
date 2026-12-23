@@ -13,6 +13,7 @@ import { AccountDataSnapshot, ACCOUNT_DATA_SECTIONS, type AccountDataSection } f
 import {
   ACCOUNT_SYNC_EVENTS,
   ACCOUNT_SYNC_STORAGE_KEYS,
+  mergeSyncedSettings,
 } from "@/lib/account/local";
 import type { AccountInfo } from "@/lib/account/rules";
 import { ApiClientError, apiJson } from "@/lib/api-client";
@@ -94,9 +95,10 @@ function writeLocalSection(section: AccountDataSection, raw: string): void {
 
 /**
  * Keeps settings, Progress, Athlete Brain, and Automation rules in step with
- * the signed-in account's backend copy. On first load the server copy wins;
- * when a section has no server copy yet, the current local value is uploaded.
- * Each later local change saves after a short debounce.
+ * the signed-in account's backend copy. On first load the server copy wins,
+ * except the account mode, which stays with this device; when a section has
+ * no server copy yet, the current local value is uploaded. Each later local
+ * change saves after a short debounce.
  */
 export function AccountSyncProvider({
   account,
@@ -182,9 +184,33 @@ export function AccountSyncProvider({
     for (const section of ACCOUNT_DATA_SECTIONS) {
       const serverValue = snapshot[section];
       if (serverValue !== null && serverValue !== undefined) {
-        const raw = serializeValue(section, serverValue);
-        lastSentRef.current.set(section, raw);
-        writeLocalSection(section, raw);
+        const serverRaw = serializeValue(section, serverValue);
+        if (section === "settings") {
+          let localRaw: string | null = null;
+          try {
+            localRaw = window.localStorage.getItem(
+              ACCOUNT_SYNC_STORAGE_KEYS.settings,
+            );
+          } catch {
+            localRaw = null;
+          }
+          const merged = mergeSyncedSettings(serverValue, localRaw);
+          const mergedRaw = serializeValue(section, merged);
+          if (mergedRaw !== serverRaw) {
+            // Account mode is picked on this device. Keep it when the server
+            // copy loads, and save the merged settings so the next load
+            // agrees with this one.
+            writeLocalSection(section, mergedRaw);
+            timers.push(
+              window.setTimeout(() => {
+                void pushSection(section, merged, mergedRaw);
+              }, 0),
+            );
+            continue;
+          }
+        }
+        lastSentRef.current.set(section, serverRaw);
+        writeLocalSection(section, serverRaw);
         continue;
       }
       let localRaw: string | null = null;
