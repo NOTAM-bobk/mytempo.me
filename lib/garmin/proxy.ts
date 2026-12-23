@@ -28,6 +28,7 @@ import {
   curveSpecRange,
   daysBetweenKeys,
 } from "@/lib/curves";
+import { TtlCache } from "@/lib/server-cache";
 import { getSportGroup } from "@/lib/sports";
 import { GarminRequestError, garminGet } from "./server";
 import {
@@ -55,17 +56,31 @@ const LOAD_WARMUP_DAYS = 84;
 const CHUNK_CONCURRENCY = 1;
 const GARMIN_ACTIVITY_ID = /^g(\d{1,20})$/;
 /**
- * Stream reads for one curve request. Garmin requests are spaced about one
- * second apart, so curves use the newest sessions in each period and stay
- * within a few requests. Curves are cached like other read resources.
+ * Stream reads for one curve request, shared across the requested periods.
+ * Garmin requests are spaced about one second apart, so one request reads a
+ * paced batch of sessions. Per-activity points are cached and later requests
+ * read the next batch, so coverage widens without slowing each page load.
  */
-const MAX_CURVE_STREAMS = 6;
+const MAX_CURVE_STREAMS = 8;
 /** More samples than charts need, so short best efforts stay close to real. */
 const CURVE_STREAM_CHART_SIZE = 5000;
 /** "All time" for Garmin reads the last 12 months to bound Garmin calls. */
 const GARMIN_ALL_CURVE_DAYS = 365;
 /** Runs shorter than this have no useful curve points beyond the easy end. */
 const CURVE_RUN_MIN_METERS = 400;
+/** Finished activity streams do not change, so their points stay cached. */
+const CURVE_POINTS_TTL_MS = 12 * 60 * 60 * 1_000;
+/** Empty streams get a short cache so a late sync can still fill them in. */
+const CURVE_EMPTY_TTL_MS = 30 * 60 * 1_000;
+const CURVE_CACHE_MAX_ENTRIES = 2_000;
+const curvePointsCache = new TtlCache<CurvePoint[]>({
+  maxEntries: CURVE_CACHE_MAX_ENTRIES,
+});
+
+/** Clear cached per-activity curve points. Tests call this between cases. */
+export function clearGarminCurveCache(): void {
+  curvePointsCache.clear();
+}
 
 type Options = { signal?: AbortSignal };
 
@@ -762,10 +777,95 @@ type CurveWindow = {
   allTime: boolean;
 };
 
+function newestFirst(a: ActivitySummary, b: ActivitySummary): number {
+  return (
+    (b.startDateLocal ?? "").localeCompare(a.startDateLocal ?? "") ||
+    b.id.localeCompare(a.id)
+  );
+}
+
+/** Likely effort quality: average watts for rides, average speed for runs. */
+function curveStrength(kind: CurveKind, activity: ActivitySummary): number {
+  return kind === "power"
+    ? (activity.averageWatts ?? 0)
+    : (activity.averageSpeedMps ?? 0);
+}
+
+/** Longest sessions cover the long end of the curve. */
+function curveLength(kind: CurveKind, activity: ActivitySummary): number {
+  return kind === "power"
+    ? (activity.movingTimeSeconds ?? 0)
+    : (activity.distanceMeters ?? 0);
+}
+
+/**
+ * Newest first, then midpoints of the remaining dates, so a few reads are
+ * spread across the whole period instead of only its newest end.
+ */
+function spreadAcrossDates(
+  newestFirstActivities: readonly ActivitySummary[],
+): ActivitySummary[] {
+  if (newestFirstActivities.length === 0) return [];
+  const spread: ActivitySummary[] = [newestFirstActivities[0]!];
+  const ranges: [number, number][] = [
+    [1, newestFirstActivities.length - 1],
+  ];
+  for (let head = 0; head < ranges.length; head += 1) {
+    const [start, end] = ranges[head]!;
+    if (start > end) continue;
+    const middle = Math.floor((start + end) / 2);
+    spread.push(newestFirstActivities[middle]!);
+    ranges.push([start, middle - 1], [middle + 1, end]);
+  }
+  return spread;
+}
+
+/**
+ * Order sessions so the next batch is likely to hold best efforts and still
+ * covers the whole period: interleave top average power or speed, longest
+ * sessions, and sessions spread across the dates.
+ */
+function orderCurveCandidates(
+  kind: CurveKind,
+  candidates: readonly ActivitySummary[],
+): ActivitySummary[] {
+  const byStrength = [...candidates].sort(
+    (a, b) =>
+      curveStrength(kind, b) - curveStrength(kind, a) || newestFirst(a, b),
+  );
+  const byLength = [...candidates].sort(
+    (a, b) => curveLength(kind, b) - curveLength(kind, a) || newestFirst(a, b),
+  );
+  const byDate = spreadAcrossDates([...candidates].sort(newestFirst));
+  const lanes = [byStrength, byLength, byDate];
+  const seen = new Set<string>();
+  const ordered: ActivitySummary[] = [];
+  for (let round = 0; round < candidates.length; round += 1) {
+    for (const lane of lanes) {
+      const activity = lane[round];
+      if (!activity || seen.has(activity.id)) continue;
+      seen.add(activity.id);
+      ordered.push(activity);
+    }
+  }
+  return ordered;
+}
+
+function curvePointsKey(
+  apiKey: string,
+  kind: CurveKind,
+  activityId: string,
+): string {
+  return `${apiKey}\0${kind}\0${activityId}\0${CURVE_STREAM_CHART_SIZE}`;
+}
+
 /**
  * Compute power or pace curves from Garmin activity streams for one or two
- * periods. Only the newest qualifying sessions in each period are read, so a
- * curve covers recent best efforts without many Garmin requests.
+ * periods. Every qualifying session in a period is a candidate. Each request
+ * reads the next paced batch, chosen from likely best efforts across the whole
+ * period, and caches each session's points. The curve merges every cached
+ * session, so later requests keep widening coverage without reading the same
+ * streams again.
  */
 async function garminCurves(
   kind: CurveKind,
@@ -806,35 +906,63 @@ async function garminCurves(
   const summaries = summariesFrom(
     await searchActivities(apiKey, overallOldest, overallNewest, options),
   );
-  const perWindow = windows.map((window) => {
-    const candidates = summaries
-      .filter((activity) => {
-        const date = dateOf(activity.startDateLocal);
-        if (!date || date < window.oldest || date > window.newest) return false;
-        if (kind === "power") {
-          return (
-            getSportGroup(activity.type) === "ride" &&
-            pos(activity.averageWatts) !== null
-          );
-        }
+  const perWindow = windows.map((window) => ({
+    window,
+    candidates: summaries.filter((activity) => {
+      const date = dateOf(activity.startDateLocal);
+      if (!date || date < window.oldest || date > window.newest) return false;
+      if (kind === "power") {
         return (
-          getSportGroup(activity.type) === "run" &&
-          (activity.distanceMeters ?? 0) >= CURVE_RUN_MIN_METERS
+          getSportGroup(activity.type) === "ride" &&
+          pos(activity.averageWatts) !== null
         );
-      })
-      .reverse()
-      .slice(0, Math.max(1, Math.floor(MAX_CURVE_STREAMS / windows.length)));
-    return { window, candidates };
-  });
+      }
+      return (
+        getSportGroup(activity.type) === "run" &&
+        (activity.distanceMeters ?? 0) >= CURVE_RUN_MIN_METERS
+      );
+    }),
+  }));
 
-  const selected = new Map<string, ActivitySummary>();
-  for (const entry of perWindow) {
-    for (const activity of entry.candidates) selected.set(activity.id, activity);
-  }
+  // Cached sessions count toward every window they fall in. An empty cached
+  // value marks a session already tried that has no usable curve points.
   const computed = new Map<string, CurvePoint[]>();
-  for (const activity of selected.values()) {
+  const known = new Set<string>();
+  for (const { candidates } of perWindow) {
+    for (const activity of candidates) {
+      if (known.has(activity.id)) continue;
+      const points = curvePointsCache.get(
+        curvePointsKey(apiKey, kind, activity.id),
+      );
+      if (points === undefined) continue;
+      known.add(activity.id);
+      if (points.length > 0) computed.set(activity.id, points);
+    }
+  }
+
+  const perWindowBudget = Math.max(
+    1,
+    Math.floor(MAX_CURVE_STREAMS / windows.length),
+  );
+  const planned = new Set<string>();
+  const toFetch: ActivitySummary[] = [];
+  for (const { candidates } of perWindow) {
+    const uncached = candidates.filter(
+      (activity) => !known.has(activity.id) && !planned.has(activity.id),
+    );
+    let budget = perWindowBudget;
+    for (const activity of orderCurveCandidates(kind, uncached)) {
+      if (budget <= 0) break;
+      planned.add(activity.id);
+      toFetch.push(activity);
+      budget -= 1;
+    }
+  }
+
+  for (const activity of toFetch) {
     const garminId = parseGarminActivityId(activity.id);
     if (!garminId) continue;
+    const cacheKey = curvePointsKey(apiKey, kind, activity.id);
     let series: GarminDetailSeries | null;
     try {
       series = await activityDetailSeries(
@@ -855,7 +983,10 @@ async function garminCurves(
       }
       continue;
     }
-    if (!series) continue;
+    if (!series) {
+      curvePointsCache.set(cacheKey, [], CURVE_EMPTY_TTL_MS);
+      continue;
+    }
     const points =
       kind === "power"
         ? computePowerCurvePoints(series.time, series.watts, activity.id)
@@ -865,12 +996,19 @@ async function garminCurves(
             series.speed,
             activity.id,
           );
-    if (points.length > 0) computed.set(activity.id, points);
+    if (points.length > 0) {
+      curvePointsCache.set(cacheKey, points, CURVE_POINTS_TTL_MS);
+      computed.set(activity.id, points);
+    } else {
+      curvePointsCache.set(cacheKey, [], CURVE_EMPTY_TTL_MS);
+    }
   }
 
   const curves: AthleteCurve[] = [];
   for (const { window, candidates } of perWindow) {
-    const used = candidates.filter((activity) => computed.has(activity.id));
+    const used = candidates.filter(
+      (activity) => (computed.get(activity.id)?.length ?? 0) > 0,
+    );
     if (used.length === 0) continue;
     const range = curveSpecRange(window.spec);
     const dates = used

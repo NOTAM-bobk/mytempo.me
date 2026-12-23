@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import {
   buildGarminProxyPayload,
+  clearGarminCurveCache,
   garminTypeToIntervals,
   toGarminActivitySummary,
 } from "@/lib/garmin/proxy";
@@ -200,15 +201,88 @@ function target(
   };
 }
 
+/**
+ * Twelve power rides over three months. The oldest ride has the highest
+ * average power, the sixth ride is the longest, and the newest rides are easy.
+ */
+function installCurveRidesFetch(
+  options: { streamPower?: (index: number) => number } = {},
+) {
+  const token = makeJwt(Math.floor(Date.now() / 1_000) + 86_400);
+  const detailRequests: string[] = [];
+  const durations = [
+    3600, 1800, 1800, 1800, 1800, 14400, 1800, 1800, 1800, 1800, 1800, 1800,
+  ];
+  const rides = durations.map((duration, index) => {
+    const date = new Date(Date.UTC(2025, 0, 1 + index * 7))
+      .toISOString()
+      .slice(0, 10);
+    return {
+      activityId: 701 + index,
+      activityName: `Ride ${index + 1}`,
+      activityType: { typeKey: "road_biking" },
+      startTimeLocal: `${date} 08:00:00`,
+      startTimeGMT: `${date} 07:00:00`,
+      distance: 30000,
+      movingDuration: duration,
+      avgPower: 360 - index * 10,
+      activityTrainingLoad: 50,
+    };
+  });
+  const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url,
+    );
+    if (url.pathname === GARMIN_TOKEN_PATH) return new Response(token);
+    if (url.pathname === "/activitylist-service/activities/search/activities") {
+      return json(rides);
+    }
+    const detail = /^\/activity-service\/activity\/(\d+)\/details$/.exec(
+      url.pathname,
+    );
+    if (detail) {
+      const id = detail[1]!;
+      detailRequests.push(`g${id}`);
+      const index = Number(id) - 701;
+      const duration = durations[index] ?? 1800;
+      const watts = options.streamPower
+        ? options.streamPower(index)
+        : index === 0
+          ? 420
+          : 300;
+      const activityDetailMetrics: { metrics: number[] }[] = [];
+      for (let second = 0; second <= duration; second += 30) {
+        activityDetailMetrics.push({ metrics: [second, watts] });
+      }
+      return json({
+        metricDescriptors: [
+          { metricsIndex: 0, key: "sumDuration" },
+          { metricsIndex: 1, key: "directPower" },
+        ],
+        activityDetailMetrics,
+      });
+    }
+    return json({ message: "not found" }, 404);
+  });
+  vi.stubGlobal("fetch", fetchImpl);
+  return { detailRequests, fetchImpl };
+}
+
 describe("Garmin proxy payloads", () => {
   beforeEach(() => {
     vi.stubEnv("GARMIN_REQUEST_INTERVAL_MS", "0");
     clearGarminTokenCache();
+    clearGarminCurveCache();
   });
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     clearGarminTokenCache();
+    clearGarminCurveCache();
   });
 
   it("maps Garmin activity types and summaries", () => {
@@ -551,6 +625,160 @@ describe("Garmin proxy payloads", () => {
         String(input).includes("/activity/301/details?maxChartSize=5000"),
       ),
     ).toBe(true);
+  });
+
+  it("reads likely best efforts across the whole period for Garmin curves", async () => {
+    const { detailRequests } = installCurveRidesFetch();
+    const request = (curves: string) =>
+      buildGarminProxyPayload(
+        target("athleteCurves", {
+          curveKind: "power",
+          query: { type: "Ride", curves },
+        }),
+        ["athlete", "0", "curves", "power"],
+        { apiKey: KEY },
+      );
+
+    const payload = await request("r.2025-01-01.2025-03-31");
+    const curves = payload?.curves as {
+      points: { x: number; y: number; activityId: string | null }[];
+    }[];
+    expect(detailRequests).toHaveLength(8);
+    // The oldest ride has the best average power and the middle ride is the
+    // longest. Both are read even though newer rides exist.
+    expect(detailRequests).toContain("g701");
+    expect(detailRequests).toContain("g706");
+    expect(detailRequests).not.toContain("g710");
+    expect(curves[0]?.points.find((point) => point.x === 5)).toEqual({
+      x: 5,
+      y: 420,
+      activityId: "g701",
+    });
+
+    // With two periods, the paced stream budget is split between them.
+    clearGarminCurveCache();
+    detailRequests.length = 0;
+    await request("r.2025-01-01.2025-01-31,r.2025-02-01.2025-03-31");
+    expect(detailRequests).toHaveLength(8);
+    expect(
+      detailRequests.filter((id) => Number(id.slice(1)) <= 705),
+    ).toHaveLength(4);
+    expect(
+      detailRequests.filter((id) => Number(id.slice(1)) > 705),
+    ).toHaveLength(4);
+  });
+
+  it("widens Garmin curve coverage across requests and reuses cached points", async () => {
+    const { detailRequests } = installCurveRidesFetch({
+      streamPower: (index) => (index === 9 ? 500 : index === 0 ? 420 : 300),
+    });
+    const request = () =>
+      buildGarminProxyPayload(
+        target("athleteCurves", {
+          curveKind: "power",
+          query: { type: "Ride", curves: "r.2025-01-01.2025-03-31" },
+        }),
+        ["athlete", "0", "curves", "power"],
+        { apiKey: KEY },
+      );
+    type CurvePayload = {
+      curves: {
+        movingTimeSeconds: number | null;
+        points: { x: number; y: number; activityId: string | null }[];
+      }[];
+    };
+
+    const first = (await request()) as CurvePayload;
+    const firstBatch = [...detailRequests];
+    expect(firstBatch).toHaveLength(8);
+    expect(firstBatch).not.toContain("g710");
+    expect(first.curves[0]?.points.find((point) => point.x === 5)).toEqual({
+      x: 5,
+      y: 420,
+      activityId: "g701",
+    });
+
+    detailRequests.length = 0;
+    const second = (await request()) as CurvePayload;
+    expect(detailRequests).toHaveLength(4);
+    expect(detailRequests).toContain("g710");
+    for (const id of detailRequests) {
+      expect(firstBatch).not.toContain(id);
+    }
+    expect(second.curves[0]?.points.find((point) => point.x === 5)).toEqual({
+      x: 5,
+      y: 500,
+      activityId: "g710",
+    });
+    expect(second.curves[0]?.movingTimeSeconds).toBe(36_000);
+
+    detailRequests.length = 0;
+    const third = (await request()) as CurvePayload;
+    expect(detailRequests).toHaveLength(0);
+    expect(third.curves[0]?.points.find((point) => point.x === 5)).toEqual({
+      x: 5,
+      y: 500,
+      activityId: "g710",
+    });
+  });
+
+  it("caches sessions with no usable curve points", async () => {
+    const token = makeJwt(Math.floor(Date.now() / 1_000) + 86_400);
+    const detailRequests: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url,
+        );
+        if (url.pathname === GARMIN_TOKEN_PATH) return new Response(token);
+        if (url.pathname === "/activitylist-service/activities/search/activities") {
+          return json([
+            {
+              activityId: 801,
+              activityName: "No Power Ride",
+              activityType: { typeKey: "road_biking" },
+              startTimeLocal: "2025-02-10 08:00:00",
+              startTimeGMT: "2025-02-10 07:00:00",
+              distance: 30000,
+              movingDuration: 3600,
+              avgPower: 250,
+            },
+          ]);
+        }
+        if (url.pathname === "/activity-service/activity/801/details") {
+          detailRequests.push("g801");
+          return json({
+            metricDescriptors: [
+              { metricsIndex: 0, key: "sumDuration" },
+              { metricsIndex: 1, key: "directHeartRate" },
+            ],
+            activityDetailMetrics: [0, 60, 120].map((second) => ({
+              metrics: [second, 140],
+            })),
+          });
+        }
+        return json({ message: "not found" }, 404);
+      }),
+    );
+    const request = () =>
+      buildGarminProxyPayload(
+        target("athleteCurves", {
+          curveKind: "power",
+          query: { type: "Ride", curves: "r.2025-02-01.2025-02-28" },
+        }),
+        ["athlete", "0", "curves", "power"],
+        { apiKey: KEY },
+      );
+
+    expect((await request())?.curves).toEqual([]);
+    expect(detailRequests).toEqual(["g801"]);
+    expect((await request())?.curves).toEqual([]);
+    expect(detailRequests).toEqual(["g801"]);
   });
 
   it("returns no Garmin curves when the period has no qualifying sessions", async () => {
