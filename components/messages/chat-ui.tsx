@@ -14,7 +14,6 @@ import {
   Activity as ActivityIcon,
   ArrowLeft,
   LoaderCircle,
-  MessagesSquare,
   Plus,
   RefreshCw,
   Search,
@@ -177,15 +176,15 @@ const SOURCE_OPTIONS: readonly {
 ];
 
 /**
- * Header above the inbox: back button, title, the Zone2 / intervals.icu
- * switch, refresh, and the New chat button. It sits at the top of the messages
- * page so the inbox below keeps the rest of the page height.
+ * Header above the inbox: back button, the Zone2 / intervals.icu switch,
+ * refresh, and the New chat button. It sits at the top of the messages page
+ * so the inbox below keeps the rest of the page height. The page title stays
+ * available to screen readers only; an open chat shows its title in the pane.
  */
 export function MessagesTopBar({
   onBack,
   backLabel,
   title,
-  subtitle,
   source,
   onSwitch,
   refreshing,
@@ -200,7 +199,6 @@ export function MessagesTopBar({
   onBack: () => void;
   backLabel: string;
   title: string;
-  subtitle?: string;
   source: MessageSource;
   onSwitch: (source: MessageSource) => void;
   refreshing: boolean;
@@ -220,6 +218,7 @@ export function MessagesTopBar({
 
   return (
     <header className="flex shrink-0 items-center gap-1.5 border-b border-outline bg-surface px-2.5 pb-2.5 pt-2.5 sm:gap-2.5 sm:px-5 sm:pb-3 sm:pt-3.5">
+      <h1 className="sr-only">{title}</h1>
       {hideBack ? null : (
         <button
           type="button"
@@ -232,26 +231,7 @@ export function MessagesTopBar({
         </button>
       )}
 
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          className="hidden size-9 shrink-0 place-items-center rounded-xl bg-primary-container text-on-primary-container sm:grid"
-        >
-          <MessagesSquare className="size-[1.05rem]" strokeWidth={1.8} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[0.95rem] font-semibold leading-tight text-on-surface">
-            {title}
-          </h1>
-          {subtitle ? (
-            <p className="mt-0.5 truncate text-[0.7rem] leading-tight text-muted">
-              {subtitle}
-            </p>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
         {switchOptions.length > 1 ? (
           <div
             role="group"

@@ -601,17 +601,6 @@ export function MyTempoInbox({
         hideBack={!selected}
         backLabel="Back to messages"
         title={selected ? selectedTitle : "Messages"}
-        subtitle={
-          selected
-            ? readOnly
-              ? "Sample data, read only"
-              : selectedContact
-                ? selectedContact.role === "coach"
-                  ? "Your coach"
-                  : "Your athlete"
-                : undefined
-            : `Zone2 Group chats${readOnly ? " · Sample data, read only" : ""}`
-        }
         source="mytempo"
         onSwitch={onSwitch}
         showIntervalsSwitch={intervalsConnected}

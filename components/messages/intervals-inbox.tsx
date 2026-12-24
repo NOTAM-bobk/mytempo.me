@@ -401,13 +401,6 @@ export function IntervalsInbox({
         hideBack={!selectedId}
         backLabel="Back to chats"
         title={selectedId ? (activeChat?.name ?? "Chat") : "Messages"}
-        subtitle={
-          selectedId
-            ? readOnly
-              ? "Sample data, read only"
-              : undefined
-            : `Your intervals.icu chats${readOnly ? " · Sample data, read only" : ""}`
-        }
         source="intervals"
         onSwitch={onSwitch}
         refreshing={refreshing}

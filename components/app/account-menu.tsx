@@ -24,24 +24,17 @@ import {
   useUnreadActivityNotes,
   useUnreadMessageCount,
 } from "@/hooks/use-unread";
-import { useUnitSystem } from "@/hooks/use-unit-system";
 import { writeAccountModeCookie } from "@/lib/account-mode";
 import type { AccountInfo } from "@/lib/account/rules";
 import type { AccountMode, ThemePreference } from "@/lib/prefs";
 import { getBadgeRingTier } from "@/lib/progress/shop";
 import type { ProviderStatus } from "@/lib/providers";
-import type { UnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 const THEME_OPTIONS: readonly SegmentedOption<ThemePreference>[] = [
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
-];
-
-const UNIT_OPTIONS: readonly SegmentedOption<UnitSystem>[] = [
-  { value: "metric", label: "Metric" },
-  { value: "imperial", label: "Imperial" },
 ];
 
 const ACCOUNT_MODE_OPTIONS: readonly SegmentedOption<AccountMode>[] = [
@@ -52,7 +45,8 @@ const ACCOUNT_MODE_OPTIONS: readonly SegmentedOption<AccountMode>[] = [
 /**
  * Account button in the sidebar footer (or the phone More sheet). The menu
  * opens upward in the sidebar and drops inline in the sheet. It holds the
- * profile, units and theme controls, and sign out.
+ * profile, account mode and theme controls, and sign out. Units live in
+ * Settings under Appearance.
  */
 export function AccountMenu({
   providers,
@@ -84,10 +78,8 @@ export function AccountMenu({
   const notificationsButtonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const themeLabelId = `${panelId}-theme`;
-  const unitsLabelId = `${panelId}-units`;
   const modeLabelId = `${panelId}-mode`;
   const { preferences, setPreference } = usePreferences();
-  const unitSystem = useUnitSystem(providers.intervals);
   const { badgeId, badge } = useEquippedBadge();
   const unreadMessages = useUnreadMessageCount({
     intervals: Boolean(providers.intervals) || demo,
@@ -326,18 +318,6 @@ export function AccountMenu({
             value={preferences.accountMode}
             options={ACCOUNT_MODE_OPTIONS}
             onChange={handleAccountModeChange}
-          />
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <span id={unitsLabelId} className="text-xs font-medium text-muted">
-            Units
-          </span>
-          <SegmentedControl
-            name="account-units"
-            labelledBy={unitsLabelId}
-            value={unitSystem}
-            options={UNIT_OPTIONS}
-            onChange={(units) => setPreference({ units })}
           />
         </div>
         <div className="flex items-center justify-between gap-3">
