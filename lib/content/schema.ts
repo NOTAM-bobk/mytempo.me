@@ -1,4 +1,4 @@
-import { SITE_NAME, SITE_URL } from "@/lib/content/site";
+import { SITE_CONTACT, SITE_NAME, SITE_URL } from "@/lib/content/site";
 import type {
   Article,
   Comparison,
@@ -163,6 +163,10 @@ const appEntity = {
     "Optional AI Coach with your own AI provider key",
     "Strava and intervals.icu automation rules",
     "Coach mode for planning athletes' calendars",
+    "Zone2 Group messages and intervals.icu chats",
+    "Activity notes, saved activities, and custom metrics for activity files",
+    "Google Calendar, Google Tasks, Todoist, and .ics calendar connections",
+    "Installable app with an optional read-only offline snapshot",
   ],
   offers: {
     "@type": "Offer",
@@ -243,6 +247,21 @@ export const siteGraphSchema = {
       url: SITE_URL,
       logo: `${SITE_URL}/icons/icon-512.png`,
       founder: { "@type": "Person", name: "Sawyer Schulz" },
+      email: SITE_CONTACT.email,
+      telephone: SITE_CONTACT.phone,
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: SITE_CONTACT.city,
+        addressRegion: SITE_CONTACT.region,
+        addressCountry: "US",
+      },
+      contactPoint: {
+        "@type": "ContactPoint",
+        contactType: "owner",
+        email: SITE_CONTACT.email,
+        telephone: SITE_CONTACT.phone,
+        availableLanguage: "English",
+      },
     },
     appEntity,
   ],

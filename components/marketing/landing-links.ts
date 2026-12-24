@@ -8,6 +8,8 @@ import {
   MessagesSquare,
   TrendingUp,
   Trophy,
+  Users,
+  Workflow,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -31,6 +33,8 @@ export const INSIDE_LINKS: readonly InsideLink[] = [
   { href: "#ai", label: "AI Coach", icon: MessageSquareText },
   { href: "#brain", label: "Athlete Brain", icon: Brain },
   { href: "#messages", label: "Messages", icon: MessagesSquare },
+  { href: "#automation", label: "Automation", icon: Workflow },
+  { href: "#coach", label: "Coach mode", icon: Users },
   { href: "#tools", label: "Tools", icon: Wrench },
 ];
 
@@ -50,8 +54,8 @@ export const LEGAL_LINKS: readonly LandingLink[] = [
     label: "Garmin and other providers",
   },
   {
-    href: "/privacy#ai-assistant-optional",
-    label: "AI assistant and your data",
+    href: "/privacy#ai-coach-optional",
+    label: "AI Coach and your data",
   },
   {
     href: "/terms#no-medical-or-coaching-advice",

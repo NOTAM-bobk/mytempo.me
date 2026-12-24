@@ -10,7 +10,11 @@ import { getArticlesBySlugs } from "@/lib/content/blog";
 import { COMPARISONS } from "@/lib/content/comparisons";
 import { breadcrumbSchema, faqSchema, topicSchema } from "@/lib/content/schema";
 import { formatContentDate, readingTimeLabel } from "@/lib/content/site";
-import { getTopicByPath, topicPath } from "@/lib/content/topics";
+import {
+  featureLandingHref,
+  getTopicByPath,
+  topicPath,
+} from "@/lib/content/topics";
 import type { TopicPage } from "@/lib/content/types";
 
 const HUB: Record<TopicPage["kind"], { href: string; label: string }> = {
@@ -22,6 +26,8 @@ const HUB: Record<TopicPage["kind"], { href: string; label: string }> = {
 /** Shared layout for feature, integration, and "for" pages. */
 export function TopicPageView({ topic }: { topic: TopicPage }) {
   const hub = HUB[topic.kind];
+  const landingHref =
+    topic.kind === "feature" ? featureLandingHref(topic.slug) : undefined;
   const breadcrumbs = [
     { href: "/", label: "Home" },
     hub,
@@ -50,6 +56,9 @@ export function TopicPageView({ topic }: { topic: TopicPage }) {
           <div className="ed-article-meta">
             <span>By zone2.fyi</span>
             <span>Updated {formatContentDate(topic.updatedAt)}</span>
+            {landingHref ? (
+              <Link href={landingHref}>See it on the home page</Link>
+            ) : null}
           </div>
         </header>
 
@@ -95,10 +104,17 @@ export function TopicPageView({ topic }: { topic: TopicPage }) {
 
             <div className="ed-inline-cta">
               <p>See it with a sample athlete, or start with your own data.</p>
-              <Link href="/signup" className="ed-btn">
-                Create a zone2 account
-                <ArrowRight aria-hidden="true" strokeWidth={1.9} />
-              </Link>
+              <div className="ed-inline-actions">
+                {landingHref ? (
+                  <Link href={landingHref} className="ed-btn ed-btn-quiet">
+                    See it on the home page
+                  </Link>
+                ) : null}
+                <Link href="/signup" className="ed-btn">
+                  Create a zone2 account
+                  <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -139,20 +155,29 @@ export function TopicPageView({ topic }: { topic: TopicPage }) {
                 </article>
               ))}
             </div>
-            {relatedComparisons.length > 0 ? (
-              <div className="ed-related-links">
-                <span>Compare tools:</span>
-                {relatedComparisons.map((comparison) => (
-                  <Link
-                    key={comparison.slug}
-                    href={`/compare/${comparison.slug}`}
-                  >
-                    zone2.fyi vs {comparison.shortName}
-                  </Link>
-                ))}
-                <Link href="/compare">All comparisons</Link>
-              </div>
-            ) : null}
+            <div className="ed-related-links">
+              {relatedComparisons.length > 0 ? (
+                <>
+                  <span>Compare tools:</span>
+                  {relatedComparisons.map((comparison) => (
+                    <Link
+                      key={comparison.slug}
+                      href={`/compare/${comparison.slug}`}
+                    >
+                      zone2.fyi vs {comparison.shortName}
+                    </Link>
+                  ))}
+                  <Link href="/compare">All comparisons</Link>
+                </>
+              ) : null}
+              <span>Keep exploring:</span>
+              <Link href="/features">All features</Link>
+              {topic.kind !== "integration" ? (
+                <Link href="/integrations">Integrations</Link>
+              ) : null}
+              <Link href="/glossary">Training glossary</Link>
+              <Link href="/#inside">App tour</Link>
+            </div>
           </section>
         ) : null}
       </article>

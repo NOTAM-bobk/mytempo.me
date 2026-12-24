@@ -5,7 +5,7 @@ import { AUDIENCE_PAGES, FEATURE_PAGES } from "@/lib/content/topics";
 
 const title = "zone2.fyi features: calendar, activities, plans, fitness, and recovery";
 const description =
-  "Every zone2.fyi feature in one place: training calendar, activity analysis, race plans, fitness and form, recovery, AI Coach, automation, and coach mode.";
+  "Every zone2.fyi feature in one place: training calendar, activity analysis, race plans, fitness and form, recovery, AI Coach, automation, messages, coach mode, and offline tools.";
 
 export const metadata: Metadata = {
   title,
@@ -21,7 +21,7 @@ export default function FeaturesPage() {
       label="Features"
       eyebrow="Features"
       title="Everything the training week asks for."
-      lede="zone2.fyi is a private training dashboard for endurance athletes. It brings intervals.icu and Garmin Connect together so you can plan sessions, read every activity, and follow fitness and recovery in one quiet place."
+      lede="zone2.fyi is a private training dashboard for endurance athletes. It brings intervals.icu, Garmin Connect, and Strava together so you can plan sessions, read every activity, follow fitness and recovery, and use automation, messages, and Coach mode in one quiet place."
       metaTitle={title}
       metaDescription={description}
       groups={[
