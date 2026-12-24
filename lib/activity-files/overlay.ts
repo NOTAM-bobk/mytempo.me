@@ -21,7 +21,7 @@ export type OverlayMetricId =
 
 export type OverlayXMode = "elapsed" | "distance" | "percent";
 
-export type OverlayTraceSource = "library" | "upload";
+export type OverlayTraceSource = "library" | "activity" | "upload";
 
 export type OverlayTrace = {
   id: string;
@@ -49,7 +49,7 @@ export const OVERLAY_COLOR_VARS = [
 ] as const;
 
 export function overlayColorVar(index: number): string {
-  return OVERLAY_COLOR_VARS[index % OVERLAY_COLOR_VARS.length]!;
+  return `var(${OVERLAY_COLOR_VARS[index % OVERLAY_COLOR_VARS.length]!})`;
 }
 
 export const OVERLAY_METRICS: readonly {

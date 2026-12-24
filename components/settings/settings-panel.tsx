@@ -25,6 +25,7 @@ import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { AppSupportSettings } from "@/components/settings/app-support-settings";
 import { CollapsibleSection } from "@/components/settings/collapsible-section";
 import { ConnectionKeySettings } from "@/components/settings/connection-key-settings";
 import {
@@ -183,6 +184,7 @@ export function SettingsPanel({
   welcome = false,
   keyStorage = "account",
   hasSavedKeys = false,
+  readOnly = false,
 }: {
   providers: ProviderStatus;
   aiSource: "session" | "server" | null;
@@ -197,6 +199,8 @@ export function SettingsPanel({
   welcome?: boolean;
   keyStorage?: "account" | "local";
   hasSavedKeys?: boolean;
+  /** Demo sessions are read-only, so the update action is off. */
+  readOnly?: boolean;
 }) {
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
@@ -273,7 +277,7 @@ export function SettingsPanel({
       }
       return (
         <>
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+          <p className="text-xs font-medium text-muted">
             Connected account
           </p>
           {athletePending ? (
@@ -414,15 +418,8 @@ export function SettingsPanel({
             ) : (
               <InlineAlert tone="info" className="mt-4">
                 <span>
-                  Strava is not set up on this server yet. Add{" "}
-                  <code className="font-mono text-[0.9em]">
-                    STRAVA_CLIENT_ID
-                  </code>{" "}
-                  and{" "}
-                  <code className="font-mono text-[0.9em]">
-                    STRAVA_CLIENT_SECRET
-                  </code>{" "}
-                  in your hosting settings, then reload this page.
+                  Strava is not set up on this server yet. Ask the owner to
+                  finish the setup, then reload this page.
                 </span>
               </InlineAlert>
             )}
@@ -744,14 +741,10 @@ export function SettingsPanel({
             Connections
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            Create a zone2 account before you connect a wearable. Pick a
-            connection to see what it needs. Keys and tokens save to your
-            account by default, so logging in on another device loads your
-            data. Only keys are saved, never activities or fitness data. Google
-            Tasks and Google Calendar read and write live in Google; their
-            tokens save like other keys. Strava lets automations update new
-            activities, and Garmin MCP adds workout write access when the server
-            offers it.
+            Connect a wearable, calendar, or AI provider. Pick a connection to
+            see what it needs. Keys and tokens are encrypted and saved to your
+            account by default, so another device loads them when you sign in.
+            Only keys are saved, never activities or fitness data.
           </p>
           {account ? (
             <div className="mt-4">
@@ -783,7 +776,7 @@ export function SettingsPanel({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "grid size-9 shrink-0 place-items-center rounded-lg transition-transform duration-150 group-hover:scale-[1.03]",
+                      "grid size-9 shrink-0 place-items-center rounded-lg",
                       connection.iconClass,
                     )}
                   >
@@ -1229,6 +1222,8 @@ export function SettingsPanel({
           Privacy note
         </Link>
       </p>
+
+      <AppSupportSettings readOnly={readOnly} />
 
       <section
         aria-labelledby="source-code-heading"

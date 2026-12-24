@@ -6,6 +6,7 @@ import {
   CalendarClock,
   Dumbbell,
   Library,
+  Users,
   WandSparkles,
   type LucideIcon,
 } from "lucide-react";
@@ -21,33 +22,12 @@ type PlanningMode = "race" | "ai" | "workout" | "library";
 const PLANNING_MODES: readonly {
   id: PlanningMode;
   label: string;
-  description: string;
   icon: LucideIcon;
 }[] = [
-  {
-    id: "race",
-    label: "Race plan",
-    description: "Build a week-by-week plan for a race or event.",
-    icon: CalendarClock,
-  },
-  {
-    id: "ai",
-    label: "Plan with AI",
-    description: "Describe your goal in your own words.",
-    icon: WandSparkles,
-  },
-  {
-    id: "workout",
-    label: "Workout builder",
-    description: "Create one structured session and save it for later.",
-    icon: Dumbbell,
-  },
-  {
-    id: "library",
-    label: "Workout library",
-    description: "Reuse saved workouts in the builder or on your calendar.",
-    icon: Library,
-  },
+  { id: "race", label: "Race plan", icon: CalendarClock },
+  { id: "ai", label: "Plan with AI", icon: WandSparkles },
+  { id: "workout", label: "Workout builder", icon: Dumbbell },
+  { id: "library", label: "Workout library", icon: Library },
 ];
 
 function PlannerPanelSkeleton() {
@@ -156,57 +136,58 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <div
-        role="tablist"
-        aria-label="Planning tools"
-        className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
-      >
-        {PLANNING_MODES.map((item) => {
-          const active = item.id === mode;
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              ref={(node) => {
-                tabRefs.current[item.id] = node;
-              }}
-              id={`planning-tab-${item.id}`}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls={`planning-panel-${item.id}`}
-              tabIndex={active ? 0 : -1}
-              onClick={() => selectMode(item.id)}
-              onKeyDown={handleTabKeyDown}
-              className={cn(
-                "flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                active
-                  ? "border-primary bg-primary-container/25 shadow-panel"
-                  : "border-outline bg-surface hover:border-outline-strong hover:bg-surface-muted/60",
-              )}
-            >
-              <span
-                aria-hidden="true"
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          role="tablist"
+          aria-label="Planning tools"
+          className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible"
+        >
+          {PLANNING_MODES.map((item) => {
+            const active = item.id === mode;
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                ref={(node) => {
+                  tabRefs.current[item.id] = node;
+                }}
+                id={`planning-tab-${item.id}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`planning-panel-${item.id}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => selectMode(item.id)}
+                onKeyDown={handleTabKeyDown}
                 className={cn(
-                  "grid size-9 shrink-0 place-items-center rounded-xl transition-colors duration-150",
+                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8",
                   active
-                    ? "bg-primary text-on-primary"
-                    : "bg-surface-container text-muted",
+                    ? "bg-on-surface font-semibold text-surface"
+                    : "text-muted hover:bg-surface-muted hover:text-on-surface",
                 )}
               >
-                <Icon className="size-4.5" strokeWidth={1.9} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-on-surface">
-                  {item.label}
-                </span>
-                <span className="mt-0.5 block text-xs leading-snug text-muted">
-                  {item.description}
-                </span>
-              </span>
-            </button>
-          );
-        })}
+                <Icon
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0"
+                  strokeWidth={1.9}
+                />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          aria-disabled="true"
+          title="Community plans are coming soon"
+          className="inline-flex h-9 shrink-0 cursor-default items-center gap-1.5 rounded-2xl border border-dashed border-outline bg-surface/60 px-3 text-[0.8125rem] font-medium text-muted sm:h-10"
+        >
+          <Users aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.8} />
+          Community plans
+          <span className="rounded-full bg-secondary-container/70 px-2 py-0.5 text-[0.65rem] font-semibold text-on-secondary-container">
+            Coming soon
+          </span>
+        </button>
       </div>
 
       {visited.has("race") ? (

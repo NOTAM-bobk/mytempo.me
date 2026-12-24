@@ -12,6 +12,7 @@ import {
 } from "@/app/api/messages/mytempo/route";
 import {
   coachActionSchema,
+  coachActivityShareSchema,
   coachEventCreateSchema,
   coachWorkoutSaveSchema,
 } from "@/lib/coach/rules";
@@ -25,10 +26,15 @@ import {
 } from "@/lib/coach/supabase";
 import {
   buildCoachDayRoster,
+  filterCoachActivitiesByAthlete,
   filterCoachEventsByAthlete,
+  groupCoachActivitiesByDay,
   groupCoachEventsByDay,
 } from "@/lib/coach/agenda";
-import type { CoachCalendarEvent } from "@/lib/coach/types";
+import type {
+  CoachCalendarActivity,
+  CoachCalendarEvent,
+} from "@/lib/coach/types";
 import type { AccountInfo } from "@/lib/account/rules";
 import {
   SESSION_COOKIE_NAME,
@@ -1272,5 +1278,127 @@ describe("coach direct messages through the messaging route", () => {
           "You can message a coach or athlete after they accept the coaching link.",
       },
     });
+  });
+});
+
+describe("coach calendar athlete activities", () => {
+  const activity = (
+    overrides: Partial<CoachCalendarActivity> & {
+      athletePublicId?: string;
+      athleteName?: string;
+    } = {},
+  ): CoachCalendarActivity => {
+    const { athletePublicId, athleteName, ...rest } = overrides;
+    return {
+      id: `${athletePublicId ?? ATHLETE_PUBLIC}:act-1`,
+      activityId: "act-1",
+      name: "Morning Run",
+      type: "Run",
+      startDateLocal: "2026-12-22T07:00:00",
+      day: "2026-12-22",
+      distanceMeters: 8000,
+      movingTimeSeconds: 2400,
+      averageHeartRate: 148,
+      trainingLoad: 62,
+      athlete: {
+        publicId: athletePublicId ?? ATHLETE_PUBLIC,
+        name: athleteName ?? "Avery Stone",
+      },
+      ...rest,
+    };
+  };
+
+  it("keeps every athlete for null and filters to one athlete otherwise", () => {
+    const rows = [
+      activity(),
+      activity({ athletePublicId: SECOND_ATHLETE_PUBLIC, athleteName: "Sam Lee" }),
+    ];
+    expect(filterCoachActivitiesByAthlete(rows, null)).toHaveLength(2);
+    expect(
+      filterCoachActivitiesByAthlete(rows, SECOND_ATHLETE_PUBLIC).map(
+        (entry) => entry.id,
+      ),
+    ).toEqual([`${SECOND_ATHLETE_PUBLIC}:act-1`]);
+  });
+
+  it("groups activities by day inside the range, sorted by time then name", () => {
+    const rows = [
+      activity({ id: "a", activityId: "a", startDateLocal: "2026-12-22T18:00:00" }),
+      activity({
+        id: "b",
+        activityId: "b",
+        startDateLocal: "2026-12-22T06:00:00",
+        athletePublicId: SECOND_ATHLETE_PUBLIC,
+        athleteName: "Sam Lee",
+      }),
+      activity({
+        id: "c",
+        activityId: "c",
+        day: "2026-12-01",
+        startDateLocal: "2026-12-01T06:00:00",
+      }),
+      activity({
+        id: "d",
+        activityId: "d",
+        day: "2026-12-30",
+        startDateLocal: "2026-12-30T06:00:00",
+      }),
+    ];
+    const grouped = groupCoachActivitiesByDay(rows, "2026-12-15", "2026-12-25");
+    expect(Array.from(grouped.keys())).toEqual(["2026-12-22"]);
+    expect(grouped.get("2026-12-22")?.map((entry) => entry.id)).toEqual([
+      "b",
+      "a",
+    ]);
+  });
+
+  it("validates shared activity summaries", () => {
+    const valid = coachActivityShareSchema.safeParse({
+      activities: [
+        {
+          activityId: "i123",
+          name: "Tempo Run",
+          type: "Run",
+          startDateLocal: "2026-12-22T07:00:00",
+          distanceMeters: 10000,
+          movingTimeSeconds: 2700,
+          averageHeartRate: 160,
+          trainingLoad: 85,
+        },
+      ],
+    });
+    expect(valid.success).toBe(true);
+
+    const badDate = coachActivityShareSchema.safeParse({
+      activities: [
+        {
+          activityId: "i123",
+          name: "Tempo Run",
+          startDateLocal: "22-12-2026",
+        },
+      ],
+    });
+    expect(badDate.success).toBe(false);
+
+    const negative = coachActivityShareSchema.safeParse({
+      activities: [
+        {
+          activityId: "i123",
+          name: "Tempo Run",
+          startDateLocal: "2026-12-22T07:00:00",
+          distanceMeters: -5,
+        },
+      ],
+    });
+    expect(negative.success).toBe(false);
+
+    const tooMany = coachActivityShareSchema.safeParse({
+      activities: Array.from({ length: 121 }, (_, index) => ({
+        activityId: `i${index}`,
+        name: "Run",
+        startDateLocal: "2026-12-22T07:00:00",
+      })),
+    });
+    expect(tooMany.success).toBe(false);
   });
 });

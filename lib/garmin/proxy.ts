@@ -64,8 +64,8 @@ const GARMIN_ACTIVITY_ID = /^g(\d{1,20})$/;
 const MAX_CURVE_STREAMS = 8;
 /** More samples than charts need, so short best efforts stay close to real. */
 const CURVE_STREAM_CHART_SIZE = 5000;
-/** "All time" for Garmin reads the last 12 months to bound Garmin calls. */
-const GARMIN_ALL_CURVE_DAYS = 365;
+/** "All time" for Garmin looks back ten years to cover an athlete's history. */
+const GARMIN_ALL_CURVE_DAYS = 3650;
 /** Runs shorter than this have no useful curve points beyond the easy end. */
 const CURVE_RUN_MIN_METERS = 400;
 /** Finished activity streams do not change, so their points stay cached. */
@@ -912,10 +912,9 @@ async function garminCurves(
       const date = dateOf(activity.startDateLocal);
       if (!date || date < window.oldest || date > window.newest) return false;
       if (kind === "power") {
-        return (
-          getSportGroup(activity.type) === "ride" &&
-          pos(activity.averageWatts) !== null
-        );
+        // Garmin lists often omit avgPower, so try every ride and let the
+        // stream decide whether the session has power data.
+        return getSportGroup(activity.type) === "ride";
       }
       return (
         getSportGroup(activity.type) === "run" &&
@@ -1032,7 +1031,7 @@ async function garminCurves(
       })),
       {
         label:
-          window.spec === "all" ? "Last 12 months" : curveLabel(window.spec),
+          window.spec === "all" ? "All time" : curveLabel(window.spec),
         startDateLocal,
         endDateLocal,
         days,

@@ -1,15 +1,20 @@
 import Link from "next/link";
+import { OwnerDetails } from "@/components/marketing/owner-details";
 
 const FOOTER_COLUMNS = [
   {
-    title: "Product",
+    title: "Features",
     links: [
       { href: "/features", label: "All features" },
       { href: "/features/training-calendar", label: "Training calendar" },
-      { href: "/features/fitness-fatigue-form", label: "Fitness, fatigue, and form" },
+      { href: "/features/activity-analysis", label: "Activity analysis" },
+      { href: "/features/training-plans", label: "Training plans" },
+      { href: "/features/fitness-fatigue-form", label: "Fitness and form" },
       { href: "/features/recovery-tracking", label: "Recovery tracking" },
       { href: "/features/ai-coach", label: "AI Coach" },
-      { href: "/integrations", label: "Integrations" },
+      { href: "/features/automation", label: "Automation" },
+      { href: "/features/coach-mode", label: "Coach mode" },
+      { href: "/features/messages", label: "Messages" },
     ],
   },
   {
@@ -52,8 +57,10 @@ const FOOTER_COLUMNS = [
     links: [
       { href: "/#inside", label: "Inside the app" },
       { href: "/#connect", label: "Create an account" },
+      { href: "/integrations", label: "Integrations" },
       { href: "/privacy", label: "Privacy" },
       { href: "/terms", label: "Terms" },
+      { href: "/cookies", label: "Cookies" },
       { href: "/security", label: "Security" },
     ],
   },
@@ -81,6 +88,7 @@ export function ContentFooter() {
               <span>zone2.fyi</span>
             </Link>
             <p>A calm, private home for the week behind every finish line.</p>
+            <OwnerDetails className="lp-owner" />
           </div>
 
           <nav aria-label="Footer" className="ed-footer-cols">

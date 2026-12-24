@@ -99,9 +99,11 @@ const TOOL_ENTRIES: readonly SiteSearchEntry[] = [
   {
     id: "tool-insta",
     title: "Insta post",
-    subtitle: "Turn an activity into an Instagram post image.",
+    subtitle:
+      "Turn an activity or a whole week of workouts into Instagram post images.",
     href: "/tools?tool=insta",
-    keywords: "instagram story share image post picture background text",
+    keywords:
+      "instagram story share image post picture background text week batch drafts drag canvas presets saved design undo snap",
     category: "Tool",
   },
   {

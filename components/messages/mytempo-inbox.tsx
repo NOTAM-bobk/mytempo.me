@@ -12,11 +12,14 @@ import {
 } from "lucide-react";
 import {
   ChatAvatar,
+  ChatPaneHeader,
   Composer,
+  ConversationRow,
   ConversationSearch,
   MessageThread,
   MessagesTopBar,
   NoConversationPanel,
+  PaneActionButton,
   formatConversationTime,
   type DisplayMessage,
 } from "@/components/messages/chat-ui";
@@ -189,7 +192,7 @@ function ListSkeleton() {
       aria-busy="true"
       className="flex min-h-0 flex-1 overflow-hidden bg-surface"
     >
-      <aside className="flex w-full flex-col border-outline md:w-[21rem] md:border-r lg:w-[23rem]">
+      <aside className="flex w-full flex-col border-outline md:w-[20.5rem] md:border-r lg:w-[22.5rem]">
         <div className="border-b border-outline p-4">
           <div className="skeleton h-9 w-full rounded-lg" />
         </div>
@@ -211,19 +214,14 @@ function ListSkeleton() {
 }
 
 export function MyTempoInbox({
-  onBack,
   onSwitch,
   intervalsConnected = true,
   initialContact = null,
-  showRootBack = true,
 }: {
-  onBack: () => void;
   onSwitch: (source: MessageSource) => void;
   intervalsConnected?: boolean;
   /** Public ID of a coach or athlete to open on mount. */
   initialContact?: string | null;
-  /** False when Zone2 Group is the only source, so there is no screen behind it. */
-  showRootBack?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
@@ -599,14 +597,9 @@ export function MyTempoInbox({
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col">
       <MessagesTopBar
-        onBack={() => {
-          if (selected) openChat(null);
-          else onBack();
-        }}
-        hideBack={!selected && !showRootBack}
-        backLabel={
-          selected ? "Back to messages" : "Back to messaging options"
-        }
+        onBack={() => openChat(null)}
+        hideBack={!selected}
+        backLabel="Back to messages"
         title={selected ? selectedTitle : "Messages"}
         subtitle={
           selected
@@ -681,13 +674,13 @@ export function MyTempoInbox({
           <aside
             aria-label="Zone2 conversations"
             className={cn(
-              "w-full shrink-0 flex-col border-outline md:flex md:w-[21rem] md:border-r lg:w-[23rem]",
+              "w-full shrink-0 flex-col border-outline bg-surface md:flex md:w-[20.5rem] md:border-r lg:w-[22.5rem]",
               selected ? "hidden md:flex" : "flex",
             )}
           >
-            <div className="shrink-0 border-b border-outline p-3 sm:p-4">
-              <div className="flex items-center gap-2 pb-2.5">
-                <p className="text-sm font-semibold text-on-surface">Chats</p>
+            <div className="shrink-0 space-y-3 border-b border-outline px-3.5 pb-3.5 pt-4 sm:px-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-on-surface">Chats</h2>
                 {hasConversations ? (
                   <span className="tnum rounded-full bg-surface-container px-2 py-0.5 text-[0.68rem] font-semibold leading-none text-muted">
                     {overview.groups.length + overview.contacts.length}
@@ -701,74 +694,105 @@ export function MyTempoInbox({
               />
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-2.5">
               {hasContacts && filteredContacts.length > 0 ? (
-                <section aria-label="Coaches and athletes" className="mb-2">
-                  <p className="px-2 pb-1.5 pt-1 text-xs font-medium text-muted">
-                    Contacts
-                  </p>
-                  <ul className="space-y-1">
+                <section aria-label="Coaches and athletes">
+                  <div className="flex items-center gap-2 px-2 pb-1.5">
+                    <h3 className="text-[0.7rem] font-semibold text-muted">
+                      Coaches and athletes
+                    </h3>
+                    <span className="tnum rounded-full bg-surface-container px-1.5 py-0.5 text-[0.62rem] font-semibold leading-none text-muted">
+                      {filteredContacts.length}
+                    </span>
+                  </div>
+                  <ul className="space-y-0.5">
                     {filteredContacts.map((contact) => {
                       const active =
                         selected?.kind === "contact" &&
                         contact.id === selected.id;
                       return (
                         <li key={`contact-${contact.id}`}>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openChat({ kind: "contact", id: contact.id })
+                          <ConversationRow
+                            avatar={
+                              <ChatAvatar kind="private" name={contact.name} />
                             }
-                            aria-current={active ? "true" : undefined}
-                            className={cn(
-                              "group flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
-                              active
-                                ? "bg-primary-container/70 ring-1 ring-inset ring-[color-mix(in_oklab,var(--primary)_25%,transparent)]"
-                                : "hover:bg-surface-muted/70",
-                            )}
-                          >
-                            <ChatAvatar kind="private" name={contact.name} />
-                            <span className="min-w-0 flex-1">
-                              <span className="flex items-baseline justify-between gap-2">
-                                <span
-                                  className={cn(
-                                    "truncate text-sm font-semibold",
-                                    active
-                                      ? "text-on-primary-container"
-                                      : "text-on-surface",
-                                  )}
-                                >
-                                  {contact.name}
-                                </span>
-                                <span className="shrink-0 text-[0.65rem] text-muted">
-                                  {formatConversationTime(contact.updatedAt)}
-                                </span>
-                              </span>
-                              <span className="mt-0.5 block truncate text-xs text-muted">
-                                {contactPreview(contact)}
-                              </span>
-                              <span className="mt-1.5 flex items-center gap-1 text-[0.65rem] text-muted">
+                            title={contact.name}
+                            time={formatConversationTime(contact.updatedAt)}
+                            preview={contactPreview(contact)}
+                            active={active}
+                            meta={
+                              <>
                                 <UserRound
                                   aria-hidden="true"
-                                  className="size-3"
+                                  className="size-3 shrink-0"
                                   strokeWidth={1.8}
                                 />
                                 {contact.role === "coach" ? "Coach" : "Athlete"}
-                              </span>
-                            </span>
-                          </button>
+                              </>
+                            }
+                            onClick={() =>
+                              openChat({ kind: "contact", id: contact.id })
+                            }
+                          />
                         </li>
                       );
                     })}
                   </ul>
                 </section>
               ) : null}
-              {hasGroups ? (
-                <p className="px-2 pb-1.5 pt-1 text-xs font-medium text-muted">
-                  Groups
-                </p>
+
+              {hasGroups && filteredGroups.length > 0 ? (
+                <section aria-label="Groups">
+                  <div className="flex items-center gap-2 px-2 pb-1.5">
+                    <h3 className="text-[0.7rem] font-semibold text-muted">
+                      Groups
+                    </h3>
+                    <span className="tnum rounded-full bg-surface-container px-1.5 py-0.5 text-[0.62rem] font-semibold leading-none text-muted">
+                      {filteredGroups.length}
+                    </span>
+                  </div>
+                  <ul className="space-y-0.5">
+                    {filteredGroups.map((group) => {
+                      const active =
+                        selected?.kind === "group" && group.id === selected.id;
+                      const preview = group.preview
+                        ? `${group.lastSenderName ? `${group.lastSenderName.split(" ")[0]}: ` : ""}${group.preview}`
+                        : "No messages yet";
+                      const countLabel = `${group.members.length} ${
+                        group.members.length === 1 ? "member" : "members"
+                      }`;
+                      return (
+                        <li key={group.id}>
+                          <ConversationRow
+                            avatar={
+                              <ChatAvatar kind="group" name={group.name} />
+                            }
+                            title={group.name}
+                            time={formatConversationTime(group.updatedAt)}
+                            preview={preview}
+                            active={active}
+                            meta={
+                              <>
+                                <UsersRound
+                                  aria-hidden="true"
+                                  className="size-3 shrink-0"
+                                  strokeWidth={1.8}
+                                />
+                                {countLabel}
+                              </>
+                            }
+                            onClick={() =>
+                              openChat({ kind: "group", id: group.id })
+                            }
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
               ) : null}
-              {!hasGroups && !hasContacts ? (
+
+              {!hasConversations ? (
                 <div className="flex flex-col items-center px-4 py-8 text-center">
                   <MascotBadge pose="search" size={48} />
                   <p className="mt-3 text-sm font-semibold text-on-surface">
@@ -792,70 +816,14 @@ export function MyTempoInbox({
                     New group
                   </Button>
                 </div>
-              ) : filteredGroups.length === 0 && filteredContacts.length === 0 ? (
-                <p className="px-4 py-8 text-center text-sm text-muted">
+              ) : null}
+
+              {hasConversations &&
+              filteredGroups.length === 0 &&
+              filteredContacts.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-outline px-4 py-8 text-center text-xs leading-relaxed text-muted">
                   No chats match “{query.trim()}”.
                 </p>
-              ) : filteredGroups.length > 0 ? (
-                <ul className="space-y-1">
-                  {filteredGroups.map((group) => {
-                    const active =
-                      selected?.kind === "group" && group.id === selected.id;
-                    const preview = group.preview
-                      ? `${group.lastSenderName ? `${group.lastSenderName.split(" ")[0]}: ` : ""}${group.preview}`
-                      : "No messages yet";
-                    const countLabel = `${group.members.length} ${
-                      group.members.length === 1 ? "member" : "members"
-                    }`;
-                    return (
-                      <li key={group.id}>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openChat({ kind: "group", id: group.id })
-                          }
-                          aria-current={active ? "true" : undefined}
-                          className={cn(
-                            "group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
-                            active
-                              ? "bg-primary-container/60"
-                              : "hover:bg-surface-muted/70",
-                          )}
-                        >
-                          <ChatAvatar kind="group" name={group.name} />
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-baseline justify-between gap-2">
-                              <span
-                                className={cn(
-                                  "truncate text-sm font-semibold",
-                                  active
-                                    ? "text-on-primary-container"
-                                    : "text-on-surface",
-                                )}
-                              >
-                                {group.name}
-                              </span>
-                              <span className="shrink-0 text-[0.65rem] text-muted">
-                                {formatConversationTime(group.updatedAt)}
-                              </span>
-                            </span>
-                            <span className="mt-0.5 block truncate text-xs text-muted">
-                              {preview}
-                            </span>
-                            <span className="mt-1.5 flex items-center gap-1 text-[0.65rem] text-muted">
-                              <UsersRound
-                                aria-hidden="true"
-                                className="size-3"
-                                strokeWidth={1.8}
-                              />
-                              {countLabel}
-                            </span>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
               ) : null}
             </div>
           </aside>
@@ -869,38 +837,42 @@ export function MyTempoInbox({
           >
             {selected ? (
               <>
-                <div className="flex shrink-0 items-center gap-2.5 border-b border-outline bg-surface px-4 py-2.5 sm:px-5">
-                  <ChatAvatar
-                    kind={selected.kind === "group" ? "group" : "private"}
-                    name={selectedTitle}
-                  />
+                <ChatPaneHeader
+                  avatar={
+                    <ChatAvatar
+                      kind={selected.kind === "group" ? "group" : "private"}
+                      name={selectedTitle}
+                    />
+                  }
+                  title={selectedTitle}
+                  subtitle={
+                    selected.kind === "group" && selectedGroup
+                      ? memberLine(selectedGroup.members, overview.me.id)
+                      : selectedContact
+                        ? `${selectedContact.role === "coach" ? "Your coach" : "Your athlete"} · ${selected.id}`
+                        : "Direct message"
+                  }
+                >
                   {selected.kind === "group" && selectedGroup ? (
                     <>
-                      <p className="min-w-0 flex-1 truncate text-xs text-muted">
-                        {memberLine(selectedGroup.members, overview.me.id)}
-                      </p>
-                      <Button
-                        variant="outline"
-                        size="sm"
+                      <PaneActionButton
+                        label="Add member"
                         onClick={() => setDialog("add-member")}
                         disabled={readOnly}
                         title={
                           readOnly
                             ? "Demo mode is read-only. Create a zone2 account to add members."
-                            : undefined
+                            : "Add member"
                         }
-                        aria-label="Add member"
                       >
                         <UserPlus
                           aria-hidden="true"
-                          className="size-3.5"
+                          className="size-4"
                           strokeWidth={1.8}
                         />
-                        <span className="hidden sm:inline">Add member</span>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
+                      </PaneActionButton>
+                      <PaneActionButton
+                        label="Group settings"
                         onClick={() => setDialog("group-settings")}
                         disabled={readOnly || !selectedIsCreator}
                         title={
@@ -910,28 +882,16 @@ export function MyTempoInbox({
                               ? "Group settings"
                               : "Only the group creator can rename or delete this group."
                         }
-                        aria-label="Group settings"
                       >
                         <Settings2
                           aria-hidden="true"
-                          className="size-3.5"
+                          className="size-4"
                           strokeWidth={1.8}
                         />
-                        <span className="hidden sm:inline">Settings</span>
-                      </Button>
+                      </PaneActionButton>
                     </>
-                  ) : (
-                    <p className="min-w-0 flex-1 truncate text-xs text-muted">
-                      {selectedContact?.role === "coach"
-                        ? "Your coach"
-                        : selectedContact?.role === "athlete"
-                          ? "Your athlete"
-                          : "Direct message"}
-                      {" · "}
-                      {selected.id}
-                    </p>
-                  )}
-                </div>
+                  ) : null}
+                </ChatPaneHeader>
 
                 <MessageThread
                   threadKey={activeKey}

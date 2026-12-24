@@ -7,16 +7,23 @@ import {
   saveAccountEvent,
   saveActivityMeta,
 } from "@/lib/account/supabase";
+import { buildActivityFileCurves } from "@/lib/activity-files/curves";
+import { ActivityStoreError } from "@/lib/activity-files/db";
+import { ActivityStorageError } from "@/lib/activity-files/object-storage";
 import { isValidActivityId } from "@/lib/activity-id";
 import {
   activityEditSchema,
   normalizeActivityDescription,
 } from "@/lib/activity-notes";
+import { combineCurveSets } from "@/lib/curves";
 import { buildDemoProxyPayload, demoTodayKey } from "@/lib/demo/data";
 import { garminProxyFailure } from "@/lib/garmin/errors";
 import { buildGarminProxyPayload } from "@/lib/garmin/proxy";
 import { jsonError } from "@/lib/http";
-import type { CalendarEventSummary } from "@/lib/intervals/types";
+import type {
+  AthleteCurve,
+  CalendarEventSummary,
+} from "@/lib/intervals/types";
 import { proxyFailure } from "@/lib/intervals/errors";
 import {
   clearIntervalsSessionCache,
@@ -29,6 +36,7 @@ import {
 import {
   resolveEventMutationTarget,
   resolveProxyTarget,
+  type ProxyTarget,
 } from "@/lib/intervals/proxy-policy";
 import {
   toPublicActivities,
@@ -92,6 +100,11 @@ type RouteSession = SessionPayload & {
    * answered from Garmin and calendar events are kept in the account.
    */
   garminOnly?: boolean;
+  /**
+   * Set when neither intervals.icu nor Garmin is connected. Only curves built
+   * from the account's uploaded activity files are answered.
+   */
+  filesOnly?: boolean;
 };
 
 type AuthResult =
@@ -144,6 +157,20 @@ async function authenticate(request: NextRequest): Promise<AuthResult> {
         apiKey: "",
         athleteId: "garmin",
         garminOnly: true,
+      },
+    };
+  }
+
+  // Signed-in accounts without a data connection can still build curves from
+  // their uploaded activity files.
+  if ((!session.apiKey || !session.athleteId) && session.account) {
+    return {
+      ok: true,
+      session: {
+        ...session,
+        apiKey: "",
+        athleteId: "files",
+        filesOnly: true,
       },
     };
   }
@@ -275,6 +302,33 @@ function noStoreJson(payload: unknown): NextResponse {
   return response;
 }
 
+type CurveRequest = { kind: "power" | "pace"; specs: string[] };
+
+function curveRequest(target: ProxyTarget): CurveRequest | null {
+  if (target.resource !== "athleteCurves") return null;
+  const kind = target.curveKind;
+  const specs = (target.query?.curves ?? "").split(",").filter(Boolean);
+  if ((kind !== "power" && kind !== "pace") || specs.length === 0) {
+    return null;
+  }
+  return { kind, specs };
+}
+
+/** Curves from the account's uploaded activity files, if the account has any. */
+async function uploadedFileCurves(
+  accountId: string | undefined,
+  curve: CurveRequest | null,
+  signal?: AbortSignal,
+): Promise<AthleteCurve[]> {
+  if (!accountId || !curve) return [];
+  return buildActivityFileCurves({
+    accountId,
+    kind: curve.kind,
+    specs: curve.specs,
+    signal,
+  });
+}
+
 function garminErrorResponse(error: unknown): NextResponse {
   const failure = garminProxyFailure(error);
   return jsonError(failure.status, failure.code, failure.message, {
@@ -311,14 +365,14 @@ async function garminRead(
   try {
     // Saved account events change on every edit, so they are never cached.
     const cacheable = isServerCacheEnabled() && target.resource !== "events";
-    const payload = cacheable
+    const payload = (cacheable
       ? await intervalsResponseCache.getOrLoad(
           intervalsCacheKey(session.sid, `garmin:${path.join("/")}`, target.query),
           intervalsCacheTtlMs(target.resource),
           load,
           { bypass: wantsFreshData(request) },
         )
-      : await load();
+      : await load()) as Record<string, unknown> | null;
     if (!payload) {
       return jsonError(404, "not_found", "Garmin has no data for this item.");
     }
@@ -338,7 +392,32 @@ async function garminRead(
         }
       }
     }
-    const response = NextResponse.json(payload);
+    // Uploaded activity files add their best efforts to the Garmin curve.
+    // Merge after the cache read so a new upload shows up at once and the
+    // cached Garmin payload is never changed in place.
+    let responsePayload: Record<string, unknown> = payload;
+    const curve = curveRequest(target);
+    if (curve && session.account) {
+      try {
+        const fileCurves = await uploadedFileCurves(
+          session.account.id,
+          curve,
+          request.signal,
+        );
+        if (fileCurves.length > 0) {
+          const existing = Array.isArray(payload.curves)
+            ? (payload.curves as AthleteCurve[])
+            : [];
+          responsePayload = {
+            ...payload,
+            curves: combineCurveSets(curve.kind, existing, fileCurves),
+          };
+        }
+      } catch {
+        // Uploaded file curves are optional; the Garmin curve still returns.
+      }
+    }
+    const response = NextResponse.json(responsePayload);
     response.headers.set(
       "Cache-Control",
       target.resource === "events"
@@ -443,6 +522,43 @@ export async function GET(request: NextRequest, context: RouteContext) {
     return noStoreJson(payload);
   }
 
+  if (session.filesOnly) {
+    const curve = curveRequest(target);
+    if (!curve || !session.account) {
+      return jsonError(
+        409,
+        "intervals_not_connected",
+        "Connect intervals.icu or Garmin to use this page.",
+      );
+    }
+    try {
+      const curves = await uploadedFileCurves(
+        session.account.id,
+        curve,
+        request.signal,
+      );
+      const response = NextResponse.json({ curves });
+      response.headers.set(
+        "Cache-Control",
+        "private, max-age=60, stale-while-revalidate=300",
+      );
+      response.headers.set("Vary", "Cookie");
+      return response;
+    } catch (error) {
+      if (
+        error instanceof ActivityStoreError ||
+        error instanceof ActivityStorageError
+      ) {
+        return jsonError(error.status, error.code, error.message);
+      }
+      return jsonError(
+        502,
+        "storage_error",
+        "Your uploaded activity files could not be read. Try again.",
+      );
+    }
+  }
+
   if (session.garminOnly) {
     return garminRead(request, session, target, path);
   }
@@ -452,14 +568,29 @@ export async function GET(request: NextRequest, context: RouteContext) {
       intervalsGet(target.upstreamPath, session.apiKey, {
         query: target.query,
       });
-    const raw = isServerCacheEnabled()
-      ? await intervalsResponseCache.getOrLoad(
-          intervalsCacheKey(session.sid, target.upstreamPath, target.query),
-          intervalsCacheTtlMs(target.resource),
-          loadUpstream,
-          { bypass: wantsFreshData(request) },
-        )
-      : await loadUpstream();
+    let upstreamError: unknown = null;
+    let raw: unknown = null;
+    try {
+      raw = isServerCacheEnabled()
+        ? await intervalsResponseCache.getOrLoad(
+            intervalsCacheKey(session.sid, target.upstreamPath, target.query),
+            intervalsCacheTtlMs(target.resource),
+            loadUpstream,
+            { bypass: wantsFreshData(request) },
+          )
+        : await loadUpstream();
+    } catch (error) {
+      // Curves can also come from Garmin streams or uploaded activity files,
+      // so an intervals.icu failure does not fail the request when either
+      // source is available.
+      if (
+        target.resource !== "athleteCurves" ||
+        (!session.garminApiKey && !session.account)
+      ) {
+        throw error;
+      }
+      upstreamError = error;
+    }
 
     let payload: Record<string, unknown>;
     switch (target.resource) {
@@ -508,12 +639,45 @@ export async function GET(request: NextRequest, context: RouteContext) {
         break;
       }
       case "athleteCurves": {
-        const curveKind = target.curveKind;
-        if (curveKind !== "power" && curveKind !== "pace") {
-          throw new IntervalsRequestError("invalid_response");
-        }
-        const curves = toPublicAthleteCurves(raw, curveKind);
+        const curve = curveRequest(target);
+        if (!curve) throw new IntervalsRequestError("invalid_response");
+        const curveKind = curve.kind;
+        let curves = upstreamError
+          ? []
+          : toPublicAthleteCurves(raw, curveKind);
         if (!curves) throw new IntervalsRequestError("invalid_response");
+        // Garmin can compute the curve from its own streams. Use it when
+        // intervals.icu has no curve for the period or cannot be reached.
+        if (curves.length === 0 && session.garminApiKey) {
+          try {
+            const garmin = await buildGarminProxyPayload(
+              target,
+              path,
+              { apiKey: session.garminApiKey },
+              { signal: request.signal },
+            );
+            const computed = garmin?.curves;
+            if (Array.isArray(computed) && computed.length > 0) {
+              curves = computed as AthleteCurve[];
+            }
+          } catch {
+            // Fall through to the intervals.icu result or error.
+          }
+        }
+        // Uploaded activity files add their best efforts to the curve.
+        if (session.account) {
+          try {
+            const fileCurves = await uploadedFileCurves(
+              session.account.id,
+              curve,
+              request.signal,
+            );
+            curves = combineCurveSets(curveKind, curves, fileCurves);
+          } catch {
+            // Keep whatever intervals.icu or Garmin returned.
+          }
+        }
+        if (curves.length === 0 && upstreamError) throw upstreamError;
         payload = { curves };
         break;
       }

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Compass, Search, Wrench, X } from "lucide-react";
+import { ChevronRight, Compass, Search, Wrench } from "lucide-react";
 import { SportTile } from "@/components/ui/sport-mark";
 import { searchSite } from "@/lib/site-search";
 import { formatDayLong } from "@/lib/calendar-format";
@@ -16,7 +16,8 @@ import { getSportGroup } from "@/lib/sports";
 /**
  * Site search. Page, settings, and tool results open their page. Activity
  * results open the activity insights page; planned events open that day's
- * insights card.
+ * insights card. The overlay closes on Escape or a click anywhere outside the
+ * search bar and its live results.
  */
 export function CalendarSearchDialog({
   activities,
@@ -40,7 +41,9 @@ export function CalendarSearchDialog({
     if (!dialog.open) dialog.showModal();
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
-    inputRef.current?.focus();
+    if (window.matchMedia("(pointer: fine)").matches) {
+      inputRef.current?.focus();
+    }
     return () => {
       if (dialog.open) dialog.close();
       document.documentElement.style.overflow = previousOverflow;
@@ -57,7 +60,7 @@ export function CalendarSearchDialog({
     <dialog
       ref={dialogRef}
       className="sheet-dialog"
-      aria-labelledby={`${listId}-title`}
+      aria-label="Search the site"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -66,72 +69,45 @@ export function CalendarSearchDialog({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      {/* Centered, then lifted by 8vh so it sits a little above the middle. */}
-      <div
-        className="pointer-events-none flex h-full w-full items-end justify-center pb-[8vh] sm:items-center sm:px-6"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) onClose();
-        }}
-      >
-        <div className="sheet-panel pointer-events-auto flex max-h-[78dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl surface-3d text-on-surface shadow-panel sm:max-h-[72dvh] sm:rounded-xl">
-          <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
-            <div className="min-w-0">
-              <h2
-                id={`${listId}-title`}
-                className="display-title text-[clamp(1.35rem,5vw,1.65rem)] text-on-surface"
-              >
-                Search
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close search"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+      {/* The wrapper ignores pointer events, so a click outside the bar and
+          results closes the dialog through the handler above. */}
+      <div className="pointer-events-none flex h-full w-full items-start justify-center px-4 pt-[max(1rem,9dvh)] sm:px-6 sm:pt-[12dvh]">
+        <div className="pointer-events-auto w-full max-w-[560px]">
+          <label className="relative flex items-center">
+            <span className="sr-only">Search the whole site</span>
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-4 top-1/2 size-[1.125rem] -translate-y-1/2 text-muted"
+              strokeWidth={2}
+            />
+            <input
+              ref={inputRef}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search the whole site"
+              autoComplete="off"
+              aria-controls={listId}
+              className="h-12 w-full rounded-full border border-outline-strong/70 bg-surface pl-11 pr-4 text-[0.9375rem] text-on-surface shadow-panel outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-muted/70 focus-visible:border-primary/50 focus-visible:ring-4 focus-visible:ring-primary/15 sm:h-[3.25rem]"
+            />
+          </label>
+
+          {trimmedQuery.length > 0 ? (
+            <div
+              id={listId}
+              className="sheet-panel mt-2.5 max-h-[min(62dvh,27rem)] overflow-y-auto overscroll-contain rounded-2xl border border-outline/70 bg-surface p-1.5 text-on-surface shadow-panel"
             >
-              <X aria-hidden="true" className="size-5" />
-            </button>
-          </div>
-
-          <div className="border-b border-outline px-5 py-3.5 sm:px-6">
-            <label className="relative flex items-center">
-              <span className="sr-only">Search the whole site</span>
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3 size-4 text-muted"
-              />
-              <input
-                ref={inputRef}
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search the whole site"
-                autoComplete="off"
-                aria-controls={listId}
-                className="h-11 w-full rounded-2xl surface-3d pl-9 pr-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              />
-            </label>
-          </div>
-
-          <div
-            id={listId}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4"
-          >
-            {trimmedQuery.length === 0 ? (
-              <p className="px-2 py-6 text-center text-sm text-muted">
-                Type a page, tool, activity, sport, or note to search the whole
-                site.
+              <p role="status" className="sr-only">
+                {results.length === 0
+                  ? "No results"
+                  : `${results.length} ${results.length === 1 ? "result" : "results"}`}
               </p>
-            ) : results.length === 0 ? (
-              <p className="px-2 py-6 text-center text-sm text-muted">
-                Nothing on the site matches &quot;{trimmedQuery}&quot;.
-              </p>
-            ) : (
-              <>
-                <p className="px-2 pb-2 text-xs text-muted" role="status">
-                  {results.length} {results.length === 1 ? "result" : "results"}
+              {results.length === 0 ? (
+                <p className="px-3 py-6 text-center text-sm text-muted">
+                  No matches for &quot;{trimmedQuery}&quot;.
                 </p>
-                <ul className="space-y-1">
+              ) : (
+                <ul className="space-y-0.5">
                   {results.map((result) => {
                     const className =
                       "group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 hover:bg-surface-muted/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring";
@@ -165,7 +141,7 @@ export function CalendarSearchDialog({
                           size="sm"
                         />
                       ) : (
-                        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-container text-muted">
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-container text-muted">
                           {result.category === "Tool" ? (
                             <Wrench
                               aria-hidden="true"
@@ -239,9 +215,9 @@ export function CalendarSearchDialog({
                     );
                   })}
                 </ul>
-              </>
-            )}
-          </div>
+              )}
+            </div>
+          ) : null}
         </div>
       </div>
     </dialog>

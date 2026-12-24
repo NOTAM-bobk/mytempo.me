@@ -211,7 +211,7 @@ export const AUDIENCE_PAGES: readonly TopicPage[] = [
           },
           {
             type: "paragraph",
-            text: "Group chats hosted by zone2.fyi keep a squad together. Clubs are coming soon.",
+            text: "Group chats hosted by zone2.fyi keep a squad together. Clubs are a paid feature at $4 a month and are coming soon.",
           },
         ],
       },

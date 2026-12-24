@@ -33,7 +33,7 @@ describe("preferences", () => {
       calendarShowGoogleCalendar: true,
       calendarInverted: false,
       offlineSnapshot: false,
-      progressEnabled: true,
+      progressEnabled: false,
       progressInlineBadges: false,
       streakEnabled: true,
       notificationsEnabled: false,
@@ -137,7 +137,7 @@ describe("preferences", () => {
       calendarShowGoogleCalendar: true,
       calendarInverted: false,
       offlineSnapshot: false,
-      progressEnabled: true,
+      progressEnabled: false,
       progressInlineBadges: false,
       streakEnabled: true,
       notificationsEnabled: false,
@@ -281,6 +281,8 @@ describe("preferences", () => {
       ),
     ).toBeNull();
     expect(getNavUnavailableReason("ai", providers, preferences)).toBeNull();
+    // Tools work without a connection (calculators and uploaded activity files).
+    expect(getNavUnavailableReason("tools", providers, preferences)).toBeNull();
     expect(
       getNavUnavailableReason(
         "progress",

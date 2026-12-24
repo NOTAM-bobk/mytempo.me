@@ -2,10 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import {
+  Activity as ActivityIcon,
+  MessageSquare,
+  Plus,
+  UsersRound,
+} from "lucide-react";
 import {
   ChatAvatar,
+  ChatPaneHeader,
   Composer,
+  ConversationRow,
   ConversationSearch,
   MessageThread,
   MessagesTopBar,
@@ -45,6 +52,14 @@ function chatKindLabel(kind: ChatSummary["kind"]): string {
   return "Private chat";
 }
 
+function KindIcon({ kind }: { kind: ChatSummary["kind"] }) {
+  const Icon =
+    kind === "group" ? UsersRound : kind === "activity" ? ActivityIcon : MessageSquare;
+  return (
+    <Icon aria-hidden="true" className="size-3 shrink-0" strokeWidth={1.8} />
+  );
+}
+
 function ListSkeleton() {
   return (
     <div
@@ -52,7 +67,7 @@ function ListSkeleton() {
       aria-busy="true"
       className="flex min-h-0 flex-1 overflow-hidden bg-surface"
     >
-      <aside className="flex w-full flex-col border-outline md:w-[21rem] md:border-r lg:w-[23rem]">
+      <aside className="flex w-full flex-col border-outline md:w-[20.5rem] md:border-r lg:w-[22.5rem]">
         <div className="border-b border-outline p-4">
           <div className="skeleton h-9 w-full rounded-lg" />
         </div>
@@ -74,10 +89,8 @@ function ListSkeleton() {
 }
 
 export function IntervalsInbox({
-  onBack,
   onSwitch,
 }: {
-  onBack: () => void;
   onSwitch: (source: MessageSource) => void;
 }) {
   const queryClient = useQueryClient();
@@ -384,13 +397,9 @@ export function IntervalsInbox({
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col">
       <MessagesTopBar
-        onBack={() => {
-          if (selectedId) openChat(null);
-          else onBack();
-        }}
-        backLabel={
-          selectedId ? "Back to chats" : "Back to messaging options"
-        }
+        onBack={() => openChat(null)}
+        hideBack={!selectedId}
+        backLabel="Back to chats"
         title={selectedId ? (activeChat?.name ?? "Chat") : "Messages"}
         subtitle={
           selectedId
@@ -443,13 +452,13 @@ export function IntervalsInbox({
           <aside
             aria-label="intervals.icu chats"
             className={cn(
-              "w-full shrink-0 flex-col border-outline md:flex md:w-[21rem] md:border-r lg:w-[23rem]",
+              "w-full shrink-0 flex-col border-outline bg-surface md:flex md:w-[20.5rem] md:border-r lg:w-[22.5rem]",
               selectedId ? "hidden md:flex" : "flex",
             )}
           >
-            <div className="shrink-0 border-b border-outline px-3 pb-3 pt-3.5 sm:px-4">
-              <div className="flex items-center gap-2 pb-2.5">
-                <p className="text-sm font-semibold text-on-surface">Chats</p>
+            <div className="shrink-0 space-y-3 border-b border-outline px-3.5 pb-3.5 pt-4 sm:px-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-on-surface">Chats</h2>
                 {hasChats ? (
                   <span className="tnum rounded-full bg-surface-container px-2 py-0.5 text-[0.68rem] font-semibold leading-none text-muted">
                     {overview.chats.length}
@@ -463,9 +472,9 @@ export function IntervalsInbox({
               />
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5">
               {listNotice ? (
-                <InlineAlert tone="info" className="mb-2 text-xs">
+                <InlineAlert tone="info" className="mb-2.5 text-xs">
                   {listNotice}
                 </InlineAlert>
               ) : null}
@@ -494,76 +503,35 @@ export function IntervalsInbox({
                   </Button>
                 </div>
               ) : filteredChats.length === 0 ? (
-                <p className="px-4 py-8 text-center text-sm text-muted">
+                <p className="rounded-xl border border-dashed border-outline px-4 py-8 text-center text-xs leading-relaxed text-muted">
                   No chats match “{query.trim()}”.
                 </p>
               ) : (
-                <ul className="space-y-1">
+                <ul className="space-y-0.5">
                   {filteredChats.map((chat) => {
-                    const active = chat.id === selectedId;
-                    const hasUnread = chat.unreadCount > 0;
                     const preview = chat.preview
                       ? `${chat.lastSenderName ? `${chat.lastSenderName.split(" ")[0]}: ` : ""}${chat.preview}`
                       : "No messages yet";
                     return (
                       <li key={chat.id}>
-                        <button
-                          type="button"
+                        <ConversationRow
+                          avatar={
+                            <ChatAvatar kind={chat.kind} name={chat.name} />
+                          }
+                          title={chat.name}
+                          time={formatConversationTime(chat.updatedAt)}
+                          preview={preview}
+                          unread={chat.unreadCount}
+                          active={chat.id === selectedId}
+                          tone="data"
+                          meta={
+                            <>
+                              <KindIcon kind={chat.kind} />
+                              {chatKindLabel(chat.kind)}
+                            </>
+                          }
                           onClick={() => openChat(chat.id)}
-                          aria-current={active ? "true" : undefined}
-                          className={cn(
-                            "group flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
-                            active
-                              ? "bg-data-soft ring-1 ring-inset ring-[color-mix(in_oklab,var(--data)_25%,transparent)]"
-                              : "hover:bg-surface-muted/70",
-                          )}
-                        >
-                          <ChatAvatar kind={chat.kind} name={chat.name} />
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-baseline justify-between gap-2">
-                              <span
-                                className={cn(
-                                  "truncate text-sm text-on-surface",
-                                  hasUnread || active
-                                    ? "font-semibold"
-                                    : "font-medium",
-                                )}
-                              >
-                                {chat.name}
-                              </span>
-                              <span
-                                className={cn(
-                                  "shrink-0 text-[0.65rem]",
-                                  hasUnread
-                                    ? "font-semibold text-primary"
-                                    : "text-muted",
-                                )}
-                              >
-                                {formatConversationTime(chat.updatedAt)}
-                              </span>
-                            </span>
-                            <span className="mt-0.5 flex items-center justify-between gap-2">
-                              <span
-                                className={cn(
-                                  "truncate text-xs",
-                                  hasUnread
-                                    ? "font-medium text-on-surface"
-                                    : "text-muted",
-                                )}
-                              >
-                                {preview}
-                              </span>
-                              {hasUnread ? (
-                                <span className="inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[0.62rem] font-semibold leading-none text-on-primary">
-                                  {chat.unreadCount > 99
-                                    ? "99+"
-                                    : chat.unreadCount}
-                                  <span className="sr-only"> unread</span>
-                                </span>
-                              ) : null}
-                            </span>
-                          </span>
-                        </button>
+                        />
                       </li>
                     );
                   })}
@@ -583,23 +551,27 @@ export function IntervalsInbox({
           >
             {selectedId ? (
               <>
-                <div className="flex shrink-0 items-center gap-2.5 border-b border-outline bg-surface px-4 py-2.5 sm:px-5">
-                  <ChatAvatar
-                    kind={activeChat?.kind ?? "private"}
-                    name={activeChat?.name ?? "Chat"}
-                  />
-                  <p className="min-w-0 flex-1 truncate text-xs text-muted">
-                    {activeChat
+                <ChatPaneHeader
+                  avatar={
+                    <ChatAvatar
+                      kind={activeChat?.kind ?? "private"}
+                      name={activeChat?.name ?? "Chat"}
+                    />
+                  }
+                  title={activeChat?.name ?? "Chat"}
+                  subtitle={
+                    activeChat
                       ? chatKindLabel(activeChat.kind)
-                      : "Loading conversation..."}
-                  </p>
+                      : "Loading conversation..."
+                  }
+                >
                   {activeChat?.kind === "private" &&
                   activeChat.otherAthleteId ? (
-                    <span className="hidden rounded-full border border-outline bg-surface-muted/60 px-2.5 py-1 font-mono text-[0.65rem] text-muted sm:inline">
+                    <span className="hidden max-w-[11rem] truncate rounded-full border border-outline bg-surface-muted/60 px-2.5 py-1 font-mono text-[0.65rem] text-muted sm:inline">
                       {activeChat.otherAthleteId}
                     </span>
                   ) : null}
-                </div>
+                </ChatPaneHeader>
 
                 <MessageThread
                   threadKey={selectedId}

@@ -25,6 +25,7 @@ import {
   EventEditor,
   type EventEditorTarget,
 } from "@/components/calendar/event-editor";
+import { EventTypePicker } from "@/components/calendar/event-type-picker";
 import {
   GoogleTaskDialog,
   type GoogleTaskDialogResult,
@@ -52,6 +53,7 @@ import {
   withoutFutureDayMetrics,
 } from "@/hooks/use-calendar-data";
 import { useCoachCalendarEvents } from "@/hooks/use-coach";
+import { useCoachActivityShare } from "@/hooks/use-coach-activity-share";
 import { useEventMutations } from "@/hooks/use-planning";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
@@ -102,6 +104,7 @@ import {
   isManageableEvent,
   shiftEventToDay,
   type EventCompliance,
+  type PlannedEventCategory,
 } from "@/lib/planning";
 import type { CalendarView as CalendarViewMode } from "@/lib/prefs";
 import { orderSportGroups, type SportGroupId } from "@/lib/sports";
@@ -228,6 +231,7 @@ export function CalendarView({
     () => new Set(),
   );
   const [selectedDay, setSelectedDay] = useState<DateKey | null>(null);
+  const [typePickerDate, setTypePickerDate] = useState<DateKey | null>(null);
   const [editor, setEditor] = useState<EventEditorTarget | null>(null);
   const [uploadOpen, setUploadOpen] = useState(
     initialUploadOpen && providers.intervals,
@@ -416,6 +420,9 @@ export function CalendarView({
     : Boolean(range && calendarWindow);
 
   const activities = useMemo(() => data?.activities ?? [], [data]);
+  // Signed-in athletes with an accepted coach share the loaded activity
+  // summaries so the coach calendar can show them as completed workouts.
+  useCoachActivityShare({ activities, enabled: coachEnabled });
   const importedEvents = useMemo(
     () => importedCalendar?.events.map(toImportedCalendarEvent) ?? [],
     [importedCalendar],
@@ -503,11 +510,18 @@ export function CalendarView({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  // Return focus after the event editor closes. The event editor can be opened
-  // from a button that unmounts with the day sheet, so fall back to the day's
-  // open button (or the toolbar Add event button) when the trigger is gone.
+  // Return focus after the event type picker or the event editor closes. Both
+  // can be opened from a button that unmounts with the day sheet, so fall back
+  // to the day's open button (or the toolbar Add event button) when the
+  // trigger is gone.
   useEffect(() => {
-    if (editor !== null || !pendingEditorFocusRef.current) return;
+    if (
+      editor !== null ||
+      typePickerDate !== null ||
+      !pendingEditorFocusRef.current
+    ) {
+      return;
+    }
     pendingEditorFocusRef.current = false;
     const trigger = editorTriggerRef.current;
     editorTriggerRef.current = null;
@@ -532,8 +546,11 @@ export function CalendarView({
         return;
       }
     }
-    addEventButtonRef.current?.focus();
-  }, [editor]);
+    const visibleAdd = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-calendar-add]"),
+    ).find((element) => element.getClientRects().length > 0);
+    (visibleAdd ?? addEventButtonRef.current)?.focus();
+  }, [editor, typePickerDate]);
 
   const visibleActivities = useMemo(
     () =>
@@ -802,7 +819,14 @@ export function CalendarView({
   function openCreateEditor(date: DateKey) {
     rememberEditorTrigger(date);
     setSelectedDay(null);
-    setEditor({ mode: "create", date });
+    setTypePickerDate(date);
+  }
+
+  function handlePickEventType(category: PlannedEventCategory) {
+    if (!typePickerDate) return;
+    const date = typePickerDate;
+    setTypePickerDate(null);
+    setEditor({ mode: "create", date, category });
   }
 
   function openEditEditor(event: CalendarEventSummary) {
@@ -864,7 +888,7 @@ export function CalendarView({
   }
 
   function handleTouchStart(event: React.TouchEvent<HTMLDivElement>) {
-    if (view !== "week" || event.touches.length !== 1) {
+    if (event.touches.length !== 1) {
       touchStartRef.current = null;
       return;
     }
@@ -881,12 +905,17 @@ export function CalendarView({
   function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (view !== "week" || !start) return;
+    if (!start) return;
     const touch = event.changedTouches[0];
     if (!touch) return;
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
     if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      // A swipe moves the period. Ignore the click it may leave behind on a day.
+      suppressDayClickRef.current = true;
+      window.setTimeout(() => {
+        suppressDayClickRef.current = false;
+      }, 300);
       const forward = dx < 0;
       shiftPeriod(inverted ? (forward ? -1 : 1) : forward ? 1 : -1);
     }
@@ -931,6 +960,7 @@ export function CalendarView({
                 todayKey={todayKey}
                 onSelectMonth={handlePickMonth}
                 onToday={goToToday}
+                onShiftPeriod={shiftPeriod}
                 onAddEvent={() => openCreateEditor(anchorKey)}
                 addEventButtonRef={addEventButtonRef}
                 showAddEvent={intervalsConnected}
@@ -1044,10 +1074,7 @@ export function CalendarView({
                 <div
                   onTouchStart={handleTouchStart}
                   onTouchEnd={handleTouchEnd}
-                  className={cn(
-                    "flex min-h-0 flex-1 flex-col",
-                    view === "week" && "touch-pan-y",
-                  )}
+                  className="flex min-h-0 flex-1 touch-pan-y flex-col"
                 >
                   <div
                     key={`${view}:${anchorKey}`}
@@ -1158,6 +1185,14 @@ export function CalendarView({
               }
               onEditTask={providers.googleTasks ? handleEditTask : undefined}
               taskBusyId={taskCompletingId}
+            />
+          ) : null}
+
+          {typePickerDate ? (
+            <EventTypePicker
+              date={typePickerDate}
+              onPick={handlePickEventType}
+              onClose={() => setTypePickerDate(null)}
             />
           ) : null}
 

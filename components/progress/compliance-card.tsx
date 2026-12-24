@@ -81,7 +81,7 @@ function ScoreRow({
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-lg bg-surface-muted/60 px-2.5 py-2">
+    <div className="min-w-0 border-t border-outline pt-2">
       <dt className="text-[0.68rem] font-medium leading-snug text-muted">
         {label}
       </dt>
@@ -145,7 +145,7 @@ export function ComplianceCard({
         aria-labelledby="compliance-heading"
         className="flex flex-col rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
       >
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+        <p className="text-[0.7rem] font-medium text-muted">
           Weekly compliance
         </p>
         <h2
@@ -181,7 +181,7 @@ export function ComplianceCard({
       aria-labelledby="compliance-heading"
       className="flex flex-col rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
     >
-      <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+      <p className="text-[0.7rem] font-medium text-muted">
         Weekly compliance
       </p>
       <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">

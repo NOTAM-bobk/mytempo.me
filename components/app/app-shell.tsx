@@ -33,15 +33,19 @@ import { PlannedAutomationWatcher } from "@/components/automation/planned-automa
 import { StravaAutomationWatcher } from "@/components/automation/strava-automation-watcher";
 import { TopProgressBar } from "@/components/app/top-progress-bar";
 import {
+  formatUnreadCount,
   isActivePath,
   SidebarNav,
 } from "@/components/app/sidebar-nav";
 import { usePreferences } from "@/components/providers/preferences-provider";
-import { BrandMark } from "@/components/ui/brand";
 import { Mascot } from "@/components/ui/mascot";
 import { PullRefreshIndicator } from "@/components/ui/pull-refresh-indicator";
 import { athleteQueryKey, useAthleteProfile } from "@/hooks/use-athlete";
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
+import {
+  useUnreadActivityNotes,
+  useUnreadMessageCount,
+} from "@/hooks/use-unread";
 import type { AccountInfo } from "@/lib/account/rules";
 import { isNavItemHidden } from "@/lib/nav";
 import { isNavItemId, type NavItemId } from "@/lib/prefs";
@@ -69,6 +73,8 @@ type ShellNavItem = {
   phoneBar?: boolean;
   /** Small tag at the end of the row, such as "Soon". */
   badge?: string;
+  /** Unread count shown as a number badge on the row or icon. */
+  count?: number;
   /** Match the path exactly, for section home routes like /coach. */
   exact?: boolean;
 };
@@ -189,7 +195,7 @@ const COACH_NAV: readonly ShellNavItem[] = [
     href: "/clubs",
     label: "Clubs",
     icon: UsersRound,
-    badge: "Soon",
+    badge: "Paid",
   },
   {
     id: "workout-library",
@@ -228,6 +234,13 @@ export function AppShell({
   const collapsed = preferences.sidebarCollapsed;
   const { data: athlete, isPending } = useAthleteProfile(providers.intervals);
   const isCoachMode = preferences.accountMode === "coach";
+  const unreadMessages = useUnreadMessageCount({
+    intervals: Boolean(providers.intervals) || demo,
+    mytempo: Boolean(account) || demo,
+  });
+  const { count: unreadNotes } = useUnreadActivityNotes(
+    Boolean(account) && !demo,
+  );
   const homeHref = isCoachMode
     ? "/coach"
     : providers.intervals
@@ -269,11 +282,20 @@ export function AppShell({
   // missing open to a connect prompt instead of hiding from the sidebar.
   const isShellNavAvailable = (item: ShellNavItem) =>
     item.requires === "progress" ? preferences.progressEnabled : true;
-  const sidebarItems = (isCoachMode ? COACH_NAV : SHELL_NAV).filter(
-    (item) => isShellNavAvailable(item) && showNavItem(item.id),
-  );
+  const sidebarItems = (isCoachMode ? COACH_NAV : SHELL_NAV)
+    .filter((item) => isShellNavAvailable(item) && showNavItem(item.id))
+    .map((item) => ({
+      ...item,
+      count:
+        item.id === "messages"
+          ? unreadMessages
+          : item.id === "activities"
+            ? unreadNotes
+            : 0,
+    }));
   const navItems = sidebarItems.filter((item) => item.phoneBar);
   const moreItems = sidebarItems.filter((item) => !item.phoneBar);
+  const moreUnread = moreItems.reduce((sum, item) => sum + (item.count ?? 0), 0);
   const isItemActive = (item: ShellNavItem) =>
     item.exact ? pathname === item.href : isActivePath(pathname, item.href);
   const moreActive = moreItems.some(isItemActive);
@@ -348,6 +370,7 @@ export function AppShell({
   const isCalendar = pathname === "/calendar";
   const isAi = pathname === "/ai";
   const isMessages = pathname === "/messages";
+  const isBrain = pathname === "/brain";
 
   return (
     <div className="stage-glow min-h-dvh">
@@ -384,21 +407,20 @@ export function AppShell({
         )}
       >
         <div className="relative flex shrink-0 items-center gap-2 pb-3 pl-3.5 pr-2 pt-8">
-          {!collapsed ? (
+          {!collapsed && !isCoachMode ? (
             <Mascot
               bare
               pose="run"
-              size={100}
-              className="pointer-events-none absolute -top-2 left-12 z-0 -rotate-6 opacity-85"
+              size={44}
+              className="pointer-events-none absolute right-2 top-2 z-0 -rotate-6 opacity-90"
             />
           ) : null}
           <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2">
             <Link
               href={homeHref}
               aria-label="zone2.fyi home"
-              className="inline-flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              className="inline-flex shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
-              <BrandMark size={28} />
               <span
                 className={cn(
                   "wordmark whitespace-nowrap text-[1.15rem] leading-none text-on-surface transition-opacity duration-200 ease-out motion-reduce:transition-none",
@@ -445,6 +467,7 @@ export function AppShell({
               pending={accountPending}
               account={account}
               collapsed={collapsed}
+              demo={demo}
             />
             <button
               type="button"
@@ -493,22 +516,23 @@ export function AppShell({
           id="main"
           tabIndex={-1}
           className={cn(
-            "flex-1",
-            (isCalendar || isAi || isMessages) && "flex min-h-0 flex-col",
+            "flex-1 pt-[env(safe-area-inset-top)]",
+            (isCalendar || isAi || isMessages || isBrain) &&
+              "flex min-h-0 flex-col",
           )}
         >
           <CoachRequestBanner enabled={Boolean(account) && !demo} />
           {isCalendar ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom))] flex-col md:mx-2 md:my-2 md:h-[calc(100dvh-1rem)] md:overflow-hidden md:rounded-3xl md:bg-surface md:shadow-panel"
+              className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] flex-col md:mx-2 md:my-2 md:h-[calc(100dvh-1rem-env(safe-area-inset-top))] md:overflow-hidden md:rounded-3xl md:bg-surface md:shadow-panel"
             >
               {children}
             </div>
-          ) : isAi || isMessages ? (
+          ) : isAi || isMessages || isBrain ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:mx-2 md:my-2 md:h-[calc(100dvh-1rem)] md:rounded-3xl md:bg-surface md:shadow-panel"
+              className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] min-h-0 flex-col overflow-hidden md:mx-2 md:my-2 md:h-[calc(100dvh-1rem-env(safe-area-inset-top))] md:rounded-3xl md:bg-surface md:shadow-panel"
             >
               {children}
             </div>
@@ -550,17 +574,27 @@ export function AppShell({
                         className="chip-3d absolute inset-x-1.5 inset-y-1.5 rounded-[1.25rem]"
                       />
                     ) : null}
-                    <Icon
-                      aria-hidden="true"
-                      className={cn(
-                        "relative size-5 shrink-0",
-                        active ? "text-primary" : "text-muted",
-                      )}
-                      strokeWidth={active ? 2 : 1.75}
-                    />
+                    <span className="relative grid shrink-0 place-items-center">
+                      <Icon
+                        aria-hidden="true"
+                        className={cn(
+                          "size-5 shrink-0",
+                          active ? "text-primary" : "text-muted",
+                        )}
+                        strokeWidth={active ? 2 : 1.75}
+                      />
+                      {item.count && item.count > 0 ? (
+                        <span
+                          aria-hidden="true"
+                          className="tnum absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.6rem] font-semibold leading-none text-on-primary ring-2 ring-[var(--surface)]"
+                        >
+                          {formatUnreadCount(item.count)}
+                        </span>
+                      ) : null}
+                    </span>
                     <span
                       className={cn(
-                        "relative max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
+                        "relative max-w-full truncate text-[11px] leading-none max-[339px]:sr-only",
                         active
                           ? "font-medium text-on-surface"
                           : "text-muted",
@@ -568,6 +602,11 @@ export function AppShell({
                     >
                       {"shortLabel" in item ? item.shortLabel : item.label}
                     </span>
+                    {item.count && item.count > 0 ? (
+                      <span className="sr-only">
+                        , {formatUnreadCount(item.count)} unread
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               );
@@ -588,17 +627,27 @@ export function AppShell({
                       className="chip-3d absolute inset-x-1.5 inset-y-1.5 rounded-[1.25rem]"
                     />
                   ) : null}
-                  <Ellipsis
-                    aria-hidden="true"
-                    className={cn(
-                      "relative size-5 shrink-0",
-                      moreActive ? "text-primary" : "text-muted",
-                    )}
-                    strokeWidth={moreActive ? 2 : 1.75}
-                  />
+                  <span className="relative grid shrink-0 place-items-center">
+                    <Ellipsis
+                      aria-hidden="true"
+                      className={cn(
+                        "size-5 shrink-0",
+                        moreActive ? "text-primary" : "text-muted",
+                      )}
+                      strokeWidth={moreActive ? 2 : 1.75}
+                    />
+                    {moreUnread > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className="tnum absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.6rem] font-semibold leading-none text-on-primary ring-2 ring-[var(--surface)]"
+                      >
+                        {formatUnreadCount(moreUnread)}
+                      </span>
+                    ) : null}
+                  </span>
                   <span
                     className={cn(
-                      "relative max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
+                      "relative max-w-full truncate text-[11px] leading-none max-[339px]:sr-only",
                       moreActive
                         ? "font-medium text-on-surface"
                         : "text-muted",
@@ -606,6 +655,9 @@ export function AppShell({
                   >
                     More
                   </span>
+                  {moreUnread > 0 ? (
+                    <span className="sr-only">, {moreUnread} unread</span>
+                  ) : null}
                 </button>
               </li>
           </ul>
@@ -669,6 +721,7 @@ export function AppShell({
                 pending={accountPending}
                 account={account}
                 placement="sheet"
+                demo={demo}
                 onNavigate={closeMore}
               />
             </div>
@@ -696,6 +749,19 @@ export function AppShell({
                         <span className="min-w-0 flex-1 truncate">
                           {item.label}
                         </span>
+                        {item.count && item.count > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            className="tnum grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[0.65rem] font-semibold leading-none text-on-primary"
+                          >
+                            {formatUnreadCount(item.count)}
+                          </span>
+                        ) : null}
+                        {item.count && item.count > 0 ? (
+                          <span className="sr-only">
+                            , {formatUnreadCount(item.count)} unread
+                          </span>
+                        ) : null}
                         <ChevronRight
                           aria-hidden="true"
                           className="size-4 shrink-0 text-muted"

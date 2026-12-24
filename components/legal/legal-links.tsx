@@ -16,10 +16,7 @@ export function LegalLinks({
   currentPath?: string;
 }) {
   return (
-    <nav
-      aria-label="Legal"
-      className={cn("flex flex-wrap items-center gap-x-1 gap-y-0.5", className)}
-    >
+    <nav aria-label="Policies" className={cn("lp-legal-links", className)}>
       {LEGAL_LINKS.map((link) => {
         const isCurrent = link.href === currentPath;
         return (
@@ -27,10 +24,7 @@ export function LegalLinks({
             key={link.href}
             href={link.href}
             aria-current={isCurrent ? "page" : undefined}
-            className={cn(
-              "rounded-lg px-2.5 py-1.5 text-[0.8125rem] font-medium transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface",
-              isCurrent ? "text-on-surface" : "text-muted",
-            )}
+            className="lp-legal-link"
           >
             {link.label}
           </Link>

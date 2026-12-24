@@ -37,6 +37,7 @@ import {
   type EventFormField,
   type EventFormValues,
   type EventRepeatFrequency,
+  type PlannedEventCategory,
   type EventWriteInput,
 } from "@/lib/planning";
 import { distanceUnitLabel, type UnitSystem } from "@/lib/units";
@@ -48,7 +49,7 @@ import { cn } from "@/lib/utils";
 import type { EventMutations } from "@/hooks/use-planning";
 
 export type EventEditorTarget =
-  | { mode: "create"; date: DateKey }
+  | { mode: "create"; date: DateKey; category?: PlannedEventCategory }
   | { mode: "edit"; event: CalendarEventSummary };
 
 const API_FIELD_TO_FORM: Record<string, EventFormField> = {
@@ -125,7 +126,7 @@ function FormSection({
 }) {
   return (
     <section className="space-y-4">
-      <h3 className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted">
+      <h3 className="text-[0.72rem] font-medium text-muted">
         {title}
       </h3>
       <div
@@ -168,7 +169,7 @@ export function EventEditor({
   const [values, setValues] = useState<EventFormValues>(() =>
     target.mode === "edit"
       ? eventToFormValues(target.event, unitSystem)
-      : defaultEventForm(target.date),
+      : defaultEventForm(target.date, target.category),
   );
   const [errors, setErrors] = useState<EventFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -183,7 +184,10 @@ export function EventEditor({
     if (!dialog.open) dialog.showModal();
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
-    nameInputRef.current?.focus();
+    // Skip the automatic keyboard on phones; it would cover half the form.
+    if (window.matchMedia("(pointer: fine)").matches) {
+      nameInputRef.current?.focus();
+    }
     return () => {
       // Close the native dialog before React removes it so focus and the
       // top-layer stack unwind cleanly. The parent then focuses its trigger.
@@ -1022,7 +1026,7 @@ export function EventEditor({
                 <button
                   type="submit"
                   disabled={isBusy}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-on-surface px-5 text-sm font-semibold text-surface transition-colors hover:bg-on-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
                 >
                   {isBusy ? (
                     <LoaderCircle

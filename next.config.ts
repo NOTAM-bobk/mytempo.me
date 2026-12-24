@@ -1,6 +1,38 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { NextConfig } from "next";
 
 const isProduction = process.env.NODE_ENV === "production";
+
+/** Commit SHA of this build, used by the Settings update check. */
+function resolveBuildCommit(): string {
+  const fromHost = [
+    process.env.VERCEL_GIT_COMMIT_SHA,
+    process.env.CF_PAGES_COMMIT_SHA,
+    process.env.WORKERS_CI_COMMIT_SHA,
+    process.env.GITHUB_SHA,
+  ].find((value) => typeof value === "string" && value.trim());
+  if (fromHost) return fromHost.trim();
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+function readBuildVersion(): string {
+  try {
+    const raw = readFileSync(join(process.cwd(), "package.json"), "utf8");
+    const parsed = JSON.parse(raw) as { version?: unknown };
+    return typeof parsed.version === "string" ? parsed.version : "0.1.0";
+  } catch {
+    return "0.1.0";
+  }
+}
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -28,6 +60,10 @@ const devOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  env: {
+    APP_BUILD_COMMIT: resolveBuildCommit(),
+    APP_BUILD_VERSION: readBuildVersion(),
+  },
   reactStrictMode: true,
   agentRules: false,
   experimental: {

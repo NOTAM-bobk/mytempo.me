@@ -112,6 +112,7 @@ export default async function SettingsPage({
       }
       account={session.account ?? null}
       welcome={welcome}
+      readOnly={Boolean(session.demo)}
     />
   );
 }

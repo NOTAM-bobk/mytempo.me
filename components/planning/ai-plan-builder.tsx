@@ -11,6 +11,7 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { inputClassName } from "@/components/ui/secret-input";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
@@ -19,6 +20,10 @@ import {
   AI_PLAN_PROMPT_SUGGESTIONS,
   type AiTrainingPlan,
 } from "@/lib/ai/plan";
+import {
+  PLAN_GOAL_OPTIONS,
+  type PlanGoal,
+} from "@/lib/plan-templates";
 import { cn } from "@/lib/utils";
 
 const PROMPT_MAX_LENGTH = 2_000;
@@ -43,6 +48,7 @@ export function AiPlanBuilder({
   const [prompt, setPrompt] = useState("");
   const [raceDate, setRaceDate] = useState("");
   const [daysPerWeek, setDaysPerWeek] = useState("");
+  const [goal, setGoal] = useState<PlanGoal>("race");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsAiKey, setNeedsAiKey] = useState(false);
@@ -90,6 +96,7 @@ export function AiPlanBuilder({
             today: todayKey,
             units: unitSystem,
             weekStartsOn: preferences.firstDayOfWeek,
+            goal,
             ...(raceDate ? { raceDate } : {}),
             ...(daysPerWeek ? { daysPerWeek: Number(daysPerWeek) } : {}),
           }),
@@ -191,6 +198,30 @@ export function AiPlanBuilder({
             className="border-t border-outline pt-6"
           >
             <div className="grid gap-4 sm:grid-cols-2 lg:max-w-xl">
+              <div className="sm:col-span-2">
+                <span
+                  id="ai-plan-goal-label"
+                  className="block text-xs font-semibold text-on-surface"
+                >
+                  Main goal
+                </span>
+                <div className="mt-1.5">
+                  <SegmentedControl
+                    name="ai-plan-goal"
+                    labelledBy="ai-plan-goal-label"
+                    value={goal}
+                    options={PLAN_GOAL_OPTIONS.map((option) => ({
+                      value: option.value,
+                      label: option.label,
+                    }))}
+                    onChange={(value) => {
+                      setGoal(value);
+                      if (plan) clearResult();
+                    }}
+                    disabled={busy}
+                  />
+                </div>
+              </div>
               <div>
                 <label
                   htmlFor="ai-plan-race-date"

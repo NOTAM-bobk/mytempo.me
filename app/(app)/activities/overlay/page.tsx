@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActivityOverlayView } from "@/components/activities/activity-overlay-view";
+import { providersFromSession } from "@/lib/providers";
 import { requireSession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
@@ -7,6 +8,11 @@ export const metadata: Metadata = {
 };
 
 export default async function ActivityOverlayPage() {
-  await requireSession();
-  return <ActivityOverlayView />;
+  const session = await requireSession();
+  const providers = providersFromSession(session);
+  return (
+    <ActivityOverlayView
+      activitiesEnabled={providers.intervals || providers.garmin}
+    />
+  );
 }

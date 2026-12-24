@@ -24,9 +24,11 @@ export default function CookiesPage() {
         <>
           zone2.fyi keeps browser storage small. It sets only the necessary
           cookies described below. When configured, Supabase stores zone2
-          accounts and sign-in records, synced app data, calendar event copies,
-          Google Calendar sync history, Zone2 Group chat, and any activity
-          files you upload in Activity files. There are no analytics, advertising, or tracking cookies.
+          accounts and sign-in records, synced app data, activity notes,
+          calendar event copies, Google Calendar sync history, Zone2 Group
+          chat, coaching links and messages, and any activity files you upload
+          in Activity files. There are no analytics, advertising, or tracking
+          cookies.
         </>
       }
     >
@@ -55,14 +57,15 @@ export default function CookiesPage() {
           <code className="font-mono text-[0.9em]">splitline_session</code>. It
           is encrypted with AES-256-GCM and marked httpOnly, SameSite=Lax, and
           Secure in production. It expires after 30 days or when you sign out.
-          If you connect wearables, AI, or Google, it holds the credentials you
-          enter: your intervals.icu API key and athlete ID, your Garmin
-          Personal API key, your Garmin MCP server URL and access token, and
-          your AI provider API key, base URL, and model name, plus Strava
-          tokens and separate Google Tasks and Google Calendar access and
+          If you connect wearables, AI, Google, Strava, or Todoist, it holds
+          the credentials you enter: your intervals.icu API key and athlete
+          ID, your Garmin Personal API key, your Garmin MCP server URL and
+          access token, your AI provider API key, base URL, and model name,
+          Strava tokens, separate Google Tasks and Google Calendar access and
           refresh tokens plus your chosen Google calendar ID, task list ID,
-          and sync time zone when connected. Demo mode uses this cookie too. The cookie is set and read
-          by zone2.fyi&apos;s server; browser code cannot read it. Connection
+          and sync time zone when connected, and your Todoist API token. Demo
+          mode uses this cookie too. The cookie is set and read by
+          zone2.fyi&apos;s server; browser code cannot read it. Connection
           keys are saved to your zone2 account by default, encrypted with
           AES-256-GCM, in the Supabase table{" "}
           <code className="font-mono text-[0.9em]">
@@ -76,7 +79,7 @@ export default function CookiesPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="The Google sign-in cookie">
+      <LegalSection title="The connection sign-in cookies">
         <p>
           Starting a Google Tasks or Google Calendar connection sets a
           short-lived cookie named{" "}
@@ -87,18 +90,17 @@ export default function CookiesPage() {
           expires after 10 minutes. It holds the pending OAuth state and which
           connection (Tasks or Calendar) is being linked.
         </p>
-      </LegalSection>
-
-      <LegalSection title="The Garmin MCP sign-in cookie">
         <p>
-          When you start a browser sign-in for a Garmin MCP server, zone2.fyi
-          sets a second short-lived cookie named{" "}
+          Starting a Strava connection or a browser sign-in for a Garmin MCP
+          server sets short-lived encrypted cookies named{" "}
+          <code className="font-mono text-[0.9em]">splitline_strava_oauth</code>{" "}
+          and{" "}
           <code className="font-mono text-[0.9em]">splitline_mcp_oauth</code>.
-          It is encrypted with AES-256-GCM, httpOnly, SameSite=Lax, and Secure
-          in production. It is scoped to{" "}
-          <code className="font-mono text-[0.9em]">/api/garmin-mcp/oauth</code>{" "}
-          and expires after 10 minutes. It holds the pending OAuth request
-          state, PKCE verifier, and client registration for that sign-in.
+          They use the same encryption and flags, expire after 10 minutes, and
+          are scoped to the matching sign-in routes. The Garmin MCP cookie
+          holds the pending OAuth request state, PKCE verifier, and client
+          registration; the Strava cookie holds the pending Strava sign-in
+          state.
         </p>
       </LegalSection>
 
@@ -106,14 +108,16 @@ export default function CookiesPage() {
         <p>
           Display preferences stay in your browser&apos;s local storage, not in
           cookies. They include units, theme, accent color, week start, default
-          calendar view, calendar display toggles, sidebar state, and the
-          Offline snapshot switch. The local storage copy also includes
-          Progress, Athlete Brain notes, automation rules, and AI chat
-          history. When you are signed in to a zone2 account, settings,
-          Progress, Athlete Brain, and automation rules also save to the
-          backend so they follow your account. The local copy contains no API
-          keys or session tokens. Signing out clears the synced local sections,
-          and clearing site data removes the rest.
+          calendar view, calendar display toggles, sidebar state, account
+          mode, and the Offline snapshot switch. The local storage copy also
+          includes Progress, Athlete Brain notes, automation rules, AI chat
+          history, saved activities, imported .ics calendar dates, custom
+          metrics for activity files, the device workout library, and gear
+          lists. When you are signed in to a zone2 account, settings, Progress,
+          Athlete Brain, and automation rules also save to the backend so they
+          follow your account. The local copy contains no API keys or session
+          tokens. Signing out clears the synced local sections, and clearing
+          site data removes the rest.
         </p>
       </LegalSection>
 
@@ -143,14 +147,17 @@ export default function CookiesPage() {
           connection store and requests tasks and events live from Google.
           Google Calendar sync history (last result, error text, hashed plan
           keys, event IDs, fingerprints, and dates) is saved in the Supabase
-          table `mytempo_google_sync`; event titles, notes, and training
-          details are not stored there. When an activity route
+          table{" "}
+          <code className="font-mono text-[0.9em]">mytempo_google_sync</code>;
+          event titles, notes, and training details are not stored there.
+          Todoist uses an API token you paste in Settings; zone2.fyi sends it
+          from the server to read tasks with due dates. When an activity route
           map is shown, tile images load from OpenStreetMap&apos;s tile server.
           That request does not include your zone2.fyi cookie, but OpenStreetMap
           sees your IP address and the map area. Requests to intervals.icu,
-          Garmin, your Garmin MCP server, and your AI provider are made by
-          zone2.fyi&apos;s server, so they do not set cookies in your browser
-          through zone2.fyi.
+          Garmin, Strava, Google, Todoist, your Garmin MCP server, and your AI
+          provider are made by zone2.fyi&apos;s server, so they do not set
+          cookies in your browser through zone2.fyi.
         </p>
       </LegalSection>
 
@@ -158,13 +165,16 @@ export default function CookiesPage() {
         <p>
           Sign out to remove the sign-in cookies, the encrypted session cookie,
           the synced local copy, and any saved offline snapshot from this
-          device. Data saved to your zone2 account stays in the backend. You can
-          also clear zone2.fyi&apos;s cookies, local storage, and site data from
-          your browser settings. If connection keys are saved to your zone2
-          account, logging back in restores them. With &ldquo;Only this
-          device&rdquo; selected, clearing the encrypted session cookie signs
-          you out and you will need to connect each service again. You can
-          delete saved keys and delete your whole account in Settings.
+          device. Data saved to your zone2 account stays in the backend unless
+          you delete it. You can also clear zone2.fyi&apos;s cookies, local
+          storage, and site data from your browser settings. If connection keys
+          are saved to your zone2 account, logging back in restores them. With
+          &ldquo;Only this device&rdquo; selected, clearing the encrypted
+          session cookie signs you out and you will need to connect each
+          service again. Removing a connection in Settings, choosing &ldquo;Only
+          this device&rdquo;, or deleting your account removes the saved keys
+          from the backend. You can delete saved keys and delete your whole
+          account in Settings.
         </p>
       </LegalSection>
     </LegalPage>

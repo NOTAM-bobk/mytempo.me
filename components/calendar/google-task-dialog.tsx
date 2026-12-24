@@ -61,7 +61,9 @@ export function GoogleTaskDialog({
     if (!dialog.open) dialog.showModal();
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
-    titleInputRef.current?.focus();
+    if (window.matchMedia("(pointer: fine)").matches) {
+      titleInputRef.current?.focus();
+    }
     return () => {
       if (dialog.open) dialog.close();
       document.documentElement.style.overflow = previousOverflow;

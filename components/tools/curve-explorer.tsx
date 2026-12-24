@@ -73,7 +73,7 @@ function BenchmarkValue({
   );
 }
 
-export function CurveExplorer() {
+export function CurveExplorer({ filesOnly = false }: { filesOnly?: boolean }) {
   const today = useTodayKey();
   const unitSystem = useUnitSystem();
   const [kind, setKind] = useState<CurveKind>("power");
@@ -144,17 +144,27 @@ export function CurveExplorer() {
         title={`No ${kind === "power" ? "power" : "pace"} curve data in this period`}
         body={
           kind === "power"
-            ? "Power curves need rides with power data. Try a longer period, or check that your rides sync with power from Garmin or intervals.icu."
-            : "Pace curves need runs with distance data. Try a longer period, or check that your runs sync from Garmin or intervals.icu."
+            ? `${rangeId === "all" ? "" : "Pick a longer period. "}Power curves need rides with power data. Connect intervals.icu or Garmin, or upload activity files with power data.`
+            : `${rangeId === "all" ? "" : "Pick a longer period. "}Pace curves need runs with distance data. Connect intervals.icu or Garmin, or upload activity files with distance data.`
         }
       >
-        <Link
-          href="/settings"
-          className={buttonClassName({ variant: "outline", size: "sm" })}
-        >
-          Check connections
-          <ArrowUpRight aria-hidden="true" className="size-4" />
-        </Link>
+        {filesOnly ? (
+          <Link
+            href="/activities/files"
+            className={buttonClassName({ variant: "outline", size: "sm" })}
+          >
+            Upload activity files
+            <ArrowUpRight aria-hidden="true" className="size-4" />
+          </Link>
+        ) : (
+          <Link
+            href="/settings"
+            className={buttonClassName({ variant: "outline", size: "sm" })}
+          >
+            Check connections
+            <ArrowUpRight aria-hidden="true" className="size-4" />
+          </Link>
+        )}
       </EmptyPanel>
     );
   } else {

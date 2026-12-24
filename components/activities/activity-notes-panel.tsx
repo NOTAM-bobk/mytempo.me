@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Check, LoaderCircle, Save, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, LoaderCircle, MessageSquare, Save, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import {
@@ -13,6 +13,7 @@ import {
   useActivityNote,
   useSaveActivityNote,
 } from "@/hooks/use-activity-notes";
+import { useMarkCoachNotesRead } from "@/hooks/use-unread";
 import {
   ACTIVITY_NOTE_MAX_LENGTH,
   type ActivityNoteVisibility,
@@ -42,6 +43,8 @@ export function ActivityNotesPanel({
 }) {
   const noteQuery = useActivityNote(activityId);
   const saveNote = useSaveActivityNote(activityId);
+  const { mutate: markCoachNotesRead } = useMarkCoachNotesRead(activityId);
+  const markedKeyRef = useRef<string | null>(null);
 
   const [draftNote, setDraftNote] = useState<string | null>(null);
   const [draftVisibility, setDraftVisibility] =
@@ -55,11 +58,25 @@ export function ActivityNotesPanel({
   const note = draftNote ?? savedNote;
   const visibility = draftVisibility ?? savedVisibility;
   const available = noteQuery.data?.available === true;
+  const coachNotes = noteQuery.data?.coachNotes ?? [];
+  const unreadCoachNotes = coachNotes.filter((item) => !item.readAt);
+  const unreadKey = unreadCoachNotes
+    .map((item) => `${item.coachName}:${item.updatedAt}`)
+    .join("|");
   const unavailableMessage =
     noteQuery.data?.message ??
     "Notes need a zone2 account. Sign in to your account to keep notes.";
   const disabled = readOnly || !available;
   const dirty = note !== savedNote || visibility !== savedVisibility;
+
+  // Opening the panel with an unread coach note marks it read. The key guard
+  // stops repeat requests while the cache updates.
+  useEffect(() => {
+    if (!unreadKey || readOnly || !available) return;
+    if (markedKeyRef.current === unreadKey) return;
+    markedKeyRef.current = unreadKey;
+    markCoachNotesRead();
+  }, [unreadKey, readOnly, available, markCoachNotesRead]);
 
   async function handleSave() {
     if (disabled || saveNote.isPending) return;
@@ -142,6 +159,44 @@ export function ActivityNotesPanel({
                 ? "Demo mode is read-only. Connect your account to keep notes."
                 : unavailableMessage}
             </InlineAlert>
+          ) : null}
+
+          {coachNotes.length > 0 ? (
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-medium text-on-surface">
+                From your coach
+              </h3>
+              {coachNotes.map((coachNote, index) => (
+                <article
+                  key={`${coachNote.coachName}-${coachNote.updatedAt}-${index}`}
+                  className="rounded-xl border border-[color-mix(in_oklab,var(--primary)_28%,transparent)] bg-primary-container/25 px-3.5 py-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface">
+                      <MessageSquare
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 text-primary"
+                        strokeWidth={1.9}
+                      />
+                      {coachNote.coachName}
+                      {coachNote.readAt ? null : (
+                        <span className="rounded-full bg-primary px-1.5 py-0.5 text-[0.62rem] font-medium leading-none text-on-primary">
+                          New
+                        </span>
+                      )}
+                    </p>
+                    {coachNote.updatedAt ? (
+                      <span className="tnum text-[0.68rem] text-muted">
+                        {coachNote.updatedAt.slice(0, 10)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1.5 whitespace-pre-line break-words text-sm leading-relaxed text-on-surface">
+                    {coachNote.note}
+                  </p>
+                </article>
+              ))}
+            </div>
           ) : null}
 
           <div>

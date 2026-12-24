@@ -1,6 +1,7 @@
 import { getEventCoveredDays } from "@/lib/calendar";
 import type {
   CoachAthleteOption,
+  CoachCalendarActivity,
   CoachCalendarEvent,
 } from "@/lib/coach/types";
 import type { DateKey } from "@/lib/date-keys";
@@ -139,6 +140,41 @@ export function groupCoachEventsByDay(
     result.set(day, list);
   }
   return result;
+}
+
+/** Keep completed activities for one athlete. A null id keeps every athlete. */
+export function filterCoachActivitiesByAthlete(
+  activities: readonly CoachCalendarActivity[],
+  athletePublicId: string | null,
+): CoachCalendarActivity[] {
+  if (!athletePublicId) return [...activities];
+  return activities.filter(
+    (entry) => entry.athlete.publicId === athletePublicId,
+  );
+}
+
+/** Group completed athlete activities by their local calendar day. */
+export function groupCoachActivitiesByDay(
+  activities: readonly CoachCalendarActivity[],
+  from: DateKey,
+  to: DateKey,
+): Map<DateKey, CoachCalendarActivity[]> {
+  const byDay = new Map<DateKey, CoachCalendarActivity[]>();
+  for (const entry of activities) {
+    if (entry.day < from || entry.day > to) continue;
+    const list = byDay.get(entry.day);
+    if (list) list.push(entry);
+    else byDay.set(entry.day, [entry]);
+  }
+  for (const list of byDay.values()) {
+    list.sort(
+      (a, b) =>
+        a.startDateLocal.localeCompare(b.startDateLocal) ||
+        a.athlete.name.localeCompare(b.athlete.name) ||
+        a.activityId.localeCompare(b.activityId),
+    );
+  }
+  return byDay;
 }
 
 /** Planned activities for one day, grouped across athletes. */

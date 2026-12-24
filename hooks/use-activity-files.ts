@@ -117,7 +117,12 @@ export function useActivityFileStreamsMany(fileIds: readonly string[], enabled =
       isPending: results.some((result) => result.isPending),
       isError: results.some((result) => result.isError),
       data: results.map((result) => result.data ?? null),
-      refetch: () => Promise.all(results.map((result) => result.refetch())),
+      refetch: async () => {
+        const refreshed = await Promise.all(
+          results.map((result) => result.refetch()),
+        );
+        return refreshed.map((result) => result.data ?? null);
+      },
     }),
   });
 }

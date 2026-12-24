@@ -2,9 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Settings } from "lucide-react";
+import {
+  Bell,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Settings,
+} from "lucide-react";
 import { CopyPublicIdButton } from "@/components/account/copy-public-id";
+import { AccountNotifications } from "@/components/app/account-notifications";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
+import { formatUnreadCount } from "@/components/app/sidebar-nav";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import {
@@ -12,6 +20,10 @@ import {
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
 import { useEquippedBadge } from "@/hooks/use-progress-state";
+import {
+  useUnreadActivityNotes,
+  useUnreadMessageCount,
+} from "@/hooks/use-unread";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { writeAccountModeCookie } from "@/lib/account-mode";
 import type { AccountInfo } from "@/lib/account/rules";
@@ -49,6 +61,7 @@ export function AccountMenu({
   account = null,
   placement = "sidebar",
   collapsed = false,
+  demo = false,
   onNavigate,
 }: {
   providers: ProviderStatus;
@@ -59,12 +72,16 @@ export function AccountMenu({
   placement?: "sidebar" | "sheet";
   /** Icon-only sidebar button when the sidebar is collapsed. */
   collapsed?: boolean;
+  /** Sample data is read only, so account note requests stay off. */
+  demo?: boolean;
   /** Runs before a menu link leaves the page, such as closing the sheet. */
   onNavigate?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"menu" | "notifications">("menu");
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const notificationsButtonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const themeLabelId = `${panelId}-theme`;
   const unitsLabelId = `${panelId}-units`;
@@ -72,6 +89,14 @@ export function AccountMenu({
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem(providers.intervals);
   const { badgeId, badge } = useEquippedBadge();
+  const unreadMessages = useUnreadMessageCount({
+    intervals: Boolean(providers.intervals) || demo,
+    mytempo: Boolean(account) || demo,
+  });
+  const { count: unreadNotes } = useUnreadActivityNotes(
+    Boolean(account) && !demo,
+  );
+  const notificationCount = unreadMessages + unreadNotes;
   const inSheet = placement === "sheet";
   const iconOnly = collapsed && !inSheet;
 
@@ -80,11 +105,15 @@ export function AccountMenu({
 
     const onPointerDown = (event: PointerEvent) => {
       const root = rootRef.current;
-      if (root && !root.contains(event.target as Node)) setOpen(false);
+      if (root && !root.contains(event.target as Node)) {
+        setOpen(false);
+        setView("menu");
+      }
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setOpen(false);
+      setView("menu");
       buttonRef.current?.focus();
     };
 
@@ -132,6 +161,26 @@ export function AccountMenu({
   const avatarSeed = account?.publicId ?? avatarName;
   const triggerLabel = `Account menu${accountName ? `: ${accountName}` : ""}`;
 
+  function closeAndNavigate() {
+    setOpen(false);
+    setView("menu");
+    onNavigate?.();
+  }
+
+  function toggleOpen() {
+    if (open) {
+      setOpen(false);
+      setView("menu");
+    } else {
+      setOpen(true);
+    }
+  }
+
+  function handleBackToMenu() {
+    setView("menu");
+    window.requestAnimationFrame(() => notificationsButtonRef.current?.focus());
+  }
+
   // Switching mode reloads on that mode's home, so the coach starts on the
   // Today page and the athlete gets their own calendar.
   function handleAccountModeChange(accountMode: AccountMode) {
@@ -141,19 +190,24 @@ export function AccountMenu({
     window.location.assign(accountMode === "coach" ? "/coach" : "/calendar");
   }
 
+  const panelFrameClass = cn(
+    "menu-enter rounded-2xl surface-3d",
+    inSheet
+      ? "mt-2 w-full overflow-hidden"
+      : cn(
+          "absolute z-50 max-h-[calc(100dvh-5.5rem)] overflow-y-auto overflow-x-hidden",
+          iconOnly
+            ? "bottom-0 left-[calc(100%+0.5rem)]"
+            : "bottom-[calc(100%+0.375rem)] left-0",
+        ),
+  );
+
   const panel = (
     <div
       id={panelId}
       className={cn(
-        "menu-enter rounded-2xl surface-3d",
-        inSheet
-          ? "mt-2 w-full overflow-hidden"
-          : cn(
-              "absolute z-50 max-h-[calc(100dvh-5.5rem)] w-[17.5rem] max-w-[calc(100vw-2rem)] overflow-y-auto overflow-x-hidden",
-              iconOnly
-                ? "bottom-0 left-[calc(100%+0.5rem)]"
-                : "bottom-[calc(100%+0.375rem)] left-0",
-            ),
+        panelFrameClass,
+        inSheet ? null : "w-[17.5rem] max-w-[calc(100vw-2rem)]",
       )}
     >
       <div className="flex items-center gap-3 px-3.5 py-3">
@@ -207,7 +261,7 @@ export function AccountMenu({
 
       {account ? (
         <div className="border-t border-outline px-3.5 py-3">
-          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+          <p className="text-[0.7rem] font-medium text-muted">
             Public ID
           </p>
           <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-outline bg-surface-muted/50 py-1 pl-2.5 pr-1">
@@ -220,12 +274,36 @@ export function AccountMenu({
       ) : null}
 
       <div className="border-t border-outline px-1.5 py-1.5">
+        <button
+          ref={notificationsButtonRef}
+          type="button"
+          onClick={() => setView("notifications")}
+          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <Bell
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted"
+            strokeWidth={1.75}
+          />
+          <span className="min-w-0 flex-1 text-left">Notifications</span>
+          {notificationCount > 0 ? (
+            <span className="tnum rounded-full bg-primary px-1.5 py-0.5 text-[0.62rem] font-semibold leading-none text-on-primary">
+              {formatUnreadCount(notificationCount)}
+              <span className="sr-only">
+                {" "}
+                {notificationCount === 1 ? "unread item" : "unread items"}
+              </span>
+            </span>
+          ) : null}
+          <ChevronRight
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-muted"
+            strokeWidth={1.75}
+          />
+        </button>
         <Link
           href="/settings"
-          onClick={() => {
-            setOpen(false);
-            onNavigate?.();
-          }}
+          onClick={closeAndNavigate}
           className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Settings
@@ -297,7 +375,7 @@ export function AccountMenu({
         aria-haspopup="true"
         aria-label={triggerLabel}
         title={iconOnly ? accountName || "Account menu" : undefined}
-        onClick={() => setOpen((value) => !value)}
+        onClick={toggleOpen}
         className={cn(
           "flex w-full items-center gap-2.5 overflow-hidden rounded-xl px-2 text-left transition-colors duration-150 hover:bg-[var(--chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           iconOnly ? "h-11" : inSheet ? "py-2" : "min-h-11 py-1.5",
@@ -371,7 +449,25 @@ export function AccountMenu({
         </>
       </button>
 
-      {open ? panel : null}
+      {open ? (
+        view === "notifications" ? (
+          <div
+            id={panelId}
+            className={cn(
+              panelFrameClass,
+              inSheet ? null : "w-[20rem] max-w-[calc(100vw-2rem)]",
+            )}
+          >
+            <AccountNotifications
+              intervalsConnected={Boolean(providers.intervals)}
+              onBack={handleBackToMenu}
+              onNavigate={closeAndNavigate}
+            />
+          </div>
+        ) : (
+          panel
+        )
+      ) : null}
     </div>
   );
 }

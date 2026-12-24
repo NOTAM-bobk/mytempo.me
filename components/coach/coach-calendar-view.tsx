@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleCheck,
   Plus,
   Users,
 } from "lucide-react";
@@ -19,8 +20,13 @@ import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCoachCalendarPlan, useCoachOverview } from "@/hooks/use-coach";
+import {
+  useCoachCalendarActivities,
+  useCoachCalendarPlan,
+  useCoachOverview,
+} from "@/hooks/use-coach";
 import { useTodayKey } from "@/hooks/use-today-key";
+import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
   getMonthGridDays,
   shiftCalendarAnchor,
@@ -33,10 +39,13 @@ import {
   getEventTimeLabel,
 } from "@/lib/calendar-format";
 import {
+  filterCoachActivitiesByAthlete,
   filterCoachEventsByAthlete,
+  groupCoachActivitiesByDay,
   groupCoachEventsByDay,
   type CoachDayGroup,
 } from "@/lib/coach/agenda";
+import type { CoachCalendarActivity } from "@/lib/coach/types";
 import {
   isValidDateKey,
   MAX_DATE_KEY,
@@ -44,7 +53,12 @@ import {
   type DateKey,
 } from "@/lib/date-keys";
 import { getEventCategoryLabel } from "@/lib/planning";
-import { getSportGroup } from "@/lib/sports";
+import { getSportGroup, getSportLabel } from "@/lib/sports";
+import {
+  formatDistanceShort,
+  formatDurationShort,
+  type UnitSystem,
+} from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 const WEEKDAY_NAMES = [
@@ -85,6 +99,26 @@ function dayCardSubtitle(group: CoachDayGroup, singleAthlete: boolean): string {
   );
 }
 
+function activityTone(activity: CoachCalendarActivity): string {
+  return SPORT_COLORS[getSportGroup(activity.type)];
+}
+
+/** Under a completed activity: who did it, or what they did for one athlete. */
+function activitySubtitle(
+  activity: CoachCalendarActivity,
+  singleAthlete: boolean,
+  unitSystem: UnitSystem,
+): string {
+  if (!singleAthlete) return activity.athlete.name;
+  if (activity.distanceMeters !== null && activity.distanceMeters > 0) {
+    return formatDistanceShort(activity.distanceMeters, unitSystem);
+  }
+  if (activity.movingTimeSeconds !== null && activity.movingTimeSeconds > 0) {
+    return formatDurationShort(activity.movingTimeSeconds);
+  }
+  return activity.type ? getSportLabel(activity.type) : "Completed";
+}
+
 function CalendarSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading coach calendar" className="space-y-4">
@@ -102,12 +136,14 @@ function CalendarSkeleton() {
 }
 
 /**
- * Coach calendar: one month of planned activities for every accepted
- * athlete, or for one athlete picked in the athlete filter. Click a day to
- * see what is planned and add an activity.
+ * Coach calendar: one month of planned activities and completed athlete
+ * activities for every accepted athlete, or for one athlete picked in the
+ * athlete filter. Click a day to see what is planned, what has been done, and
+ * add an activity.
  */
 export function CoachCalendarView() {
   const todayKey = useTodayKey();
+  const unitSystem = useUnitSystem();
   const { preferences } = usePreferences();
   const weekStartsOn = preferences.firstDayOfWeek;
   const overviewQuery = useCoachOverview();
@@ -136,6 +172,11 @@ export function CoachCalendarView() {
   const planEnabled = Boolean(overview?.configured) && accepted.length > 0;
   const planQuery = useCoachCalendarPlan(range, planEnabled);
   const events = useMemo(() => planQuery.data ?? [], [planQuery.data]);
+  const activitiesQuery = useCoachCalendarActivities(range, planEnabled);
+  const sharedActivities = useMemo(
+    () => activitiesQuery.data ?? [],
+    [activitiesQuery.data],
+  );
 
   const [athleteFilter, setAthleteFilter] = useState(ALL_ATHLETES);
   const selectedAthlete =
@@ -150,6 +191,21 @@ export function CoachCalendarView() {
         ? groupCoachEventsByDay(visibleEvents, range.from, range.to)
         : new Map<DateKey, CoachDayGroup[]>(),
     [visibleEvents, range],
+  );
+  const visibleActivities = useMemo(
+    () =>
+      filterCoachActivitiesByAthlete(
+        sharedActivities,
+        selectedAthlete?.publicId ?? null,
+      ),
+    [sharedActivities, selectedAthlete],
+  );
+  const activitiesByDay = useMemo(
+    () =>
+      range
+        ? groupCoachActivitiesByDay(visibleActivities, range.from, range.to)
+        : new Map<DateKey, CoachCalendarActivity[]>(),
+    [visibleActivities, range],
   );
 
   const [selectedDay, setSelectedDay] = useState<DateKey | null>(null);
@@ -176,6 +232,9 @@ export function CoachCalendarView() {
     todayKey && days.includes(todayKey) ? todayKey : anchor;
   const selectedGroups = selectedDay
     ? (groupsByDay.get(selectedDay) ?? [])
+    : [];
+  const selectedActivities = selectedDay
+    ? (activitiesByDay.get(selectedDay) ?? [])
     : [];
 
   function setAnchorClamped(next: DateKey) {
@@ -268,6 +327,7 @@ export function CoachCalendarView() {
   }
 
   const hasEvents = visibleEvents.length > 0;
+  const hasActivities = visibleActivities.length > 0;
 
   return (
     <div className="space-y-5">
@@ -393,7 +453,7 @@ export function CoachCalendarView() {
             <p className="hidden text-xs text-muted sm:block">
               {planQuery.isFetching && !planQuery.isPlaceholderData
                 ? "Updating..."
-                : hasEvents
+                : hasEvents || hasActivities
                   ? "Click a day to plan"
                   : "Click a day to add an activity"}
             </p>
@@ -416,12 +476,25 @@ export function CoachCalendarView() {
               const inMonth = day.slice(0, 7) === anchor.slice(0, 7);
               const isToday = day === todayKey;
               const groups = groupsByDay.get(day) ?? [];
-              const countLabel =
-                groups.length === 0
-                  ? "no planned activities"
-                  : `${groups.length} planned ${
-                      groups.length === 1 ? "activity" : "activities"
-                    }`;
+              const dayActivities = activitiesByDay.get(day) ?? [];
+              const totalItems = groups.length + dayActivities.length;
+              const shownGroups = groups.slice(0, MAX_DESKTOP_GROUPS);
+              const shownActivities = dayActivities.slice(
+                0,
+                Math.max(0, MAX_DESKTOP_GROUPS - shownGroups.length),
+              );
+              const hiddenItems =
+                totalItems - shownGroups.length - shownActivities.length;
+              const mobileGroups = groups.slice(0, MAX_MOBILE_DOTS);
+              const mobileActivities = dayActivities.slice(
+                0,
+                Math.max(0, MAX_MOBILE_DOTS - mobileGroups.length),
+              );
+              const countLabel = `${groups.length} planned ${
+                groups.length === 1 ? "activity" : "activities"
+              }, ${dayActivities.length} completed ${
+                dayActivities.length === 1 ? "activity" : "activities"
+              }`;
               return (
                 <button
                   key={day}
@@ -450,12 +523,12 @@ export function CoachCalendarView() {
                     {formatDayNumber(day)}
                   </span>
 
-                  {groups.length > 0 ? (
+                  {totalItems > 0 ? (
                     <span
                       aria-hidden="true"
                       className="flex flex-wrap items-center gap-1 sm:hidden"
                     >
-                      {groups.slice(0, MAX_MOBILE_DOTS).map((group) => (
+                      {mobileGroups.map((group) => (
                         <span
                           key={group.key}
                           className="size-1.5 rounded-full"
@@ -467,51 +540,81 @@ export function CoachCalendarView() {
                           }}
                         />
                       ))}
-                      {groups.length > MAX_MOBILE_DOTS ? (
+                      {mobileActivities.map((activity) => (
+                        <span
+                          key={activity.id}
+                          className="size-1.5 rounded-full"
+                          style={{ backgroundColor: activityTone(activity) }}
+                        />
+                      ))}
+                      {totalItems > MAX_MOBILE_DOTS ? (
                         <span className="text-[0.6rem] font-medium leading-none text-muted">
-                          +{groups.length - MAX_MOBILE_DOTS}
+                          +{totalItems - MAX_MOBILE_DOTS}
                         </span>
                       ) : null}
                     </span>
                   ) : null}
 
-                  {groups.length > 0 ? (
+                  {totalItems > 0 ? (
                     <span
                       aria-hidden="true"
                       className="hidden min-w-0 flex-col gap-1 sm:flex"
                     >
-                      {groups
-                        .slice(0, MAX_DESKTOP_GROUPS)
-                        .map((group) => (
-                          <span
-                            key={group.key}
-                            style={
-                              {
-                                "--plan": planColor(
-                                  group.event.category,
-                                  group.event.type,
-                                ),
-                              } as PlanStyle
-                            }
-                            className="flex min-w-0 items-center gap-1.5 rounded-md border border-[color-mix(in_oklab,var(--plan)_30%,transparent)] bg-[color-mix(in_oklab,var(--plan)_10%,var(--surface))] px-1.5 py-1"
-                          >
-                            <span className="size-1.5 shrink-0 rounded-full bg-[var(--plan)]" />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[0.7rem] font-medium leading-tight text-on-surface">
-                                {group.event.name}
-                              </span>
-                              <span className="block truncate text-[0.62rem] leading-tight text-muted">
-                                {dayCardSubtitle(
-                                  group,
-                                  selectedAthlete !== null,
-                                )}
-                              </span>
+                      {shownGroups.map((group) => (
+                        <span
+                          key={group.key}
+                          style={
+                            {
+                              "--plan": planColor(
+                                group.event.category,
+                                group.event.type,
+                              ),
+                            } as PlanStyle
+                          }
+                          className="flex min-w-0 items-center gap-1.5 rounded-md border border-[color-mix(in_oklab,var(--plan)_30%,transparent)] bg-[color-mix(in_oklab,var(--plan)_10%,var(--surface))] px-1.5 py-1"
+                        >
+                          <span className="size-1.5 shrink-0 rounded-full bg-[var(--plan)]" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[0.7rem] font-medium leading-tight text-on-surface">
+                              {group.event.name}
+                            </span>
+                            <span className="block truncate text-[0.62rem] leading-tight text-muted">
+                              {dayCardSubtitle(
+                                group,
+                                selectedAthlete !== null,
+                              )}
                             </span>
                           </span>
-                        ))}
-                      {groups.length > MAX_DESKTOP_GROUPS ? (
+                        </span>
+                      ))}
+                      {shownActivities.map((activity) => (
+                        <span
+                          key={activity.id}
+                          style={{ "--plan": activityTone(activity) } as PlanStyle}
+                          className="flex min-w-0 items-center gap-1.5 rounded-md border border-dashed border-[color-mix(in_oklab,var(--plan)_36%,transparent)] bg-[color-mix(in_oklab,var(--plan)_7%,var(--surface))] px-1.5 py-1"
+                        >
+                          <CircleCheck
+                            aria-hidden="true"
+                            className="size-3 shrink-0 text-[var(--plan)]"
+                            strokeWidth={2}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[0.7rem] font-medium leading-tight text-on-surface">
+                              {activity.name}
+                            </span>
+                            <span className="block truncate text-[0.62rem] leading-tight text-muted">
+                              {activitySubtitle(
+                                activity,
+                                selectedAthlete !== null,
+                                unitSystem,
+                              )}
+                            </span>
+                          </span>
+                        </span>
+                      ))}
+                      {hiddenItems > 0 ? (
                         <span className="px-0.5 text-[0.65rem] font-medium text-muted">
-                          +{groups.length - MAX_DESKTOP_GROUPS} more
+                          +{hiddenItems} more
                         </span>
                       ) : null}
                     </span>
@@ -528,6 +631,7 @@ export function CoachCalendarView() {
           key={`${selectedDay}:${selectedAthlete?.publicId ?? ALL_ATHLETES}`}
           day={selectedDay}
           groups={selectedGroups}
+          activities={selectedActivities}
           athletes={selectedAthlete ? [selectedAthlete] : accepted}
           onClose={() => setSelectedDay(null)}
           onSaved={(message) => {

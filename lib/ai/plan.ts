@@ -6,6 +6,9 @@ import {
 } from "@/lib/date-keys";
 import {
   PHASE_LABELS,
+  PLAN_GOALS,
+  PLAN_GOAL_OPTIONS,
+  type PlanGoal,
   type PlanPhase,
   type PlanSession,
   type PlanSessionType,
@@ -55,6 +58,7 @@ export const aiPlanRequestSchema = z
       .max(7, "Choose 2 to 7 days per week.")
       .nullable()
       .optional(),
+    goal: z.enum(PLAN_GOALS).optional(),
   })
   .strict();
 
@@ -359,6 +363,7 @@ function buildSystemPrompt(args: {
   weekStartsOn: 0 | 1;
   raceDate: DateKey | null;
   daysPerWeek: number | null;
+  goal: PlanGoal | null;
 }): string {
   const unitLabel =
     args.units === "imperial" ? "imperial units (miles, feet)" : "metric units (kilometers, meters)";
@@ -374,6 +379,14 @@ function buildSystemPrompt(args: {
   if (args.raceDate) lines.push(`The athlete's race date is ${args.raceDate}.`);
   if (args.daysPerWeek) {
     lines.push(`The athlete wants ${args.daysPerWeek} training days per week.`);
+  }
+  if (args.goal) {
+    const option = PLAN_GOAL_OPTIONS.find((item) => item.value === args.goal);
+    if (option) {
+      lines.push(
+        `Main goal: ${option.label} — ${option.hint} Shape the quality sessions and week focus lines to match this goal.`,
+      );
+    }
   }
   return lines.join("\n");
 }
@@ -494,6 +507,7 @@ export type RunAiPlanInput = {
   weekStartsOn: 0 | 1;
   raceDate?: DateKey | null;
   daysPerWeek?: number | null;
+  goal?: PlanGoal | null;
   session: SessionPayload;
   signal?: AbortSignal;
 };
@@ -513,6 +527,11 @@ export async function runAiPlan(input: RunAiPlanInput): Promise<AiTrainingPlan> 
       ? input.daysPerWeek
       : null;
 
+  const goal =
+    input.goal && (PLAN_GOALS as readonly string[]).includes(input.goal)
+      ? input.goal
+      : null;
+
   const messages: OpenAiMessage[] = [
     {
       role: "system",
@@ -522,6 +541,7 @@ export async function runAiPlan(input: RunAiPlanInput): Promise<AiTrainingPlan> 
         weekStartsOn: input.weekStartsOn,
         raceDate,
         daysPerWeek,
+        goal,
       }),
     },
     { role: "user", content: buildUserPrompt(input.prompt, input.today) },

@@ -96,10 +96,13 @@ export function getNavUnavailableReason(
     case "calendar":
     case "activities":
     case "fitness":
-    case "tools":
       return providers.intervals || providers.garmin
         ? null
         : "Unavailable until intervals.icu or Garmin is connected.";
+    case "tools":
+      // Calculators and curves from uploaded activity files work with no
+      // data connection.
+      return null;
     case "recovery":
       // Legacy id with no sidebar item; Recovery is part of Fitness & wellness.
       return null;

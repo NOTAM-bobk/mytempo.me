@@ -167,7 +167,7 @@ export function GearActivityList({
                       {activity.name}
                     </Link>
                     {manual ? (
-                      <span className="rounded-full bg-surface-container px-1.5 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wide text-muted">
+                      <span className="rounded-full bg-surface-container px-1.5 py-0.5 text-[0.65rem] font-medium text-muted">
                         Manual
                       </span>
                     ) : null}

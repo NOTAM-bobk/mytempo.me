@@ -1,4 +1,5 @@
 import { getActivityDateKey } from "@/lib/calendar";
+import { addDays } from "@/lib/date-keys";
 import type { ActivitySummary } from "@/lib/intervals/types";
 import { getSportGroup, getSportLabel, type SportGroupId } from "@/lib/sports";
 import {
@@ -22,10 +23,69 @@ export type InstaStyleId =
   | "block"
   | "neon"
   | "postcard"
-  | "minimal";
+  | "minimal"
+  | "dawn"
+  | "trail"
+  | "tide"
+  | "news"
+  | "custom";
 export type InstaPosition = "top" | "center" | "bottom";
 export type InstaAlign = "left" | "center";
 export type InstaMoodId = "papaya" | "teal" | "citron" | "rose" | "sky";
+export type InstaBranding = "zone2" | "strava" | "both" | "none";
+
+/** Movable parts of the post on the preview canvas. */
+export type InstaBlockId =
+  | "eyebrow"
+  | "title"
+  | "hero"
+  | "stats"
+  | "custom"
+  | "brand";
+
+export const INSTA_BLOCK_IDS: readonly InstaBlockId[] = [
+  "eyebrow",
+  "title",
+  "hero",
+  "stats",
+  "custom",
+  "brand",
+];
+
+/** Drag offsets as a fraction of the canvas width (x) and height (y). */
+export type InstaBlockOffset = { x: number; y: number };
+export type InstaOffsets = Partial<Record<InstaBlockId, InstaBlockOffset>>;
+
+export type InstaBlockBox = {
+  id: InstaBlockId;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export type InstaCustomLayout = "hero" | "editorial" | "postcard";
+
+/** Colors and layout for the Custom style. */
+export type InstaCustomTheme = {
+  layout: InstaCustomLayout;
+  backgroundTop: string;
+  backgroundBottom: string;
+  accent: string;
+  text: string;
+  muted: string;
+  panel: string;
+};
+
+export const INSTA_CUSTOM_DEFAULTS: InstaCustomTheme = {
+  layout: "hero",
+  backgroundTop: "#101f24",
+  backgroundBottom: "#0a1418",
+  accent: "#ff7a45",
+  text: "#f5f7f4",
+  muted: "#9bb2b0",
+  panel: "#1b3036",
+};
 
 export type InstaFormatDef = {
   id: InstaFormatId;
@@ -62,7 +122,8 @@ export type InstaStyleDef = {
   id: InstaStyleId;
   label: string;
   description: string;
-  layout: "hero" | "editorial" | "postcard";
+  layout: InstaCustomLayout;
+  scheme: "dark" | "light";
   /** Three-color preview chip shown in the style picker. */
   swatch: readonly [string, string, string];
   bgTop: string;
@@ -80,6 +141,7 @@ export const INSTA_STYLES: readonly InstaStyleDef[] = [
     label: "Scoreboard",
     description: "Dark stadium board with a huge result.",
     layout: "hero",
+    scheme: "dark",
     swatch: ["#0b191d", "#ff7a45", "#edf4f1"],
     bgTop: "#0b191d",
     bgBottom: "#10262c",
@@ -93,6 +155,7 @@ export const INSTA_STYLES: readonly InstaStyleDef[] = [
     label: "Paper",
     description: "Light editorial sheet with ruled lines.",
     layout: "editorial",
+    scheme: "light",
     swatch: ["#f3efe4", "#b84312", "#16211f"],
     bgTop: "#f4f0e6",
     bgBottom: "#ebe5d6",
@@ -106,6 +169,7 @@ export const INSTA_STYLES: readonly InstaStyleDef[] = [
     label: "Bold block",
     description: "Full color field with oversized type.",
     layout: "hero",
+    scheme: "light",
     swatch: ["#ff7a45", "#10201d", "#ffe9df"],
     bgTop: "#ff7a45",
     bgBottom: "#f0693a",
@@ -119,6 +183,7 @@ export const INSTA_STYLES: readonly InstaStyleDef[] = [
     label: "Neon night",
     description: "Dark night with a glowing result.",
     layout: "hero",
+    scheme: "dark",
     swatch: ["#060b11", "#2fd3bd", "#f2fbff"],
     bgTop: "#060b11",
     bgBottom: "#0a1620",
@@ -132,6 +197,7 @@ export const INSTA_STYLES: readonly InstaStyleDef[] = [
     label: "Postcard",
     description: "Framed card with a date stamp.",
     layout: "postcard",
+    scheme: "light",
     swatch: ["#f6f0e2", "#b84312", "#2a2118"],
     bgTop: "#f7f1e3",
     bgBottom: "#ece2cd",
@@ -145,6 +211,7 @@ export const INSTA_STYLES: readonly InstaStyleDef[] = [
     label: "Minimal",
     description: "Quiet space and one small accent.",
     layout: "editorial",
+    scheme: "light",
     swatch: ["#fbfbf8", "#ff7a45", "#151a19"],
     bgTop: "#fbfbf8",
     bgBottom: "#f3f3ed",
@@ -153,6 +220,100 @@ export const INSTA_STYLES: readonly InstaStyleDef[] = [
     panel: "#ffffff",
     line: "rgba(21, 26, 25, 0.12)",
   },
+  {
+    id: "dawn",
+    label: "Dawn",
+    description: "Warm sunrise gradient with a low sun.",
+    layout: "hero",
+    scheme: "light",
+    swatch: ["#ffe3b8", "#e0573f", "#2b1410"],
+    bgTop: "#ffe3b8",
+    bgBottom: "#f6b58d",
+    ink: "#2b1410",
+    muted: "#6b3a2b",
+    panel: "rgba(255, 255, 255, 0.42)",
+    line: "rgba(43, 20, 16, 0.22)",
+  },
+  {
+    id: "trail",
+    label: "Trail",
+    description: "Deep forest green with map contours.",
+    layout: "editorial",
+    scheme: "dark",
+    swatch: ["#0f231a", "#dbe85f", "#eef4e6"],
+    bgTop: "#0f231a",
+    bgBottom: "#173327",
+    ink: "#eef4e6",
+    muted: "#a5b8a0",
+    panel: "rgba(255, 255, 255, 0.07)",
+    line: "rgba(214, 236, 205, 0.18)",
+  },
+  {
+    id: "tide",
+    label: "Tide",
+    description: "Pool-blue lanes with ripples.",
+    layout: "hero",
+    scheme: "dark",
+    swatch: ["#06344d", "#6fe3d2", "#f2fbff"],
+    bgTop: "#06344d",
+    bgBottom: "#0b5a78",
+    ink: "#f2fbff",
+    muted: "#a8d3e4",
+    panel: "rgba(255, 255, 255, 0.1)",
+    line: "rgba(180, 230, 250, 0.24)",
+  },
+  {
+    id: "news",
+    label: "Newsprint",
+    description: "Black and white editorial with a red rule.",
+    layout: "editorial",
+    scheme: "light",
+    swatch: ["#f7f5ef", "#d7261e", "#111111"],
+    bgTop: "#f7f5ef",
+    bgBottom: "#ece8dc",
+    ink: "#111111",
+    muted: "#555555",
+    panel: "#ffffff",
+    line: "rgba(17, 17, 17, 0.25)",
+  },
+  {
+    id: "custom",
+    label: "Custom",
+    description: "Your own colors, layout, and type.",
+    layout: "hero",
+    scheme: "dark",
+    swatch: ["#101f24", "#ff7a45", "#f5f7f4"],
+    bgTop: "#101f24",
+    bgBottom: "#0a1418",
+    ink: "#f5f7f4",
+    muted: "#9bb2b0",
+    panel: "#1b3036",
+    line: "rgba(245, 247, 244, 0.2)",
+  },
+];
+
+export const INSTA_CUSTOM_LAYOUT_OPTIONS: readonly {
+  value: InstaCustomLayout;
+  label: string;
+}[] = [
+  { value: "hero", label: "Hero" },
+  { value: "editorial", label: "Editorial" },
+  { value: "postcard", label: "Postcard" },
+];
+
+export const INSTA_CUSTOM_COLOR_FIELDS: readonly {
+  key: keyof Pick<
+    InstaCustomTheme,
+    "backgroundTop" | "backgroundBottom" | "accent" | "text" | "muted" | "panel"
+  >;
+  label: string;
+}[] = [
+  { key: "backgroundTop", label: "Background" },
+  { key: "backgroundBottom", label: "Background bottom" },
+  { key: "accent", label: "Accent" },
+  { key: "text", label: "Text" },
+  { key: "muted", label: "Muted text" },
+  { key: "panel", label: "Card" },
 ];
 
 export type InstaMoodDef = {
@@ -175,8 +336,7 @@ export type InstaTextToggleKey =
   | "showEyebrow"
   | "showTitle"
   | "showHero"
-  | "showStats"
-  | "showBrand";
+  | "showStats";
 
 /** Text blocks on the post that the user can turn on or off. */
 export const INSTA_TEXT_TOGGLES: readonly {
@@ -204,11 +364,17 @@ export const INSTA_TEXT_TOGGLES: readonly {
     label: "Stats",
     description: "Time, pace, heart rate, and other numbers.",
   },
-  {
-    key: "showBrand",
-    label: "zone2.fyi",
-    description: "The small brand line at the bottom.",
-  },
+];
+
+/** Branding that can appear on the post. */
+export const INSTA_BRANDING_OPTIONS: readonly {
+  value: InstaBranding;
+  label: string;
+}[] = [
+  { value: "zone2", label: "zone2.fyi" },
+  { value: "strava", label: "Strava" },
+  { value: "both", label: "Both" },
+  { value: "none", label: "None" },
 ];
 
 export type InstaPostOptions = {
@@ -222,12 +388,20 @@ export type InstaPostOptions = {
   showTitle: boolean;
   showHero: boolean;
   showStats: boolean;
-  showBrand: boolean;
+  /** Brand mark shown on the post: zone2.fyi, Strava, both, or none. */
+  branding: InstaBranding;
+  /** Colors and layout used when style is "custom". */
+  custom: InstaCustomTheme;
+  /** Drag positions for each block, as fractions of the canvas size. */
+  offsets: InstaOffsets;
   /** Extra lines of your own text, one per line, shown at the bottom. */
   customText: string;
   /** 0 to 90: how much the style color covers a custom background image. */
   backgroundShade: number;
 };
+
+/** Shared post design: every option except the per-activity custom text. */
+export type InstaDesign = Omit<InstaPostOptions, "customText">;
 
 export const DEFAULT_INSTA_OPTIONS: InstaPostOptions = {
   style: "scoreboard",
@@ -240,7 +414,9 @@ export const DEFAULT_INSTA_OPTIONS: InstaPostOptions = {
   showTitle: true,
   showHero: true,
   showStats: true,
-  showBrand: true,
+  branding: "zone2",
+  custom: { ...INSTA_CUSTOM_DEFAULTS },
+  offsets: {},
   customText: "",
   backgroundShade: 35,
 };
@@ -485,7 +661,8 @@ export function getInstagramPostFilename(
 /* Canvas drawing                                                             */
 /* -------------------------------------------------------------------------- */
 
-type TextOp = {
+type OpBase = { block: InstaBlockId };
+type TextOp = OpBase & {
   kind: "text";
   text: string;
   x: number;
@@ -497,7 +674,17 @@ type TextOp = {
   shadowColor?: string;
   shadowBlur?: number;
 };
-type RectOp = {
+type ImageOp = OpBase & {
+  kind: "image";
+  image: CanvasImageSource;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  r: number;
+  stroke?: string;
+};
+type RectOp = OpBase & {
   kind: "rect";
   x: number;
   y: number;
@@ -509,7 +696,7 @@ type RectOp = {
   lineWidth?: number;
   dash?: number[];
 };
-type LineOp = {
+type LineOp = OpBase & {
   kind: "line";
   x1: number;
   y1: number;
@@ -518,8 +705,9 @@ type LineOp = {
   stroke: string;
   width: number;
   dash?: number[];
+  cap?: CanvasLineCap;
 };
-type CircleOp = {
+type CircleOp = OpBase & {
   kind: "circle";
   x: number;
   y: number;
@@ -528,7 +716,7 @@ type CircleOp = {
   stroke?: string;
   lineWidth?: number;
 };
-type Op = TextOp | RectOp | LineOp | CircleOp;
+type Op = TextOp | ImageOp | RectOp | LineOp | CircleOp;
 
 type Colors = {
   bgTop: string;
@@ -554,6 +742,8 @@ type PlanParams = {
   family: string;
   show: Record<InstaTextToggleKey, boolean>;
   customLines: readonly string[];
+  branding: InstaBranding;
+  brandMark: CanvasImageSource | null;
 };
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -578,7 +768,68 @@ function shade(hex: string, factor: number): string {
   return `#${channels.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
-function resolveColors(style: InstaStyleDef, mood: InstaMoodDef): Colors {
+function normalizeHex(value: string, fallback: string): string {
+  const raw = value.trim().replace("#", "");
+  const full =
+    raw.length === 3
+      ? raw
+          .split("")
+          .map((part) => `${part}${part}`)
+          .join("")
+      : raw;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return fallback;
+  return `#${full.toLowerCase()}`;
+}
+
+function colorLuminance(hex: string): number | null {
+  const normalized = normalizeHex(hex, "");
+  if (!normalized) return null;
+  const channels = [0, 2, 4].map((start) => {
+    const channel = Number.parseInt(normalized.slice(start + 1, start + 3), 16) / 255;
+    return channel <= 0.03928
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const [r = 0, g = 0, b = 0] = channels;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function isDarkColor(hex: string): boolean {
+  const luminance = colorLuminance(hex);
+  return luminance === null ? true : luminance < 0.4;
+}
+
+/** Pick dark or light text that stays readable on the given color. */
+function readableOn(hex: string): string {
+  const luminance = colorLuminance(hex);
+  return luminance !== null && luminance > 0.42 ? "#10201d" : "#ffffff";
+}
+
+function resolveColors(
+  style: InstaStyleDef,
+  mood: InstaMoodDef,
+  custom: InstaCustomTheme,
+): Colors {
+  if (style.id === "custom") {
+    const accent = normalizeHex(custom.accent, INSTA_CUSTOM_DEFAULTS.accent);
+    const text = normalizeHex(custom.text, INSTA_CUSTOM_DEFAULTS.text);
+    return {
+      bgTop: normalizeHex(
+        custom.backgroundTop,
+        INSTA_CUSTOM_DEFAULTS.backgroundTop,
+      ),
+      bgBottom: normalizeHex(
+        custom.backgroundBottom,
+        INSTA_CUSTOM_DEFAULTS.backgroundBottom,
+      ),
+      ink: text,
+      muted: normalizeHex(custom.muted, INSTA_CUSTOM_DEFAULTS.muted),
+      panel: normalizeHex(custom.panel, INSTA_CUSTOM_DEFAULTS.panel),
+      line: hexToRgba(text, 0.22),
+      accent,
+      onAccent: readableOn(accent),
+    };
+  }
   if (style.id === "block") {
     return {
       bgTop: mood.accent,
@@ -750,6 +1001,7 @@ function planEyebrow({
   const startX = align === "center" ? Math.max(0, (B - totalW) / 2) : 0;
   ops.push({
     kind: "text",
+    block: "eyebrow",
     text: sportText,
     x: startX,
     y: 0,
@@ -760,6 +1012,7 @@ function planEyebrow({
   });
   ops.push({
     kind: "text",
+    block: "eyebrow",
     text: dateText,
     x: startX + sportW + gap,
     y: 3,
@@ -815,6 +1068,7 @@ function planHeroNumber({
   const baseline = y + Math.round(valueSize * 0.78);
   ops.push({
     kind: "text",
+    block: "hero",
     text: data.heroValue,
     x: startX,
     y: baseline,
@@ -828,6 +1082,7 @@ function planHeroNumber({
   if (unitText) {
     ops.push({
       kind: "text",
+      block: "hero",
       text: unitText,
       x: startX + valueW + gap,
       y: baseline,
@@ -840,35 +1095,164 @@ function planHeroNumber({
   return baseline + Math.round(valueSize * 0.08);
 }
 
+const STRAVA_ORANGE = "#fc4c02";
+const STRAVA_INK = "#ffffff";
+
+/**
+ * Brand row: the zone2.fyi hare mark with its wordmark, a Strava badge, both,
+ * or nothing. The row is laid out from its measured width so center and left
+ * align both stay exact.
+ */
 function planBrand({
   ops,
-  data,
+  ctx,
   colors,
   width: B,
   align,
   family,
   y,
+  branding,
+  brandMark,
 }: {
   ops: Op[];
-  data: InstaPostData;
+  ctx: CanvasRenderingContext2D;
   colors: Colors;
   width: number;
   align: InstaAlign;
   family: string;
   y: number;
+  branding: InstaBranding;
+  brandMark: CanvasImageSource | null;
 }): number {
-  void data;
-  ops.push({
-    kind: "text",
-    text: "zone2.fyi",
-    x: align === "center" ? B / 2 : 0,
-    y,
-    font: fontOf(650, 26, family),
-    fill: colors.muted,
-    align: align === "center" ? "center" : "left",
-    baseline: "top",
-  });
-  return y + 32;
+  if (branding === "none") return y;
+
+  const markSize = 46;
+  const padX = 16;
+  const pillH = 44;
+  const gap = 20;
+  const zone2Font = fontOf(800, 30, family);
+  const stravaFont = `italic 800 27px ${family}`;
+  const zone2Text = "zone2";
+  const tldText = ".fyi";
+  const stravaText = "STRAVA";
+
+  const zone2TextW = textWidth(ctx, zone2Text, zone2Font);
+  const tldW = textWidth(ctx, tldText, zone2Font);
+  const zone2TextTotal = zone2TextW + tldW;
+  const zone2W = (brandMark ? markSize + 12 : 0) + zone2TextTotal;
+
+  const chevronW = 26;
+  const chevronGap = 9;
+  const stravaTextW = textWidth(ctx, stravaText, stravaFont);
+  const stravaW = padX * 2 + chevronW + chevronGap + stravaTextW;
+
+  const totalW =
+    branding === "both"
+      ? zone2W + gap + stravaW
+      : branding === "strava"
+        ? stravaW
+        : zone2W;
+  const startX = align === "center" ? Math.max(0, (B - totalW) / 2) : 0;
+  const midY = y + markSize / 2;
+
+  const drawZone2 = (x: number) => {
+    let cursor = x;
+    if (brandMark) {
+      ops.push({
+        kind: "image",
+        block: "brand",
+        image: brandMark,
+        x: cursor,
+        y,
+        w: markSize,
+        h: markSize,
+        r: 12,
+        stroke: colors.line,
+      });
+      cursor += markSize + 12;
+    }
+    ops.push({
+      kind: "text",
+      block: "brand",
+      text: zone2Text,
+      x: cursor,
+      y: midY,
+      font: zone2Font,
+      fill: colors.ink,
+      align: "left",
+      baseline: "middle",
+    });
+    ops.push({
+      kind: "text",
+      block: "brand",
+      text: tldText,
+      x: cursor + zone2TextW,
+      y: midY,
+      font: zone2Font,
+      fill: colors.accent,
+      align: "left",
+      baseline: "middle",
+    });
+  };
+
+  const drawStrava = (x: number) => {
+    ops.push({
+      kind: "rect",
+      block: "brand",
+      x,
+      y: y + 1,
+      w: stravaW,
+      h: pillH,
+      r: 14,
+      fill: STRAVA_ORANGE,
+    });
+    const chevronX = x + padX;
+    const chevronTop = midY - 11;
+    const chevronBottom = midY + 9;
+    ops.push({
+      kind: "line",
+      block: "brand",
+      x1: chevronX + 2,
+      y1: chevronBottom,
+      x2: chevronX + chevronW / 2,
+      y2: chevronTop,
+      stroke: STRAVA_INK,
+      width: 7,
+      cap: "round",
+    });
+    ops.push({
+      kind: "line",
+      block: "brand",
+      x1: chevronX + chevronW / 2,
+      y1: chevronTop,
+      x2: chevronX + chevronW - 2,
+      y2: chevronBottom,
+      stroke: STRAVA_INK,
+      width: 7,
+      cap: "round",
+    });
+    ops.push({
+      kind: "text",
+      block: "brand",
+      text: stravaText,
+      x: chevronX + chevronW + chevronGap,
+      y: midY + 1,
+      font: stravaFont,
+      fill: STRAVA_INK,
+      align: "left",
+      baseline: "middle",
+    });
+  };
+
+  if (branding === "zone2") {
+    drawZone2(startX);
+  } else if (branding === "strava") {
+    drawStrava(startX);
+  } else {
+    drawZone2(startX);
+    drawStrava(startX + zone2W + gap);
+  }
+  return y + markSize + 8;
 }
 
 /** Custom text lines above the brand line. Returns the next y position. */
@@ -901,6 +1285,7 @@ function planCustomText({
     if (!text) continue;
     ops.push({
       kind: "text",
+      block: "custom",
       text,
       x: align === "center" ? B / 2 : 0,
       y: cursor,
@@ -940,7 +1325,10 @@ function heroLayout(p: PlanParams): Plan {
   }
 
   if (show.showHero) {
-    const darkHero = style.id !== "paper" && style.id !== "minimal";
+    const darkHero =
+      style.id === "custom"
+        ? isDarkColor(colors.bgTop)
+        : style.scheme === "dark";
     y = planHeroNumber({
       ops,
       ctx,
@@ -951,14 +1339,15 @@ function heroLayout(p: PlanParams): Plan {
       size: heroSize,
       y,
       valueColor:
-        style.id === "block"
+        style.id === "block" || style.id === "neon"
           ? colors.ink
-          : style.id === "neon"
-            ? colors.ink
-            : darkHero
-              ? colors.accent
-              : colors.ink,
-      unitColor: style.id === "block" || style.id === "neon" ? colors.ink : style.id === "scoreboard" ? colors.ink : colors.accent,
+          : darkHero
+            ? colors.accent
+            : colors.ink,
+      unitColor:
+        style.id === "block" || style.id === "neon" || darkHero
+          ? colors.ink
+          : colors.accent,
       glow: style.id === "neon" ? colors.accent : undefined,
     });
     y += tall ? 52 : 32;
@@ -971,6 +1360,7 @@ function heroLayout(p: PlanParams): Plan {
     for (const line of titleLines) {
       ops.push({
         kind: "text",
+        block: "title",
         text: line,
         x: align === "center" ? B / 2 : 0,
         y,
@@ -995,6 +1385,7 @@ function heroLayout(p: PlanParams): Plan {
       const cx = index * (cardW + gap);
       ops.push({
         kind: "rect",
+        block: "stats",
         x: cx,
         y,
         w: cardW,
@@ -1006,6 +1397,7 @@ function heroLayout(p: PlanParams): Plan {
       });
       ops.push({
         kind: "text",
+        block: "stats",
         text: stat.label.toUpperCase(),
         x: cx + 22,
         y: y + 26,
@@ -1016,6 +1408,7 @@ function heroLayout(p: PlanParams): Plan {
       });
       ops.push({
         kind: "text",
+        block: "stats",
         text: stat.value,
         x: cx + 22,
         y: y + cardH - 26,
@@ -1040,8 +1433,18 @@ function heroLayout(p: PlanParams): Plan {
   });
   if (customY > y) y = customY + (tall ? 34 : 24);
 
-  if (show.showBrand) {
-    y = planBrand({ ops, data, colors, width: B, align, family, y });
+  if (p.branding !== "none") {
+    y = planBrand({
+      ops,
+      ctx,
+      colors,
+      width: B,
+      align,
+      family,
+      y,
+      branding: p.branding,
+      brandMark: p.brandMark,
+    });
   }
   return { ops, height: y };
 }
@@ -1075,6 +1478,7 @@ function editorialLayout(p: PlanParams): Plan {
     if (style.id === "minimal") {
       ops.push({
         kind: "circle",
+        block: "eyebrow",
         x: align === "center" ? B / 2 : 10,
         y: y + 10,
         r: 10,
@@ -1086,6 +1490,7 @@ function editorialLayout(p: PlanParams): Plan {
       const x1 = align === "center" ? (B - lineW) / 2 : 0;
       ops.push({
         kind: "line",
+        block: "eyebrow",
         x1,
         y1: y + 4,
         x2: x1 + lineW,
@@ -1104,6 +1509,7 @@ function editorialLayout(p: PlanParams): Plan {
     for (const line of titleLines) {
       ops.push({
         kind: "text",
+        block: "title",
         text: line,
         x: align === "center" ? B / 2 : 0,
         y,
@@ -1145,6 +1551,7 @@ function editorialLayout(p: PlanParams): Plan {
       const cy = y + row * rowH;
       ops.push({
         kind: "line",
+        block: "stats",
         x1: cx,
         y1: cy,
         x2: cx + colW - 28,
@@ -1154,6 +1561,7 @@ function editorialLayout(p: PlanParams): Plan {
       });
       ops.push({
         kind: "text",
+        block: "stats",
         text: stat.label.toUpperCase(),
         x: cx,
         y: cy + 20,
@@ -1164,6 +1572,7 @@ function editorialLayout(p: PlanParams): Plan {
       });
       ops.push({
         kind: "text",
+        block: "stats",
         text: stat.value,
         x: cx,
         y: cy + rowH - 24,
@@ -1189,8 +1598,18 @@ function editorialLayout(p: PlanParams): Plan {
   });
   if (customY > y) y = customY + (tall ? 30 : 22);
 
-  if (show.showBrand) {
-    y = planBrand({ ops, data, colors, width: B, align, family, y });
+  if (p.branding !== "none") {
+    y = planBrand({
+      ops,
+      ctx,
+      colors,
+      width: B,
+      align,
+      family,
+      y,
+      branding: p.branding,
+      brandMark: p.brandMark,
+    });
   }
   return { ops, height: y };
 }
@@ -1210,6 +1629,7 @@ function postcardLayout(p: PlanParams): Plan {
     const stampX = B - stampW;
     ops.push({
       kind: "rect",
+      block: "eyebrow",
       x: stampX,
       y: 0,
       w: stampW,
@@ -1222,6 +1642,7 @@ function postcardLayout(p: PlanParams): Plan {
     });
     ops.push({
       kind: "text",
+      block: "eyebrow",
       text: data.dateShort || data.sport.toUpperCase(),
       x: stampX + stampW / 2,
       y: 32,
@@ -1233,6 +1654,7 @@ function postcardLayout(p: PlanParams): Plan {
     if (data.year) {
       ops.push({
         kind: "text",
+        block: "eyebrow",
         text: data.year,
         x: stampX + stampW / 2,
         y: 78,
@@ -1245,6 +1667,7 @@ function postcardLayout(p: PlanParams): Plan {
 
     ops.push({
       kind: "text",
+      block: "eyebrow",
       text: data.sport.toUpperCase(),
       x: align === "center" ? B / 2 : 4,
       y: 16,
@@ -1255,6 +1678,7 @@ function postcardLayout(p: PlanParams): Plan {
     });
     ops.push({
       kind: "text",
+      block: "eyebrow",
       text: data.dateLabel.toUpperCase(),
       x: align === "center" ? B / 2 : 4,
       y: 62,
@@ -1274,6 +1698,7 @@ function postcardLayout(p: PlanParams): Plan {
     for (const line of titleLines) {
       ops.push({
         kind: "text",
+        block: "title",
         text: line,
         x: align === "center" ? B / 2 : 0,
         y,
@@ -1311,6 +1736,7 @@ function postcardLayout(p: PlanParams): Plan {
       if (index > 0) {
         ops.push({
           kind: "line",
+          block: "stats",
           x1: cx - 14,
           y1: y + 4,
           x2: cx - 14,
@@ -1321,6 +1747,7 @@ function postcardLayout(p: PlanParams): Plan {
       }
       ops.push({
         kind: "text",
+        block: "stats",
         text: stat.label.toUpperCase(),
         x: cx,
         y,
@@ -1331,6 +1758,7 @@ function postcardLayout(p: PlanParams): Plan {
       });
       ops.push({
         kind: "text",
+        block: "stats",
         text: stat.value,
         x: cx,
         y: y + 66,
@@ -1355,8 +1783,18 @@ function postcardLayout(p: PlanParams): Plan {
   });
   if (customY > y) y = customY + (tall ? 30 : 22);
 
-  if (show.showBrand) {
-    y = planBrand({ ops, data, colors, width: B, align, family, y });
+  if (p.branding !== "none") {
+    y = planBrand({
+      ops,
+      ctx,
+      colors,
+      width: B,
+      align,
+      family,
+      y,
+      branding: p.branding,
+      brandMark: p.brandMark,
+    });
   }
   return { ops, height: y };
 }
@@ -1374,8 +1812,14 @@ function paintOps(
   ops: readonly Op[],
   dx: number,
   dy: number,
+  offsets: InstaOffsets,
+  W: number,
+  H: number,
 ): void {
   for (const op of ops) {
+    const offset = offsets[op.block];
+    const ox = dx + (offset ? offset.x * W : 0);
+    const oy = dy + (offset ? offset.y * H : 0);
     if (op.kind === "text") {
       ctx.save();
       ctx.font = op.font;
@@ -1386,11 +1830,25 @@ function paintOps(
         ctx.shadowColor = op.shadowColor;
         ctx.shadowBlur = op.shadowBlur;
       }
-      ctx.fillText(op.text, op.x + dx, op.y + dy);
+      ctx.fillText(op.text, op.x + ox, op.y + oy);
       ctx.restore();
+    } else if (op.kind === "image") {
+      ctx.save();
+      roundedRectPath(ctx, op.x + ox, op.y + oy, op.w, op.h, op.r);
+      ctx.clip();
+      ctx.drawImage(op.image, op.x + ox, op.y + oy, op.w, op.h);
+      ctx.restore();
+      if (op.stroke) {
+        ctx.save();
+        roundedRectPath(ctx, op.x + ox, op.y + oy, op.w, op.h, op.r);
+        ctx.strokeStyle = op.stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
     } else if (op.kind === "rect") {
       ctx.save();
-      roundedRectPath(ctx, op.x + dx, op.y + dy, op.w, op.h, op.r);
+      roundedRectPath(ctx, op.x + ox, op.y + oy, op.w, op.h, op.r);
       if (op.fill) {
         ctx.fillStyle = op.fill;
         ctx.fill();
@@ -1405,17 +1863,18 @@ function paintOps(
     } else if (op.kind === "line") {
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(op.x1 + dx, op.y1 + dy);
-      ctx.lineTo(op.x2 + dx, op.y2 + dy);
+      ctx.moveTo(op.x1 + ox, op.y1 + oy);
+      ctx.lineTo(op.x2 + ox, op.y2 + oy);
       ctx.strokeStyle = op.stroke;
       ctx.lineWidth = op.width;
+      if (op.cap) ctx.lineCap = op.cap;
       if (op.dash) ctx.setLineDash(op.dash);
       ctx.stroke();
       ctx.restore();
     } else {
       ctx.save();
       ctx.beginPath();
-      ctx.arc(op.x + dx, op.y + dy, op.r, 0, Math.PI * 2);
+      ctx.arc(op.x + ox, op.y + oy, op.r, 0, Math.PI * 2);
       if (op.fill) {
         ctx.fillStyle = op.fill;
         ctx.fill();
@@ -1547,6 +2006,97 @@ function paintBackdrop(
       ctx.lineTo(0, offset);
       ctx.stroke();
     }
+  } else if (style.id === "dawn") {
+    // Low sun with a warm halo and horizon rules.
+    const sunX = W * 0.82;
+    const sunY = H * 0.13;
+    ctx.fillStyle = hexToRgba(colors.accent, 0.36);
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 190, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(colors.accent, 0.45);
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 250, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = colors.line;
+    ctx.lineWidth = 2;
+    for (let y = H * 0.42; y < H; y += 140) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+  } else if (style.id === "trail") {
+    // Map contour rings and a soft valley shadow.
+    ctx.strokeStyle = hexToRgba(colors.accent, 0.28);
+    ctx.lineWidth = 6;
+    for (let r = 180; r <= 560; r += 95) {
+      ctx.beginPath();
+      ctx.arc(W * 0.92, H * 0.16, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = hexToRgba(colors.ink, 0.06);
+    ctx.beginPath();
+    ctx.arc(W * 0.06, H * 0.94, 360, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (style.id === "tide") {
+    // Pool lane lines and ripple rows.
+    ctx.strokeStyle = hexToRgba(colors.ink, 0.1);
+    ctx.lineWidth = 38;
+    for (let x = 150; x < W; x += 260) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = hexToRgba(colors.accent, 0.34);
+    ctx.lineWidth = 10;
+    for (let row = 0; row < 3; row += 1) {
+      const baseY = H - 150 - row * 78;
+      ctx.beginPath();
+      ctx.moveTo(0, baseY);
+      for (let x = 90; x <= W; x += 90) {
+        ctx.lineTo(x, baseY + Math.sin(x / 180 + row) * 22);
+      }
+      ctx.stroke();
+    }
+  } else if (style.id === "news") {
+    // Masthead rules, a red footer bar, and a halftone corner.
+    ctx.fillStyle = colors.ink;
+    ctx.fillRect(0, 0, W, 16);
+    ctx.fillRect(0, 30, W, 4);
+    ctx.strokeStyle = colors.line;
+    ctx.lineWidth = 2;
+    for (let x = 0; x < W; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 62);
+      ctx.stroke();
+    }
+    ctx.fillStyle = hexToRgba(colors.accent, 0.85);
+    ctx.fillRect(0, H - 26, W, 26);
+    ctx.fillStyle = hexToRgba(colors.ink, 0.14);
+    for (let x = 34; x < 150; x += 20) {
+      for (let y = H - 140; y < H - 50; y += 20) {
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (style.id === "custom") {
+    // A clean custom backdrop: accent bar and two soft rings.
+    ctx.fillStyle = colors.accent;
+    ctx.fillRect(0, 0, W, 12);
+    ctx.strokeStyle = hexToRgba(colors.accent, 0.26);
+    ctx.lineWidth = 18;
+    ctx.beginPath();
+    ctx.arc(W * 0.9, H * 0.14, 260, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = hexToRgba(colors.accent, 0.09);
+    ctx.beginPath();
+    ctx.arc(W * 0.07, H * 0.94, 330, 0, Math.PI * 2);
+    ctx.fill();
   } else {
     // Minimal: a single soft wash in the lower corner.
     const wash = ctx.createRadialGradient(W * 0.9, H * 0.9, 0, W * 0.9, H * 0.9, 520);
@@ -1608,12 +2158,259 @@ function paintBackdropImage(
   ctx.restore();
 }
 
-/** Draw one Instagram post on a fresh canvas at full export resolution. */
-export function renderInstagramPost(
+/** Drop the custom text so the rest of the design can be saved or applied. */
+export function designFromOptions(options: InstaPostOptions): InstaDesign {
+  return {
+    style: options.style,
+    format: options.format,
+    mood: options.mood,
+    background: options.background,
+    position: options.position,
+    align: options.align,
+    showEyebrow: options.showEyebrow,
+    showTitle: options.showTitle,
+    showHero: options.showHero,
+    showStats: options.showStats,
+    branding: options.branding,
+    custom: { ...options.custom },
+    offsets: sanitizeOffsets(options.offsets),
+    backgroundShade: options.backgroundShade,
+  };
+}
+
+/** Apply a saved design and keep the post's own custom text. */
+export function applyDesign(
+  options: InstaPostOptions,
+  design: InstaDesign,
+): InstaPostOptions {
+  return { ...options, ...design, customText: options.customText };
+}
+
+/** True when two offset maps place every block in the same spot. */
+export function offsetsEqual(left: InstaOffsets, right: InstaOffsets): boolean {
+  const a = sanitizeOffsets(left);
+  const b = sanitizeOffsets(right);
+  return INSTA_BLOCK_IDS.every(
+    (id) => (a[id]?.x ?? 0) === (b[id]?.x ?? 0) && (a[id]?.y ?? 0) === (b[id]?.y ?? 0),
+  );
+}
+
+/**
+ * Workouts in one seven-day week, oldest first. The week starts at
+ * `weekStartKey` and each activity uses its local date.
+ */
+export function selectWeekActivities(
+  activities: readonly ActivitySummary[],
+  weekStartKey: string,
+): ActivitySummary[] {
+  const weekEndKey = addDays(weekStartKey, 6);
+  return activities
+    .filter((activity) => {
+      const key = getActivityDateKey(activity);
+      return key !== null && key >= weekStartKey && key <= weekEndKey;
+    })
+    .sort((a, b) =>
+      (a.startDateLocal ?? a.startDate ?? "").localeCompare(
+        b.startDateLocal ?? b.startDate ?? "",
+      ),
+    );
+}
+
+export type InstaSnapGuide = {
+  /** "x" is a vertical guide at a canvas width fraction; "y" is horizontal. */
+  axis: "x" | "y";
+  position: number;
+};
+
+/**
+ * Snap a dragged block to the canvas center line or the center of another
+ * block. `box` is the block box when the offset is `from`; `to` is the
+ * candidate offset from the pointer. Returns the adjusted offset and the
+ * guide lines to draw while dragging.
+ */
+export function snapOffset(input: {
+  box: InstaBlockBox;
+  from: InstaBlockOffset;
+  to: InstaBlockOffset;
+  canvasWidth: number;
+  canvasHeight: number;
+  otherBoxes?: readonly InstaBlockBox[];
+  thresholdPx?: number;
+}): { offset: InstaBlockOffset; guides: InstaSnapGuide[] } {
+  const { box, from, to, canvasWidth: W, canvasHeight: H } = input;
+  const clamp = (value: number) => Math.max(-0.9, Math.min(0.9, value));
+  const threshold = input.thresholdPx ?? 14;
+  const targetX = clamp(to.x);
+  const targetY = clamp(to.y);
+  const shiftX = (targetX - from.x) * W;
+  const shiftY = (targetY - from.y) * H;
+  const centerX = box.x + box.width / 2 + shiftX;
+  const centerY = box.y + box.height / 2 + shiftY;
+
+  const xTargets: number[] = [W / 2];
+  const yTargets: number[] = [H / 2];
+  for (const other of input.otherBoxes ?? []) {
+    if (other.id === box.id) continue;
+    xTargets.push(other.x + other.width / 2);
+    yTargets.push(other.y + other.height / 2);
+  }
+
+  function nearest(targets: readonly number[], center: number): number | null {
+    let best: number | null = null;
+    let bestDistance = threshold;
+    for (const target of targets) {
+      const distance = Math.abs(center - target);
+      if (distance <= bestDistance) {
+        bestDistance = distance;
+        best = target;
+      }
+    }
+    return best;
+  }
+
+  const guides: InstaSnapGuide[] = [];
+  let x = targetX;
+  let y = targetY;
+  const snapX = nearest(xTargets, centerX);
+  if (snapX !== null) {
+    x = clamp(targetX + (snapX - centerX) / W);
+    guides.push({ axis: "x", position: snapX / W });
+  }
+  const snapY = nearest(yTargets, centerY);
+  if (snapY !== null) {
+    y = clamp(targetY + (snapY - centerY) / H);
+    guides.push({ axis: "y", position: snapY / H });
+  }
+  return { offset: { x, y }, guides };
+}
+
+/** Keep only valid, finite drag offsets and clamp them near the canvas. */
+export function sanitizeOffsets(offsets: InstaOffsets | undefined): InstaOffsets {
+  const result: InstaOffsets = {};
+  if (!offsets || typeof offsets !== "object") return result;
+  for (const id of INSTA_BLOCK_IDS) {
+    const value = offsets[id];
+    if (!value || typeof value !== "object") continue;
+    const x = Number(value.x);
+    const y = Number(value.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    if (x === 0 && y === 0) continue;
+    result[id] = {
+      x: Math.max(-0.9, Math.min(0.9, x)),
+      y: Math.max(-0.9, Math.min(0.9, y)),
+    };
+  }
+  return result;
+}
+
+type Bounds = { x1: number; y1: number; x2: number; y2: number };
+
+function opBounds(ctx: CanvasRenderingContext2D, op: Op): Bounds | null {
+  if (op.kind === "text") {
+    ctx.save();
+    ctx.font = op.font;
+    const width = Math.max(ctx.measureText(op.text).width, 1);
+    ctx.restore();
+    const sizeMatch = /(\d+(?:\.\d+)?)px/.exec(op.font);
+    const size = sizeMatch ? Number(sizeMatch[1]) : 24;
+    const left =
+      op.align === "center"
+        ? op.x - width / 2
+        : op.align === "right" || op.align === "end"
+          ? op.x - width
+          : op.x;
+    const top =
+      op.baseline === "top"
+        ? op.y
+        : op.baseline === "middle"
+          ? op.y - size * 0.5
+          : op.baseline === "bottom"
+            ? op.y - size
+            : op.y - size * 0.8;
+    return {
+      x1: left,
+      y1: top,
+      x2: left + width,
+      y2: top + size * 1.12,
+    };
+  }
+  if (op.kind === "image" || op.kind === "rect") {
+    return { x1: op.x, y1: op.y, x2: op.x + op.w, y2: op.y + op.h };
+  }
+  if (op.kind === "line") {
+    const half = op.width / 2;
+    return {
+      x1: Math.min(op.x1, op.x2) - half,
+      y1: Math.min(op.y1, op.y2) - half,
+      x2: Math.max(op.x1, op.x2) + half,
+      y2: Math.max(op.y1, op.y2) + half,
+    };
+  }
+  return { x1: op.x - op.r, y1: op.y - op.r, x2: op.x + op.r, y2: op.y + op.r };
+}
+
+/** Screen-space boxes for each visible block, used by the drag preview. */
+function collectBlocks(
+  ctx: CanvasRenderingContext2D,
+  ops: readonly Op[],
+  offsets: InstaOffsets,
+  baseX: number,
+  baseY: number,
+  W: number,
+  H: number,
+): InstaBlockBox[] {
+  const boxes = new Map<InstaBlockId, Bounds>();
+  for (const op of ops) {
+    const bounds = opBounds(ctx, op);
+    if (!bounds) continue;
+    const offset = offsets[op.block];
+    const dx = baseX + (offset ? offset.x * W : 0);
+    const dy = baseY + (offset ? offset.y * H : 0);
+    const shifted: Bounds = {
+      x1: bounds.x1 + dx,
+      y1: bounds.y1 + dy,
+      x2: bounds.x2 + dx,
+      y2: bounds.y2 + dy,
+    };
+    const existing = boxes.get(op.block);
+    if (!existing) {
+      boxes.set(op.block, shifted);
+    } else {
+      boxes.set(op.block, {
+        x1: Math.min(existing.x1, shifted.x1),
+        y1: Math.min(existing.y1, shifted.y1),
+        x2: Math.max(existing.x2, shifted.x2),
+        y2: Math.max(existing.y2, shifted.y2),
+      });
+    }
+  }
+  const pad = 8;
+  return INSTA_BLOCK_IDS.flatMap((id) => {
+    const box = boxes.get(id);
+    if (!box) return [];
+    const x = Math.max(0, Math.min(W - 1, box.x1 - pad));
+    const y = Math.max(0, Math.min(H - 1, box.y1 - pad));
+    const x2 = Math.max(x + 1, Math.min(W, box.x2 + pad));
+    const y2 = Math.max(y + 1, Math.min(H, box.y2 + pad));
+    return [{ id, x, y, width: x2 - x, height: y2 - y }];
+  });
+}
+
+export type InstaRenderResult = {
+  canvas: HTMLCanvasElement;
+  blocks: InstaBlockBox[];
+};
+
+/**
+ * Draw the post at full export size and return the visible block boxes in
+ * canvas pixels. The preview uses the boxes to let the athlete drag blocks.
+ */
+export function renderInstagramPostDetailed(
   data: InstaPostData,
   options: InstaPostOptions,
   backgroundImage: InstaBackgroundImage | null = null,
-): HTMLCanvasElement {
+  brandMark: CanvasImageSource | null = null,
+): InstaRenderResult {
   const format =
     INSTA_FORMATS.find((item) => item.id === options.format) ??
     INSTA_FORMATS[0]!;
@@ -1621,18 +2418,24 @@ export function renderInstagramPost(
     INSTA_STYLES.find((item) => item.id === options.style) ?? INSTA_STYLES[0]!;
   const mood =
     INSTA_MOODS.find((item) => item.id === options.mood) ?? INSTA_MOODS[0]!;
+  const custom: InstaCustomTheme = {
+    ...INSTA_CUSTOM_DEFAULTS,
+    ...(options.custom ?? {}),
+  };
+  const layoutStyle: InstaStyleDef =
+    style.id === "custom" ? { ...style, layout: custom.layout } : style;
 
   const canvas = document.createElement("canvas");
   canvas.width = format.width;
   canvas.height = format.height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
+  if (!ctx) return { canvas, blocks: [] };
 
   const family =
     (typeof document !== "undefined" &&
       window.getComputedStyle(document.body).fontFamily) ||
     "system-ui, sans-serif";
-  const colors = resolveColors(style, mood);
+  const colors = resolveColors(style, mood, custom);
   const marginX = format.id === "story" ? 76 : 88;
   const contentWidth = format.width - marginX * 2;
   const customLines = options.customText
@@ -1640,10 +2443,11 @@ export function renderInstagramPost(
     .map((line) => line.trim())
     .filter(Boolean)
     .slice(0, 3);
+  const branding: InstaBranding = options.branding ?? "zone2";
   const plan = planContent({
     ctx,
     data,
-    style,
+    style: layoutStyle,
     colors,
     width: contentWidth,
     format,
@@ -1654,42 +2458,37 @@ export function renderInstagramPost(
       showTitle: options.showTitle,
       showHero: options.showHero,
       showStats: options.showStats,
-      showBrand: options.showBrand,
     },
     customLines,
+    branding,
+    brandMark,
   });
+  const offsets = sanitizeOffsets(options.offsets);
+  const W = format.width;
+  const H = format.height;
+  let blockY: number;
 
   if (options.background) {
     if (backgroundImage) {
-      paintBackdropImage(
-        ctx,
-        format.width,
-        format.height,
-        backgroundImage,
-        colors,
-        options.backgroundShade,
-      );
+      paintBackdropImage(ctx, W, H, backgroundImage, colors, options.backgroundShade);
     } else {
-      paintBackdrop(ctx, format.width, format.height, style, colors, mood);
+      paintBackdrop(ctx, W, H, style, colors, mood);
     }
     const topMargin = format.id === "story" ? 170 : 96;
     const bottomMargin = format.id === "story" ? 220 : 96;
-    const maxY = format.height - bottomMargin - plan.height;
-    let blockY: number;
+    const maxY = H - bottomMargin - plan.height;
     if (options.position === "top") blockY = topMargin;
-    else if (options.position === "bottom") blockY = format.height - bottomMargin - plan.height;
-    else blockY = (format.height - plan.height) / 2;
+    else if (options.position === "bottom") blockY = H - bottomMargin - plan.height;
+    else blockY = (H - plan.height) / 2;
     blockY = Math.max(48, Math.min(blockY, Math.max(48, maxY)));
-    paintOps(ctx, plan.ops, marginX, blockY);
   } else {
-    ctx.clearRect(0, 0, format.width, format.height);
+    ctx.clearRect(0, 0, W, H);
     const padX = 54;
     const padY = 56;
     const gapEdge = format.id === "story" ? 64 : 40;
-    let blockY: number;
     if (options.position === "top") blockY = gapEdge + padY;
-    else if (options.position === "bottom") blockY = format.height - gapEdge - padY - plan.height;
-    else blockY = (format.height - plan.height) / 2;
+    else if (options.position === "bottom") blockY = H - gapEdge - padY - plan.height;
+    else blockY = (H - plan.height) / 2;
     paintPanel(
       ctx,
       marginX - padX,
@@ -1698,8 +2497,20 @@ export function renderInstagramPost(
       plan.height + padY * 2,
       colors,
     );
-    paintOps(ctx, plan.ops, marginX, blockY);
   }
 
-  return canvas;
+  paintOps(ctx, plan.ops, marginX, blockY, offsets, W, H);
+  const blocks = collectBlocks(ctx, plan.ops, offsets, marginX, blockY, W, H);
+  return { canvas, blocks };
+}
+
+/** Draw one Instagram post on a fresh canvas at full export resolution. */
+export function renderInstagramPost(
+  data: InstaPostData,
+  options: InstaPostOptions,
+  backgroundImage: InstaBackgroundImage | null = null,
+  brandMark: CanvasImageSource | null = null,
+): HTMLCanvasElement {
+  return renderInstagramPostDetailed(data, options, backgroundImage, brandMark)
+    .canvas;
 }

@@ -23,16 +23,18 @@ export default function PrivacyPage() {
       intro={
         <>
           zone2.fyi uses a zone2 account that you create with email and
-          password or with Gmail (Google sign-in). Your account saves
-          Progress, Athlete Brain, Automation, settings, profile icon, and
-          added calendar events. Connection keys are encrypted and saved to your account by
-          default so they load when you log in on another device; you can keep
-          them on this device only or delete them in Settings. Only keys are
-          saved from your connected providers, never their activity or fitness
-          history; files you upload yourself in Activity files are kept only
-          when you choose to upload them. Full provider activity and wellness
-          history is requested as needed. You can delete your account and its
-          saved data in Settings.
+          password or with Gmail (Google sign-in). Your account saves settings,
+          Progress, Athlete Brain, Automation, activity notes, profile icon,
+          copies of calendar events you add or edit, coaching links and
+          plans, saved connection keys, and Zone2 Group messages. Connection
+          keys are encrypted and saved to your account by default so they load
+          when you log in on another device; you can keep them on this device
+          only or delete them in Settings. Only keys are saved from your
+          connected providers, never their activity or fitness history; files
+          you upload yourself in Activity files are kept only when you choose
+          to upload them. Full provider activity and wellness history is
+          requested as needed. You can delete your account and its saved data
+          in Settings.
         </>
       }
     >
@@ -143,6 +145,31 @@ export default function PrivacyPage() {
             ID and display name.
           </li>
           <li>
+            <strong>Coach mode and contacts.</strong> If you use Coach mode or
+            accept a coach request, the link between coach and athlete (with
+            its pending or accepted status) is stored in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_coach_athletes
+            </code>
+            . Planned activities a coach adds to an athlete&apos;s calendar are
+            stored in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_coach_events
+            </code>
+            , a coach&apos;s workout library in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_coach_workouts
+            </code>
+            , and direct messages between an accepted coach and athlete in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_direct_messages
+            </code>
+            . An athlete can decline or remove a request, and a coach can
+            remove an athlete; removing a link also removes the planned
+            activities that coach added. Deleting your account removes these
+            rows.
+          </li>
+          <li>
             <strong>Background automation.</strong> If the app operator has
             configured shared storage (Supabase), automation rules, run state,
             Strava and intervals.icu athlete IDs, and an encrypted copy of your
@@ -151,9 +178,10 @@ export default function PrivacyPage() {
               mytempo_automation_accounts
             </code>{" "}
             so rules can run in the background when the site is closed. The
-            token uses the same encryption as the session cookie and is removed
-            when you disconnect Strava or intervals.icu. Delete all rules, or
-            disconnect, to remove the stored row.
+            token uses the same encryption as the session cookie and is
+            refreshed by the hourly check. It is removed when you disconnect
+            Strava or intervals.icu. Delete all rules, or disconnect, to remove
+            the stored row.
           </li>
           <li>
             <strong>Activity files.</strong> When you upload a FIT, GPX, or TCX
@@ -212,19 +240,27 @@ export default function PrivacyPage() {
           <li>
             An encrypted, httpOnly, SameSite=Lax cookie named{" "}
             <code className="font-mono text-[0.9em]">splitline_session</code>{" "}
-            holds the wearable and AI credentials you enter: your intervals.icu
-            API key and athlete ID, your Garmin Personal API key, your Garmin
-            MCP server URL and access token, your AI provider API key, base
-            URL, and model name, for Strava the access and refresh tokens,
-            athlete ID and name, granted permissions, and connection time, and,
-            for Google Tasks and Google Calendar, each connection&apos;s
-            separate access and refresh tokens and connection time, plus the
-            chosen Google calendar ID, task list ID, and sync time zone. It
-            also marks a read-only demo session. It expires after 30 days or when
-            you sign out.
+            holds the wearable, calendar, and AI credentials you enter: your
+            intervals.icu API key and athlete ID, your Garmin Personal API key,
+            your Garmin MCP server URL and access token, your AI provider API
+            key, base URL, and model name, for Strava the access and refresh
+            tokens, athlete ID and name, granted permissions, and connection
+            time, for Google Tasks and Google Calendar each connection&apos;s
+            separate access and refresh tokens and connection time plus the
+            chosen Google calendar ID, task list ID, and sync time zone, and
+            your Todoist API token. It also marks a read-only demo session. It
+            expires after 30 days or when you sign out.
           </li>
           <li>
-            Wearable keys stay out of the database. Removing your last wearable
+            Connection keys (intervals.icu, Garmin, Strava, Google Tasks and
+            Google Calendar, Garmin MCP, Todoist, and AI settings) are saved to
+            your zone2 account by default, encrypted with AES-256-GCM, in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_account_connections
+            </code>
+            . Choosing &ldquo;Only this device&rdquo; in Settings deletes that
+            account copy. Only keys are saved there, never provider activities,
+            wellness entries, or streams. Removing your last wearable
             connection keeps your zone2 account signed in on this browser.
           </li>
           <li>
@@ -247,10 +283,12 @@ export default function PrivacyPage() {
           </li>
           <li>
             Display preferences, Progress history, Athlete Brain notes,
-            automation rules, and AI chat history are kept in your
-            browser&apos;s local storage. Signing out removes the local copy of
-            synced account sections, Progress, Athlete Brain, and automation
-            rules from this device.
+            automation rules, AI chat history, saved activities, imported
+            .ics calendar dates, custom metrics for activity files, the device
+            workout library, and gear lists are kept in your browser&apos;s
+            local storage. Signing out removes the local copy of synced account
+            sections, Progress, Athlete Brain, and automation rules from this
+            device.
           </li>
           <li>
             If you turn on Offline snapshot in Settings, a read-only copy of
@@ -267,7 +305,8 @@ export default function PrivacyPage() {
           <li>
             No server-side copy of your provider activity or wellness history.
             Provider data is requested as needed, while your account keeps only
-            app state, synced sections, copies of events you add or edit, and
+            app state, synced sections, copies of events you add or edit,
+            activity notes you write, coaching plans and messages, and
             activity files you choose to upload yourself in Activity files.
           </li>
           <li>
@@ -291,15 +330,20 @@ export default function PrivacyPage() {
           decrypts your session cookie and sends the matching key to
           intervals.icu or Garmin Connect for the requested data, or sends
           your Strava access token to Strava to read gear and activities and
-          to update the activities that match your rules. The raw keys and
-          tokens stay on the server. Account pages and sync routes read and
-          write the Supabase tables through the server only. For intervals.icu,
-          fields such as the email address are removed before anything reaches
-          the browser. Activity route maps load tiles from OpenStreetMap&apos;s
-          tile server, which sees your IP address and the map area, but no key
-          or account data. When you open an activity, its start coordinates and
-          start time are sent to Open-Meteo (open-meteo.com) to load the
-          weather at that time.
+          to update the activities that match your rules. It also sends your
+          Google tokens to Google to read tasks and calendar events and to
+          sync planned training, and your Todoist API token to Todoist to read
+          tasks with due dates. The raw keys and tokens stay on the server.
+          Account pages and sync routes read and write the Supabase tables
+          through the server only. For intervals.icu, fields such as the email
+          address are removed before anything reaches the browser. Activity
+          route maps load tiles from OpenStreetMap&apos;s tile server, which
+          sees your IP address and the map area, but no key or account data.
+          When you open an activity, its start coordinates and start time are
+          sent to Open-Meteo (open-meteo.com) to load the weather at that time.
+          Default avatars load from the DiceBear API with a hashed seed, never
+          your name or email; DiceBear receives your IP address. A custom
+          profile icon you add stays on this device or your zone2 account.
         </p>
       </LegalSection>
 
@@ -321,12 +365,26 @@ export default function PrivacyPage() {
           permission to read your profile, gear, and activities and to update
           your activities. The server reads your Strava gear and recent
           activities, then updates the name, description, and gear of
-          activities that match your rules. Strava refresh tokens are stored
-          only in your encrypted session cookie. Rules run from your browser
-          when you open the app or select Check now; zone2.fyi does not keep
-          a server-side copy of your Strava activities. COROS, WHOOP, and
-          Apple Health are shown as coming soon. They are not connected yet,
-          and this page will describe each one before it launches.
+          activities that match your rules. Every Strava edit adds a short
+          &ldquo;edited by zone2.fyi&rdquo; line to the description. Strava
+          tokens are stored in your encrypted session cookie and, by default,
+          your account connection store. A rule never changes an activity that
+          started before the rule was saved. Rules run from your browser, right
+          after in-app uploads, and, when shared storage is configured, in the
+          background through the Strava webhook and an hourly check (Vercel
+          Cron or a Cloudflare Cron Trigger), even when the site is closed.
+          zone2.fyi does not keep a server-side copy of your Strava
+          activities.
+        </p>
+        <p>
+          If you connect Todoist, zone2.fyi sends your Todoist API token to
+          Todoist to read the tasks that have a due date and show them on the
+          calendar. Todoist tasks are read-only in zone2.fyi. Your token is
+          stored in your encrypted session cookie and, by default, your
+          account connection store; removing the connection deletes the
+          stored token. COROS, WHOOP, and Apple Health are shown as coming
+          soon. They are not connected yet, and this page will describe each
+          one before it launches.
         </p>
       </LegalSection>
 

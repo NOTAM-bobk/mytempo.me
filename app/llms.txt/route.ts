@@ -1,7 +1,7 @@
 import { getLatestArticles } from "@/lib/content/blog";
 import { COMPARISONS } from "@/lib/content/comparisons";
 import { GLOSSARY } from "@/lib/content/glossary";
-import { CONTENT_UPDATED, SITE_URL } from "@/lib/content/site";
+import { CONTENT_UPDATED, SITE_CONTACT, SITE_URL } from "@/lib/content/site";
 import {
   AUDIENCE_PAGES,
   FEATURE_PAGES,
@@ -62,6 +62,12 @@ export function GET() {
     `- [Glossary](${SITE_URL}/glossary): plain definitions of training terms.`,
     `- [Privacy policy](${SITE_URL}/privacy): what zone2.fyi stores, what it does not do, and how keys are handled.`,
     `- [Security](${SITE_URL}/security): how keys stay encrypted and private.`,
+    `- [Cookies](${SITE_URL}/cookies): every cookie and browser storage key zone2.fyi uses.`,
+    `- [Terms](${SITE_URL}/terms): terms for using zone2.fyi.`,
+    "",
+    "## Contact",
+    "",
+    `- Owner: train@zone2.fyi, ${SITE_CONTACT.phone}, ${SITE_CONTACT.location}.`,
     "",
     "## Glossary",
     "",
