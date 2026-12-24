@@ -406,22 +406,26 @@ export function AppShell({
           collapsed ? "w-14" : "w-56",
         )}
       >
-        <div className="relative flex shrink-0 items-center gap-2 pb-3 pl-3.5 pr-2 pt-8">
+        <div className="flex shrink-0 items-center gap-2 pb-2 pl-3 pr-3.5 pt-3">
           {!collapsed && !isCoachMode ? (
             <Mascot
               bare
               pose="run"
               size={44}
-              className="pointer-events-none absolute right-2 top-2 z-0 -rotate-6 opacity-90"
+              className="pointer-events-none shrink-0 -rotate-6 opacity-90"
             />
           ) : null}
-          <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2">
+          <div className="relative z-10 flex min-w-0 flex-1 items-center justify-end gap-2">
             <Link
               href={homeHref}
               aria-label="zone2.fyi home"
-              className="inline-flex shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              className={cn(
+                "inline-flex shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
+                collapsed && "pointer-events-none",
+              )}
             >
               <span
+                aria-hidden={collapsed || undefined}
                 className={cn(
                   "wordmark whitespace-nowrap text-[1.15rem] leading-none text-on-surface transition-opacity duration-200 ease-out motion-reduce:transition-none",
                   collapsed ? "opacity-0" : "opacity-100",
@@ -434,7 +438,7 @@ export function AppShell({
               <span
                 title="Coach mode"
                 className={cn(
-                  "ml-auto inline-flex h-6 shrink-0 items-center rounded-full bg-primary-container px-2.5 text-[0.7rem] font-semibold leading-none text-on-primary-container transition-opacity duration-200 ease-out motion-reduce:transition-none",
+                  "inline-flex h-6 shrink-0 items-center rounded-full bg-primary-container px-2.5 text-[0.7rem] font-semibold leading-none text-on-primary-container transition-opacity duration-200 ease-out motion-reduce:transition-none",
                   collapsed ? "opacity-0" : "opacity-100",
                 )}
               >
@@ -525,7 +529,7 @@ export function AppShell({
           {isCalendar ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] flex-col md:mx-2 md:my-2 md:h-[calc(100dvh-1rem-env(safe-area-inset-top))] md:overflow-hidden md:rounded-3xl md:bg-surface md:shadow-panel"
+              className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] flex-col md:mx-2 md:my-2 md:h-[calc(100dvh-1rem-env(safe-area-inset-top))] md:overflow-hidden md:rounded-3xl md:bg-surface"
             >
               {children}
             </div>
