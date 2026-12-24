@@ -128,7 +128,7 @@ export function NotificationSettings() {
 
   return (
     <CollapsibleSection
-      title="Notifications"
+      title="Browser notifications"
       description="Get browser notifications on this device for new activities, planned sessions, notes, and reminders. Notifications arrive while zone2.fyi is open in a tab."
     >
       <div className="divide-y divide-outline">

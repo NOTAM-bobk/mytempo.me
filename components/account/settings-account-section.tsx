@@ -225,7 +225,7 @@ export function SettingsAccountSection({
 
   return (
     <CollapsibleSection
-      title="Account"
+      title="Details"
       description="Your public ID, sign-in email, and how people find you in Messages."
       defaultOpen
       headingId="account-heading"
