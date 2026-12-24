@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getAppUpdateStatus, triggerAppUpdate } from "@/lib/app-updates";
+import { getAppUpdateStatus, startAppUpdate } from "@/lib/app-updates";
 import { jsonError } from "@/lib/http";
 import {
   appUpdateCheckLimiter,
@@ -14,10 +14,25 @@ function noStoreJson(payload: unknown): NextResponse {
   return response;
 }
 
-function rateLimitResponse(message: string, retryAfterSeconds: number) {
-  return jsonError(429, "rate_limited", message, {
+function rateLimitResponse(
+  message: string,
+  retryAfterSeconds: number,
+  code = "rate_limited",
+) {
+  return jsonError(429, code, message, {
     headers: { "Retry-After": String(retryAfterSeconds) },
   });
+}
+
+function cooldownMessage(retryAfterSeconds: number): string {
+  const totalMinutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  const parts = [
+    hours > 0 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : "",
+    minutes > 0 ? `${minutes} ${minutes === 1 ? "minute" : "minutes"}` : "",
+  ].filter(Boolean);
+  return `A new deployment was started recently. You can start another one in ${parts.join(" ")}.`;
 }
 
 /** Compare the running build with the newest commit on GitHub. */
@@ -68,13 +83,28 @@ export async function POST(request: NextRequest) {
       limit.retryAfterSeconds,
     );
   }
-  const result = await triggerAppUpdate();
-  if (!result.ok) {
+  const result = await startAppUpdate();
+  if (result.status === "cooldown") {
+    return rateLimitResponse(
+      cooldownMessage(result.cooldown.retryAfterSeconds),
+      result.cooldown.retryAfterSeconds,
+      "update_cooldown",
+    );
+  }
+  if (result.status === "busy") {
+    return jsonError(
+      409,
+      "update_in_progress",
+      "An update is already starting. Wait a moment, then try again.",
+    );
+  }
+  if (result.status === "failed") {
     return jsonError(502, "update_failed", result.message);
   }
   return noStoreJson({
     ok: true,
     triggered: result.triggered,
     ...(result.reason ? { reason: result.reason } : {}),
+    deployCooldown: result.cooldown,
   });
 }

@@ -289,6 +289,69 @@ export function buildAthleteCurve(
   };
 }
 
+function addOptional(a: number | null, b: number | null): number | null {
+  if (a === null && b === null) return null;
+  return a === null ? b : b === null ? a : a + b;
+}
+
+/**
+ * Merge curves from two sources (for example intervals.icu or Garmin plus
+ * uploaded activity files). Curves with the same id share one best-effort
+ * line; moving time and training load add up.
+ */
+export function combineCurveSets(
+  kind: CurveKind,
+  primary: readonly AthleteCurve[],
+  extra: readonly AthleteCurve[],
+): AthleteCurve[] {
+  if (extra.length === 0) return [...primary];
+  const combined = new Map<string, AthleteCurve>();
+  const order: string[] = [];
+  for (const curve of primary) {
+    if (!combined.has(curve.id)) order.push(curve.id);
+    combined.set(curve.id, curve);
+  }
+  for (const curve of extra) {
+    const existing = combined.get(curve.id);
+    if (!existing) {
+      order.push(curve.id);
+      combined.set(curve.id, curve);
+      continue;
+    }
+    const points = mergeCurvePoints(kind, [
+      { activityId: null, points: existing.points },
+      { activityId: null, points: curve.points },
+    ]);
+    const starts = [existing.startDateLocal, curve.startDateLocal].filter(
+      (value): value is string => value !== null,
+    );
+    const ends = [existing.endDateLocal, curve.endDateLocal].filter(
+      (value): value is string => value !== null,
+    );
+    const startDateLocal =
+      starts.length > 0 ? starts.reduce((a, b) => (a < b ? a : b)) : null;
+    const endDateLocal =
+      ends.length > 0 ? ends.reduce((a, b) => (a > b ? a : b)) : null;
+    let days = existing.days;
+    if (existing.id === "all" && startDateLocal && endDateLocal) {
+      days = daysBetweenKeys(startDateLocal, endDateLocal) ?? existing.days;
+    }
+    combined.set(curve.id, {
+      ...existing,
+      startDateLocal,
+      endDateLocal,
+      days,
+      movingTimeSeconds: addOptional(
+        existing.movingTimeSeconds,
+        curve.movingTimeSeconds,
+      ),
+      trainingLoad: addOptional(existing.trainingLoad, curve.trainingLoad),
+      points,
+    });
+  }
+  return order.map((id) => combined.get(id)!);
+}
+
 /** Inclusive UTC day count between two date keys, or null when invalid. */
 export function daysBetweenKeys(oldest: string, newest: string): number | null {
   const start = Date.parse(`${oldest}T00:00:00Z`);

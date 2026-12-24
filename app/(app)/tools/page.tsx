@@ -3,7 +3,7 @@ import { ConnectRequired } from "@/components/app/connect-required";
 import { ToolsView } from "@/components/tools/tools-view";
 import { TOOL_IDS, type ToolId } from "@/lib/tool-ids";
 import { providersFromSession } from "@/lib/providers";
-import { readTrainingDataSession } from "@/lib/session-server";
+import { requireSession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
   title: "Tools",
@@ -18,19 +18,41 @@ function parseToolId(value: string | string[] | undefined): ToolId {
     : "zones";
 }
 
+function requestedToolId(
+  value: string | string[] | undefined,
+): ToolId | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (!raw) return null;
+  return parseToolId(raw);
+}
+
 export default async function ToolsPage({
   searchParams,
 }: {
   searchParams: Promise<{ tool?: string | string[] }>;
 }) {
-  const session = await readTrainingDataSession();
-  if (!session) return <ConnectRequired title="Tools" provider="wearable" />;
-  const params = await searchParams;
+  const [session, params] = await Promise.all([
+    requireSession(),
+    searchParams,
+  ]);
   const providers = providersFromSession(session);
+  const hasTrainingData = Boolean(
+    session.demo || (session.apiKey && session.athleteId) || session.garminApiKey,
+  );
+  // Sessions without training data but with an account can still use the
+  // calculators and build curves from uploaded activity files.
+  if (!hasTrainingData && !session.account) {
+    return <ConnectRequired title="Tools" provider="wearable" />;
+  }
+  const requested = requestedToolId(params.tool);
+  const initialTool = hasTrainingData
+    ? (requested ?? "zones")
+    : (requested ?? "curves");
   return (
     <ToolsView
-      initialTool={parseToolId(params.tool)}
+      initialTool={initialTool}
       intervalsConnected={providers.intervals}
+      filesOnly={!hasTrainingData}
     />
   );
 }

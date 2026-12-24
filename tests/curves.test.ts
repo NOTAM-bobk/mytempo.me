@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAthleteCurve,
+  combineCurveSets,
   computePaceCurvePoints,
   computePowerCurvePoints,
   curveLabel,
@@ -187,5 +188,129 @@ describe("curve helpers", () => {
     expect(buildAthleteCurve("all", "power", [])).toBeNull();
     expect(POWER_CURVE_SECONDS).toContain(3600);
     expect(PACE_CURVE_METERS).toContain(21097.5);
+  });
+
+  it("combines curve sets from two sources and adds their totals", () => {
+    const base = buildAthleteCurve(
+      "r.2026-12-01.2026-12-20",
+      "power",
+      [
+        {
+          activityId: "i1",
+          points: [
+            { x: 5, y: 300, activityId: "i1" },
+            { x: 60, y: 240, activityId: "i1" },
+          ],
+        },
+      ],
+      {
+        label: "December",
+        startDateLocal: "2026-12-01",
+        endDateLocal: "2026-12-20",
+        days: 20,
+        movingTimeSeconds: 3600,
+        trainingLoad: 50,
+      },
+    )!;
+    const uploaded = buildAthleteCurve(
+      "r.2026-12-01.2026-12-20",
+      "power",
+      [
+        {
+          activityId: "f1",
+          points: [
+            { x: 5, y: 280, activityId: "f1" },
+            { x: 60, y: 250, activityId: "f1" },
+            { x: 300, y: 220, activityId: "f1" },
+          ],
+        },
+      ],
+      {
+        startDateLocal: "2026-12-05",
+        endDateLocal: "2026-12-18",
+        days: 20,
+        movingTimeSeconds: 1800,
+        trainingLoad: 25,
+      },
+    )!;
+    const allTime = buildAthleteCurve(
+      "all",
+      "power",
+      [
+        {
+          activityId: "f2",
+          points: [{ x: 5, y: 400, activityId: "f2" }],
+        },
+      ],
+      { startDateLocal: "2026-11-01", endDateLocal: "2026-11-02" },
+    )!;
+
+    const merged = combineCurveSets("power", [base], [uploaded, allTime]);
+    expect(merged.map((curve) => curve.id)).toEqual([
+      "r.2026-12-01.2026-12-20",
+      "all",
+    ]);
+    expect(merged[0]).toEqual({
+      id: "r.2026-12-01.2026-12-20",
+      label: "December",
+      startDateLocal: "2026-12-01",
+      endDateLocal: "2026-12-20",
+      days: 20,
+      movingTimeSeconds: 5400,
+      trainingLoad: 75,
+      points: [
+        { x: 5, y: 300, activityId: "i1" },
+        { x: 60, y: 250, activityId: "f1" },
+        { x: 300, y: 220, activityId: "f1" },
+      ],
+    });
+    expect(merged[1]).toEqual(allTime);
+
+    // Pace keeps the shortest time and widens the all-time date span.
+    const pace = combineCurveSets(
+      "pace",
+      [
+        {
+          id: "all",
+          label: "All time",
+          startDateLocal: "2026-12-01",
+          endDateLocal: "2026-12-20",
+          days: 20,
+          movingTimeSeconds: null,
+          trainingLoad: null,
+          points: [{ x: 1000, y: 250, activityId: "i1" }],
+        },
+      ],
+      [
+        {
+          id: "all",
+          label: "All time",
+          startDateLocal: "2026-11-01",
+          endDateLocal: "2026-12-10",
+          days: 40,
+          movingTimeSeconds: 1000,
+          trainingLoad: 10,
+          points: [
+            { x: 1000, y: 230, activityId: "f1" },
+            { x: 5000, y: 1500, activityId: "f1" },
+          ],
+        },
+      ],
+    );
+    expect(pace).toEqual([
+      {
+        id: "all",
+        label: "All time",
+        startDateLocal: "2026-11-01",
+        endDateLocal: "2026-12-20",
+        days: 50,
+        movingTimeSeconds: 1000,
+        trainingLoad: 10,
+        points: [
+          { x: 1000, y: 230, activityId: "f1" },
+          { x: 5000, y: 1500, activityId: "f1" },
+        ],
+      },
+    ]);
   });
 });

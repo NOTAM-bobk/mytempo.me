@@ -37,6 +37,22 @@ function formatDate(value: string | null): string | null {
   }
 }
 
+function formatDateTime(value: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(date);
+  } catch {
+    return null;
+  }
+}
+
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
@@ -90,6 +106,9 @@ export function AppSupportSettings({ readOnly = false }: { readOnly?: boolean })
   const status = updateQuery.data;
   const checking = updateQuery.isFetching;
   const latestDate = formatDate(status?.latest?.date ?? null);
+  const deployCooldown = status?.deployCooldown;
+  const deployBlocked = Boolean(deployCooldown?.active);
+  const cooldownUntil = formatDateTime(deployCooldown?.nextAllowedAt ?? null);
 
   function checkAgain() {
     setApplyMessage(null);
@@ -261,7 +280,11 @@ export function AppSupportSettings({ readOnly = false }: { readOnly?: boolean })
               <div className="mt-3">
                 <Button
                   onClick={() => void applyUpdate()}
-                  disabled={applying || readOnly}
+                  disabled={
+                    applying ||
+                    readOnly ||
+                    (status.canTriggerDeploy && deployBlocked)
+                  }
                 >
                   {applying ? (
                     <LoaderCircle
@@ -281,9 +304,11 @@ export function AppSupportSettings({ readOnly = false }: { readOnly?: boolean })
                 <p className="mt-2 text-xs leading-relaxed text-muted">
                   {readOnly
                     ? "Demo mode is read-only. Sign in with a zone2 account to update."
-                    : status.canTriggerDeploy
-                      ? "Update now starts a new deployment and reloads the app when the new version is ready."
-                      : "Update now reloads the app with fresh files. If the newest version is not live yet, deploy it from your host. Set APP_UPDATE_DEPLOY_HOOK_URL to start deployments from here."}
+                    : status.canTriggerDeploy && deployBlocked
+                      ? `A new deployment was started recently. Update now is available again${cooldownUntil ? ` at ${cooldownUntil}` : " in 5 hours"}.`
+                      : status.canTriggerDeploy
+                        ? "Update now starts a new deployment and reloads the app when the new version is ready. You can start one deployment every 5 hours."
+                        : "Update now reloads the app with fresh files. If the newest version is not live yet, deploy it from your host. Set APP_UPDATE_DEPLOY_HOOK_URL to start deployments from here."}
                 </p>
               </div>
             ) : null}

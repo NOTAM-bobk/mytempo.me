@@ -281,6 +281,8 @@ describe("preferences", () => {
       ),
     ).toBeNull();
     expect(getNavUnavailableReason("ai", providers, preferences)).toBeNull();
+    // Tools work without a connection (calculators and uploaded activity files).
+    expect(getNavUnavailableReason("tools", providers, preferences)).toBeNull();
     expect(
       getNavUnavailableReason(
         "progress",
