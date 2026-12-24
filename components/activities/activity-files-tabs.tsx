@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useHideOnScrollDown } from "@/hooks/use-hide-on-scroll";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -50,9 +51,21 @@ export function ActivityFilesTabs() {
       ? pathname.slice(0, -1)
       : pathname;
 
+  const hidden = useHideOnScrollDown();
+
   return (
-    <nav aria-label="Activity views">
-      <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-2xl surface-3d p-1 shadow-panel">
+    <div
+      aria-hidden={hidden || undefined}
+      inert={hidden || undefined}
+      className={cn(
+        "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+        hidden
+          ? "pointer-events-none grid-rows-[0fr] opacity-0"
+          : "grid-rows-[1fr] opacity-100",
+      )}
+    >
+      <nav aria-label="Activity views" className="min-h-0 overflow-hidden">
+        <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-2xl surface-3d p-1 shadow-panel">
         {TABS.map((tab) => {
           const active = tab.isActive(path);
           return (
@@ -71,7 +84,8 @@ export function ActivityFilesTabs() {
             </Link>
           );
         })}
-      </div>
-    </nav>
+        </div>
+      </nav>
+    </div>
   );
 }

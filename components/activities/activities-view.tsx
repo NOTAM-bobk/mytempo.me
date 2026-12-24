@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SportFilter } from "@/components/ui/sport-filter";
 import { useActivitiesRange } from "@/hooks/use-activities";
+import { useHideOnScrollDown } from "@/hooks/use-hide-on-scroll";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { MascotBadge } from "@/components/ui/mascot";
@@ -103,6 +104,7 @@ export function ActivitiesView({
   const todayKey = useTodayKey();
   const unitSystem = useUnitSystem();
   const router = useRouter();
+  const controlsHidden = useHideOnScrollDown();
 
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<ActivitySort>("date-desc");
@@ -286,9 +288,19 @@ export function ActivitiesView({
 
   return (
     <div className="space-y-5 sm:space-y-6">
+      <div
+        aria-hidden={controlsHidden || undefined}
+        inert={controlsHidden || undefined}
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+          controlsHidden
+            ? "pointer-events-none grid-rows-[0fr] opacity-0"
+            : "grid-rows-[1fr] opacity-100",
+        )}
+      >
       <section
         aria-label="Activity filters"
-        className="rounded-2xl surface-3d p-3 shadow-panel sm:p-4"
+        className="min-h-0 overflow-hidden rounded-2xl surface-3d p-3 shadow-panel sm:p-4"
       >
         <div className="flex flex-col gap-3">
           <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_13rem_auto]">
@@ -435,6 +447,7 @@ export function ActivitiesView({
           ) : null}
         </div>
       </section>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p
