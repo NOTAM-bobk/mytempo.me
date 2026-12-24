@@ -325,6 +325,7 @@ export function AgendaView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <div className="calendar-scroll-blur flex min-h-0 flex-1 flex-col">
       <div
         ref={scrollRef}
         className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
@@ -440,6 +441,7 @@ export function AgendaView({
             ))}
           </div>
         )}
+      </div>
       </div>
     </div>
   );

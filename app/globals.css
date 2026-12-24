@@ -1036,14 +1036,16 @@
     animation-name: calendar-period-previous;
   }
 
-  /* Light frosted edge on the calendar panel: a soft blur fades in from the
-     top and bottom edges without hiding the content. */
-  .calendar-edge-blur {
+  /* Light frosted edges: the bottom blur sits on the calendar panel edge and
+     the top blur sits on the scroll area, where the calendar grid meets the
+     day-of-week header row. Neither hides the content. */
+  .calendar-edge-blur,
+  .calendar-scroll-blur {
     position: relative;
   }
 
-  .calendar-edge-blur::before,
-  .calendar-edge-blur::after {
+  .calendar-edge-blur::after,
+  .calendar-scroll-blur::before {
     content: "";
     position: absolute;
     inset-inline: 0;
@@ -1054,7 +1056,7 @@
     backdrop-filter: blur(3px);
   }
 
-  .calendar-edge-blur::before {
+  .calendar-scroll-blur::before {
     top: 0;
     -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
     mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);

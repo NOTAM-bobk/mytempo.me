@@ -532,6 +532,7 @@ export function MonthView({
         </div>
       ) : null}
 
+      <div className="calendar-scroll-blur flex min-h-0 flex-1 flex-col">
       <div
         ref={scrollRef}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5 sm:px-2 sm:pb-2"
@@ -566,6 +567,7 @@ export function MonthView({
             </div>
           ))}
         </div>
+      </div>
       </div>
     </div>
   );
