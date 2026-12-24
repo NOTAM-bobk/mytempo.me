@@ -105,7 +105,7 @@ function parseDraft(
 }
 
 const INPUT_CLASS =
-  "tnum mt-1.5 h-10 w-full rounded-xl border border-outline bg-surface px-3 text-sm text-on-surface outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "tnum mt-1.5 h-10 w-full rounded-2xl surface-3d px-3 text-sm text-on-surface outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /**
  * Editable heart-rate zone fields shared by Settings and the Zones tool.

@@ -167,7 +167,7 @@ export function ActivityGearCard({
   return (
     <section
       aria-labelledby="activity-gear-heading"
-      className="rounded-xl border border-outline bg-surface px-4 py-3.5 shadow-panel sm:px-5"
+      className="rounded-2xl surface-3d px-4 py-3.5 shadow-panel sm:px-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 basis-60 items-start gap-3">
@@ -224,7 +224,7 @@ export function ActivityGearCard({
                           type="button"
                           onClick={() => removeFromActivity(item.id)}
                           aria-label={`Remove ${item.name} from this activity`}
-                          className="grid size-6 shrink-0 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                          className="grid size-6 shrink-0 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
                           <X aria-hidden="true" className="size-3.5" strokeWidth={2} />
                         </button>

@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/content/site";
 import { LegalPage, LegalSection } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Terms",
   description:
-    "Terms for using zone2.fyi, an independent training dashboard for intervals.icu and Garmin.",
+    "Terms for using zone2.fyi, an independent training dashboard for intervals.icu, Garmin Connect, and Strava. Not medical or coaching advice.",
   alternates: { canonical: "/terms" },
+  ...shareMetadata({
+    title: "Terms · zone2.fyi",
+    description:
+      "Terms for using zone2.fyi, an independent training dashboard for intervals.icu, Garmin Connect, and Strava. Not medical or coaching advice.",
+    path: "/terms",
+  }),
 };
 
 export default function TermsPage() {

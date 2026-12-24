@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/content/site";
 import { LegalPage, LegalSection } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Privacy",
-  description: "How zone2.fyi handles your accounts and training data.",
+  description:
+    "How zone2.fyi handles your account and training data: what is stored, what is never stored, how connection keys are encrypted, and how to delete it all.",
   alternates: { canonical: "/privacy" },
+  ...shareMetadata({
+    title: "Privacy · zone2.fyi",
+    description:
+      "How zone2.fyi handles your account and training data: what is stored, what is never stored, how connection keys are encrypted, and how to delete it all.",
+    path: "/privacy",
+  }),
 };
 
 export default function PrivacyPage() {
@@ -20,9 +28,11 @@ export default function PrivacyPage() {
           added calendar events. Connection keys are encrypted and saved to your account by
           default so they load when you log in on another device; you can keep
           them on this device only or delete them in Settings. Only keys are
-          saved, never activities or fitness data, and full activity and
-          wellness history is requested from your providers as needed. You can
-          delete your account and its saved data in Settings.
+          saved from your connected providers, never their activity or fitness
+          history; files you upload yourself in Activity files are kept only
+          when you choose to upload them. Full provider activity and wellness
+          history is requested as needed. You can delete your account and its
+          saved data in Settings.
         </>
       }
     >
@@ -122,6 +132,26 @@ export default function PrivacyPage() {
             disconnect, to remove the stored row.
           </li>
           <li>
+            <strong>Activity files.</strong> When you upload a FIT, GPX, or TCX
+            file in Activities → Activity files, the original file and a
+            compressed stream blob are stored in the private Supabase Storage
+            bucket{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo-activity-files
+            </code>
+            . The workout summary is stored in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_activity_files
+            </code>{" "}
+            and daily training-load, fitness, fatigue, and form scores are
+            stored in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_activity_daily
+            </code>
+            . Only your account can read them. Deleting a file removes its
+            stored objects and rows; deleting your account removes all of them.
+          </li>
+          <li>
             All of these account tables have row-level security enabled with no
             public policies. Only the server&apos;s service role key can read
             or write them, and that key never reaches the browser.
@@ -192,9 +222,10 @@ export default function PrivacyPage() {
       <LegalSection title="What zone2.fyi does not do">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            No server-side copy of your full activity or wellness history.
+            No server-side copy of your provider activity or wellness history.
             Provider data is requested as needed, while your account keeps only
-            app state, synced sections, and copies of events you add or edit.
+            app state, synced sections, copies of events you add or edit, and
+            activity files you choose to upload yourself in Activity files.
           </li>
           <li>
             No selling of personal data, no analytics, trackers, ads, or
@@ -234,9 +265,12 @@ export default function PrivacyPage() {
           If you connect Garmin, the server exchanges your Garmin Personal API
           key for a short-lived access token and calls Garmin Connect directly.
           That token is kept in memory only and is not stored. Garmin and
-          intervals.icu data are requested separately. Activity file upload
-          (FIT, TCX, GPX, or ZIP) and manual activity entry are sent to
-          intervals.icu.
+          intervals.icu data are requested separately. Activity upload (FIT,
+          TCX, GPX, or ZIP) and manual activity entry sent to intervals.icu
+          from an activity dialog go only to intervals.icu. Files you upload
+          yourself in Activities → Activity files are stored in
+          zone2.fyi&apos;s private Supabase Storage bucket and summary tables,
+          and are not sent to intervals.icu.
         </p>
         <p>
           If you connect Strava, sign-in happens on strava.com and zone2.fyi
@@ -261,15 +295,15 @@ export default function PrivacyPage() {
           such as MissingMCP, the sign-in happens on that server&apos;s own page
           and zone2.fyi stores only the access token it returns. The MCP server
           is a separate service with its own privacy practices. Read-only
-          servers let the AI assistant read Garmin data. Only tools for the
+          servers let the AI Coach read Garmin data. Only tools for the
           athlete&apos;s data, creating workouts, and scheduling workouts are
-          offered to the AI assistant.
+          offered to the AI Coach.
         </p>
       </LegalSection>
 
-      <LegalSection title="AI assistant (optional)">
+      <LegalSection title="AI Coach (optional)">
         <p>
-          When you use the AI assistant, your chat messages and a training
+          When you use the AI Coach, your chat messages and a training
           snapshot are sent to the AI provider you configure. zone2.fyi
           supports OpenAI, Google AI Studio (Gemini), Groq, OpenRouter, xAI,
           Mistral, DeepSeek, Together, Cerebras, and other OpenAI-compatible

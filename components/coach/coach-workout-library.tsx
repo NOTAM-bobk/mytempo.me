@@ -167,7 +167,7 @@ export function CoachWorkoutLibrary({ providers }: { providers: ProviderStatus }
           <span className="skeleton block h-56 w-full rounded-2xl" />
         </div>
       ) : workoutsQuery.isError ? (
-        <div className="rounded-2xl border border-outline bg-surface p-6 text-center shadow-panel">
+        <div className="rounded-2xl surface-3d p-6 text-center shadow-panel">
           <MascotBadge pose="oops" size={56} className="mx-auto" />
           <h2 className="display-title mt-3 text-xl text-on-surface">
             Could not load your workout library
@@ -198,14 +198,14 @@ export function CoachWorkoutLibrary({ providers }: { providers: ProviderStatus }
             planned activities. Add it once, then build and save workouts here.
           </p>
           <ol className="mt-4 space-y-2 text-sm text-on-surface">
-            <li className="rounded-xl border border-outline bg-surface px-3.5 py-2.5">
+            <li className="rounded-2xl surface-3d px-3.5 py-2.5">
               1. Run{" "}
               <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem]">
                 {COACHING_MIGRATION}
               </code>{" "}
               in the Supabase SQL editor.
             </li>
-            <li className="rounded-xl border border-outline bg-surface px-3.5 py-2.5">
+            <li className="rounded-2xl surface-3d px-3.5 py-2.5">
               2. Set{" "}
               <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem]">
                 SUPABASE_URL
@@ -279,7 +279,7 @@ export function CoachWorkoutLibrary({ providers }: { providers: ProviderStatus }
                   return (
                     <li
                       key={entry.id}
-                      className="rounded-2xl border border-outline bg-surface p-4 shadow-panel"
+                      className="rounded-2xl surface-3d p-4 shadow-panel"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">

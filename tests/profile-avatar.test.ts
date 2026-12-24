@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_AVATAR_API_BASE,
+  defaultAvatarUrl,
   isValidAvatarDataUrl,
   parseStoredAvatar,
   PROFILE_AVATAR_MAX_DATA_URL_LENGTH,
@@ -38,6 +40,42 @@ describe("profile avatar helpers", () => {
     expect(parseStoredAvatar("not-an-image")).toBeNull();
     expect(parseStoredAvatar("data:image/png;base64,<script>")).toBeNull();
     expect(PROFILE_AVATAR_MAX_DATA_URL_LENGTH).toBe(700_000);
+  });
+
+  it("builds a stable DiceBear default avatar without sending the raw name", () => {
+    const url = defaultAvatarUrl("Sawyer Bobk");
+    const parsed = new URL(url);
+    expect(parsed.origin + parsed.pathname).toBe(DEFAULT_AVATAR_API_BASE);
+    expect(parsed.origin + parsed.pathname).toBe(
+      "https://api.dicebear.com/11.x/lorelei/svg",
+    );
+    expect(parsed.searchParams.get("backgroundColor")).toBe(
+      "fbe4da,b6f0e6,fbe8dc,dcf5ef",
+    );
+    // DiceBear rejects percent-encoded commas with HTTP 400.
+    expect(url).toContain("backgroundColor=fbe4da,b6f0e6,fbe8dc,dcf5ef");
+    expect(url).not.toContain("%2C");
+    const seed = parsed.searchParams.get("seed") ?? "";
+    expect(seed.length).toBeGreaterThan(0);
+    expect(seed).not.toContain("Sawyer");
+    expect(url.toLowerCase()).not.toContain("sawyer");
+    // Same input gives the same avatar across browsers and page loads.
+    expect(defaultAvatarUrl("Sawyer Bobk")).toBe(url);
+    expect(defaultAvatarUrl("  sawyer bobk  ")).toBe(url);
+    // Different people get different default avatars.
+    expect(defaultAvatarUrl("Someone Else")).not.toBe(url);
+    expect(defaultAvatarUrl("Someone Else")).not.toContain("Someone");
+  });
+
+  it("uses one fallback avatar for empty seeds", () => {
+    const fallback = defaultAvatarUrl();
+    expect(defaultAvatarUrl(null)).toBe(fallback);
+    expect(defaultAvatarUrl("   ")).toBe(fallback);
+    const parsed = new URL(fallback);
+    expect(parsed.searchParams.get("seed")).toBe("zone2-athlete");
+    expect(fallback.startsWith("https://api.dicebear.com/11.x/lorelei/svg?")).toBe(
+      true,
+    );
   });
 
   it("validates picked files by type and size", () => {

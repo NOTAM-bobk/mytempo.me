@@ -2,10 +2,10 @@ import Link from "next/link";
 import { ArrowRight, Menu } from "lucide-react";
 
 const NAV_LINKS = [
+  { href: "/features", label: "Features" },
+  { href: "/integrations", label: "Integrations" },
   { href: "/blog", label: "Blog" },
   { href: "/compare", label: "Compare" },
-  { href: "/#inside", label: "Inside the app" },
-  { href: "/privacy", label: "Privacy" },
 ] as const;
 
 export function ContentHeader() {

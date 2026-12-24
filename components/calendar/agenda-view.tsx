@@ -105,7 +105,7 @@ function AgendaDay({
         type="button"
         onClick={() => onSelectDay(day)}
         aria-label={`Open day insights for ${dayLabel}`}
-        className="group flex w-full items-center justify-between gap-2 rounded-lg py-0.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="group flex w-full items-center justify-between gap-2 rounded-lg py-0.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <span className="inline-flex flex-wrap items-center gap-2">
           <span
@@ -119,9 +119,7 @@ function AgendaDay({
             {formatDayShort(day, day.slice(0, 4) !== todayKey.slice(0, 4))}
           </span>
           {isToday ? (
-            <span className="rounded-full bg-primary px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wide text-on-primary">
-              Today
-            </span>
+            <span className="text-xs font-medium text-primary">Today</span>
           ) : null}
         </span>
         {inverted ? (

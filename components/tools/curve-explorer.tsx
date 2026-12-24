@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { ArrowUpRight, LineChart as LineChartIcon } from "lucide-react";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { SectionError } from "@/components/fitness/section-error";
@@ -143,19 +144,17 @@ export function CurveExplorer() {
         title={`No ${kind === "power" ? "power" : "pace"} curve data in this period`}
         body={
           kind === "power"
-            ? "Power curves need rides with power data. Try a longer period, or check that your power meter syncs to intervals.icu."
-            : "Pace curves need runs with distance data. Try a longer period, or check that your runs sync to intervals.icu."
+            ? "Power curves need rides with power data. Try a longer period, or check that your rides sync with power from Garmin or intervals.icu."
+            : "Pace curves need runs with distance data. Try a longer period, or check that your runs sync from Garmin or intervals.icu."
         }
       >
-        <a
-          href="https://intervals.icu"
-          target="_blank"
-          rel="noopener noreferrer"
+        <Link
+          href="/settings"
           className={buttonClassName({ variant: "outline", size: "sm" })}
         >
-          Open intervals.icu
+          Check connections
           <ArrowUpRight aria-hidden="true" className="size-4" />
-        </a>
+        </Link>
       </EmptyPanel>
     );
   } else {
@@ -358,7 +357,7 @@ export function CurveExplorer() {
   return (
     <section
       aria-labelledby="curve-explorer-heading"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
     >
       <div className="flex flex-col gap-4">
         <h2

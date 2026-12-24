@@ -15,7 +15,7 @@ import {
   formatPace,
   type UnitSystem,
 } from "@/lib/units";
-import { resolveAiConfig, type AiConfig } from "./config";
+import { resolveAiConfigs, type AiConfig } from "./config";
 import { AiRequestError } from "./errors";
 
 const MODEL_TIMEOUT_MS = 45_000;
@@ -230,35 +230,53 @@ export async function runAiAutomation(input: {
   session: SessionPayload;
   signal?: AbortSignal;
 } & AutomationPromptInput): Promise<AutomationResult> {
-  const config = resolveAiConfig(input.session);
-  if (!config) throw new AiRequestError("not_configured");
+  const configs = resolveAiConfigs(input.session);
+  if (configs.length === 0) throw new AiRequestError("not_configured");
 
   const isRecap = input.rule.trigger.type === "repeat";
   if (isRecap ? !(input.activities && input.activities.length > 0) : !input.activity) {
     throw new AiRequestError("invalid_response");
   }
 
-  const content = await requestAutomationModel(
-    config,
-    [
-      { role: "system", content: buildSystemPrompt(isRecap, input.units) },
-      {
-        role: "user",
-        content: buildUserPrompt(
-          input.rule,
-          {
-            activity: input.activity,
-            activities: input.activities,
-            periodStart: input.periodStart,
-            periodEnd: input.periodEnd,
-          },
-          input.units,
-          input.today,
-        ),
-      },
-    ],
-    input.signal,
-  );
+  const messages: OpenAiMessage[] = [
+    { role: "system", content: buildSystemPrompt(isRecap, input.units) },
+    {
+      role: "user",
+      content: buildUserPrompt(
+        input.rule,
+        {
+          activity: input.activity,
+          activities: input.activities,
+          periodStart: input.periodStart,
+          periodEnd: input.periodEnd,
+        },
+        input.units,
+        input.today,
+      ),
+    },
+  ];
+
+  let content: string | null = null;
+  let lastError: unknown = null;
+  for (let index = 0; index < configs.length; index += 1) {
+    const config = configs[index]!;
+    try {
+      content = await requestAutomationModel(config, messages, input.signal);
+      break;
+    } catch (error) {
+      lastError = error;
+      const canUseBackup =
+        index < configs.length - 1 &&
+        !input.signal?.aborted &&
+        error instanceof AiRequestError &&
+        error.kind !== "not_configured" &&
+        error.kind !== "invalid_base_url";
+      if (!canUseBackup) throw error;
+    }
+  }
+  if (content === null) {
+    throw lastError ?? new AiRequestError("not_found");
+  }
 
   const parsed = parseAutomationAiResult(content);
   if (!parsed) throw new AiRequestError("invalid_response");

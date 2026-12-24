@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bot,
   Brain,
+  CalendarCheck,
   CalendarDays,
   ChevronRight,
   ClipboardList,
@@ -43,7 +44,12 @@ import { isNavItemId, type NavItemId } from "@/lib/prefs";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
-type CoachNavId = "athletes" | "clubs" | "workout-library";
+type CoachNavId =
+  | "athletes"
+  | "coach-today"
+  | "coach-calendar"
+  | "clubs"
+  | "workout-library";
 
 type ShellNavItem = {
   id: NavItemId | CoachNavId;
@@ -59,6 +65,8 @@ type ShellNavItem = {
   phoneBar?: boolean;
   /** Small tag at the end of the row, such as "Soon". */
   badge?: string;
+  /** Match the path exactly, for section home routes like /coach. */
+  exact?: boolean;
 };
 
 /**
@@ -118,7 +126,7 @@ const SHELL_NAV: readonly ShellNavItem[] = [
   {
     id: "ai",
     href: "/ai",
-    label: "AI",
+    label: "AI Coach",
     icon: Bot,
   },
   {
@@ -145,10 +153,26 @@ const SHELL_NAV: readonly ShellNavItem[] = [
 ];
 
 /**
- * Coach mode sidebar: manage athletes first, then clubs (coming soon), the
- * coach workout library, and messages.
+ * Coach mode sidebar: Today's overview first, then the calendar, athletes,
+ * clubs (coming soon), the coach workout library, and messages. The phone
+ * bar keeps the four daily pages; workouts and clubs sit in More.
  */
 const COACH_NAV: readonly ShellNavItem[] = [
+  {
+    id: "coach-today",
+    href: "/coach",
+    label: "Today",
+    icon: CalendarCheck,
+    phoneBar: true,
+    exact: true,
+  },
+  {
+    id: "coach-calendar",
+    href: "/coach/calendar",
+    label: "Calendar",
+    icon: CalendarDays,
+    phoneBar: true,
+  },
   {
     id: "athletes",
     href: "/athletes",
@@ -169,7 +193,6 @@ const COACH_NAV: readonly ShellNavItem[] = [
     label: "Workout library",
     shortLabel: "Workouts",
     icon: Dumbbell,
-    phoneBar: true,
   },
   {
     id: "messages",
@@ -200,7 +223,7 @@ export function AppShell({
   const { data: athlete, isPending } = useAthleteProfile(providers.intervals);
   const isCoachMode = preferences.accountMode === "coach";
   const homeHref = isCoachMode
-    ? "/athletes"
+    ? "/coach"
     : providers.intervals
       ? "/calendar"
       : providers.garmin
@@ -229,10 +252,10 @@ export function AppShell({
   );
   const navItems = sidebarItems.filter((item) => item.phoneBar);
   const moreItems = sidebarItems.filter((item) => !item.phoneBar);
-  const moreActive = moreItems.some((item) =>
-    isActivePath(pathname, item.href),
-  );
-  // The More tab is always present on phones: the account menu lives there.
+  const isItemActive = (item: ShellNavItem) =>
+    item.exact ? pathname === item.href : isActivePath(pathname, item.href);
+  const moreActive = moreItems.some(isItemActive);
+  // Keep More always reachable, even when every other phone tab is hidden.
   const tabCount = navItems.length + 1;
   const accountPending = providers.intervals && isPending;
 
@@ -305,7 +328,7 @@ export function AppShell({
   const isMessages = pathname === "/messages";
 
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="stage-glow min-h-dvh">
       <TopProgressBar />
       <NotificationWatcher
         enabled={providers.intervals || providers.garmin}
@@ -334,17 +357,25 @@ export function AppShell({
         aria-label="Sidebar"
         inert={moreOpen || undefined}
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-outline bg-surface transition-[width] duration-200 ease-out md:flex",
+          "surface-3d fixed inset-y-2 left-2 z-40 hidden flex-col overflow-visible rounded-3xl transition-[width] duration-200 ease-out md:flex",
           collapsed ? "w-[4.5rem]" : "w-56",
         )}
       >
         <div
           className={cn(
             "flex shrink-0 items-center pb-1 pt-4",
-            collapsed ? "justify-center px-2" : "px-5",
+            collapsed ? "justify-center px-2" : "justify-between gap-2 px-5",
           )}
         >
           <Brand href={homeHref} size={28} compact={collapsed} />
+          {isCoachMode && !collapsed ? (
+            <span
+              title="Coach mode"
+              className="inline-flex h-6 shrink-0 items-center rounded-full bg-primary-container px-2.5 text-[0.7rem] font-semibold leading-none text-on-primary-container"
+            >
+              Coach
+            </span>
+          ) : null}
         </div>
 
         <div
@@ -358,7 +389,7 @@ export function AppShell({
 
         <div
           className={cn(
-            "shrink-0 border-t border-outline",
+            "shrink-0 border-t border-[var(--bevel-ring)]",
             collapsed ? "p-2" : "p-3",
           )}
         >
@@ -369,10 +400,6 @@ export function AppShell({
               pending={accountPending}
               account={account}
               collapsed={collapsed}
-              showStreak={
-                preferences.progressEnabled &&
-                (providers.intervals || providers.garmin)
-              }
             />
             <button
               type="button"
@@ -382,7 +409,7 @@ export function AppShell({
               aria-controls="app-sidebar"
               title={collapsed ? "Open sidebar" : "Close sidebar"}
               className={cn(
-                "flex h-11 w-full items-center rounded-lg font-medium text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                "flex h-11 w-full items-center rounded-xl font-medium text-muted transition-colors duration-150 hover:bg-[var(--chip)] hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 collapsed
                   ? "justify-center px-0"
                   : "justify-between gap-2 px-3 text-sm",
@@ -411,7 +438,7 @@ export function AppShell({
         inert={moreOpen || undefined}
         className={cn(
           "flex min-h-dvh flex-col transition-[padding-left] duration-200 ease-out",
-          collapsed ? "md:pl-[4.5rem]" : "md:pl-56",
+          collapsed ? "md:pl-[5.5rem]" : "md:pl-[15rem]",
         )}
       >
         <main
@@ -426,14 +453,14 @@ export function AppShell({
           {isCalendar ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))] flex-col md:h-dvh"
+              className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom))] flex-col md:mx-2 md:my-2 md:h-[calc(100dvh-1rem)] md:overflow-hidden md:rounded-3xl md:bg-surface md:shadow-panel"
             >
               {children}
             </div>
           ) : isAi || isMessages ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:h-dvh"
+              className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:mx-2 md:my-2 md:h-[calc(100dvh-1rem)] md:rounded-3xl md:bg-surface md:shadow-panel"
             >
               {children}
             </div>
@@ -448,45 +475,44 @@ export function AppShell({
         </main>
       </div>
 
-      {tabCount > 0 ? (
-        <nav
+      <nav
           aria-label="Primary"
           inert={moreOpen || undefined}
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-outline bg-[color-mix(in_oklab,var(--surface)_84%,transparent)] pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
         >
           <ul
             className={cn(
-              "mx-auto flex items-stretch",
+              "tabbar-3d mx-auto flex items-stretch rounded-[1.75rem] backdrop-blur-xl",
               tabCount === 1 ? "max-w-xs px-4" : "w-full",
             )}
           >
             {navItems.map((item) => {
-              const active = isActivePath(pathname, item.href);
+              const active = isItemActive(item);
               const Icon = item.icon;
               return (
                 <li key={item.href} className="min-w-0 flex-1">
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+                    className="group relative flex h-16 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {active ? (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
+                        className="chip-3d absolute inset-x-1.5 inset-y-1.5 rounded-[1.25rem]"
                       />
                     ) : null}
                     <Icon
                       aria-hidden="true"
                       className={cn(
-                        "size-5 shrink-0",
+                        "relative size-5 shrink-0",
                         active ? "text-primary" : "text-muted",
                       )}
                       strokeWidth={active ? 2 : 1.75}
                     />
                     <span
                       className={cn(
-                        "max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
+                        "relative max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
                         active
                           ? "font-medium text-on-surface"
                           : "text-muted",
@@ -499,44 +525,43 @@ export function AppShell({
               );
             })}
             <li className="min-w-0 flex-1">
-              <button
-                ref={moreButtonRef}
-                type="button"
-                onClick={() => setMoreOpen(true)}
-                aria-haspopup="dialog"
-                aria-expanded={moreOpen}
-                aria-controls="mobile-more"
-                className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
-              >
-                {moreActive ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
-                  />
-                ) : null}
-                <Ellipsis
-                  aria-hidden="true"
-                  className={cn(
-                    "size-5 shrink-0",
-                    moreActive ? "text-primary" : "text-muted",
-                  )}
-                  strokeWidth={moreActive ? 2 : 1.75}
-                />
-                <span
-                  className={cn(
-                    "max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
-                    moreActive
-                      ? "font-medium text-on-surface"
-                      : "text-muted",
-                  )}
+                <button
+                  ref={moreButtonRef}
+                  type="button"
+                  onClick={() => setMoreOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-expanded={moreOpen}
+                  aria-controls="mobile-more"
+                  className="group relative flex h-16 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  More
-                </span>
-              </button>
-            </li>
+                  {moreActive ? (
+                    <span
+                      aria-hidden="true"
+                      className="chip-3d absolute inset-x-1.5 inset-y-1.5 rounded-[1.25rem]"
+                    />
+                  ) : null}
+                  <Ellipsis
+                    aria-hidden="true"
+                    className={cn(
+                      "relative size-5 shrink-0",
+                      moreActive ? "text-primary" : "text-muted",
+                    )}
+                    strokeWidth={moreActive ? 2 : 1.75}
+                  />
+                  <span
+                    className={cn(
+                      "relative max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
+                      moreActive
+                        ? "font-medium text-on-surface"
+                        : "text-muted",
+                    )}
+                  >
+                    More
+                  </span>
+                </button>
+              </li>
           </ul>
-        </nav>
-      ) : null}
+      </nav>
 
       {moreOpen ? (
         <div
@@ -555,7 +580,7 @@ export function AppShell({
           />
           <div
             ref={sheetRef}
-            className="sheet-panel absolute inset-x-0 bottom-0 max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain rounded-t-2xl border-t border-outline bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 shadow-panel"
+            className="sheet-panel surface-3d absolute inset-x-0 bottom-0 max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain rounded-t-3xl px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 shadow-panel"
           >
             <div
               aria-hidden="true"
@@ -568,7 +593,7 @@ export function AppShell({
                 type="button"
                 onClick={closeMore}
                 aria-label="Close menu"
-                className="grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="chip-3d grid size-9 place-items-center text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <X
                   aria-hidden="true"
@@ -590,16 +615,12 @@ export function AppShell({
                 account={account}
                 placement="sheet"
                 onNavigate={closeMore}
-                showStreak={
-                  preferences.progressEnabled &&
-                  (providers.intervals || providers.garmin)
-                }
               />
             </div>
             <nav aria-label="More pages" className="pt-1">
               <ul role="list" className="flex list-none flex-col gap-0.5">
                 {moreItems.map((item) => {
-                  const active = isActivePath(pathname, item.href);
+                  const active = isItemActive(item);
                   const Icon = item.icon;
                   return (
                     <li key={item.href}>
@@ -607,7 +628,7 @@ export function AppShell({
                         href={item.href}
                         onClick={closeMore}
                         aria-current={active ? "page" : undefined}
-                        className="flex h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        className="flex h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-[var(--chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         <Icon
                           aria-hidden="true"

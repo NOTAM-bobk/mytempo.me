@@ -10,11 +10,11 @@ import {
 } from "react";
 import { Plus, Save, Trash2, X } from "lucide-react";
 import { BrainCanvas } from "@/components/brain/brain-canvas";
+import { BRAIN_CATEGORY_LABELS } from "@/components/brain/brain-palette";
 import { MascotBadge } from "@/components/ui/mascot";
 import { Button } from "@/components/ui/button";
 import { useBrainNodes } from "@/hooks/use-athlete-brain";
 import {
-  BRAIN_CATEGORIES,
   BRAIN_CATEGORY_OPTIONS,
   BRAIN_DETAIL_MAX,
   BRAIN_SOURCE_LABELS,
@@ -24,10 +24,6 @@ import {
   type BrainNode,
 } from "@/lib/brain";
 import { cn } from "@/lib/utils";
-
-const CATEGORY_LABELS: Record<BrainCategory, string> = Object.fromEntries(
-  BRAIN_CATEGORY_OPTIONS.map((option) => [option.value, option.label]),
-) as Record<BrainCategory, string>;
 
 const CATEGORY_COLOR: Record<BrainCategory, string> = {
   profile: "var(--primary)",
@@ -39,7 +35,7 @@ const CATEGORY_COLOR: Record<BrainCategory, string> = {
 };
 
 const FIELD_CLASS =
-  "w-full rounded-xl border border-outline bg-surface px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60";
+  "w-full rounded-2xl surface-3d px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
 
 function SourceBadge({ node }: { node: BrainNode }) {
   return (
@@ -49,7 +45,7 @@ function SourceBadge({ node }: { node: BrainNode }) {
         className="size-2 rounded-full"
         style={{ backgroundColor: CATEGORY_COLOR[node.category] }}
       />
-      {BRAIN_SOURCE_LABELS[node.source]} · {CATEGORY_LABELS[node.category]}
+      {BRAIN_SOURCE_LABELS[node.source]} · {BRAIN_CATEGORY_LABELS[node.category]}
     </span>
   );
 }
@@ -158,7 +154,7 @@ function BrainEntryDialog({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[540px] flex-col overflow-hidden rounded-t-2xl border border-outline bg-surface text-on-surface shadow-panel sm:max-h-[86dvh] sm:rounded-xl">
+        <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[540px] flex-col overflow-hidden rounded-t-2xl bg-surface text-on-surface shadow-panel sm:max-h-[86dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
               <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
@@ -180,7 +176,7 @@ function BrainEntryDialog({
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <X aria-hidden="true" className="size-4" strokeWidth={1.9} />
             </button>
@@ -334,16 +330,17 @@ function BrainEntryDialog({
 }
 
 /**
- * Athlete Brain page: a large 3D canvas of facts about the athlete from
- * activities, the AI, and the athlete. Saves to the zone2 account when
- * backend sync is on, with a local copy on this device.
+ * Athlete Brain page: a particle brain whose dots are facts about the
+ * athlete from activities, the AI, and the athlete. Hover a dot to read its
+ * note and click it to open. Saves to the zone2 account when backend sync is
+ * on, with a local copy on this device.
  */
 export function AthleteBrainView({
   intervalsConnected,
 }: {
   intervalsConnected: boolean;
 }) {
-  const { nodes, factsPending, addEntry, updateEntry, removeEntry, setPosition } =
+  const { nodes, factsPending, addEntry, updateEntry, removeEntry } =
     useBrainNodes(intervalsConnected);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<BrainDialogState | null>(null);
@@ -371,7 +368,7 @@ export function AthleteBrainView({
 
   return (
     <div className="space-y-5">
-      <header className="rounded-2xl border border-outline bg-surface px-5 py-5 shadow-panel sm:px-6 sm:py-6">
+      <header className="rounded-2xl surface-3d px-5 py-5 shadow-panel sm:px-6 sm:py-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
@@ -420,7 +417,7 @@ export function AthleteBrainView({
           links={links}
           selectedId={selectedId}
           onSelect={handleSelect}
-          onMove={setPosition}
+          loading={factsPending}
         />
         {!intervalsConnected ? (
           <p className="mt-2 text-xs leading-relaxed text-muted">
@@ -428,30 +425,6 @@ export function AthleteBrainView({
             facts automatically.
           </p>
         ) : null}
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-xl border border-outline bg-surface-muted/40 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div>
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted">
-            Box colours
-          </p>
-          <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-muted">
-            {BRAIN_CATEGORIES.map((category) => (
-              <li key={category} className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: CATEGORY_COLOR[category] }}
-                />
-                {CATEGORY_LABELS[category]}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="max-w-md text-xs leading-relaxed text-muted sm:text-right">
-          Click a box to open its details. Drag a box to move it. Drag the
-          background to turn the brain.
-        </p>
       </div>
 
       {activeDialog ? (

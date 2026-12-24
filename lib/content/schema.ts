@@ -1,5 +1,11 @@
 import { SITE_NAME, SITE_URL } from "@/lib/content/site";
-import type { Article, Comparison, FaqItem } from "@/lib/content/types";
+import type {
+  Article,
+  Comparison,
+  FaqItem,
+  GlossaryTerm,
+  TopicPage,
+} from "@/lib/content/types";
 
 function absolute(path: string): string {
   return path.startsWith("http") ? path : `${SITE_URL}${path}`;
@@ -62,7 +68,7 @@ export function articleSchema(article: Article) {
       url: SITE_URL,
     },
     publisher,
-    image: [`${SITE_URL}/icons/icon-512.png`],
+    image: [`${SITE_URL}/og/zone2-share.png`],
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": url,
@@ -88,7 +94,7 @@ export function comparisonSchema(comparison: Comparison) {
       url: SITE_URL,
     },
     publisher,
-    image: [`${SITE_URL}/icons/icon-512.png`],
+    image: [`${SITE_URL}/og/zone2-share.png`],
     about: {
       "@type": "Thing",
       name: comparison.competitor,
@@ -132,3 +138,112 @@ export function collectionSchema({
     },
   };
 }
+
+/** The app itself, as one entity that every page can point to. */
+const appEntity = {
+  "@type": "WebApplication",
+  "@id": `${SITE_URL}/#app`,
+  name: SITE_NAME,
+  url: SITE_URL,
+  description:
+    "A private training dashboard for endurance athletes that brings intervals.icu, Garmin Connect, and Strava together to plan the week, review activities, and follow fitness, fatigue, form, and recovery.",
+  applicationCategory: "HealthApplication",
+  applicationSubCategory: "Endurance training dashboard",
+  operatingSystem: "Web browser, iOS, Android",
+  browserRequirements: "Requires a modern web browser",
+  inLanguage: "en",
+  image: `${SITE_URL}/og/zone2-share.png`,
+  screenshot: `${SITE_URL}/screenshots/screen-calendar.webp`,
+  featureList: [
+    "Training calendar with month, week, and agenda views",
+    "Activity analysis with power, heart rate, pace, cadence, and route",
+    "Race training plans, AI planner, workout builder, and workout library",
+    "Fitness (CTL), fatigue (ATL), and form (TSB) chart",
+    "Garmin sleep, HRV, resting heart rate, body battery, and stress",
+    "Optional AI Coach with your own AI provider key",
+    "Strava and intervals.icu automation rules",
+    "Coach mode for planning athletes' calendars",
+  ],
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+  },
+  publisher: { "@id": `${SITE_URL}/#organization` },
+};
+
+export const softwareApplicationSchema = {
+  "@context": "https://schema.org",
+  ...appEntity,
+};
+
+export function topicSchema(topic: TopicPage, path: string) {
+  const url = absolute(path);
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": url,
+    name: topic.title,
+    headline: topic.title,
+    description: topic.description,
+    abstract: topic.answer,
+    url,
+    inLanguage: "en",
+    datePublished: topic.publishedAt,
+    dateModified: topic.updatedAt,
+    isPartOf: { "@id": `${SITE_URL}/#website` },
+    about: { "@id": `${SITE_URL}/#app` },
+    publisher,
+    primaryImageOfPage: {
+      "@type": "ImageObject",
+      url: `${SITE_URL}/og/zone2-share.png`,
+    },
+  };
+}
+
+export function glossarySchema(terms: readonly GlossaryTerm[], path: string) {
+  const url = absolute(path);
+  return {
+    "@context": "https://schema.org",
+    "@type": "DefinedTermSet",
+    "@id": url,
+    name: "Endurance training glossary",
+    url,
+    inLanguage: "en",
+    hasDefinedTerm: terms.map((term) => ({
+      "@type": "DefinedTerm",
+      "@id": `${url}#${term.id}`,
+      name: term.term,
+      ...(term.aka ? { alternateName: term.aka } : {}),
+      description: term.definition,
+      inDefinedTermSet: url,
+      url: `${url}#${term.id}`,
+    })),
+  };
+}
+
+/** WebSite, Organization, and the app itself, linked by @id. */
+export const siteGraphSchema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      description:
+        "A calm, private training dashboard for endurance athletes. Plan your week, review activities, and follow fitness and recovery.",
+      inLanguage: "en",
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: `${SITE_URL}/icons/icon-512.png`,
+      founder: { "@type": "Person", name: "Sawyer Schulz" },
+    },
+    appEntity,
+  ],
+};

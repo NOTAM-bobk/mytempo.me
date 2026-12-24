@@ -46,7 +46,7 @@ export function Brand({
       onClick={onClick}
       aria-label="zone2.fyi home"
       className={cn(
-        "inline-flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary",
+        "inline-flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
         className,
       )}
     >

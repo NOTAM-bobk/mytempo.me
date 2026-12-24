@@ -71,7 +71,7 @@ export function CoachModeGate({
 
   if (preferences.accountMode !== "coach") {
     return (
-      <div className="mx-auto max-w-lg rounded-2xl border border-outline bg-surface px-5 py-8 text-center shadow-panel">
+      <div className="mx-auto max-w-lg rounded-2xl surface-3d px-5 py-8 text-center shadow-panel">
         <span
           aria-hidden="true"
           className="mx-auto grid size-12 place-items-center rounded-2xl bg-surface-container text-muted"

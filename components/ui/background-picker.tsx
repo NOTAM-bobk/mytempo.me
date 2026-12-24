@@ -45,7 +45,7 @@ export function BackgroundPicker({
               onChange={() => onChange(option.value)}
               className="peer sr-only"
             />
-            <span className="grid size-8 place-items-center rounded-full transition-colors duration-150 peer-checked:bg-surface-container peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-primary">
+            <span className="grid size-8 place-items-center rounded-full transition-colors duration-150 peer-checked:bg-surface-container peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ring">
               <span
                 aria-hidden="true"
                 className={cn(

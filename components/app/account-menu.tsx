@@ -6,16 +6,12 @@ import { ChevronDown, ChevronUp, Settings } from "lucide-react";
 import { CopyPublicIdButton } from "@/components/account/copy-public-id";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
-import { StreakBadge } from "@/components/app/streak-indicator";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
-import {
-  useActivityStreak,
-  useEquippedBadge,
-} from "@/hooks/use-progress-state";
+import { useEquippedBadge } from "@/hooks/use-progress-state";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import type { AccountInfo } from "@/lib/account/rules";
 import type { AccountMode, ThemePreference } from "@/lib/prefs";
@@ -50,7 +46,6 @@ export function AccountMenu({
   athleteName,
   pending,
   account = null,
-  showStreak = false,
   placement = "sidebar",
   collapsed = false,
   onNavigate,
@@ -59,8 +54,6 @@ export function AccountMenu({
   athleteName?: string;
   pending: boolean;
   account?: AccountInfo | null;
-  /** Show the streak number on the avatar when Progress and streaks are on. */
-  showStreak?: boolean;
   /** Sidebar footer drop-up, or inline panel in the phone More sheet. */
   placement?: "sidebar" | "sheet";
   /** Icon-only sidebar button when the sidebar is collapsed. */
@@ -78,9 +71,6 @@ export function AccountMenu({
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem(providers.intervals);
   const { badgeId, badge } = useEquippedBadge();
-  const streakView = useActivityStreak();
-  const streakOn = showStreak && preferences.streakEnabled && !pending;
-  const streakDays = streakOn ? streakView.streak.current : 0;
   const inSheet = placement === "sheet";
   const iconOnly = collapsed && !inSheet;
 
@@ -117,8 +107,12 @@ export function AccountMenu({
       : providers.garmin
         ? "Garmin Connect"
         : "Strava account";
+  // The email stays out of the menu; only connection state shows under the
+  // name.
   const accountMeta = account
-    ? account.email
+    ? hasConnection
+      ? "Connected"
+      : null
     : isIntervals
       ? hasName
         ? "Connected"
@@ -128,27 +122,32 @@ export function AccountMenu({
       : "Connected";
   const metaConnected = account ? hasConnection : accountMeta === "Connected";
   const avatarName = account
-    ? accountName || account.email
+    ? accountName
     : isIntervals
       ? accountName
       : providers.garmin
         ? "Garmin"
         : "Strava";
-  const streakLabel =
-    streakOn && streakView.ready && streakDays > 0
-      ? `. Activity streak: ${streakDays} ${streakDays === 1 ? "day" : "days"}`
-      : "";
-  const triggerLabel = `Account menu${accountName ? `: ${accountName}` : ""}${streakLabel}`;
+  const avatarSeed = account?.publicId ?? avatarName;
+  const triggerLabel = `Account menu${accountName ? `: ${accountName}` : ""}`;
+
+  // Switching mode reloads on that mode's home, so the coach starts on the
+  // Today page and the athlete gets their own calendar.
+  function handleAccountModeChange(accountMode: AccountMode) {
+    if (accountMode === preferences.accountMode) return;
+    setPreference({ accountMode });
+    window.location.assign(accountMode === "coach" ? "/coach" : "/calendar");
+  }
 
   const panel = (
     <div
       id={panelId}
       className={cn(
-        "menu-enter overflow-hidden rounded-xl border border-outline bg-surface",
+        "menu-enter rounded-2xl surface-3d",
         inSheet
-          ? "mt-2 w-full"
+          ? "mt-2 w-full overflow-hidden"
           : cn(
-              "absolute z-50 max-h-[calc(100dvh-5.5rem)] w-[17.5rem] max-w-[calc(100vw-2rem)] overflow-y-auto shadow-panel",
+              "absolute z-50 max-h-[calc(100dvh-5.5rem)] w-[17.5rem] max-w-[calc(100vw-2rem)] overflow-y-auto overflow-x-hidden",
               iconOnly
                 ? "bottom-0 left-[calc(100%+0.5rem)]"
                 : "bottom-[calc(100%+0.375rem)] left-0",
@@ -159,7 +158,12 @@ export function AccountMenu({
         {pending ? (
           <span className="skeleton block size-9 shrink-0 rounded-full" />
         ) : (
-          <AthleteAvatar name={avatarName} size="md" badgeId={badgeId} />
+          <AthleteAvatar
+            name={avatarName}
+            seed={avatarSeed}
+            size="md"
+            badgeId={badgeId}
+          />
         )}
         <div className="min-w-0">
           {pending ? (
@@ -220,7 +224,7 @@ export function AccountMenu({
             setOpen(false);
             onNavigate?.();
           }}
-          className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Settings
             aria-hidden="true"
@@ -241,7 +245,7 @@ export function AccountMenu({
             labelledBy={modeLabelId}
             value={preferences.accountMode}
             options={ACCOUNT_MODE_OPTIONS}
-            onChange={(accountMode) => setPreference({ accountMode })}
+            onChange={handleAccountModeChange}
           />
         </div>
         <div className="flex items-center justify-between gap-3">
@@ -293,19 +297,23 @@ export function AccountMenu({
         title={iconOnly ? accountName || "Account menu" : undefined}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "flex w-full items-center rounded-xl text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+          "flex w-full items-center rounded-xl text-left transition-colors duration-150 hover:bg-[var(--chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           iconOnly ? "h-11 justify-center px-0" : "gap-2.5 px-2",
           inSheet ? "py-2" : "min-h-11 py-1.5",
-          open && "bg-surface-muted",
+          open && "bg-[var(--chip)]",
         )}
       >
         <span className="relative inline-flex shrink-0">
           {pending ? (
             <span className="skeleton block size-8 shrink-0 rounded-full" />
           ) : (
-            <AthleteAvatar name={avatarName} size="sm" badgeId={badgeId} />
+            <AthleteAvatar
+              name={avatarName}
+              seed={avatarSeed}
+              size="sm"
+              badgeId={badgeId}
+            />
           )}
-          {streakDays > 0 ? <StreakBadge /> : null}
         </span>
         {iconOnly ? null : (
           <>

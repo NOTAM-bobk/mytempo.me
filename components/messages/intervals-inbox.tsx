@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, SquarePen } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   ChatAvatar,
   Composer,
@@ -50,7 +50,7 @@ function ListSkeleton() {
     <div
       aria-label="Loading intervals.icu chats"
       aria-busy="true"
-      className="mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5"
+      className="flex min-h-0 flex-1 overflow-hidden bg-surface"
     >
       <aside className="flex w-full flex-col border-outline md:w-[21rem] md:border-r lg:w-[23rem]">
         <div className="border-b border-outline p-4">
@@ -382,12 +382,7 @@ export function IntervalsInbox({
   const newChatDisabled = readOnly || !overview;
 
   return (
-    <div className="relative mx-auto flex h-full min-h-0 w-full max-w-[1500px] flex-col">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(70%_100%_at_20%_0%,color-mix(in_oklab,var(--data)_12%,transparent),transparent_75%)]"
-      />
-
+    <div className="relative flex h-full min-h-0 w-full flex-col">
       <MessagesTopBar
         onBack={() => {
           if (selectedId) openChat(null);
@@ -421,7 +416,7 @@ export function IntervalsInbox({
       {loadingOverview ? (
         <ListSkeleton />
       ) : overviewError && !overview ? (
-        <div className="relative mx-3 mb-3 flex min-h-0 flex-1 items-center justify-center overflow-y-auto rounded-2xl border border-outline bg-surface p-6 shadow-panel sm:mx-6 sm:mb-5">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-y-auto bg-surface p-6">
           <div className="w-full max-w-sm text-center">
             <MascotBadge pose="oops" size={64} className="mx-auto" />
             <h2 className="display-title mt-4 text-xl text-on-surface">
@@ -444,7 +439,7 @@ export function IntervalsInbox({
           </div>
         </div>
       ) : overview ? (
-        <div className="relative mx-3 mb-3 flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel sm:mx-6 sm:mb-5">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden bg-surface">
           <aside
             aria-label="intervals.icu chats"
             className={cn(
@@ -452,29 +447,14 @@ export function IntervalsInbox({
               selectedId ? "hidden md:flex" : "flex",
             )}
           >
-            <div className="shrink-0 border-b border-outline p-3 sm:p-4">
-              <div className="flex items-center justify-between gap-2 pb-2">
-                <p className="pl-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                  Conversations
-                </p>
-                <Button
-                  variant="tonal"
-                  size="sm"
-                  onClick={() => setDialogOpen(true)}
-                  disabled={newChatDisabled}
-                  title={
-                    readOnly
-                      ? "Demo mode is read-only. Connect intervals.icu to start chats."
-                      : undefined
-                  }
-                >
-                  <SquarePen
-                    aria-hidden="true"
-                    className="size-3.5"
-                    strokeWidth={1.9}
-                  />
-                  New chat
-                </Button>
+            <div className="shrink-0 border-b border-outline px-3 pb-3 pt-3.5 sm:px-4">
+              <div className="flex items-center gap-2 pb-2.5">
+                <p className="text-sm font-semibold text-on-surface">Chats</p>
+                {hasChats ? (
+                  <span className="tnum rounded-full bg-surface-container px-2 py-0.5 text-[0.68rem] font-semibold leading-none text-muted">
+                    {overview.chats.length}
+                  </span>
+                ) : null}
               </div>
               <ConversationSearch
                 value={query}
@@ -505,10 +485,10 @@ export function IntervalsInbox({
                     onClick={() => setDialogOpen(true)}
                     disabled={newChatDisabled}
                   >
-                    <SquarePen
+                    <Plus
                       aria-hidden="true"
-                      className="size-3.5"
-                      strokeWidth={1.9}
+                      className="size-4"
+                      strokeWidth={2}
                     />
                     New chat
                   </Button>
@@ -532,8 +512,10 @@ export function IntervalsInbox({
                           onClick={() => openChat(chat.id)}
                           aria-current={active ? "true" : undefined}
                           className={cn(
-                            "group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary",
-                            active ? "bg-data-soft" : "hover:bg-surface-muted/70",
+                            "group flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+                            active
+                              ? "bg-data-soft ring-1 ring-inset ring-[color-mix(in_oklab,var(--data)_25%,transparent)]"
+                              : "hover:bg-surface-muted/70",
                           )}
                         >
                           <ChatAvatar kind={chat.kind} name={chat.name} />
@@ -595,13 +577,13 @@ export function IntervalsInbox({
               activeChat ? `Chat: ${activeChat.name}` : "intervals.icu chat"
             }
             className={cn(
-              "min-w-0 flex-1 flex-col",
+              "min-w-0 flex-1 flex-col bg-surface-muted/25",
               selectedId ? "flex" : "hidden md:flex",
             )}
           >
             {selectedId ? (
               <>
-                <div className="flex shrink-0 items-center gap-2.5 border-b border-outline px-3 py-2 sm:px-4">
+                <div className="flex shrink-0 items-center gap-2.5 border-b border-outline bg-surface px-4 py-2.5 sm:px-5">
                   <ChatAvatar
                     kind={activeChat?.kind ?? "private"}
                     name={activeChat?.name ?? "Chat"}
@@ -667,17 +649,19 @@ export function IntervalsInbox({
                     : "Start a private chat with someone you follow on intervals.icu, or enter their athlete ID."
                 }
                 action={
-                  <Button
-                    onClick={() => setDialogOpen(true)}
-                    disabled={newChatDisabled}
-                  >
-                    <Plus
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={2}
-                    />
-                    New chat
-                  </Button>
+                  !hasChats ? (
+                    <Button
+                      onClick={() => setDialogOpen(true)}
+                      disabled={newChatDisabled}
+                    >
+                      <Plus
+                        aria-hidden="true"
+                        className="size-4"
+                        strokeWidth={2}
+                      />
+                      New chat
+                    </Button>
+                  ) : undefined
                 }
               />
             )}

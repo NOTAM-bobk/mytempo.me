@@ -34,7 +34,7 @@ export function ClubsComingSoon() {
           {PREVIEW_CLUBS.map((club) => (
             <div
               key={club.name}
-              className="rounded-2xl border border-outline bg-surface p-4"
+              className="rounded-2xl surface-3d p-4"
             >
               <span className="grid size-10 place-items-center rounded-xl bg-surface-container text-muted">
                 <UsersRound className="size-5" strokeWidth={1.75} />

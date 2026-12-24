@@ -2,10 +2,31 @@ import Link from "next/link";
 
 const FOOTER_COLUMNS = [
   {
+    title: "Product",
+    links: [
+      { href: "/features", label: "All features" },
+      { href: "/features/training-calendar", label: "Training calendar" },
+      { href: "/features/fitness-fatigue-form", label: "Fitness, fatigue, and form" },
+      { href: "/features/recovery-tracking", label: "Recovery tracking" },
+      { href: "/features/ai-coach", label: "AI Coach" },
+      { href: "/integrations", label: "Integrations" },
+    ],
+  },
+  {
+    title: "For",
+    links: [
+      { href: "/for/runners", label: "Runners" },
+      { href: "/for/cyclists", label: "Cyclists" },
+      { href: "/for/triathletes", label: "Triathletes" },
+      { href: "/for/coaches", label: "Coaches" },
+    ],
+  },
+  {
     title: "Learn",
     links: [
       { href: "/blog", label: "Training blog" },
       { href: "/compare", label: "All comparisons" },
+      { href: "/glossary", label: "Training glossary" },
       {
         href: "/blog/how-to-find-zone-2-heart-rate",
         label: "Find your zone 2 heart rate",

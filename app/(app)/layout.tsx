@@ -4,10 +4,6 @@ import "leaflet/dist/leaflet.css";
 import { AppShell } from "@/components/app/app-shell";
 import { AppProviders } from "@/components/providers/app-providers";
 import { providersFromSession } from "@/lib/providers";
-import {
-  loadAccountAvatar,
-  loadAccountDataSnapshot,
-} from "@/lib/account/server-data";
 import { readSessionFromCookies } from "@/lib/session-server";
 
 export default async function AppLayout({
@@ -27,12 +23,6 @@ export default async function AppLayout({
       : null;
   const account = session.account ?? null;
   const signedInAccount = account && session.demo !== true ? account : null;
-  const [initialAccountData, initialAvatar] = signedInAccount
-    ? await Promise.all([
-        loadAccountDataSnapshot(signedInAccount.id),
-        loadAccountAvatar(signedInAccount.id),
-      ])
-    : [null, null];
 
   const keysNeedSync = Boolean(
     account &&
@@ -41,11 +31,12 @@ export default async function AppLayout({
       session.keysSynced !== true,
   );
 
+  // Saved account data and the profile icon load on the client after first
+  // paint, so the shell and the current page never wait on the account store.
   return (
     <AppProviders
       account={account}
-      initialAccountData={initialAccountData}
-      initialAvatar={initialAvatar}
+      initialAccountData={signedInAccount ? undefined : null}
       avatarSync={Boolean(signedInAccount)}
       keysNeedSync={keysNeedSync}
     >

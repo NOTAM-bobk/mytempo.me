@@ -593,7 +593,7 @@ describe("Strava automation matching and merging", () => {
     expect(appendHashtags("Good run.", ["", "###"])).toBe("Good run.");
   });
 
-  it("composes the smallest Strava update", () => {
+  it("composes the smallest Strava update with the zone2.fyi credit", () => {
     expect(
       composeStravaUpdate({
         name: "  Morning Run  ",
@@ -603,7 +603,7 @@ describe("Strava automation matching and merging", () => {
       }),
     ).toEqual({
       name: "Morning Run",
-      description: "Easy run.\n\n#easy",
+      description: "Easy run.\n\n#easy\n\nedited by zone2.fyi",
       gearId: "g1234567",
     });
 
@@ -612,28 +612,80 @@ describe("Strava automation matching and merging", () => {
         tags: ["#commute", "commute"],
         existingDescription: "Old note",
       }),
-    ).toEqual({ description: "Old note\n\n#commute" });
+    ).toEqual({
+      description: "Old note\n\n#commute\n\nedited by zone2.fyi",
+    });
 
+    // The tag is already there, but the credit line is still added.
     expect(
       composeStravaUpdate({
         tags: ["commute"],
         existingDescription: "Old note #commute",
       }),
+    ).toEqual({
+      description: "Old note #commute\n\nedited by zone2.fyi",
+    });
+
+    // Nothing changes when the tag and the credit are already there.
+    expect(
+      composeStravaUpdate({
+        tags: ["commute"],
+        existingDescription: "Old note #commute\n\nedited by zone2.fyi",
+      }),
     ).toEqual({});
 
     expect(
       composeStravaUpdate({ tags: ["commute"], existingDescription: "" }),
-    ).toEqual({ description: "#commute" });
+    ).toEqual({ description: "#commute\n\nedited by zone2.fyi" });
 
     expect(
       composeStravaUpdate({ tags: [], existingDescription: "Old note" }),
     ).toEqual({});
+
+    expect(
+      composeStravaUpdate({
+        name: "Evening Run",
+        tags: [],
+        existingDescription: "Old note",
+      }),
+    ).toEqual({
+      name: "Evening Run",
+      description: "Old note\n\nedited by zone2.fyi",
+    });
+
+    expect(
+      composeStravaUpdate({
+        name: "Evening Run",
+        tags: [],
+        existingDescription: "Old note\n\nedited by zone2.fyi",
+      }),
+    ).toEqual({ name: "Evening Run" });
 
     expect(composeStravaUpdate({ gearId: "bad gear!", tags: [] })).toEqual({});
 
     expect(
       composeStravaUpdate({ name: `  ${"a".repeat(90)}  `, tags: [] }).name,
     ).toHaveLength(80);
+  });
+
+  it("keeps one zone2.fyi credit inside Strava's description limit", () => {
+    const long = composeStravaUpdate({
+      description: "a".repeat(1200),
+      tags: ["easy"],
+    });
+    expect(long.description?.endsWith("\n\nedited by zone2.fyi")).toBe(true);
+    expect(long.description?.length).toBeLessThanOrEqual(1000);
+    expect(long.description?.split("edited by zone2.fyi")).toHaveLength(2);
+
+    const existing = "Easy run.\n\nedited by zone2.fyi";
+    expect(
+      composeStravaUpdate({
+        tags: ["easy"],
+        existingDescription: existing,
+      }),
+    ).toEqual({
+      description: "Easy run.\n\n#easy\n\nedited by zone2.fyi",
+    });
   });
 
   it("computes the scan window without reaching before the baseline", () => {

@@ -15,6 +15,8 @@ export type SidebarNavItem = {
   description?: string;
   /** Small tag at the end of the row, such as "Soon". */
   badge?: string;
+  /** Match the path exactly, for section home routes like /coach. */
+  exact?: boolean;
 };
 
 type TooltipState = {
@@ -75,7 +77,7 @@ function CollapsedTooltip({ tooltip }: { tooltip: TooltipState | null }) {
     <div
       aria-hidden="true"
       data-sidebar-tooltip=""
-      className="pointer-events-none fixed z-[60] hidden max-w-60 -translate-y-1/2 rounded-lg border border-outline bg-surface px-2.5 py-1.5 text-xs text-on-surface shadow-panel md:block"
+      className="pointer-events-none fixed z-[60] hidden max-w-60 -translate-y-1/2 rounded-xl surface-3d px-2.5 py-1.5 text-xs text-on-surface md:block"
       style={{ top: tooltip.top, left: tooltip.left }}
     >
       <span className="block font-medium">{tooltip.label}</span>
@@ -108,7 +110,9 @@ export function SidebarNav({
     <nav aria-label="Primary" className={className}>
       <ul role="list" className="flex list-none flex-col gap-0.5">
         {items.map((item) => {
-          const active = isActivePath(pathname, item.href);
+          const active = item.exact
+            ? pathname === item.href
+            : isActivePath(pathname, item.href);
           const Icon = item.icon;
           return (
             <li key={item.href}>
@@ -152,11 +156,11 @@ export function SidebarNav({
                     : undefined
                 }
                 className={cn(
-                  "group flex h-11 items-center gap-3 rounded-xl font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  "group flex h-11 items-center gap-3 rounded-xl font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   collapsed ? "justify-center px-0" : "px-3 text-sm",
                   active
-                    ? "bg-surface-muted text-on-surface"
-                    : "text-muted hover:bg-surface-muted/60 hover:text-on-surface",
+                    ? "chip-3d rounded-xl text-on-surface"
+                    : "text-muted hover:bg-[var(--chip)] hover:text-on-surface",
                 )}
               >
                 <Icon

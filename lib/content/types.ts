@@ -77,3 +77,34 @@ export type Comparison = {
   relatedComparisons: string[];
   relatedArticles: string[];
 };
+
+export type TopicKind = "feature" | "integration" | "audience";
+
+/** A product page: one feature, one data source, or one kind of athlete. */
+export type TopicPage = {
+  slug: string;
+  kind: TopicKind;
+  /** Short name for links and cards, like "Training calendar". */
+  name: string;
+  title: string;
+  description: string;
+  eyebrow: string;
+  /** One-paragraph direct answer, written to be quoted by AI assistants. */
+  answer: string;
+  highlights: string[];
+  sections: ContentSection[];
+  faqs: FaqItem[];
+  relatedTopics: string[];
+  relatedArticles: string[];
+  relatedComparisons: string[];
+  publishedAt: string;
+  updatedAt: string;
+};
+
+export type GlossaryTerm = {
+  id: string;
+  term: string;
+  aka?: string;
+  definition: string;
+  link?: { href: string; label: string };
+};

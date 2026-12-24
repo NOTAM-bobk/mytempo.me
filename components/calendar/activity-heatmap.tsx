@@ -688,7 +688,7 @@ function HeatmapCanvas({
       />
       {status === "ready" ? (
         <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex items-start justify-between gap-2">
-          <span className="inline-flex min-w-0 max-w-[calc(100%-8.5rem)] items-center gap-1.5 rounded-full border border-outline/70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface shadow-panel backdrop-blur-md">
+          <span className="inline-flex min-w-0 max-w-[calc(100%-8.5rem)] items-center gap-1.5 rounded-full /70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface shadow-panel backdrop-blur-md">
             <CalendarDays
               aria-hidden="true"
               className="size-3.5 shrink-0 text-muted"
@@ -696,7 +696,7 @@ function HeatmapCanvas({
             />
             <span className="truncate">{exportLabel}</span>
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-outline/70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.65rem] font-medium leading-none text-muted shadow-panel backdrop-blur-md">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full /70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.65rem] font-medium leading-none text-muted shadow-panel backdrop-blur-md">
             Less
             <span
               aria-hidden="true"
@@ -1117,7 +1117,7 @@ export function ActivityHeatmap({
 
       <section
         aria-label="Activities on the map"
-        className="overflow-hidden rounded-2xl border border-outline bg-surface"
+        className="overflow-hidden rounded-2xl surface-3d"
       >
         <div className="flex items-center justify-between gap-3 border-b border-outline px-4 py-3">
           <div className="min-w-0">
@@ -1155,7 +1155,7 @@ export function ActivityHeatmap({
               <li key={route.activity.id} className="min-w-0 bg-surface">
                 <Link
                   href={`/activities/${encodeURIComponent(route.activity.id)}`}
-                  className="group flex h-full items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                  className="group flex h-full items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                 >
                   <SportTile group={route.group} size="sm" />
                   <span className="min-w-0 flex-1">
@@ -1180,7 +1180,7 @@ export function ActivityHeatmap({
             <button
               type="button"
               onClick={() => setShowAllList((value) => !value)}
-              className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {showAllList
                 ? "Show fewer activities"

@@ -1,11 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
+import { Geist, Geist_Mono } from "next/font/google";
 import "allo-font/friendly";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/app/service-worker-register";
+import { SHARE_IMAGE } from "@/lib/content/site";
 import { getThemeInitScript } from "@/lib/prefs";
 
 export const dynamic = "force-dynamic";
+
+// shadcn/ui's typefaces. Self-hosted by next/font, so the CSP font-src 'self'
+// still holds. Allo stays loaded as the fallback stack.
+const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: "--font-geist-mono",
+});
 
 const SITE_NAME = "zone2.fyi";
 const SITE_URL = "https://zone2.fyi";
@@ -44,11 +54,14 @@ export const metadata: Metadata = {
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     url: SITE_URL,
+    locale: "en_US",
+    images: [SHARE_IMAGE],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
+    images: [SHARE_IMAGE.url],
   },
   icons: {
     icon: [
@@ -76,8 +89,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#eff0ec" },
-    { media: "(prefers-color-scheme: dark)", color: "#081316" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
   ],
 };
 
@@ -87,7 +100,11 @@ export default async function RootLayout({
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable}`}
+    >
       <head>
         <script
           nonce={nonce}

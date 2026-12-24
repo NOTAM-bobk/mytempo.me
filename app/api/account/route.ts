@@ -17,6 +17,7 @@ import {
   ensureStoredAccount,
   updateAccountProfile,
 } from "@/lib/account/supabase";
+import { deleteAccountActivityObjects } from "@/lib/activity-files/object-storage";
 import { forgetStoredAutomation } from "@/lib/automation-server";
 import { deleteMyTempoAccountData } from "@/lib/messages/supabase";
 import { getAuth } from "@/lib/auth";
@@ -190,6 +191,7 @@ export async function DELETE(request: NextRequest) {
     // the account is already deleted.
     await Promise.all([
       deleteStoredAccount(account.id).catch(() => undefined),
+      deleteAccountActivityObjects(account.id).catch(() => undefined),
       deleteStoredConnectionKeys(account.id).catch(() => undefined),
       deleteMyTempoAccountData(account.publicId).catch(() => undefined),
       forgetStoredAutomation({

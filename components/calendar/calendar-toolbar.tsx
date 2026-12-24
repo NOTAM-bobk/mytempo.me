@@ -12,7 +12,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Map as MapIcon,
   Plus,
   RefreshCw,
   Search,
@@ -23,7 +22,6 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
-import type { CalendarScreenMode } from "@/lib/calendar-state";
 import { MAX_DATE_KEY, MIN_DATE_KEY, type DateKey } from "@/lib/date-keys";
 import type { CalendarView as CalendarViewMode } from "@/lib/prefs";
 import type { SportGroupId } from "@/lib/sports";
@@ -54,13 +52,13 @@ const MIN_YEAR = Number(MIN_DATE_KEY.slice(0, 4));
 const MAX_YEAR = Number(MAX_DATE_KEY.slice(0, 4));
 
 const ICON_CHIP_CLASS =
-  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-medium text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-60";
+  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-medium text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 const ADD_CHIP_CLASS =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-on-primary transition-[background-color,color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-60";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-on-primary transition-[background-color,color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 const YEAR_BUTTON_CLASS =
-  "grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-40";
+  "grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40";
 
 /**
  * Month name button for the calendar toolbar. It has no arrows: click the
@@ -138,7 +136,7 @@ function MonthSwitcher({
         aria-controls={panelId}
         aria-label={`Switch month, ${monthLabel}`}
         title="Switch month"
-        className="inline-flex h-9 min-w-0 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="inline-flex h-9 min-w-0 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <span className="truncate">{monthLabel}</span>
         <ChevronDown
@@ -230,7 +228,7 @@ function MonthSwitcher({
                   aria-pressed={isSelected}
                   aria-current={isThisMonth ? "date" : undefined}
                   className={cn(
-                    "tnum h-9 rounded-lg text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                    "tnum h-9 rounded-lg text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     isSelected
                       ? "bg-primary text-on-primary hover:bg-primary-hover"
                       : isThisMonth
@@ -248,7 +246,7 @@ function MonthSwitcher({
             <button
               type="button"
               onClick={pickToday}
-              className="flex h-8 w-full items-center justify-center rounded-lg text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="flex h-8 w-full items-center justify-center rounded-lg text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               Go to today
             </button>
@@ -261,8 +259,8 @@ function MonthSwitcher({
 
 /**
  * One row above the calendar: Add event, the month picker, upload, search,
- * sync, and the map toggle on the left; the Week / Month / Agenda view
- * switcher and the sport filter on the right.
+ * and sync on the left; the Week / Month / Agenda view switcher and the
+ * sport filter on the right.
  */
 export function CalendarToolbar({
   periodTitle,
@@ -279,8 +277,6 @@ export function CalendarToolbar({
   onSearch,
   onSync,
   syncing,
-  screenMode,
-  onScreenModeChange,
   view,
   onViewChange,
   sportGroups,
@@ -302,8 +298,6 @@ export function CalendarToolbar({
   onSearch: () => void;
   onSync: () => void;
   syncing: boolean;
-  screenMode: CalendarScreenMode;
-  onScreenModeChange: (mode: CalendarScreenMode) => void;
   view: CalendarViewMode;
   onViewChange: (view: CalendarViewMode) => void;
   sportGroups: readonly SportGroupId[];
@@ -340,7 +334,6 @@ export function CalendarToolbar({
   }
 
   const syncActive = syncing || spinning;
-  const mapActive = screenMode === "map";
 
   return (
     <div className="border-b border-outline">
@@ -423,24 +416,6 @@ export function CalendarToolbar({
                 "size-4 shrink-0",
                 syncActive && "animate-spin motion-reduce:animate-none",
               )}
-              strokeWidth={1.75}
-            />
-          </button>
-          <button
-            type="button"
-            onClick={() => onScreenModeChange(mapActive ? "calendar" : "map")}
-            aria-pressed={mapActive}
-            aria-label={mapActive ? "Show calendar" : "Show activity map"}
-            title={mapActive ? "Show calendar" : "Activity map"}
-            className={cn(
-              ICON_CHIP_CLASS,
-              mapActive &&
-                "bg-surface-muted text-primary hover:bg-surface-muted hover:text-primary",
-            )}
-          >
-            <MapIcon
-              aria-hidden="true"
-              className="size-4 shrink-0"
               strokeWidth={1.75}
             />
           </button>

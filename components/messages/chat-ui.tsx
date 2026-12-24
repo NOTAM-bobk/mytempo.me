@@ -218,93 +218,93 @@ export function MessagesTopBar({
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-3 pb-2 pt-3 sm:px-6 sm:pb-3 sm:pt-4">
       <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
-        {hideBack ? null : (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label={backLabel}
-            title={backLabel}
-            className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:size-9"
-          >
-            <ArrowLeft
-              aria-hidden="true"
-              className="size-4"
-              strokeWidth={1.9}
-            />
-          </button>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold leading-tight text-on-surface">
-            {title}
-          </p>
-          {subtitle ? (
-            <p className="hidden truncate text-[0.68rem] leading-tight text-muted sm:block">
-              {subtitle}
-            </p>
-          ) : null}
-        </div>
+              {hideBack ? null : (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  aria-label={backLabel}
+                  title={backLabel}
+                  className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-9"
+                >
+                  <ArrowLeft
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={1.9}
+                  />
+                </button>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold leading-tight text-on-surface">
+                  {title}
+                </p>
+                {subtitle ? (
+                  <p className="hidden truncate text-[0.68rem] leading-tight text-muted sm:block">
+                    {subtitle}
+                  </p>
+                ) : null}
+              </div>
       </div>
       <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-1.5">
-        {switchOptions.length > 1 ? (
-          <div
-            role="group"
-            aria-label="Message source"
-            className="flex shrink-0 rounded-lg border border-outline bg-surface-muted p-0.5"
-          >
-            {switchOptions.map((option) => {
-              const active = option.value === source;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => {
-                    if (!active) onSwitch(option.value);
-                  }}
-                  aria-pressed={active}
-                  aria-label={option.fullLabel}
-                  title={option.fullLabel}
+              {switchOptions.length > 1 ? (
+              <div
+                role="group"
+                aria-label="Message source"
+                className="flex shrink-0 rounded-lg border border-outline bg-surface-muted p-0.5"
+              >
+                {switchOptions.map((option) => {
+                  const active = option.value === source;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => {
+                        if (!active) onSwitch(option.value);
+                      }}
+                      aria-pressed={active}
+                      aria-label={option.fullLabel}
+                      title={option.fullLabel}
+                      className={cn(
+                        "h-7 rounded-md px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-2.5 sm:text-xs",
+                        active
+                          ? "bg-surface text-on-surface"
+                          : "text-muted hover:text-on-surface",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              ) : null}
+              <button
+                type="button"
+                onClick={onNewChat}
+                disabled={newChatDisabled}
+                aria-label={newChatLabel}
+                title={newChatTitle ?? newChatLabel}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-3"
+              >
+                <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
+                <span className="hidden sm:inline">{newChatLabel}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={refreshing}
+                aria-label="Refresh messages"
+                title="Refresh messages"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:h-9 sm:px-2.5"
+              >
+                <RefreshCw
+                  aria-hidden="true"
                   className={cn(
-                    "h-7 rounded-md px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-8 sm:px-2.5 sm:text-xs",
-                    active
-                      ? "bg-surface text-on-surface shadow-panel"
-                      : "text-muted hover:text-on-surface",
+                    "size-3.5",
+                    refreshing && "animate-spin motion-reduce:animate-none",
                   )}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
-        <button
-          type="button"
-          onClick={onNewChat}
-          disabled={newChatDisabled}
-          aria-label={newChatLabel}
-          title={newChatTitle ?? newChatLabel}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-2.5"
-        >
-          <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
-          <span className="hidden lg:inline">{newChatLabel}</span>
-        </button>
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={refreshing}
-          aria-label="Refresh messages"
-          title="Refresh messages"
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 sm:h-9 sm:px-2.5"
-        >
-          <RefreshCw
-            aria-hidden="true"
-            className={cn(
-              "size-3.5",
-              refreshing && "animate-spin motion-reduce:animate-none",
-            )}
-            strokeWidth={1.8}
-          />
-          <span className="hidden lg:inline">Refresh</span>
-        </button>
+                  strokeWidth={1.8}
+                />
+                <span className="hidden lg:inline">Refresh</span>
+              </button>
       </div>
     </div>
   );
@@ -332,7 +332,7 @@ export function ConversationSearch({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         autoComplete="off"
-        className="h-9 w-full rounded-lg border border-outline bg-surface-muted/60 pl-9 pr-8 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/75 focus:border-primary focus:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="h-9 w-full rounded-lg border border-outline bg-surface-muted/60 pl-9 pr-8 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/75 focus:border-ring focus:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       />
       {value ? (
         <button
@@ -417,12 +417,12 @@ export function MessageThread({
       onScroll={handleScroll}
       aria-busy={loading || undefined}
       aria-label="Messages"
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5 sm:py-5"
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6 sm:py-5"
     >
       {loading && messages.length === 0 ? (
         <div
           aria-label="Loading messages"
-          className="mx-auto flex w-full max-w-2xl flex-col gap-4"
+          className="mx-auto flex w-full max-w-3xl flex-col gap-4"
         >
           <div className="skeleton h-9 w-44 self-start rounded-2xl" />
           <div className="skeleton h-14 w-3/5 self-end rounded-2xl" />
@@ -448,12 +448,12 @@ export function MessageThread({
           {empty}
         </div>
       ) : (
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
           {dayGroups.map((group) => (
             <section key={group.day} aria-label={formatDayLabel(group.day)}>
-              <div className="mb-3.5 flex items-center gap-3" aria-hidden="true">
+              <div className="mb-4 flex items-center gap-3" aria-hidden="true">
                 <span className="h-px flex-1 bg-outline" />
-                <span className="rounded-full border border-outline bg-surface-muted/70 px-2.5 py-0.5 text-[0.65rem] font-medium text-muted">
+                <span className="text-[0.68rem] font-medium text-muted">
                   {formatDayLabel(group.day)}
                 </span>
                 <span className="h-px flex-1 bg-outline" />
@@ -490,7 +490,7 @@ export function MessageThread({
                         ) : null}
                         <div
                           className={cn(
-                            "rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-panel",
+                            "rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
                             mine
                               ? "rounded-br-md bg-primary text-on-primary"
                               : "rounded-bl-md border border-outline bg-surface text-on-surface",
@@ -501,7 +501,7 @@ export function MessageThread({
                             {message.content}
                           </p>
                         </div>
-                        <p className="mt-1 px-1 text-[0.63rem] leading-none text-muted">
+                        <p className="mt-1 px-1 text-[0.65rem] leading-none text-muted">
                           {pending
                             ? "Sending..."
                             : formatBubbleTime(message.createdAt)}
@@ -584,7 +584,8 @@ export function Composer({
   }
 
   return (
-    <div className="shrink-0 border-t border-outline bg-surface px-3 pb-3 pt-2.5 sm:px-5 sm:pb-4">
+    <div className="shrink-0 border-t border-outline bg-surface px-3 pb-3 pt-2.5 sm:px-6 sm:pb-4">
+      <div className="mx-auto w-full max-w-3xl">
       {error ? (
         <InlineAlert tone="error" className="mb-2.5">
           {error}
@@ -599,7 +600,7 @@ export function Composer({
         onSubmit={handleSubmit}
         noValidate
         className={cn(
-          "rounded-2xl border border-outline bg-surface-muted/40 p-2 transition-colors focus-within:border-primary/50",
+          "rounded-2xl border border-outline bg-surface-muted/50 p-2 transition-colors focus-within:border-primary/50 focus-within:bg-surface",
           disabled && "opacity-70",
         )}
       >
@@ -653,6 +654,7 @@ export function Composer({
             {value.length}/{MESSAGE_MAX_CHARS}
           </span>
         ) : null}
+      </div>
       </div>
     </div>
   );

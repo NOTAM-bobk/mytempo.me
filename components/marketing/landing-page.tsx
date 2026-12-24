@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import {
   Activity,
   ArrowRight,
@@ -35,24 +34,6 @@ import { Mascot } from "@/components/ui/mascot";
 import { cn } from "@/lib/utils";
 import "./landing.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const sourceSerif = Source_Serif_4({
-  subsets: ["latin"],
-  variable: "--font-source-serif",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains",
-  display: "swap",
-});
-
 /* Real captures from the demo athlete, shot at 1440 x 900 (desktop) and
    390 x 844 (phone). Alt text names what each screen shows. */
 const SHOTS = {
@@ -66,7 +47,7 @@ const SHOTS = {
     src: "/screenshots/screen-calendar-phone.webp",
     width: 390,
     height: 844,
-    alt: "The zone2.fyi calendar on a phone, with today marked and a session on most days.",
+    alt: "The zone2.fyi calendar on a phone, with today marked and colored dots on training days.",
   },
   activities: {
     src: "/screenshots/screen-activities.webp",
@@ -84,25 +65,25 @@ const SHOTS = {
     src: "/screenshots/screen-fitness.webp",
     width: 1440,
     height: 900,
-    alt: "The fitness and form chart for the demo athlete: fitness, fatigue, and form over three months, with the load balance chart below.",
+    alt: "Fitness and wellness for the demo athlete: fitness 65, fatigue 63, form +30, ramp rate +1.4, adaptive tips, and the fitness and form chart.",
   },
   recovery: {
     src: "/screenshots/screen-recovery.webp",
     width: 1440,
     height: 900,
-    alt: "Recovery for the demo athlete: sleep 8h 1m, HRV 61 ms, resting heart rate 51 bpm, steps 11,730, body battery 60, and stress 21.",
+    alt: "Recovery for the demo athlete: sleep 7h 53m, sleep score 82, HRV 64 ms, resting heart rate 52 bpm, body battery 60, stress 21, and 12,199 steps.",
   },
   progress: {
     src: "/screenshots/screen-progress.webp",
     width: 1440,
     height: 900,
-    alt: "Progress for the demo athlete: rank Disciplined, 3,030 XP, and a 37-day activity streak with two streak freezes every Monday.",
+    alt: "Progress for the demo athlete: rank Disciplined, 3,063 XP, a 38-day activity streak, and two streak freezes every Monday.",
   },
   ai: {
     src: "/screenshots/screen-ai.webp",
     width: 1440,
     height: 900,
-    alt: "The AI assistant page asking “What should we look at?” with prompts about training load, overtraining, and recovery.",
+    alt: "The AI Coach page asking “What should we look at?” with prompts about training load, overtraining, and recovery.",
   },
   brain: {
     src: "/screenshots/screen-brain.webp",
@@ -114,7 +95,7 @@ const SHOTS = {
     src: "/screenshots/screen-messages.webp",
     width: 1440,
     height: 900,
-    alt: "Messages: choose between Zone2 Group chats hosted by zone2.fyi and your intervals.icu chats.",
+    alt: "Messages: the Weekend long run crew group chat, with a Zone2 and intervals.icu switcher and a read-only demo notice.",
   },
   tools: {
     src: "/screenshots/screen-tools.webp",
@@ -126,13 +107,13 @@ const SHOTS = {
     src: "/screenshots/screen-progress-phone.webp",
     width: 390,
     height: 844,
-    alt: "The zone2.fyi Progress screen on a phone: Disciplined rank, 3,030 XP, and a 37-day activity streak.",
+    alt: "The zone2.fyi Progress screen on a phone: Disciplined rank, 3,063 XP, and a 38-day activity streak.",
   },
   recoveryPhone: {
     src: "/screenshots/screen-recovery-phone.webp",
     width: 390,
     height: 844,
-    alt: "The zone2.fyi Recovery screen on a phone: sleep 8h 1m, HRV 61 ms, resting heart rate 51 bpm, steps 11,730, body battery 60, and stress 21.",
+    alt: "The zone2.fyi Recovery screen on a phone: sleep 7h 53m, sleep score 82, HRV 64 ms, resting heart rate 52 bpm, steps 12,199, body battery 60, and stress 21.",
   },
 } as const satisfies Record<string, Shot>;
 
@@ -196,9 +177,9 @@ const ROWS: readonly FeatureRow[] = [
     kicker: "Activities",
     icon: Activity,
     title: "Every session, opened up.",
-    body: "Open any activity for power, heart rate, pace, cadence, and elevation charts beside the route, laps, zones, and splits. Search the full list, check the weather at the start, or upload a FIT, TCX, GPX, or ZIP file.",
+    body: "Open any activity for power, heart rate, pace, cadence, and elevation charts beside the route, intervals, zones, and splits. Search the full list, check the weather at the start, or upload a FIT, TCX, GPX, or ZIP file.",
     facts: [
-      "Stream charts, route, laps, zones, and splits",
+      "Stream charts, route, intervals, zones, and splits",
       "Best efforts, gear, and weather at the start",
       "Upload FIT, TCX, GPX, or ZIP, or add a manual session",
     ],
@@ -253,7 +234,7 @@ const TILES: readonly FeatureTile[] = [
     icon: HeartPulse,
     title: "Recovery in context",
     body: "Garmin sleep, HRV, resting heart rate, body battery, and stress sit beside your training load. A hard week reads differently next to a short night.",
-    label: "zone2.fyi / insights",
+    label: "zone2.fyi / fitness / recovery",
     shot: SHOTS.recovery,
   },
   {
@@ -267,7 +248,7 @@ const TILES: readonly FeatureTile[] = [
   },
   {
     id: "ai",
-    kicker: "AI assistant",
+    kicker: "AI Coach",
     icon: MessageSquareText,
     title: "Ask your own data",
     body: "Connect your own AI provider and ask how the week went. It reads activities, wellness, and planned events, and can prepare calendar changes; nothing changes until you confirm.",
@@ -360,7 +341,10 @@ const PRIVACY_POINTS = [
 ] as const;
 
 const FOOTER_LEARN_LINKS: readonly LandingLink[] = [
+  { href: "/features", label: "Features" },
+  { href: "/integrations", label: "Integrations" },
   { href: "/blog", label: "Training blog" },
+  { href: "/glossary", label: "Glossary" },
   { href: "/compare", label: "Compare tools" },
   { href: "/compare/intervals-icu", label: "vs intervals.icu" },
   { href: "/compare/trainingpeaks", label: "vs TrainingPeaks" },
@@ -386,18 +370,23 @@ function FooterLegalItem({ href, label, external }: LandingLink) {
         href={href}
         target="_blank"
         rel="noopener noreferrer"
+        className="lp-legal-link"
       >
         {label}
         <ExternalLink
           aria-hidden="true"
-          className="lp-footer-ext"
+          className="lp-legal-icon"
           strokeWidth={1.75}
         />
         <span className="lp-sr"> (opens in a new tab)</span>
       </a>
     );
   }
-  return <Link href={href}>{label}</Link>;
+  return (
+    <Link href={href} className="lp-legal-link">
+      {label}
+    </Link>
+  );
 }
 
 function Kicker({
@@ -417,14 +406,7 @@ function Kicker({
 
 export function LandingPage() {
   return (
-    <div
-      className={cn(
-        "lp",
-        inter.variable,
-        sourceSerif.variable,
-        jetbrainsMono.variable,
-      )}
-    >
+    <div className="lp">
       <a className="lp-skip" href="#main">
         Skip to main content
       </a>
@@ -440,6 +422,10 @@ export function LandingPage() {
         >
           <div className="lp-container lp-hero-grid">
             <div className="lp-hero-copy">
+              <p className="lp-hero-badge">
+                <span className="lp-hero-badge-dot" aria-hidden="true" />
+                For runners, riders, and triathletes
+              </p>
               <h1 id="page-heading" className="lp-display">
                 Your training week, at your own tempo.
               </h1>
@@ -487,7 +473,9 @@ export function LandingPage() {
             <ul className="lp-sources-list" role="list">
               {SOURCES.map(({ icon: Icon, name, detail }) => (
                 <li key={name} className="lp-source">
-                  <Icon aria-hidden="true" strokeWidth={1.6} />
+                  <span className="lp-source-icon" aria-hidden="true">
+                    <Icon strokeWidth={1.7} />
+                  </span>
                   <div>
                     <strong>{name}</strong>
                     <span>{detail}</span>
@@ -498,22 +486,24 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Dark band: the same week on a phone. */}
-        <section className="lp-dark lp-pocket" aria-labelledby="pocket-heading">
+        {/* Phone section: the same week on a phone. */}
+        <section className="lp-pocket" aria-labelledby="pocket-heading">
           <div className="lp-container lp-pocket-grid">
             <div className="lp-pocket-copy">
               <h2 id="pocket-heading" className="lp-display-2">
                 The whole week, in your pocket.
               </h2>
-              <p className="lp-dark-lead">
+              <p className="lp-pocket-lead">
                 The same calendar, streak, and recovery read well on a phone.
                 Add zone2.fyi to your home screen; an offline snapshot is
                 optional and stays on the device.
               </p>
-              <ul className="lp-dark-points" role="list">
+              <ul className="lp-pocket-points" role="list">
                 {POCKET_POINTS.map(({ icon: Icon, text }) => (
                   <li key={text}>
-                    <Icon aria-hidden="true" strokeWidth={1.7} />
+                    <span className="lp-point-icon" aria-hidden="true">
+                      <Icon strokeWidth={1.7} />
+                    </span>
                     <span>{text}</span>
                   </li>
                 ))}
@@ -629,7 +619,7 @@ export function LandingPage() {
               <h2 id="connect-heading" className="lp-display-2">
                 Start with an account. Connect a source when you are ready.
               </h2>
-              <p className="lp-serif-lead">
+              <p className="lp-connect-lead">
                 Sign up with Gmail, or email and password. Your account saves
                 Progress, Athlete Brain, Automation, settings, and added
                 calendar events. Wearable and AI keys stay in an encrypted
@@ -734,7 +724,7 @@ export function LandingPage() {
         {/* Privacy: the trust statement, in four short columns. */}
         <section
           id="privacy"
-          className="lp-dark lp-privacy"
+          className="lp-privacy"
           aria-labelledby="privacy-heading"
         >
           <div className="lp-container">
@@ -756,7 +746,7 @@ export function LandingPage() {
             </div>
 
             <div className="lp-privacy-foot">
-              <Link href="/privacy" className="lp-btn lp-btn-cream">
+              <Link href="/privacy" className="lp-btn lp-btn-outline">
                 Read the privacy note
                 <ArrowRight
                   aria-hidden="true"
@@ -773,7 +763,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Closing call to action: one papaya moment with the hare. */}
+        {/* Closing call to action: a near-black panel with the hare. */}
         <section className="lp-cta-wrap" aria-labelledby="cta-heading">
           <div className="lp-container">
             <div className="lp-cta">
@@ -785,7 +775,7 @@ export function LandingPage() {
                   Create an account, or open the demo and look around first.
                 </p>
                 <div className="lp-actions">
-                  <Link href="/signup" className="lp-btn lp-btn-cream">
+                  <Link href="/signup" className="lp-btn lp-btn-invert">
                     Create your account
                     <ArrowRight
                       aria-hidden="true"
@@ -861,18 +851,27 @@ export function LandingPage() {
                   ))}
                 </ul>
               </div>
-              <div className="lp-footer-col">
-                <h2>Legal</h2>
-                <ul role="list">
-                  {LEGAL_LINKS.map((link) => (
-                    <li key={link.href}>
-                      <FooterLegalItem {...link} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
             </nav>
           </div>
+
+          <section className="lp-legal" aria-labelledby="legal-heading">
+            <div>
+              <h2 id="legal-heading" className="lp-legal-title">
+                Legal and data
+              </h2>
+              <p className="lp-legal-note">
+                The policies, provider notes, and data credits that apply when
+                you use zone2.fyi.
+              </p>
+            </div>
+            <ul className="lp-legal-links" role="list">
+              {LEGAL_LINKS.map((link) => (
+                <li key={link.href}>
+                  <FooterLegalItem {...link} />
+                </li>
+              ))}
+            </ul>
+          </section>
 
           <div className="lp-footer-bottom">
             <p>© 2026 zone2.fyi</p>

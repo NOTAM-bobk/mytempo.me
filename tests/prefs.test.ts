@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { mergeSyncedSettings } from "@/lib/account/local";
 import { getNavUnavailableReason, isNavItemHidden } from "@/lib/nav";
 import {
   DEFAULT_PREFERENCES,
@@ -17,7 +18,7 @@ describe("preferences", () => {
     expect(DEFAULT_PREFERENCES).toEqual({
       units: null,
       theme: "system",
-      accent: "papaya",
+      accent: "neutral",
       background: "default",
       firstDayOfWeek: 1,
       defaultCalendarView: "month",
@@ -114,7 +115,7 @@ describe("preferences", () => {
     expect(parsePreferences(stored)).toEqual({
       units: null,
       theme: "dark",
-      accent: "papaya",
+      accent: "neutral",
       background: "default",
       firstDayOfWeek: 0,
       defaultCalendarView: "month",
@@ -162,6 +163,22 @@ describe("preferences", () => {
     expect(
       parsePreferences(JSON.stringify({ hiddenNavItems: ["calendar", "bogus"] })),
     ).toEqual(DEFAULT_PREFERENCES);
+  });
+
+  it("keeps this device's account mode when server settings load", () => {
+    const server = {
+      ...DEFAULT_PREFERENCES,
+      theme: "dark" as const,
+      accountMode: "athlete" as const,
+    };
+    const local = JSON.stringify({
+      ...DEFAULT_PREFERENCES,
+      accountMode: "coach",
+    });
+    const merged = mergeSyncedSettings(server, local);
+    expect(merged.theme).toBe("dark");
+    expect(merged.accountMode).toBe("coach");
+    expect(mergeSyncedSettings(server, null).accountMode).toBe("athlete");
   });
 
   it("validates partial preference patches for account tools", () => {
@@ -283,6 +300,7 @@ describe("preferences", () => {
     expect(script).toContain("data-background");
     expect(script).toContain("lavender");
     expect(script).toContain("papaya");
+    expect(script).toContain("neutral");
     expect(script).not.toContain("apiKey");
     expect(script).not.toContain("<");
     expect(script).not.toContain(">");

@@ -12,8 +12,7 @@ import {
   CONTENT_UPDATED,
   formatContentDate,
   readingTimeLabel,
-  SITE_URL,
-} from "@/lib/content/site";
+  SITE_URL, shareMetadata } from "@/lib/content/site";
 
 const title = "Training blog: zone 2, fitness, and recovery guides";
 const description =
@@ -23,18 +22,7 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/blog" },
-  openGraph: {
-    type: "website",
-    siteName: "zone2.fyi",
-    title: `${title} · zone2.fyi`,
-    description,
-    url: "/blog",
-  },
-  twitter: {
-    card: "summary",
-    title: `${title} · zone2.fyi`,
-    description,
-  },
+  ...shareMetadata({ title: `${title} · zone2.fyi`, description, path: "/blog" }),
 };
 
 const START_HERE = [

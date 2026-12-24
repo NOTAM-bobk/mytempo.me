@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   ArrowLeft,
-  ArrowUpRight,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -22,10 +22,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { ActivityAnalytics } from "@/components/activities/activity-analytics";
-import { ActivityChart } from "@/components/activities/activity-chart";
 import { ActivityIntervals } from "@/components/activities/activity-intervals";
-import { ActivityMap } from "@/components/activities/activity-map";
 import { ActivityGearCard } from "@/components/activities/activity-gear-card";
 import { ActivitySplits } from "@/components/activities/activity-splits";
 import { ActivityWeatherCard } from "@/components/activities/activity-weather-card";
@@ -33,6 +30,7 @@ import { ActivityZones } from "@/components/activities/activity-zones";
 import { DataError } from "@/components/app/data-error";
 import { buttonClassName } from "@/components/ui/button";
 import { LimitedBadge } from "@/components/ui/limited-badge";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SportTile } from "@/components/ui/sport-mark";
 import {
@@ -44,6 +42,7 @@ import {
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError } from "@/lib/api-client";
+import { computeAerobicDecoupling } from "@/lib/activity-analytics";
 import {
   buildSplits,
   getRoutePoints,
@@ -59,6 +58,7 @@ import {
   resolveAdjacentActivities,
   type DetailStatGroup,
 } from "@/lib/activity-detail";
+import { detectAutoIntervals } from "@/lib/auto-intervals";
 import { getActivityDateKey } from "@/lib/calendar";
 import {
   formatActivityDate,
@@ -73,6 +73,70 @@ import {
 } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
+// Analytics, stream charts, and the Leaflet route map are heavy chunks. Load
+// each one on demand so the activity header and stats show right away.
+function AnalyticsLoading() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading activity analytics"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+    >
+      <span className="sr-only">Loading activity analytics...</span>
+      <Skeleton className="h-5 w-36" rounded="md" />
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <Skeleton className="h-20 w-full" rounded="xl" />
+        <Skeleton className="h-20 w-full" rounded="xl" />
+        <Skeleton className="h-20 w-full" rounded="xl" />
+      </div>
+    </div>
+  );
+}
+
+function ChartLoading() {
+  return (
+    <div aria-busy="true" aria-label="Loading stream charts" className="space-y-4">
+      <span className="sr-only">Loading stream charts...</span>
+      <Skeleton className="h-12 w-full" rounded="2xl" />
+      <Skeleton className="h-28 w-full" rounded="2xl" />
+      <Skeleton className="h-28 w-full" rounded="2xl" />
+    </div>
+  );
+}
+
+function MapLoading() {
+  return (
+    <div aria-busy="true" aria-label="Loading route map">
+      <span className="sr-only">Loading route map...</span>
+      <Skeleton className="h-72 w-full" rounded="2xl" />
+    </div>
+  );
+}
+
+const ActivityAnalytics = dynamic(
+  () =>
+    import("@/components/activities/activity-analytics").then(
+      (mod) => mod.ActivityAnalytics,
+    ),
+  { loading: () => <AnalyticsLoading /> },
+);
+
+const ActivityChart = dynamic(
+  () =>
+    import("@/components/activities/activity-chart").then(
+      (mod) => mod.ActivityChart,
+    ),
+  { loading: () => <ChartLoading /> },
+);
+
+const ActivityMap = dynamic(
+  () =>
+    import("@/components/activities/activity-map").then(
+      (mod) => mod.ActivityMap,
+    ),
+  { loading: () => <MapLoading /> },
+);
+
 const GROUP_ICONS: Record<DetailStatGroup["id"], LucideIcon> = {
   overview: Gauge,
   heartRate: HeartPulse,
@@ -83,6 +147,16 @@ const GROUP_ICONS: Record<DetailStatGroup["id"], LucideIcon> = {
 };
 
 type CopyState = "idle" | "copied" | "error";
+
+type IntervalSource = "watch" | "auto";
+
+const INTERVAL_SOURCE_OPTIONS: readonly {
+  value: IntervalSource;
+  label: string;
+}[] = [
+  { value: "watch", label: "Watch intervals" },
+  { value: "auto", label: "Auto intervals" },
+];
 
 /** First GPS point in the streams, used as the place for activity weather. */
 function firstRoutePoint(
@@ -115,7 +189,7 @@ function ActivityDetailSkeleton() {
     >
       <span className="sr-only">Loading activity...</span>
       <div aria-hidden="true" className="space-y-6 sm:space-y-8">
-        <div className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-7">
+        <div className="rounded-2xl surface-3d p-5 shadow-panel sm:p-7">
           <div className="flex items-center justify-between gap-3">
             <Skeleton className="h-4 w-24" rounded="md" />
             <div className="flex gap-2">
@@ -137,7 +211,7 @@ function ActivityDetailSkeleton() {
             <Skeleton key={index} className="h-24" rounded="2xl" />
           ))}
         </div>
-        <div className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+        <div className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6">
           <Skeleton className="h-5 w-28" rounded="md" />
           <div className="mt-4 space-y-4">
             {Array.from({ length: 3 }, (_, index) => (
@@ -190,10 +264,10 @@ function IntervalsSkeleton() {
   return (
     <div
       aria-busy="true"
-      aria-label="Loading laps"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+      aria-label="Loading intervals"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
     >
-      <span className="sr-only">Loading laps...</span>
+      <span className="sr-only">Loading intervals...</span>
       <div aria-hidden="true">
         <Skeleton className="h-5 w-28" rounded="md" />
         <Skeleton className="mt-2 h-3 w-64 max-w-full" rounded="md" />
@@ -211,7 +285,7 @@ function NotFoundPanel() {
   return (
     <section
       aria-labelledby="activity-not-found"
-      className="rounded-xl border border-outline bg-surface p-6 shadow-panel sm:p-8"
+      className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
     >
       <h1
         id="activity-not-found"
@@ -269,7 +343,7 @@ function ActivityNavCard({
     <Link
       href={`/activities/${encodeURIComponent(activity.id)}`}
       className={cn(
-        "group flex min-w-0 items-center gap-3 border border-outline bg-surface p-4 rounded-xl shadow-panel transition-colors hover:bg-surface-muted",
+        "group flex min-w-0 items-center gap-3 bg-surface p-4 rounded-xl shadow-panel transition-colors hover:bg-surface-muted",
         direction === "next" && "sm:flex-row-reverse sm:text-right",
       )}
     >
@@ -311,6 +385,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   const intervalsQuery = useActivityIntervals(activityId, enabled);
   const streamsQuery = useActivityStreams(activityId, enabled);
 
+  const [intervalSource, setIntervalSource] = useState<IntervalSource>("watch");
   const [selectedIntervalIndex, setSelectedIntervalIndex] = useState<
     number | null
   >(null);
@@ -329,7 +404,29 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
 
   const streams = streamsQuery.data ?? null;
   const weatherPoint = firstRoutePoint(streams);
-  const intervals = intervalsQuery.data ?? [];
+  const watchIntervals = intervalsQuery.data ?? [];
+  const autoIntervals = useMemo(
+    () =>
+      streams && detail
+        ? detectAutoIntervals({
+            streams,
+            sportGroup: getSportGroup(detail.type),
+            ftpWatts: detail.ftpWatts,
+            weightedAverageWatts: detail.weightedAverageWatts,
+            maxHeartRate: detail.maxHeartRate,
+          })
+        : [],
+    [detail, streams],
+  );
+  // Use auto intervals by default when the watch recorded none.
+  const effectiveIntervalSource: IntervalSource =
+    intervalSource === "watch" &&
+    watchIntervals.length === 0 &&
+    autoIntervals.length > 0
+      ? "auto"
+      : intervalSource;
+  const intervals =
+    effectiveIntervalSource === "auto" ? autoIntervals : watchIntervals;
   const safeSelectedIndex =
     selectedIntervalIndex !== null &&
     selectedIntervalIndex >= 0 &&
@@ -340,14 +437,30 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
     safeSelectedIndex !== null ? intervals[safeSelectedIndex] ?? null : null;
 
   const streamMaximums = useMemo(() => getStreamMaximums(streams), [streams]);
+  const streamDecoupling = useMemo(
+    () =>
+      detail && detail.decouplingPercent === null
+        ? computeAerobicDecoupling(streams)
+        : null,
+    [detail, streams],
+  );
+  const statsDetail = useMemo(
+    () =>
+      detail && streamDecoupling !== null
+        ? { ...detail, decouplingPercent: streamDecoupling }
+        : detail,
+    [detail, streamDecoupling],
+  );
   const heroStats = useMemo(
     () => (detail ? buildHeroStats(detail, unitSystem) : []),
     [detail, unitSystem],
   );
   const statGroups = useMemo(
     () =>
-      detail ? buildStatGroups(detail, unitSystem, streamMaximums) : [],
-    [detail, streamMaximums, unitSystem],
+      statsDetail
+        ? buildStatGroups(statsDetail, unitSystem, streamMaximums)
+        : [],
+    [statsDetail, streamMaximums, unitSystem],
   );
   const splits = useMemo(
     () => buildSplits(streams, unitSystem),
@@ -367,7 +480,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
     selectedInterval && safeSelectedIndex !== null
       ? `interval ${safeSelectedIndex + 1}${
           getIntervalName(selectedInterval, safeSelectedIndex) ===
-          `Lap ${safeSelectedIndex + 1}`
+          `Interval ${safeSelectedIndex + 1}`
             ? ""
             : ` · ${getIntervalName(selectedInterval, safeSelectedIndex)}`
         }`
@@ -388,10 +501,6 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
       detail?.startDateLocal,
     ],
   );
-
-  const externalUrl = `https://intervals.icu/activities/${encodeURIComponent(
-    activityId,
-  )}`;
 
   async function handleCopyLink() {
     try {
@@ -416,6 +525,11 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
     setSelectedIntervalIndex((previous) =>
       previous === index ? null : index,
     );
+  }
+
+  function handleIntervalSourceChange(next: IntervalSource) {
+    setIntervalSource(next);
+    setSelectedIntervalIndex(null);
   }
 
   function handleClearHighlight() {
@@ -479,7 +593,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <header className="rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-7">
+      <header className="rounded-2xl surface-3d p-5 shadow-panel sm:p-7">
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
@@ -572,16 +686,6 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                       : "Copy link"}
                 </span>
               </button>
-              <a
-                href={externalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonClassName({ variant: "outline", size: "sm" })}
-              >
-                <span className="hidden sm:inline">Open in intervals.icu</span>
-                <span className="sm:hidden">intervals.icu</span>
-                <ArrowUpRight aria-hidden="true" className="size-4" />
-              </a>
             </div>
           </div>
 
@@ -680,26 +784,16 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
               Strava keeps this activity private
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-              intervals.icu shares only a limited entry for Strava
-              activities. Open it in intervals.icu to see the full session.
+              intervals.icu shares only a limited entry for Strava activities.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-                <a
-                  href={externalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonClassName()}
-                >
-                  Open in intervals.icu
-                  <ArrowUpRight aria-hidden="true" className="size-4" />
-                </a>
-                <Link
-                  href="/activities"
-                  className={buttonClassName({ variant: "outline" })}
-                >
-                  Back to activities
-                </Link>
-              </div>
+              <Link
+                href="/activities"
+                className={buttonClassName({ variant: "outline" })}
+              >
+                Back to activities
+              </Link>
+            </div>
           </div>
         </section>
       ) : (
@@ -709,7 +803,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
               {heroStats.map((stat) => (
                 <div
                   key={stat.label}
-                  className="min-w-0 border border-outline bg-surface p-4 rounded-xl shadow-panel"
+                  className="min-w-0 bg-surface p-4 rounded-xl shadow-panel"
                 >
                   <dt className="truncate text-xs font-medium text-muted">
                     {stat.label}
@@ -725,7 +819,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {statGroups.length > 0 ? (
             <section
               aria-labelledby="activity-stats-heading"
-              className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+              className="overflow-hidden rounded-2xl surface-3d shadow-panel"
             >
               <div className="px-5 pb-4 pt-5 sm:px-6">
                 <h2
@@ -797,7 +891,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             <div
               aria-busy="true"
               aria-label="Loading stream charts"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <span className="sr-only">Loading stream charts...</span>
               <div aria-hidden="true">
@@ -818,7 +912,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           ) : showStreamsError ? (
             <section
               aria-label="Stream data error"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <SectionError
                 title="Stream data could not load"
@@ -830,7 +924,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           ) : hasStreams && streams ? (
             <section
               aria-labelledby="streams-heading"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <h2
                 id="streams-heading"
@@ -868,7 +962,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && streams && hasRoute ? (
             <section
               aria-labelledby="route-heading"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <h2
                 id="route-heading"
@@ -888,11 +982,11 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
 
           {showIntervalsError ? (
             <section
-              aria-label="Laps error"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              aria-label="Intervals error"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <SectionError
-                title="Laps could not load"
+                title="Intervals could not load"
                 error={intervalsQuery.error}
                 onRetry={() => void intervalsQuery.refetch()}
                 isRetrying={intervalsQuery.isFetching}
@@ -900,42 +994,68 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             </section>
           ) : null}
 
-          {enabled && intervals.length > 0 ? (
+          {enabled && (watchIntervals.length > 0 || autoIntervals.length > 0) ? (
             <section
               aria-labelledby="intervals-heading"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <h2
-                  id="intervals-heading"
-                  className="display-title text-[1.35rem] text-on-surface"
-                >
-                  Intervals
-                </h2>
-                {safeSelectedIndex !== null ? (
-                  <button
-                    type="button"
-                    onClick={handleClearHighlight}
-                    className="inline-flex h-9 items-center rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
+                <div className="min-w-0">
+                  <h2
+                    id="intervals-heading"
+                    className="display-title text-[1.35rem] text-on-surface"
                   >
-                    Clear highlight
-                  </button>
-                ) : null}
+                    Intervals
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {effectiveIntervalSource === "auto"
+                      ? "Grouped from power, pace, and heart rate."
+                      : "Intervals recorded on your watch."}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span id="intervals-source-label" className="sr-only">
+                    Interval source
+                  </span>
+                  <SegmentedControl
+                    name="intervals-source"
+                    value={effectiveIntervalSource}
+                    options={INTERVAL_SOURCE_OPTIONS}
+                    onChange={handleIntervalSourceChange}
+                    labelledBy="intervals-source-label"
+                  />
+                  {safeSelectedIndex !== null ? (
+                    <button
+                      type="button"
+                      onClick={handleClearHighlight}
+                      className="inline-flex h-9 items-center rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
+                    >
+                      Clear highlight
+                    </button>
+                  ) : null}
+                </div>
               </div>
-              <ActivityIntervals
-                intervals={intervals}
-                selectedIndex={safeSelectedIndex}
-                onSelect={handleSelectInterval}
-                unitSystem={unitSystem}
-                group={group}
-              />
+              {intervals.length > 0 ? (
+                <ActivityIntervals
+                  intervals={intervals}
+                  selectedIndex={safeSelectedIndex}
+                  onSelect={handleSelectInterval}
+                  unitSystem={unitSystem}
+                  group={group}
+                />
+              ) : (
+                <p className="rounded-xl border border-dashed border-outline-strong bg-surface px-4 py-4 text-sm text-muted">
+                  No watch intervals were recorded for this activity. Switch to
+                  Auto intervals to group the stream.
+                </p>
+              )}
             </section>
           ) : null}
 
           {enabled && hasZones ? (
             <section
               aria-labelledby="zones-heading"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <h2
                 id="zones-heading"
@@ -954,7 +1074,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {enabled && splits.length > 0 ? (
             <section
               aria-labelledby="splits-heading"
-              className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <h2
                 id="splits-heading"

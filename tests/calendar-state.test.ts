@@ -10,7 +10,18 @@ describe("calendar state", () => {
     expect(parseCalendarState("{not json")).toEqual(DEFAULT_CALENDAR_STATE);
   });
 
-  it("keeps the saved month, view, and screen mode", () => {
+  it("keeps the saved month and view", () => {
+    expect(
+      parseCalendarState(
+        JSON.stringify({
+          anchor: "2027-03-14",
+          view: "agenda",
+        }),
+      ),
+    ).toEqual({ anchor: "2027-03-14", view: "agenda" });
+  });
+
+  it("drops the old map screen mode and keeps good fields", () => {
     expect(
       parseCalendarState(
         JSON.stringify({
@@ -19,7 +30,7 @@ describe("calendar state", () => {
           screenMode: "map",
         }),
       ),
-    ).toEqual({ anchor: "2027-03-14", view: "agenda", screenMode: "map" });
+    ).toEqual({ anchor: "2027-03-14", view: "agenda" });
   });
 
   it("falls back for bad fields without losing good ones", () => {
@@ -28,19 +39,17 @@ describe("calendar state", () => {
         JSON.stringify({
           anchor: "2027-02-31",
           view: "agenda",
-          screenMode: "map",
         }),
       ),
-    ).toEqual({ anchor: null, view: "agenda", screenMode: "map" });
+    ).toEqual({ anchor: null, view: "agenda" });
     expect(
       parseCalendarState(
         JSON.stringify({
           anchor: "2027-03-14",
           view: "year",
-          screenMode: "grid",
         }),
       ),
-    ).toEqual({ anchor: "2027-03-14", view: null, screenMode: "calendar" });
+    ).toEqual({ anchor: "2027-03-14", view: null });
   });
 
   it("returns a fresh object so callers cannot change the defaults", () => {

@@ -18,6 +18,37 @@ import { ApiClientError, apiJson } from "@/lib/api-client";
 function SyncStatusLine() {
   const sync = useAccountSync();
   if (!sync.enabled) {
+    if (sync.loading) {
+      return (
+        <p
+          role="status"
+          className="inline-flex items-center gap-1.5 text-xs text-muted"
+        >
+          <LoaderCircle
+            aria-hidden="true"
+            className="size-3.5 animate-spin motion-reduce:animate-none"
+          />
+          Loading your account data...
+        </p>
+      );
+    }
+    if (sync.loadFailed) {
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-xs leading-relaxed text-error">
+            Could not load your account data.
+          </p>
+          <button
+            type="button"
+            onClick={sync.retry}
+            className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <RefreshCw aria-hidden="true" className="size-3" />
+            Try again
+          </button>
+        </div>
+      );
+    }
     return (
       <p className="text-xs leading-relaxed text-muted">
         Backend sync is not set up on this deployment. Add Supabase storage and
@@ -35,7 +66,7 @@ function SyncStatusLine() {
         <button
           type="button"
           onClick={sync.retry}
-          className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <RefreshCw aria-hidden="true" className="size-3" />
           Try again
@@ -337,7 +368,7 @@ export function SettingsAccountSection({
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg border border-error/40 px-3 text-xs font-semibold text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:self-auto"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg border border-error/40 px-3 text-xs font-semibold text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:self-auto"
           >
             <Trash2 aria-hidden="true" className="size-3.5" />
             Delete account
@@ -359,7 +390,7 @@ export function SettingsAccountSection({
           }}
         >
           <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-            <div className="sheet-panel pointer-events-auto w-full max-w-md overflow-hidden rounded-xl border border-outline bg-surface text-on-surface shadow-panel">
+            <div className="sheet-panel pointer-events-auto w-full max-w-md overflow-hidden rounded-2xl surface-3d text-on-surface shadow-panel">
               <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
                 <div className="min-w-0">
                   <h2
@@ -432,7 +463,7 @@ export function SettingsAccountSection({
                   <button
                     type="submit"
                     disabled={deleting || deleteConfirm.trim() !== "DELETE"}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-error px-4 text-sm font-semibold text-on-error transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-error px-4 text-sm font-semibold text-on-error transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                   >
                     {deleting ? (
                       <LoaderCircle

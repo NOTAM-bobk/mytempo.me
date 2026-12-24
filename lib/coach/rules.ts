@@ -63,12 +63,39 @@ export const coachActionSchema = z.discriminatedUnion("action", [
   coachRemoveActionSchema,
 ]);
 
+export const COACH_EVENT_ATHLETE_LIMIT = 50;
+
+/** One planned activity for one athlete, or a list of athletes at once. */
 export const coachEventCreateSchema = z
   .object({
-    athlete: coachPublicIdSchema,
+    athlete: coachPublicIdSchema.optional(),
+    athletes: z
+      .array(coachPublicIdSchema)
+      .min(1, "Choose at least one athlete.")
+      .max(
+        COACH_EVENT_ATHLETE_LIMIT,
+        `Choose up to ${COACH_EVENT_ATHLETE_LIMIT} athletes.`,
+      )
+      .optional(),
     event: eventWriteSchema,
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if (!value.athlete && !value.athletes) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["athlete"],
+        message: "Choose at least one athlete.",
+      });
+    }
+    if (value.athlete && value.athletes) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["athletes"],
+        message: "Choose one athlete or a list, not both.",
+      });
+    }
+  });
 
 export const coachEventUpdateSchema = z
   .object({

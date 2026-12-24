@@ -111,7 +111,7 @@ export function AiPlanBuilder({
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-2xl border border-outline bg-surface shadow-panel">
+      <div className="overflow-hidden rounded-2xl surface-3d shadow-panel">
         <form
           onSubmit={handleSubmit}
           noValidate
@@ -176,7 +176,7 @@ export function AiPlanBuilder({
                     if (plan) clearResult();
                     else setError(null);
                   }}
-                  className="rounded-full border border-outline bg-surface px-2.5 py-1 text-[0.7rem] font-medium text-muted transition-colors duration-150 hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+                  className="rounded-full border border-outline bg-surface px-2.5 py-1 text-[0.7rem] font-medium text-muted transition-colors duration-150 hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
                 >
                   {suggestion}
                 </button>

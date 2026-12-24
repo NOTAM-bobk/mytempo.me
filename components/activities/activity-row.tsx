@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { LimitedBadge } from "@/components/ui/limited-badge";
 import { SportTile } from "@/components/ui/sport-mark";
 import { getSecondaryMetric } from "@/lib/activities";
@@ -41,9 +40,6 @@ export function ActivityRow({
       : "—";
   const sportLabel = limited ? "Strava" : getSportLabel(activity.type);
   const meta = [sportLabel, dateLabel, timeLabel].filter(Boolean) as string[];
-  const externalUrl = `https://intervals.icu/activities/${encodeURIComponent(
-    activity.id,
-  )}`;
 
   const metrics: { label: string; value: string }[] = [];
   if (!limited) {
@@ -80,7 +76,7 @@ export function ActivityRow({
       <Link
         href={`/activities/${encodeURIComponent(activity.id)}`}
         aria-label={`View details for ${activity.name}`}
-        className="absolute inset-0 z-10 rounded-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+        className="absolute inset-0 z-10 rounded-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
       />
       <SportTile group={group} size="md" muted={limited} className="mt-0.5" />
 
@@ -108,41 +104,19 @@ export function ActivityRow({
             </p>
           </div>
 
-          <div className="relative z-20 flex shrink-0 flex-col items-end gap-1.5">
-            <div className="text-right">
-              <span className="block text-[0.7rem] font-medium text-muted">
-                Load
-              </span>
-              <span className="tnum block text-base font-semibold leading-tight text-on-surface">
-                {loadLabel}
-              </span>
-            </div>
-            <a
-              href={externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open ${activity.name} in intervals.icu (opens in a new tab)`}
-              title="Open in intervals.icu (new tab)"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-2 text-[0.7rem] font-semibold text-on-surface transition-colors duration-150 hover:border-primary hover:bg-surface-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <ArrowUpRight aria-hidden="true" className="size-3.5" />
-              <span className="hidden sm:inline">intervals.icu</span>
-            </a>
+          <div className="relative z-20 shrink-0 text-right">
+            <span className="block text-[0.7rem] font-medium text-muted">
+              Load
+            </span>
+            <span className="tnum block text-base font-semibold leading-tight text-on-surface">
+              {loadLabel}
+            </span>
           </div>
         </div>
 
         {limited ? (
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-dashed border-outline-strong px-3 py-2.5 text-xs leading-relaxed text-muted">
-            <span>Strava limits shared details for this activity.</span>
-            <a
-              href={externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="relative z-20 inline-flex items-center gap-1 font-semibold text-secondary underline-offset-4 hover:underline"
-            >
-              Open in intervals.icu
-              <ArrowUpRight aria-hidden="true" className="size-3.5" />
-            </a>
+          <div className="mt-3 rounded-xl border border-dashed border-outline-strong px-3 py-2.5 text-xs leading-relaxed text-muted">
+            Strava limits shared details for this activity.
           </div>
         ) : (
           <dl

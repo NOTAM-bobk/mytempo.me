@@ -38,7 +38,7 @@ export function ActivityAnalytics({
   return (
     <section
       aria-labelledby="activity-analytics-heading"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
     >
       <div className="flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-container text-muted">

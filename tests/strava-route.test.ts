@@ -817,7 +817,7 @@ describe("POST /api/strava/automations/run", () => {
           ruleNames: ["AI name"],
           applied: {
             name: "Dawn 5K",
-            description: "Easy shakeout.\n\n#easy",
+            description: "Easy shakeout.\n\n#easy\n\nedited by zone2.fyi",
           },
           messages: [],
         },
@@ -845,14 +845,14 @@ describe("POST /api/strava/automations/run", () => {
     expect(puts[0]?.headers.authorization).toBe(`Bearer ${ACCESS_TOKEN}`);
     expect(JSON.parse(puts[0]?.body ?? "{}")).toEqual({
       name: "Dawn 5K",
-      description: "Easy shakeout.\n\n#easy",
+      description: "Easy shakeout.\n\n#easy\n\nedited by zone2.fyi",
     });
     expect(calls.some((call) => call.url.includes("/activities/9002"))).toBe(false);
     expect(calls.some((call) => call.url.includes("/activities/9003"))).toBe(false);
     expect(calls.some((call) => call.url.includes("/activities/9004"))).toBe(false);
   });
 
-  it("assigns gear for a shoe rule without an AI key or AI call", async () => {
+  it("assigns gear and adds the credit for a shoe rule without an AI key or AI call", async () => {
     mockSession = await makeSession();
     const ride = rawActivity(30, {
       id: 9101,
@@ -865,6 +865,9 @@ describe("POST /api/strava/automations/run", () => {
       calls.push(call);
       if (call.url.startsWith("https://www.strava.com/api/v3/athlete/activities")) {
         return jsonResponse([ride]);
+      }
+      if (call.method === "GET" && call.url.endsWith("/activities/9101")) {
+        return jsonResponse({ ...ride, description: "Old note." });
       }
       if (call.method === "PUT" && call.url.endsWith("/activities/9101")) {
         return jsonResponse({
@@ -895,15 +898,22 @@ describe("POST /api/strava/automations/run", () => {
       expect.objectContaining({
         activityId: "9101",
         status: "updated",
-        applied: { gearId: "bike123", gearName: "Road Bike" },
+        applied: {
+          gearId: "bike123",
+          gearName: "Road Bike",
+          description: "Old note.\n\nedited by zone2.fyi",
+        },
         messages: [],
       }),
     ]);
     expect(aiMock.runAiAutomation).not.toHaveBeenCalled();
     const puts = calls.filter((call) => call.method === "PUT");
     expect(puts).toHaveLength(1);
-    expect(JSON.parse(puts[0]?.body ?? "{}")).toEqual({ gear_id: "bike123" });
-    expect(calls.some((call) => call.url.includes("/activities/9101") && call.method === "GET")).toBe(false);
+    expect(JSON.parse(puts[0]?.body ?? "{}")).toEqual({
+      gear_id: "bike123",
+      description: "Old note.\n\nedited by zone2.fyi",
+    });
+    expect(calls.some((call) => call.url.includes("/activities/9101") && call.method === "GET")).toBe(true);
   });
 
   it("adds a tag hashtag to the existing description when no description action is on", async () => {
@@ -944,15 +954,17 @@ describe("POST /api/strava/automations/run", () => {
     expect(body.results[0]).toMatchObject({
       activityId: "9201",
       status: "updated",
-      applied: { description: "Easy spin.\n\n#commute" },
+      applied: {
+        description: "Easy spin.\n\n#commute\n\nedited by zone2.fyi",
+      },
     });
     const put = calls.find((call) => call.method === "PUT");
     expect(JSON.parse(put?.body ?? "{}")).toEqual({
-      description: "Easy spin.\n\n#commute",
+      description: "Easy spin.\n\n#commute\n\nedited by zone2.fyi",
     });
   });
 
-  it("skips an activity when the tag is already in the description", async () => {
+  it("adds the credit when the tag is already in the description", async () => {
     mockSession = await makeSession({ aiApiKey: "test-ai-key-123456" });
     aiMock.runAiAutomation.mockResolvedValue({
       tag: "#commute",
@@ -967,6 +979,12 @@ describe("POST /api/strava/automations/run", () => {
       }
       if (call.method === "GET" && call.url.endsWith("/activities/9202")) {
         return jsonResponse({ ...activity, description: "Easy spin. #commute" });
+      }
+      if (call.method === "PUT" && call.url.endsWith("/activities/9202")) {
+        return jsonResponse({
+          ...activity,
+          ...(JSON.parse(call.body ?? "{}") as Record<string, unknown>),
+        });
       }
       return jsonResponse({ message: "unexpected" }, 500);
     });
@@ -983,6 +1001,49 @@ describe("POST /api/strava/automations/run", () => {
     const body = await response.json();
     expect(body.results[0]).toMatchObject({
       activityId: "9202",
+      status: "updated",
+      applied: { description: "Easy spin. #commute\n\nedited by zone2.fyi" },
+    });
+    const put = calls.find((call) => call.method === "PUT");
+    expect(JSON.parse(put?.body ?? "{}")).toEqual({
+      description: "Easy spin. #commute\n\nedited by zone2.fyi",
+    });
+  });
+
+  it("skips an activity that already has the tag and the credit", async () => {
+    mockSession = await makeSession({ aiApiKey: "test-ai-key-123456" });
+    aiMock.runAiAutomation.mockResolvedValue({
+      tag: "#commute",
+      demo: false,
+    });
+    const activity = rawActivity(30, { id: 9203, name: "Morning Spin" });
+    const calls: FetchCall[] = [];
+    installFetch((call) => {
+      calls.push(call);
+      if (call.url.startsWith("https://www.strava.com/api/v3/athlete/activities")) {
+        return jsonResponse([activity]);
+      }
+      if (call.method === "GET" && call.url.endsWith("/activities/9203")) {
+        return jsonResponse({
+          ...activity,
+          description: "Easy spin. #commute\n\nedited by zone2.fyi",
+        });
+      }
+      return jsonResponse({ message: "unexpected" }, 500);
+    });
+
+    const rule = activityRule({
+      name: "Tag rides",
+      sports: [],
+      actions: { ...ALL_OFF, addTag: true, tag: "commute" },
+    });
+    const response = await runStravaAutomations(
+      runRequest({ rules: [rule], since: NOW - 3_600, units: "metric" }),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.results[0]).toMatchObject({
+      activityId: "9203",
       status: "skipped",
       applied: {},
       messages: ["No changes needed."],
@@ -1014,6 +1075,9 @@ describe("POST /api/strava/automations/run", () => {
       calls.push(call);
       if (call.url.startsWith("https://www.strava.com/api/v3/athlete/activities")) {
         return jsonResponse([newer, older]);
+      }
+      if (call.method === "GET" && call.url.endsWith("/activities/9502")) {
+        return jsonResponse({ ...newer, description: "Fresh note." });
       }
       if (call.method === "PUT") {
         return jsonResponse(newer);
@@ -1063,6 +1127,9 @@ describe("POST /api/strava/automations/run", () => {
       calls.push(call);
       if (call.url.startsWith("https://www.strava.com/api/v3/athlete/activities")) {
         return jsonResponse(activities);
+      }
+      if (call.method === "GET" && call.url.includes("/activities/")) {
+        return jsonResponse({ ...rawActivity(30), description: "Note." });
       }
       if (call.method === "PUT") {
         return jsonResponse(rawActivity(30));

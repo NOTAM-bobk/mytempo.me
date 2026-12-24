@@ -117,7 +117,7 @@ export function RuleEditor({
     <section
       id="automation-editor"
       aria-labelledby="automation-editor-heading"
-      className="scroll-mt-20 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+      className="scroll-mt-20 rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -138,7 +138,7 @@ export function RuleEditor({
           type="button"
           onClick={onClose}
           aria-label="Close rule editor"
-          className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <X aria-hidden="true" className="size-4" />
         </button>
@@ -341,7 +341,7 @@ export function RuleEditor({
                 aria-pressed={editing.sports.length === 0}
                 onClick={() => onChange({ ...editing, sports: [] })}
                 className={cn(
-                  "h-8 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  "h-8 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   editing.sports.length === 0
                     ? "border-primary bg-primary-container/50 text-on-surface"
                     : "border-outline text-muted hover:bg-surface-muted hover:text-on-surface",
@@ -358,7 +358,7 @@ export function RuleEditor({
                     aria-pressed={active}
                     onClick={() => toggleSport(sport)}
                     className={cn(
-                      "h-8 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                      "h-8 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       active
                         ? "border-primary bg-primary-container/50 text-on-surface"
                         : "border-outline text-muted hover:bg-surface-muted hover:text-on-surface",
@@ -449,6 +449,10 @@ export function RuleEditor({
                   </span>
                 </label>
               ))}
+              <p className={hintClassName}>
+                Strava edits always add “edited by zone2.fyi” to the activity
+                description.
+              </p>
               {editing.actions.addTag ? (
                 <div className="pl-1">
                   <label htmlFor="rule-tag" className="text-xs font-medium text-muted">
@@ -947,7 +951,7 @@ export function RuleEditor({
                       instruction: next.slice(0, 600),
                     });
                   }}
-                  className="rounded-full border border-outline bg-surface px-2.5 py-1 text-[0.7rem] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="rounded-full border border-outline bg-surface px-2.5 py-1 text-[0.7rem] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   + {suggestion}
                 </button>

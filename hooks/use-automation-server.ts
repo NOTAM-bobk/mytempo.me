@@ -6,12 +6,19 @@ import type { AutomationServerState } from "@/lib/automation-store";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import type { UnitSystem } from "@/lib/units";
 
+export type AutomationWebhookStatus = {
+  active: boolean;
+  reason: string | null;
+};
+
 export type AutomationServerConfig = {
   ok: true;
   configured: boolean;
   active: boolean;
   state: AutomationServerState;
   updatedAt: string | null;
+  /** Strava push subscription status for upload-triggered runs. */
+  webhook?: AutomationWebhookStatus | null;
 };
 
 /**

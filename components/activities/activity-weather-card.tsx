@@ -192,7 +192,7 @@ export function ActivityWeatherCard({
   return (
     <section
       aria-labelledby="activity-weather-heading"
-      className="rounded-xl border border-outline bg-surface px-4 py-4 shadow-panel sm:px-5"
+      className="rounded-2xl surface-3d px-4 py-4 shadow-panel sm:px-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2

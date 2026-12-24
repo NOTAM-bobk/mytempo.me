@@ -69,7 +69,7 @@ export function PrRow({ pr }: { pr: SilentPr }) {
         {pr.activityId ? (
           <Link
             href={`/activities/${encodeURIComponent(pr.activityId)}`}
-            className="inline-flex items-center gap-0.5 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="inline-flex items-center gap-0.5 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             Activity
             <ArrowUpRight

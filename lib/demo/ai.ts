@@ -338,7 +338,7 @@ function parseDemoSettingsPatch(
   }
 
   if (/\b(?:accent|color|colour)\b/.test(text) && !/\bbackground\b/.test(text)) {
-    for (const accent of ["papaya", "teal", "blue", "violet", "rose"] as const) {
+    for (const accent of ["neutral", "papaya", "teal", "blue", "violet", "rose"] as const) {
       if (new RegExp(`\\b${accent}\\b`).test(text)) {
         patch.accent = accent;
         break;

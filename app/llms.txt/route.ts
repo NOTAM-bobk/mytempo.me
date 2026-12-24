@@ -1,6 +1,13 @@
 import { getLatestArticles } from "@/lib/content/blog";
 import { COMPARISONS } from "@/lib/content/comparisons";
+import { GLOSSARY } from "@/lib/content/glossary";
 import { CONTENT_UPDATED, SITE_URL } from "@/lib/content/site";
+import {
+  AUDIENCE_PAGES,
+  FEATURE_PAGES,
+  INTEGRATION_PAGES,
+  topicPath,
+} from "@/lib/content/topics";
 
 export const dynamic = "force-static";
 
@@ -10,10 +17,28 @@ export function GET() {
   const lines: string[] = [
     `# ${SITE_URL.replace("https://", "")}`,
     "",
-    "> zone2.fyi is a calm, private training dashboard for endurance athletes. It connects to intervals.icu, Garmin Connect, and Strava to help athletes plan the week, review activities, follow fitness, fatigue, and form (CTL, ATL, TSB), read recovery trends, and optionally use an AI assistant.",
+    "> zone2.fyi is a calm, private training dashboard for endurance athletes. It connects to intervals.icu, Garmin Connect, and Strava to help athletes plan the week, review activities, follow fitness, fatigue, and form (CTL, ATL, TSB), read recovery trends, and optionally use an AI Coach.",
     "",
     "zone2.fyi is an independent product. It is not affiliated with or endorsed by intervals.icu, TrainingPeaks, Strava, Garmin, or Final Surge.",
     `Content and product details were last reviewed on ${CONTENT_UPDATED}. Features and competitor prices change; check vendor sites for current details.`,
+    "",
+    "## Features",
+    "",
+    ...FEATURE_PAGES.map(
+      (topic) => `- [${topic.name}](${SITE_URL}${topicPath(topic)}): ${topic.answer}`,
+    ),
+    "",
+    "## Integrations",
+    "",
+    ...INTEGRATION_PAGES.map(
+      (topic) => `- [${topic.name}](${SITE_URL}${topicPath(topic)}): ${topic.answer}`,
+    ),
+    "",
+    "## Who it is for",
+    "",
+    ...AUDIENCE_PAGES.map(
+      (topic) => `- [${topic.name}](${SITE_URL}${topicPath(topic)}): ${topic.answer}`,
+    ),
     "",
     "## Comparisons",
     "",
@@ -32,8 +57,15 @@ export function GET() {
     `- [zone2.fyi home](${SITE_URL}/): product overview, features, privacy design, and account creation.`,
     `- [Training blog](${SITE_URL}/blog): all training and data guides.`,
     `- [Compare hub](${SITE_URL}/compare): all comparisons in one place.`,
+    `- [Features](${SITE_URL}/features): every feature and who it is for.`,
+    `- [Integrations](${SITE_URL}/integrations): intervals.icu, Garmin Connect, Strava, and file upload.`,
+    `- [Glossary](${SITE_URL}/glossary): plain definitions of training terms.`,
     `- [Privacy policy](${SITE_URL}/privacy): what zone2.fyi stores, what it does not do, and how keys are handled.`,
     `- [Security](${SITE_URL}/security): how keys stay encrypted and private.`,
+    "",
+    "## Glossary",
+    "",
+    ...GLOSSARY.map((term) => `- **${term.term}**: ${term.definition}`),
     "",
     "## Notes for citations",
     "",

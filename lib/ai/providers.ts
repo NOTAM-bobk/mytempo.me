@@ -307,14 +307,16 @@ function firstEnv(
  * - `AI_BASE_URL` and `AI_MODEL` override the preset values when set.
  * - `AI_API_KEY` / `OPENAI_API_KEY` keep the original OpenAI defaults.
  */
-export function resolveServerAiEnv(
-  env: Record<string, string | undefined> = process.env,
-): {
+export type ServerAiEnv = {
   provider: AiProviderId;
   apiKey: string;
   baseUrl: string;
   model: string;
-} | null {
+};
+
+export function resolveServerAiEnv(
+  env: Record<string, string | undefined> = process.env,
+): ServerAiEnv | null {
   const genericKey = firstEnv(env, ["AI_API_KEY", "AI_PROVIDER_API_KEY"]);
   const baseOverride = envValue(env, "AI_BASE_URL");
   const modelOverride = envValue(env, "AI_MODEL");
@@ -358,9 +360,81 @@ export function resolveServerAiEnv(
   return { provider, apiKey, baseUrl, model };
 }
 
-/** True when the deployment env has a usable AI key. */
+type ServerAiCredentials = Pick<ServerAiEnv, "apiKey" | "baseUrl" | "model">;
+
+function sameServerAiConfig(
+  first: ServerAiCredentials | null | undefined,
+  second: ServerAiCredentials | null | undefined,
+): boolean {
+  if (!first || !second) return false;
+  const normalize = (value: string) => value.trim().replace(/\/+$/, "").toLowerCase();
+  return (
+    first.apiKey === second.apiKey &&
+    first.model === second.model &&
+    normalize(first.baseUrl) === normalize(second.baseUrl)
+  );
+}
+
+/**
+ * Resolve the optional backup AI provider from env vars.
+ *
+ * - `AI_BACKUP_PROVIDER` with `AI_BACKUP_API_KEY` (plus optional
+ *   `AI_BACKUP_BASE_URL` and `AI_BACKUP_MODEL`) sets an explicit backup.
+ * - `GROQ_API_KEY` is an automatic Groq backup when the primary provider is a
+ *   different provider or key, so a Gemini or OpenAI failure can fall back to
+ *   Groq without extra setup.
+ * - The backup is never identical to the primary (same URL, key, and model).
+ */
+export function resolveServerAiBackupEnv(
+  env: Record<string, string | undefined> = process.env,
+  primary?: ServerAiCredentials | null,
+): ServerAiEnv | null {
+  const backupBaseOverride = envValue(env, "AI_BACKUP_BASE_URL");
+  const backupModelOverride = envValue(env, "AI_BACKUP_MODEL");
+  const backupKey = firstEnv(env, [
+    "AI_BACKUP_API_KEY",
+    "AI_BACKUP_PROVIDER_API_KEY",
+  ]);
+  const configuredProvider = parseAiProviderId(
+    envValue(env, "AI_BACKUP_PROVIDER"),
+  );
+
+  const build = (provider: AiProviderId, apiKey: string): ServerAiEnv => {
+    const option = getAiProviderOption(provider);
+    return {
+      provider,
+      apiKey,
+      baseUrl: backupBaseOverride || option.baseUrl || AI_OPENAI_BASE_URL,
+      model: backupModelOverride || option.defaultModel || AI_OPENAI_MODEL,
+    };
+  };
+
+  let backup: ServerAiEnv | null = null;
+
+  if (configuredProvider) {
+    const option = getAiProviderOption(configuredProvider);
+    const key = backupKey || firstEnv(env, option.envKeys);
+    if (key) backup = build(configuredProvider, key);
+  } else if (backupKey) {
+    const provider = detectAiProviderFromKey(backupKey) ?? "openai";
+    backup = build(provider, backupKey);
+  }
+
+  if (!backup) {
+    const groqKey = firstEnv(env, getAiProviderOption("groq").envKeys);
+    if (groqKey) backup = build("groq", groqKey);
+  }
+
+  if (!backup || sameServerAiConfig(backup, primary)) return null;
+  return backup;
+}
+
+/** True when the deployment env has a usable AI key or backup key. */
 export function hasServerAiKey(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  return resolveServerAiEnv(env) !== null;
+  return (
+    resolveServerAiEnv(env) !== null ||
+    resolveServerAiBackupEnv(env) !== null
+  );
 }

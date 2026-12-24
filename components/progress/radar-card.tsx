@@ -15,7 +15,7 @@ export function RadarCard({
   return (
     <section
       aria-labelledby="radar-heading"
-      className="flex flex-col rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6"
+      className="flex flex-col rounded-2xl surface-3d p-5 shadow-panel sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">

@@ -18,7 +18,7 @@ import {
   comparisonSchema,
   faqSchema,
 } from "@/lib/content/schema";
-import { formatContentDate, readingTimeLabel } from "@/lib/content/site";
+import { formatContentDate, readingTimeLabel, shareMetadata } from "@/lib/content/site";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -35,20 +35,14 @@ export async function generateMetadata({
     title: comparison.title,
     description: comparison.description,
     alternates: { canonical: url },
-    openGraph: {
-      type: "article",
-      siteName: "zone2.fyi",
+    ...shareMetadata({
       title: `${comparison.title} · zone2.fyi`,
       description: comparison.description,
-      url,
+      path: url,
+      type: "article",
       publishedTime: comparison.publishedAt,
       modifiedTime: comparison.updatedAt,
-    },
-    twitter: {
-      card: "summary",
-      title: `${comparison.title} · zone2.fyi`,
-      description: comparison.description,
-    },
+    }),
   };
 }
 

@@ -70,6 +70,9 @@ import {
   type SessionPayload,
 } from "@/lib/session";
 
+/** Garmin-only reads pace requests about one second apart, so curves can need several seconds. */
+export const maxDuration = 60;
+
 type RouteContext = {
   params: Promise<{ path: string[] }>;
 };

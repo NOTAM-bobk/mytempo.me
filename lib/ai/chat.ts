@@ -35,7 +35,7 @@ import {
   prepareAppWriteAction,
   requiresIntervalsConnection,
 } from "./app-tools";
-import { resolveAiConfig, type AiConfig } from "./config";
+import { resolveAiConfigs, type AiConfig } from "./config";
 import { aiModelCandidates, isAiModelUnavailable } from "./providers";
 import {
   cleanActionDetail,
@@ -86,6 +86,11 @@ type OpenAiToolCall = {
   id: string;
   type: "function";
   function: { name: string; arguments: string };
+  /**
+   * Opaque provider metadata, such as Google's `google.thought_signature`.
+   * Gemini 3+ models require this to be replayed on the next request.
+   */
+  extra_content?: Record<string, unknown>;
 };
 
 export type OpenAiContentPart =
@@ -122,6 +127,8 @@ type ModelOptions = {
   signal?: AbortSignal;
   stream?: boolean;
   onDelta?: (text: string) => void;
+  /** Send the whole non-streamed answer through onDelta (after a stream retry). */
+  emitFullDelta?: boolean;
 };
 
 /**
@@ -345,19 +352,164 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/**
+ * JSON Schema keywords Google's function-calling Schema accepts. Gemini rejects
+ * extra JSON Schema keywords such as `additionalProperties`, `$schema`, or
+ * `exclusiveMinimum` with a 400 error, so tool schemas are filtered down to
+ * this portable subset for every provider.
+ */
+const TOOL_SCHEMA_KEYS = new Set([
+  "anyOf",
+  "default",
+  "description",
+  "enum",
+  "example",
+  "format",
+  "items",
+  "maxItems",
+  "maxLength",
+  "maxProperties",
+  "maximum",
+  "minItems",
+  "minLength",
+  "minProperties",
+  "minimum",
+  "nullable",
+  "pattern",
+  "properties",
+  "propertyOrdering",
+  "required",
+  "title",
+  "type",
+]);
+
+const TOOL_SCHEMA_FORMATS = new Set(["enum", "date-time", "int32", "int64"]);
+
+function schemaScalarToString(value: unknown): string | null {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  return null;
+}
+
+function sanitizeToolSchemaNode(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sanitizeToolSchemaNode);
+  if (!isRecord(value)) return value;
+  const out: Record<string, unknown> = {};
+  for (const rawKey of Object.keys(value)) {
+    const item = value[rawKey];
+    if (rawKey === "const") {
+      const scalar = schemaScalarToString(item);
+      if (!("enum" in value) && scalar !== null) out.enum = [scalar];
+      continue;
+    }
+    if (rawKey === "oneOf" && "anyOf" in value) continue;
+    const key = rawKey === "oneOf" ? "anyOf" : rawKey;
+    if (!TOOL_SCHEMA_KEYS.has(key)) continue;
+    if (key === "properties" && isRecord(item)) {
+      const properties: Record<string, unknown> = {};
+      for (const [name, child] of Object.entries(item)) {
+        properties[name] = sanitizeToolSchemaNode(child);
+      }
+      out.properties = properties;
+      continue;
+    }
+    if (key === "required") {
+      const required = Array.isArray(item)
+        ? item.filter((entry): entry is string => typeof entry === "string")
+        : [];
+      if (required.length > 0) out.required = required;
+      continue;
+    }
+    if (key === "anyOf" && Array.isArray(item)) {
+      // Gemini expresses nullable unions with `nullable: true`, not `{type:"null"}`.
+      const branches = item.filter(
+        (entry) =>
+          !(
+            isRecord(entry) &&
+            entry.type === "null" &&
+            Object.keys(entry).length === 1
+          ),
+      );
+      if (branches.length !== item.length) out.nullable = true;
+      const cleanedBranches = branches.map(sanitizeToolSchemaNode);
+      if (cleanedBranches.length > 0) out.anyOf = cleanedBranches;
+      continue;
+    }
+    if (key === "anyOf" || key === "items") {
+      out[key] = sanitizeToolSchemaNode(item);
+      continue;
+    }
+    if (key === "type") {
+      if (Array.isArray(item)) {
+        const types = item.filter(
+          (entry): entry is string => typeof entry === "string",
+        );
+        if (types.includes("null")) out.nullable = true;
+        const primary = types.find((entry) => entry !== "null");
+        if (primary) out.type = primary;
+      } else if (typeof item === "string") {
+        out.type = item;
+      }
+      continue;
+    }
+    if (key === "enum") {
+      if (!Array.isArray(item)) continue;
+      const nullable = item.some((entry) => entry === null);
+      const values: string[] = [];
+      for (const entry of item) {
+        const scalar = schemaScalarToString(entry);
+        if (scalar !== null) values.push(scalar);
+      }
+      if (nullable) out.nullable = true;
+      if (values.length > 0) out.enum = values;
+      continue;
+    }
+    if (key === "format") {
+      if (typeof item === "string" && TOOL_SCHEMA_FORMATS.has(item)) {
+        out.format = item;
+      }
+      continue;
+    }
+    out[key] = item;
+  }
+  return out;
+}
+
 function toParameters(schema: unknown): Record<string, unknown> {
   if (!isRecord(schema)) {
     return { type: "object", properties: {} };
   }
   try {
     const clone = JSON.parse(JSON.stringify(schema)) as Record<string, unknown>;
-    delete clone.$schema;
-    clone.type = "object";
-    if (!isRecord(clone.properties)) {
-      clone.properties = {};
+    const rawProperties = isRecord(clone.properties) ? clone.properties : {};
+    const cleaned: Record<string, unknown> = {
+      type: "object",
+      properties: Object.fromEntries(
+        Object.entries(rawProperties).map(([name, value]) => [
+          name,
+          sanitizeToolSchemaNode(value),
+        ]),
+      ),
+    };
+    if (Array.isArray(clone.required)) {
+      const required = clone.required.filter(
+        (entry): entry is string => typeof entry === "string",
+      );
+      if (required.length > 0) cleaned.required = required;
     }
-    return JSON.stringify(clone).length <= MAX_AI_TOOL_SCHEMA_CHARS
-      ? clone
+    for (const key of ["description", "title", "default", "example", "anyOf"]) {
+      if (!(key in clone)) continue;
+      if (key === "anyOf") cleaned.anyOf = sanitizeToolSchemaNode(clone.anyOf);
+      else if (key === "description" || key === "title") {
+        if (typeof clone[key] === "string") cleaned[key] = clone[key];
+      } else {
+        cleaned[key] = sanitizeToolSchemaNode(clone[key]);
+      }
+    }
+    return JSON.stringify(cleaned).length <= MAX_AI_TOOL_SCHEMA_CHARS
+      ? cleaned
       : { type: "object", properties: {} };
   } catch {
     return { type: "object", properties: {} };
@@ -563,26 +715,64 @@ function normalizeToolCalls(value: unknown): OpenAiToolCall[] {
           : `call_${index}`,
       type: "function",
       function: { name, arguments: args },
+      ...(isRecord(raw.extra_content)
+        ? { extra_content: raw.extra_content }
+        : {}),
     });
   }
   return toolCalls;
 }
 
 function providerErrorMessage(raw: string): string | undefined {
+  const cleaned = raw.replace(/\s+/g, " ").trim().slice(0, 160);
   try {
-    const parsed = JSON.parse(raw) as { error?: { message?: unknown } };
-    if (typeof parsed.error?.message === "string") {
-      return parsed.error.message.replace(/\s+/g, " ").trim().slice(0, 160);
-    }
+    const parsed = JSON.parse(raw) as {
+      error?: { message?: unknown } | string;
+      message?: unknown;
+    };
+    const message =
+      typeof parsed.error === "string"
+        ? parsed.error
+        : typeof parsed.error?.message === "string"
+          ? parsed.error.message
+          : typeof parsed.message === "string"
+            ? parsed.message
+            : undefined;
+    const normalized = message?.replace(/\s+/g, " ").trim().slice(0, 160);
+    if (normalized) return normalized;
   } catch {
-    // Keep the generic provider message when the error body is not JSON.
+    // A non-JSON error body is still useful as a short diagnostic.
   }
-  return undefined;
+  return cleaned || undefined;
+}
+
+/** Google and some OpenAI-compatible providers report bad keys as HTTP 400. */
+function isInvalidKeyProviderError(detail: string | undefined): boolean {
+  if (!detail) return false;
+  return /api[_ ]?key (?:is )?not valid|api key expired|invalid api[_ ]?key|incorrect api key|api_key_invalid|invalid_api_key|unauthorized/i.test(
+    detail,
+  );
+}
+
+/** A 400/422 error caused by tool definitions or tool-call round trips. */
+function isToolSchemaProviderError(
+  status: number,
+  detail: string | undefined,
+): boolean {
+  if (status !== 400 && status !== 422) return false;
+  if (!detail) return false;
+  return /thought[_ ]?signature|function[_ ]?call|function[_ ]?declaration|tool[_ ]?call|tools?\b|parameters|schema/i.test(
+    detail,
+  );
 }
 
 function throwProviderError(status: number, detail?: string): never {
-  if (status === 401 || status === 403) {
-    throw new AiRequestError("unauthorized", status);
+  if (
+    status === 401 ||
+    status === 403 ||
+    (status === 400 && isInvalidKeyProviderError(detail))
+  ) {
+    throw new AiRequestError("unauthorized", status, detail);
   }
   if (status === 404) {
     throw new AiRequestError("not_found", 404, detail);
@@ -591,6 +781,46 @@ function throwProviderError(status: number, detail?: string): never {
     throw new AiRequestError("rate_limited", 429);
   }
   throw new AiRequestError("upstream", status, detail);
+}
+
+/** Only Google's OpenAI-compatible endpoint accepts `extra_content`. */
+function isGoogleProviderConfig(config: AiConfig): boolean {
+  try {
+    return (
+      new URL(config.baseUrl).hostname.toLowerCase() ===
+      "generativelanguage.googleapis.com"
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Strip provider-specific tool-call metadata before calling other providers. */
+function messagesForProvider(
+  messages: readonly OpenAiMessage[],
+  config: AiConfig,
+): OpenAiMessage[] {
+  if (isGoogleProviderConfig(config)) return [...messages];
+  let changed = false;
+  const serialized = messages.map((message): OpenAiMessage => {
+    if (message.role !== "assistant" || !message.tool_calls?.length) {
+      return message;
+    }
+    if (!message.tool_calls.some((call) => call.extra_content !== undefined)) {
+      return message;
+    }
+    changed = true;
+    return {
+      ...message,
+      tool_calls: message.tool_calls.map((call) => {
+        if (call.extra_content === undefined) return call;
+        const clone = { ...call };
+        delete clone.extra_content;
+        return clone;
+      }),
+    };
+  });
+  return changed ? serialized : [...messages];
 }
 
 async function readStreamingReply(
@@ -607,7 +837,12 @@ async function readStreamingReply(
   let sawChoice = false;
   const toolParts = new Map<
     number,
-    { id: string; name: string; arguments: string }
+    {
+      id: string;
+      name: string;
+      arguments: string;
+      extraContent?: Record<string, unknown>;
+    }
   >();
 
   const handlePayload = (payload: string) => {
@@ -660,6 +895,12 @@ async function readStreamingReply(
         if (typeof raw.id === "string" && raw.id.length > 0) {
           current.id = raw.id;
         }
+        if (isRecord(raw.extra_content)) {
+          current.extraContent = {
+            ...(current.extraContent ?? {}),
+            ...raw.extra_content,
+          };
+        }
         if (isRecord(raw.function)) {
           const namePart = raw.function.name;
           const argsPart = raw.function.arguments;
@@ -707,6 +948,7 @@ async function readStreamingReply(
       id: part.id || `call_${index}`,
       type: "function",
       function: { name: part.name, arguments: part.arguments || "{}" },
+      ...(part.extraContent ? { extra_content: part.extraContent } : {}),
     });
   }
 
@@ -716,7 +958,7 @@ async function readStreamingReply(
   return { content: content.length > 0 ? content : null, toolCalls };
 }
 
-async function callModelOnce(
+async function performModelCall(
   config: AiConfig,
   model: string,
   messages: OpenAiMessage[],
@@ -732,7 +974,7 @@ async function callModelOnce(
 
   const body: Record<string, unknown> = {
     model,
-    messages,
+    messages: messagesForProvider(messages, config),
   };
   if (options.tools && options.tools.length > 0) {
     body.tools = options.tools;
@@ -799,10 +1041,13 @@ async function callModelOnce(
     if (!message || typeof message !== "object") {
       throw new AiRequestError("invalid_response");
     }
-    return {
-      content: extractMessageContent(message.content),
-      toolCalls: normalizeToolCalls(message.tool_calls),
-    };
+    const content = extractMessageContent(message.content);
+    const toolCalls = normalizeToolCalls(message.tool_calls);
+    // A non-stream retry still feeds the live chat UI when streaming was asked.
+    if (options.emitFullDelta && content) {
+      options.onDelta?.(content);
+    }
+    return { content, toolCalls };
   } catch (error) {
     if (error instanceof AiRequestError) throw error;
     if (controller.signal.aborted) throw new AiRequestError("network");
@@ -810,6 +1055,40 @@ async function callModelOnce(
   } finally {
     clearTimeout(timer);
     options.signal?.removeEventListener("abort", onAbort);
+  }
+}
+
+/**
+ * One model request. Some OpenAI-compatible gateways reject `stream: true`
+ * with a 400 error; in that case the same call is retried once without
+ * streaming and the full answer is forwarded as a delta.
+ */
+async function callModelOnce(
+  config: AiConfig,
+  model: string,
+  messages: OpenAiMessage[],
+  options: ModelOptions,
+): Promise<{ content: string | null; toolCalls: OpenAiToolCall[] }> {
+  try {
+    return await performModelCall(config, model, messages, options);
+  } catch (error) {
+    const streamFlagged = /stream/i.test(error instanceof AiRequestError ? (error.detail ?? "") : "");
+    const canRetryWithoutStream =
+      Boolean(options.stream) &&
+      !options.signal?.aborted &&
+      error instanceof AiRequestError &&
+      error.kind === "upstream" &&
+      [400, 415, 422].includes(error.status ?? 0) &&
+      !isInvalidKeyProviderError(error.detail) &&
+      !isToolSchemaProviderError(error.status ?? 0, error.detail) &&
+      (streamFlagged ||
+        !isAiModelUnavailable(error.status ?? 0, error.detail));
+    if (!canRetryWithoutStream) throw error;
+    return await performModelCall(config, model, messages, {
+      ...options,
+      stream: false,
+      emitFullDelta: true,
+    });
   }
 }
 
@@ -851,12 +1130,16 @@ async function callModelWithImageFallback(
   emit?: (event: ChatStreamEvent) => void,
 ): Promise<{ content: string | null; toolCalls: OpenAiToolCall[] }> {
   let imagesDropped = false;
-  for (let attempt = 0; ; attempt += 1) {
+  let toolsDropped = false;
+  let currentOptions = options;
+  for (;;) {
     try {
-      return await callModel(config, modelMessages, options);
+      return await callModel(config, modelMessages, currentOptions);
     } catch (error) {
+      if (!(error instanceof AiRequestError) || currentOptions.signal?.aborted) {
+        throw error;
+      }
       if (
-        attempt === 0 &&
         !imagesDropped &&
         hasImageParts(modelMessages) &&
         isImageRejection(error)
@@ -864,6 +1147,23 @@ async function callModelWithImageFallback(
         imagesDropped = true;
         stripImageParts(modelMessages);
         emit?.({ type: "status", label: "Retrying without images" });
+        continue;
+      }
+      if (
+        !toolsDropped &&
+        currentOptions.tools &&
+        currentOptions.tools.length > 0 &&
+        isToolSchemaProviderError(error.status ?? 0, error.detail)
+      ) {
+        // The provider rejected the tool definitions or a tool round trip.
+        // Answer once without tools so the athlete still gets a reply.
+        toolsDropped = true;
+        currentOptions = {
+          ...currentOptions,
+          tools: undefined,
+          toolChoice: "none",
+        };
+        emit?.({ type: "status", label: "Retrying without tools" });
         continue;
       }
       throw error;
@@ -879,11 +1179,58 @@ export async function runAiChat(
   input: ChatRequestInput,
   options: ChatRunOptions = {},
 ): Promise<ChatResult> {
-  const config = resolveAiConfig(input.session);
-  if (!config) throw new AiRequestError("not_configured");
+  const configs = resolveAiConfigs(input.session);
+  if (configs.length === 0) throw new AiRequestError("not_configured");
 
   const emit = options.onEvent;
   emit?.({ type: "status", label: "Reading your recent training" });
+  let activeConfigIndex = 0;
+
+  /**
+   * Call the model with the active provider, then retry the optional backup
+   * provider (Groq by default) when the primary fails before sending any text.
+   */
+  const callModelRound = async (
+    messagesForRound: OpenAiMessage[],
+    modelOptions: ModelOptions,
+  ): Promise<{ content: string | null; toolCalls: OpenAiToolCall[] }> => {
+    let lastError: unknown = null;
+    for (let index = activeConfigIndex; index < configs.length; index += 1) {
+      const config = configs[index]!;
+      let emittedDelta = false;
+      const roundOptions: ModelOptions = {
+        ...modelOptions,
+        onDelta: modelOptions.onDelta
+          ? (text: string) => {
+              emittedDelta = true;
+              modelOptions.onDelta?.(text);
+            }
+          : undefined,
+      };
+      try {
+        const result = await callModelWithImageFallback(
+          config,
+          messagesForRound,
+          roundOptions,
+          emit,
+        );
+        activeConfigIndex = index;
+        return result;
+      } catch (error) {
+        lastError = error;
+        const canUseBackup =
+          index < configs.length - 1 &&
+          !emittedDelta &&
+          !input.signal?.aborted &&
+          error instanceof AiRequestError &&
+          error.kind !== "not_configured" &&
+          error.kind !== "invalid_base_url";
+        if (!canUseBackup) throw error;
+        emit?.({ type: "status", label: "Trying backup AI provider" });
+      }
+    }
+    throw lastError ?? new AiRequestError("not_configured");
+  };
 
   const snapshot = await buildTrainingSnapshot(
     input.session,
@@ -970,19 +1317,12 @@ export async function runAiChat(
       type: "status",
       label: round === 0 ? "Thinking" : "Reviewing results",
     });
-    const result = await callModelWithImageFallback(
-      config,
-      modelMessages,
-      {
-        tools: definitions.length > 0 ? definitions : undefined,
-        signal: input.signal,
-        stream: streaming,
-        onDelta: emit
-          ? (text) => emit({ type: "delta", text })
-          : undefined,
-      },
-      emit,
-    );
+    const result = await callModelRound(modelMessages, {
+      tools: definitions.length > 0 ? definitions : undefined,
+      signal: input.signal,
+      stream: streaming,
+      onDelta: emit ? (text) => emit({ type: "delta", text }) : undefined,
+    });
 
     if (result.toolCalls.length === 0) {
       reply = result.content?.trim() || null;
@@ -1189,14 +1529,12 @@ export async function runAiChat(
 
     if (round === MAX_MODEL_CALLS - 1) {
       emit?.({ type: "status", label: "Writing a reply" });
-      const final = await callModel(config, modelMessages, {
+      const final = await callModelRound(modelMessages, {
         tools: definitions.length > 0 ? definitions : undefined,
         toolChoice: "none",
         signal: input.signal,
         stream: streaming,
-        onDelta: emit
-          ? (text) => emit({ type: "delta", text })
-          : undefined,
+        onDelta: emit ? (text) => emit({ type: "delta", text }) : undefined,
       });
       reply = final.content?.trim() || null;
     }

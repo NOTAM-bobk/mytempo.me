@@ -113,6 +113,14 @@ const TOOL_ENTRIES: readonly SiteSearchEntry[] = [
     category: "Tool",
   },
   {
+    id: "tool-heatmap",
+    title: "Heatmap",
+    subtitle: "Route heatmap of your activities on the map.",
+    href: "/tools?tool=heatmap",
+    keywords: "heatmap map routes gps activity heat",
+    category: "Tool",
+  },
+  {
     id: "tool-predictor",
     title: "Race predictor",
     subtitle: "Predict 5K, 10K, half marathon, and marathon times.",

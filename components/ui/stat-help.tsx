@@ -107,7 +107,7 @@ export function StatHelp({
         aria-controls={open ? popoverId : undefined}
         onClick={toggle}
         className={cn(
-          "inline-grid size-[1.15rem] shrink-0 place-items-center rounded-full border border-outline bg-surface align-middle text-[0.68rem] font-bold leading-none text-muted transition-colors duration-150 hover:border-outline-strong hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+          "inline-grid size-[1.15rem] shrink-0 place-items-center rounded-full border border-outline bg-surface align-middle text-[0.68rem] font-bold leading-none text-muted transition-colors duration-150 hover:border-outline-strong hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           open && "border-primary/50 bg-surface-muted text-primary",
           className,
         )}
@@ -122,7 +122,7 @@ export function StatHelp({
               role="dialog"
               aria-label={`About ${label}`}
               tabIndex={-1}
-              className="menu-enter fixed z-[80] w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-outline bg-surface p-3 text-xs leading-relaxed text-muted shadow-panel outline-none"
+              className="menu-enter fixed z-[80] w-64 max-w-[calc(100vw-1rem)] rounded-2xl surface-3d p-3 text-xs leading-relaxed text-muted shadow-panel outline-none"
               style={{
                 left: position.left,
                 top: position.top,

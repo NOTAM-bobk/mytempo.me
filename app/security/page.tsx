@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/content/site";
 import { LegalPage, LegalSection } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Security",
-  description: "How zone2.fyi protects your keys and training data.",
+  description:
+    "How zone2.fyi protects your training data: connection keys encrypted with AES-256-GCM, kept on the server, and stored in httpOnly session cookies.",
   alternates: { canonical: "/security" },
+  ...shareMetadata({
+    title: "Security · zone2.fyi",
+    description:
+      "How zone2.fyi protects your training data: connection keys encrypted with AES-256-GCM, kept on the server, and stored in httpOnly session cookies.",
+    path: "/security",
+  }),
 };
 
 export default function SecurityPage() {
@@ -26,9 +34,11 @@ export default function SecurityPage() {
           API keys are kept in an encrypted, httpOnly cookie and, by default,
           also in your account encrypted with AES-256-GCM; raw keys are never
           sent back to the browser, placed in URLs, or written to local
-          storage. Only keys are saved, never activities or fitness data. You
-          can choose this-device-only storage, delete saved keys, or delete
-          your account in Settings. Inside the API routes, the server decrypts
+          storage. Only keys are saved, never provider activities or fitness
+          data. Activity files you upload yourself in Activity files are kept
+          privately and removed with the file or your account. You can choose
+          this-device-only storage, delete saved keys, or delete your account
+          in Settings. Inside the API routes, the server decrypts
           keys only as needed to call intervals.icu, Garmin, your Garmin MCP
           server, or your AI provider.
         </p>
@@ -95,7 +105,11 @@ export default function SecurityPage() {
           <code className="font-mono text-[0.9em]">mytempo_accounts</code> (email,
           public ID, optional display name and name-search setting), synced
           settings, Progress, Athlete Brain, Automation, copies of calendar
-          events you add or edit, and Zone2 Group chat. Those tables have
+          events you add or edit, Zone2 Group chat, and any activity files you
+          upload in Activity files (original file and stream blob in the
+          private Supabase Storage bucket{" "}
+          <code className="font-mono text-[0.9em]">mytempo-activity-files</code>,
+          summary and daily fitness rows in Postgres). Those tables have
           row-level security with no public policies and are reached only by
           the server using a service role key that never reaches the browser.
           Connection keys are encrypted separately in{" "}
@@ -103,8 +117,8 @@ export default function SecurityPage() {
             mytempo_account_connections
           </code>{" "}
           (or stay only in the encrypted cookie when this-device-only storage
-          is chosen), and full activity and wellness history is not copied to
-          the account. If you turn on background automation, an encrypted
+          is chosen), and provider activity and wellness history is not copied
+          to the account. If you turn on background automation, an encrypted
           session copy is stored with your automation rules. There are no
           analytics, trackers, ads, or third-party scripts. Passwords, API
           keys, credentials, and health data are not logged.

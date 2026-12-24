@@ -18,7 +18,7 @@ export default function AppLoading() {
           <Mascot pose="run" size={44} bare className="opacity-80" />
         </div>
 
-        <div className="mt-6 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+        <div className="mt-6 rounded-2xl surface-3d p-5 shadow-panel sm:p-6">
           <Skeleton className="h-6 w-40" rounded="md" />
           <Skeleton className="mt-2.5 h-4 w-64 max-w-full" rounded="md" />
           <div className="mt-5 flex flex-wrap gap-8 border-t border-outline pt-4">
@@ -33,7 +33,7 @@ export default function AppLoading() {
           </div>
         </div>
 
-        <div className="mt-6 rounded-xl border border-outline bg-surface p-5 shadow-panel sm:p-6">
+        <div className="mt-6 rounded-2xl surface-3d p-5 shadow-panel sm:p-6">
           <div className="flex gap-4">
             <Skeleton className="size-9 shrink-0" rounded="lg" />
             <div className="min-w-0 flex-1">

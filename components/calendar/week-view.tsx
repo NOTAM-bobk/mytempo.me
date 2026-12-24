@@ -2,8 +2,14 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import Link from "next/link";
-import { getDayItems, type DayItem } from "@/components/calendar/calendar-items";
-import { DayMetricsCell } from "@/components/calendar/day-metrics";
+import { ChevronRight } from "lucide-react";
+import {
+  ActivityChip,
+  PlannedEventChip,
+  getDayItems,
+  type DayItem,
+} from "@/components/calendar/calendar-items";
+import { DayMetricsCell, DayMetricsInline } from "@/components/calendar/day-metrics";
 import {
   DraggableEventItem,
   useDayDropTarget,
@@ -219,21 +225,12 @@ function WeekActivityBlock({
       aria-label={ariaLabel}
       title={ariaLabel}
       style={sportStyle(SPORT_COLORS[group])}
-      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
     >
       <span
         aria-hidden="true"
         className={cn(
-          "block h-2 w-full rounded-full sm:hidden",
-          limited
-            ? "border border-dashed border-[color:var(--sport)] bg-transparent"
-            : "bg-[color:color-mix(in_oklab,var(--sport)_80%,transparent)]",
-        )}
-      />
-      <span
-        aria-hidden="true"
-        className={cn(
-          "hidden min-w-0 overflow-hidden rounded-md border sm:flex",
+          "flex min-w-0 overflow-hidden rounded-md border",
           limited
             ? "border-dashed border-[color:color-mix(in_oklab,var(--sport)_50%,transparent)] bg-transparent"
             : "border-[color:color-mix(in_oklab,var(--sport)_24%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_15%,var(--surface))]",
@@ -318,15 +315,11 @@ function WeekEventBlock({
       aria-label={ariaLabel}
       title={ariaLabel}
       style={sportStyle(color)}
-      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+      className="pointer-events-auto relative z-10 block w-full min-w-0 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
     >
       <span
         aria-hidden="true"
-        className="block h-2 w-full rounded-full border border-dashed border-[color:color-mix(in_oklab,var(--sport)_75%,transparent)] sm:hidden"
-      />
-      <span
-        aria-hidden="true"
-        className="hidden min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_7%,var(--surface))] sm:flex"
+        className="flex min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_7%,var(--surface))]"
       >
         <span className="w-[3px] shrink-0 bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
         <span className="min-w-0 flex-1 px-1.5 py-1.5 lg:px-2">
@@ -391,7 +384,7 @@ function WeekTimedActivity({
       title={ariaLabel}
       style={sportStyle(SPORT_COLORS[group])}
       className={cn(
-        "pointer-events-auto flex h-full w-full min-w-0 overflow-hidden rounded-md border text-left shadow-panel transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
+        "pointer-events-auto flex h-full w-full min-w-0 overflow-hidden rounded-md border text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
         limited
           ? "border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-surface"
           : "border-[color:color-mix(in_oklab,var(--sport)_28%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_15%,var(--surface))]",
@@ -470,7 +463,7 @@ function WeekTimedEvent({
       aria-label={ariaLabel}
       title={ariaLabel}
       style={sportStyle(color)}
-      className="pointer-events-auto flex h-full w-full min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_9%,var(--surface))] text-left shadow-panel transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+      className="pointer-events-auto flex h-full w-full min-w-0 overflow-hidden rounded-md border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_9%,var(--surface))] text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
     >
       <span className="w-1 shrink-0 bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
       <span className="min-w-0 flex-1 px-1.5 py-1 lg:px-2">
@@ -607,7 +600,7 @@ function WeekDayColumn({
         type="button"
         onClick={() => onSelectDay(day)}
         aria-label={`Open day insights for ${dayLabel}`}
-        className="absolute inset-0 z-0 rounded-none focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+        className="absolute inset-0 z-0 rounded-none focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
       />
 
       <div
@@ -693,6 +686,131 @@ function WeekDayColumn({
   );
 }
 
+/**
+ * Phone layout for Week view: a vertical list of the seven days. Each day
+ * shows readable session cards and opens the day sheet on tap, instead of
+ * squeezing seven hour grids into one narrow screen.
+ */
+function MobileWeekDay({
+  day,
+  todayKey,
+  items,
+  metrics,
+  complianceByEvent,
+  unitSystem,
+  onSelectDay,
+  hasSportFilters,
+}: {
+  day: DateKey;
+  todayKey: DateKey;
+  items: readonly DayItem[];
+  metrics: DayMetrics | null;
+  complianceByEvent: ReadonlyMap<string, EventCompliance>;
+  unitSystem: UnitSystem;
+  onSelectDay: (day: DateKey) => void;
+  hasSportFilters: boolean;
+}) {
+  const { setNodeRef, isOver } = useDayDropTarget(day);
+  const isToday = day === todayKey;
+  const dayLabel = formatDayLong(day);
+
+  return (
+    <section
+      ref={setNodeRef}
+      data-week-day={day}
+      aria-label={dayLabel}
+      className={cn(
+        "relative",
+        isToday && "bg-[color-mix(in_oklab,var(--primary)_5%,transparent)]",
+        isOver && "bg-secondary-container/30 ring-2 ring-inset ring-secondary/60",
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => onSelectDay(day)}
+        aria-label={`Open day insights for ${dayLabel}`}
+        className="flex w-full items-center justify-between gap-2 px-4 pb-2 pt-3 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+      >
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span
+            className={cn(
+              "text-sm font-medium",
+              isToday ? "text-primary" : "text-muted",
+            )}
+          >
+            {formatWeekdayShort(day)}
+          </span>
+          <span
+            className={cn(
+              "tnum text-base font-semibold",
+              isToday ? "text-primary" : "text-on-surface",
+            )}
+          >
+            {formatDayNumber(day)}
+          </span>
+          {isToday ? (
+            <span className="text-xs font-medium text-primary">Today</span>
+          ) : null}
+        </span>
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted"
+        />
+      </button>
+
+      <div className="flex flex-col gap-2 px-4 pb-3">
+        {items.length === 0 ? (
+          <p className="text-xs text-muted">
+            {hasSportFilters
+              ? "No sessions match these sports."
+              : "No sessions."}
+          </p>
+        ) : (
+          items.map((item) =>
+            item.kind === "activity" ? (
+              <ActivityChip
+                key={`activity-${item.activity.id}`}
+                activity={item.activity}
+                unitSystem={unitSystem}
+              />
+            ) : isManageableEvent(item.event) ? (
+              <DraggableEventItem
+                key={`event-${item.event.id}`}
+                event={item.event}
+                day={day}
+              >
+                <PlannedEventChip
+                  event={item.event}
+                  unitSystem={unitSystem}
+                  compliance={complianceByEvent.get(item.event.id)}
+                  onOpenDay={() => onSelectDay(day)}
+                />
+              </DraggableEventItem>
+            ) : (
+              <PlannedEventChip
+                key={`event-${item.event.id}`}
+                event={item.event}
+                unitSystem={unitSystem}
+                compliance={complianceByEvent.get(item.event.id)}
+                onOpenDay={() => onSelectDay(day)}
+              />
+            ),
+          )
+        )}
+      </div>
+
+      {metrics ? (
+        <div className="px-4 pb-3">
+          <DayMetricsInline
+            metrics={metrics}
+            className="rounded-lg border border-outline px-3 py-2"
+          />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 export function WeekView({
   anchorKey,
   todayKey,
@@ -721,14 +839,15 @@ export function WeekView({
   const weekDays = getWeekDays(anchorKey, weekStartsOn);
   const orderedDays = inverted ? [...weekDays].reverse() : weekDays;
   const layouts = new Map<DateKey, DayLayout>();
+  const itemsByDay = new Map<DateKey, DayItem[]>();
   let earliestStart: number | null = null;
   for (const day of orderedDays) {
-    const layout = buildDayLayout(
-      getDayItems(
-        activitiesByDate.get(day) ?? [],
-        eventsByDate.get(day) ?? [],
-      ),
+    const items = getDayItems(
+      activitiesByDate.get(day) ?? [],
+      eventsByDate.get(day) ?? [],
     );
+    itemsByDay.set(day, items);
+    const layout = buildDayLayout(items);
     layouts.set(day, layout);
     for (const entry of layout.timed) {
       if (earliestStart === null || entry.start < earliestStart) {
@@ -738,6 +857,7 @@ export function WeekView({
   }
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const mobileScrollRef = useRef<HTMLDivElement>(null);
 
   // Start the week near the first session, with an hour of context above it.
   // A day without timed sessions opens at 7 AM instead of midnight.
@@ -751,8 +871,49 @@ export function WeekView({
     container.scrollTop = (startMinutes / 60) * HOUR_HEIGHT;
   }, [anchorKey, weekStartsOn, earliestStart]);
 
+  // The phone list opens on today when today is part of this week.
+  useEffect(() => {
+    const container = mobileScrollRef.current;
+    if (!container) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (!container.isConnected) return;
+      const target = container.querySelector<HTMLElement>(
+        `[data-week-day="${todayKey}"]`,
+      );
+      if (!target) return;
+      const top =
+        target.getBoundingClientRect().top -
+        container.getBoundingClientRect().top +
+        container.scrollTop;
+      container.scrollTop = Math.max(0, top);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [anchorKey, todayKey, weekStartsOn]);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        ref={mobileScrollRef}
+        className="min-h-0 flex-1 overflow-y-auto md:hidden"
+      >
+        <div className="divide-y divide-outline">
+          {orderedDays.map((day) => (
+            <MobileWeekDay
+              key={day}
+              day={day}
+              todayKey={todayKey}
+              items={itemsByDay.get(day) ?? []}
+              metrics={metricsByDate.get(day) ?? null}
+              complianceByEvent={complianceByEvent}
+              unitSystem={unitSystem}
+              onSelectDay={onSelectDay}
+              hasSportFilters={hasSportFilters}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="hidden min-h-0 flex-1 flex-col md:flex">
       <div className="flex shrink-0 border-b border-outline bg-surface-muted/60">
         <div
           aria-hidden="true"
@@ -773,7 +934,7 @@ export function WeekView({
                     "bg-[color-mix(in_oklab,var(--primary)_7%,transparent)]",
                 )}
               >
-                <span className="text-[0.65rem] font-semibold uppercase leading-none tracking-[0.08em] text-muted sm:text-[0.68rem]">
+                <span className="text-xs font-medium leading-none text-muted">
                   {formatWeekdayShort(day)}
                 </span>
                 <span
@@ -841,6 +1002,7 @@ export function WeekView({
             ))}
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

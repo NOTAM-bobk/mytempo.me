@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { ConnectRequired } from "@/components/app/connect-required";
 import { ActivitiesView } from "@/components/activities/activities-view";
+import { ActivityFilesTabs } from "@/components/activities/activity-files-tabs";
 import {
   isValidDateKey,
   MAX_DATE_KEY,
   MIN_DATE_KEY,
 } from "@/lib/date-keys";
-import { readTrainingDataSession } from "@/lib/session-server";
+import { requireSession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
   title: "Activities",
@@ -21,9 +22,10 @@ export default async function ActivitiesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const session = await readTrainingDataSession();
-  if (!session) return <ConnectRequired title="Activities" provider="wearable" />;
-  const params = await searchParams;
+  const [session, params] = await Promise.all([requireSession(), searchParams]);
+  const hasTrainingData = Boolean(
+    session.demo || (session.apiKey && session.athleteId) || session.garminApiKey,
+  );
   const rawFrom = firstParam(params.from);
   const rawTo = firstParam(params.to);
   let initialCustomRange: { from: string; to: string } | null = null;
@@ -44,5 +46,14 @@ export default async function ActivitiesPage({
         : { from: rawTo, to: rawFrom };
   }
 
-  return <ActivitiesView initialCustomRange={initialCustomRange} />;
+  return (
+    <div className="space-y-5 sm:space-y-6">
+      <ActivityFilesTabs />
+      {hasTrainingData ? (
+        <ActivitiesView initialCustomRange={initialCustomRange} />
+      ) : (
+        <ConnectRequired title="Activities" provider="wearable" />
+      )}
+    </div>
+  );
 }

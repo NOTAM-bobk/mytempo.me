@@ -719,14 +719,14 @@ export function formatIntervalType(type: string | null): string | null {
     .join(" ");
 }
 
-/** Human label for an interval row: its own label, then type, then lap number. */
+/** Human label for an interval row: its own label, then type, then number. */
 export function getIntervalName(
   interval: ActivityInterval,
   index: number,
 ): string {
   const label = interval.label?.trim();
   if (label) return label;
-  return formatIntervalType(interval.type) ?? `Lap ${index + 1}`;
+  return formatIntervalType(interval.type) ?? `Interval ${index + 1}`;
 }
 
 export function getActivityDescriptionPreview(

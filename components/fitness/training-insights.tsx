@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { AnimatedValue } from "@/components/ui/animated-value";
+import { Reveal } from "@/components/ui/reveal";
 import { StatHelp } from "@/components/ui/stat-help";
 import type {
   AdaptiveTip,
@@ -66,9 +68,10 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
   if (tips.length === 0) return null;
 
   return (
+    <Reveal>
     <section
       aria-labelledby="adaptive-tips-heading"
-      className="rounded-xl border border-outline bg-surface p-4 shadow-panel sm:p-5"
+      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2
@@ -82,7 +85,7 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
         </p>
       </div>
 
-      <ul className="stagger mt-3 flex flex-col gap-2">
+      <ul className="mt-3 flex flex-col gap-2">
         {tips.map((tip) => (
           <li
             key={tip.id}
@@ -102,7 +105,7 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
             {tip.href ? (
               <Link
                 href={tip.href}
-                className="inline-flex w-fit shrink-0 items-center gap-1 rounded-md text-xs font-semibold text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:pt-0.5"
+                className="inline-flex w-fit shrink-0 items-center gap-1 rounded-md text-xs font-semibold text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:pt-0.5"
               >
                 {tip.linkLabel ?? "Open"}
                 <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -112,6 +115,7 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
         ))}
       </ul>
     </section>
+    </Reveal>
   );
 }
 
@@ -125,6 +129,7 @@ export function FitnessInsights({
 
   return (
     <section aria-labelledby="insights-heading" className="space-y-3">
+      <Reveal>
       <div>
         <h2
           id="insights-heading"
@@ -136,12 +141,14 @@ export function FitnessInsights({
           Recent training and recovery compared with your own baseline.
         </p>
       </div>
+      </Reveal>
 
-      <ul className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <Reveal>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {insights.map((insight) => (
           <li
             key={insight.id}
-            className="min-w-0 rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong"
+            className="min-w-0 rounded-2xl surface-3d p-4 shadow-panel transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-outline-strong"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
@@ -156,15 +163,17 @@ export function FitnessInsights({
               </div>
               <ToneMark tone={insight.tone} />
             </div>
-            <p className="display-number mt-2 break-words text-[1.35rem] leading-none text-on-surface">
-              {insight.value}
-            </p>
+            <AnimatedValue
+              text={insight.value}
+              className="display-number mt-2 block break-words text-[1.35rem] leading-none text-on-surface"
+            />
             <p className="mt-2 text-xs leading-relaxed text-muted">
               {insight.detail}
             </p>
           </li>
         ))}
       </ul>
+      </Reveal>
     </section>
   );
 }

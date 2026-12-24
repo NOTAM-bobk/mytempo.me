@@ -320,7 +320,7 @@ describe("formatting helpers", () => {
     };
     expect(getIntervalName({ ...base, label: "  Tempo  " }, 0)).toBe("Tempo");
     expect(getIntervalName(base, 2)).toBe("Work");
-    expect(getIntervalName({ ...base, type: null }, 2)).toBe("Lap 3");
+    expect(getIntervalName({ ...base, type: null }, 2)).toBe("Interval 3");
   });
 
   it("formats wind directions with a compass point", () => {

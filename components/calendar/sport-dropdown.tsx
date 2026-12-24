@@ -7,7 +7,7 @@ import { SPORT_GROUPS, type SportGroupId } from "@/lib/sports";
 import { cn } from "@/lib/utils";
 
 const ROW_CLASS =
-  "flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:h-9";
+  "flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9";
 
 /**
  * Compact sport picker for the calendar toolbar. No selected sports means
@@ -75,7 +75,7 @@ export function SportDropdown({
         aria-label={`Sport filter: ${label}`}
         title="Filter by sport"
         className={cn(
-          "inline-flex h-9 max-w-[11rem] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+          "inline-flex h-9 max-w-[11rem] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           open || activeGroups.length > 0
             ? "border-outline-strong bg-surface text-on-surface"
             : "border-outline bg-transparent text-muted hover:bg-surface-muted hover:text-on-surface",
@@ -181,7 +181,7 @@ export function SportDropdown({
                   onChange(new Set());
                   setOpen(false);
                 }}
-                className="flex h-8 w-full items-center rounded-lg px-2 text-xs font-medium text-secondary transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="flex h-8 w-full items-center rounded-lg px-2 text-xs font-medium text-secondary transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Clear sports
               </button>

@@ -126,7 +126,9 @@ export function groupActivitiesByDate(
   return grouped;
 }
 
-export function getEventStartKey(event: CalendarEventSummary): DateKey | null {
+export function getEventStartKey(
+  event: Pick<CalendarEventSummary, "startDateLocal">,
+): DateKey | null {
   return dateKeyFromDateTime(event.startDateLocal);
 }
 
@@ -136,7 +138,9 @@ export function getEventStartKey(event: CalendarEventSummary): DateKey | null {
  * event that ends at 2026-12-21T00:00:00 covers December 18 through 20.
  * Multi-day spans are capped at 31 days as a guard against bad upstream data.
  */
-export function getEventLastDay(event: CalendarEventSummary): DateKey | null {
+export function getEventLastDay(
+  event: Pick<CalendarEventSummary, "startDateLocal" | "endDateLocal">,
+): DateKey | null {
   const start = getEventStartKey(event);
   if (!start) return null;
   const endExclusive = dateKeyFromDateTime(event.endDateLocal);
@@ -147,7 +151,9 @@ export function getEventLastDay(event: CalendarEventSummary): DateKey | null {
 }
 
 /** Every local day an event covers, capped at 31 days. */
-export function getEventCoveredDays(event: CalendarEventSummary): DateKey[] {
+export function getEventCoveredDays(
+  event: Pick<CalendarEventSummary, "startDateLocal" | "endDateLocal">,
+): DateKey[] {
   const start = getEventStartKey(event);
   const last = getEventLastDay(event);
   if (!start || !last) return [];

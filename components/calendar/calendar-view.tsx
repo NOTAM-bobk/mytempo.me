@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   DndContext,
@@ -14,14 +13,8 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import {
-  LoaderCircle,
-  Map as MapIcon,
-  RefreshCw,
-  X,
-} from "lucide-react";
+import { LoaderCircle, RefreshCw, X } from "lucide-react";
 import { DataError } from "@/components/app/data-error";
-import { ActivityHeatmap } from "@/components/calendar/activity-heatmap";
 import { ActivityUploadDialog } from "@/components/calendar/activity-upload-dialog";
 import { AgendaView } from "@/components/calendar/agenda-view";
 import { CalendarSearchDialog } from "@/components/calendar/calendar-search-dialog";
@@ -35,34 +28,23 @@ import {
 import { MonthView } from "@/components/calendar/month-view";
 import { WeekView } from "@/components/calendar/week-view";
 import { ProgressWeekPill } from "@/components/progress/progress-week-pill";
-import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { useCalendarState } from "@/hooks/use-calendar-state";
 import { useImportedCalendar } from "@/hooks/use-imported-calendar";
 import { toImportedCalendarEvent } from "@/lib/calendar-import";
 import { saveCalendarOfflineSnapshot } from "@/lib/offline-snapshot";
-import { buttonClassName } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   calendarDataQueryKey,
   fetchCalendarData,
   useCalendarData,
   useCalendarGarminDays,
-  useHeatmapActivities,
   withoutFutureDayMetrics,
 } from "@/hooks/use-calendar-data";
 import { useCoachCalendarEvents } from "@/hooks/use-coach";
 import { useEventMutations } from "@/hooks/use-planning";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
-import {
-  allHeatmapStart,
-  countHeatmapCandidates,
-  olderHeatmapStart,
-  selectAllHeatmapActivities,
-  selectHeatmapActivities,
-  selectHeatmapActivitiesWithOlder,
-} from "@/lib/activity-heatmap";
 import {
   collectSportGroups,
   filterActivitiesBySports,
@@ -76,7 +58,6 @@ import {
 } from "@/lib/calendar";
 import {
   formatCalendarTitle,
-  formatDateRange,
   formatDayLong,
   formatDayShort,
   formatMonthYear,
@@ -103,13 +84,12 @@ import {
   shiftEventToDay,
   type EventCompliance,
 } from "@/lib/planning";
-import type { CalendarScreenMode } from "@/lib/calendar-state";
 import type { CalendarView as CalendarViewMode } from "@/lib/prefs";
 import { orderSportGroups, type SportGroupId } from "@/lib/sports";
 import { cn } from "@/lib/utils";
 
 // Opening the site shows the current date. Reset the saved anchor to today once
-// per page load, while keeping the saved view and screen mode.
+// per page load, while keeping the saved view.
 let resetAnchorOnLoad = false;
 
 // Stable empty list so memoized calendar props do not change every render.
@@ -127,46 +107,6 @@ const DND_ACCESSIBILITY = {
   },
   screenReaderInstructions: { draggable: "" },
 };
-
-function CalendarSkeleton() {
-  return (
-    <div
-      aria-busy="true"
-      aria-label="Loading calendar"
-      className="flex h-full min-h-0 flex-col"
-    >
-      <span className="sr-only">Loading your calendar...</span>
-      <div
-        aria-hidden="true"
-        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline px-3 py-2.5 sm:px-4">
-          <div className="flex gap-2">
-            <Skeleton className="h-9 w-9" rounded="lg" />
-            <Skeleton className="h-9 w-36" rounded="lg" />
-            <Skeleton className="hidden h-9 w-28 sm:block" rounded="lg" />
-          </div>
-          <div className="flex gap-2">
-            <Skeleton className="h-9 w-40" rounded="lg" />
-            <Skeleton className="h-9 w-24" rounded="lg" />
-          </div>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col p-2 sm:p-3">
-          <div className="grid grid-cols-7 gap-1.5">
-            {Array.from({ length: 7 }, (_, index) => (
-              <Skeleton key={index} className="h-6" rounded="md" />
-            ))}
-          </div>
-          <div className="mt-2 grid min-h-0 flex-1 grid-cols-7 gap-1.5">
-            {Array.from({ length: 35 }, (_, index) => (
-              <Skeleton key={index} className="min-h-16" rounded="lg" />
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function CalendarBodySkeleton({ view }: { view: CalendarViewMode }) {
   return (
@@ -262,7 +202,6 @@ export function CalendarView({
 
   const view = savedCalendarState.view ?? preferences.defaultCalendarView;
   const anchorKey = savedCalendarState.anchor ?? todayKey;
-  const screenMode = savedCalendarState.screenMode;
   const [selectedSports, setSelectedSports] = useState<Set<SportGroupId>>(
     () => new Set(),
   );
@@ -272,8 +211,9 @@ export function CalendarView({
     initialUploadOpen && providers.intervals,
   );
   const [searchOpen, setSearchOpen] = useState(false);
-  const [mapOlderFrom, setMapOlderFrom] = useState<DateKey | null>(null);
-  const [mapAll, setMapAll] = useState(false);
+  const [periodDirection, setPeriodDirection] = useState<
+    "next" | "previous" | "fade"
+  >("fade");
   const [notice, setNotice] = useState<{
     tone: "success" | "error";
     message: string;
@@ -528,109 +468,6 @@ export function CalendarView({
     [metricsByDate, showMetrics, todayKey],
   );
 
-  const allRange = useMemo<DateRange | null>(() => {
-    if (
-      !intervalsConnected ||
-      screenMode !== "map" ||
-      !showActivities ||
-      !mapAll ||
-      !calendarWindow
-    ) {
-      return null;
-    }
-    return {
-      from: allHeatmapStart(calendarWindow.visibleEnd),
-      to: calendarWindow.visibleEnd,
-    };
-  }, [calendarWindow, intervalsConnected, mapAll, screenMode, showActivities]);
-
-  const olderRange = useMemo<DateRange | null>(() => {
-    if (
-      !intervalsConnected ||
-      screenMode !== "map" ||
-      !showActivities ||
-      mapAll ||
-      !mapOlderFrom ||
-      !calendarWindow ||
-      mapOlderFrom >= calendarWindow.visibleStart
-    ) {
-      return null;
-    }
-    return { from: mapOlderFrom, to: calendarWindow.visibleEnd };
-  }, [
-    calendarWindow,
-    intervalsConnected,
-    mapAll,
-    mapOlderFrom,
-    screenMode,
-    showActivities,
-  ]);
-
-  const extendedMapRange = allRange ?? olderRange;
-
-  const {
-    data: olderActivities,
-    isFetching: olderFetching,
-    isError: olderIsError,
-  } = useHeatmapActivities(extendedMapRange);
-
-  const mapSourceActivities =
-    extendedMapRange && olderActivities ? olderActivities : activities;
-  const mapRangeStart = allRange
-    ? allRange.from
-    : olderRange
-      ? olderRange.from
-      : (calendarWindow?.visibleStart ?? null);
-  const mapFilteredSource = useMemo(
-    () =>
-      showActivities
-        ? filterActivitiesBySports(mapSourceActivities, selectedSports)
-        : [],
-    [mapSourceActivities, selectedSports, showActivities],
-  );
-  const mapActivities = useMemo(() => {
-    if (!calendarWindow || !showActivities) return [];
-    if (allRange) {
-      return selectAllHeatmapActivities(
-        mapFilteredSource,
-        allRange.from,
-        calendarWindow.visibleEnd,
-      );
-    }
-    if (olderRange) {
-      return selectHeatmapActivitiesWithOlder(
-        mapFilteredSource,
-        calendarWindow.visibleStart,
-        calendarWindow.visibleEnd,
-        olderRange.from,
-      );
-    }
-    return selectHeatmapActivities(
-      mapFilteredSource,
-      calendarWindow.visibleStart,
-      calendarWindow.visibleEnd,
-    );
-  }, [
-    allRange,
-    calendarWindow,
-    mapFilteredSource,
-    olderRange,
-    showActivities,
-  ]);
-  const mapCandidateCount = useMemo(() => {
-    if (!calendarWindow || !showActivities) return 0;
-    const start = allRange
-      ? allRange.from
-      : olderRange
-        ? olderRange.from
-        : calendarWindow.visibleStart;
-    return countHeatmapCandidates(
-      mapFilteredSource,
-      start,
-      calendarWindow.visibleEnd,
-    );
-  }, [allRange, calendarWindow, mapFilteredSource, olderRange, showActivities]);
-
   const activitiesByDate = useMemo(
     () => groupActivitiesByDate(visibleActivities),
     [visibleActivities],
@@ -660,18 +497,6 @@ export function CalendarView({
     anchorKey && calendarWindow
       ? formatCalendarTitle(view, anchorKey, weekStartsOn)
       : "";
-  const mapPeriodLabel = mapAll
-    ? "All activities"
-    : olderRange && calendarWindow
-      ? formatDateRange(olderRange.from, calendarWindow.visibleEnd)
-      : periodTitle;
-  const mapDownloadName = calendarWindow
-    ? mapAll
-      ? `zone2-map-all-${calendarWindow.visibleEnd}.png`
-      : `zone2-map-${
-          olderRange ? olderRange.from : calendarWindow.visibleStart
-        }-to-${calendarWindow.visibleEnd}.png`
-    : "zone2-map.png";
   const hasSportFilters = selectedSports.size > 0;
 
   const showBodyError = intervalsConnected && isError && !covered;
@@ -679,37 +504,33 @@ export function CalendarView({
     !showBodyError &&
     (!covered || (intervalsConnected && (isPending || !data)));
 
-  function resetMapRange() {
-    setMapAll(false);
-    setMapOlderFrom(null);
-  }
-
   function changeView(next: CalendarViewMode) {
+    if (next !== view) setPeriodDirection("fade");
     setCalendarState({ view: next });
-    resetMapRange();
   }
 
-  function changeScreenMode(next: CalendarScreenMode) {
-    setCalendarState({ screenMode: next });
-    if (next === "map") setSelectedDay(null);
-  }
-
-  function shiftPeriod(direction: -1 | 1) {
-    if (!anchorKey) return;
-    resetMapRange();
-    const next = shiftCalendarAnchor(view, anchorKey, direction);
+  function moveToAnchor(next: DateKey) {
+    if (anchorKey) {
+      setPeriodDirection(
+        next === anchorKey ? "fade" : next > anchorKey ? "next" : "previous",
+      );
+    }
     if (next < MIN_DATE_KEY) setCalendarState({ anchor: MIN_DATE_KEY });
     else if (next > MAX_DATE_KEY) setCalendarState({ anchor: MAX_DATE_KEY });
     else setCalendarState({ anchor: next });
   }
 
+  function shiftPeriod(direction: -1 | 1) {
+    if (!anchorKey) return;
+    setPeriodDirection(direction === 1 ? "next" : "previous");
+    moveToAnchor(shiftCalendarAnchor(view, anchorKey, direction));
+  }
+
   function goToToday() {
-    resetMapRange();
-    if (todayKey) setCalendarState({ anchor: todayKey });
+    if (todayKey) moveToAnchor(todayKey);
   }
 
   function handlePickMonth(year: number, monthIndex: number) {
-    resetMapRange();
     const month = String(monthIndex + 1).padStart(2, "0");
     const monthPrefix = `${String(year).padStart(4, "0")}-${month}`;
     // A month pick keeps today when it is in that month. Other months open on
@@ -718,9 +539,7 @@ export function CalendarView({
       todayKey && todayKey.startsWith(`${monthPrefix}-`)
         ? todayKey
         : `${monthPrefix}-01`;
-    if (next < MIN_DATE_KEY) setCalendarState({ anchor: MIN_DATE_KEY });
-    else if (next > MAX_DATE_KEY) setCalendarState({ anchor: MAX_DATE_KEY });
-    else setCalendarState({ anchor: next });
+    moveToAnchor(next);
   }
 
   function clearSports() {
@@ -728,7 +547,7 @@ export function CalendarView({
   }
 
   function openWeek(weekStart: DateKey) {
-    resetMapRange();
+    setPeriodDirection("fade");
     setCalendarState({ anchor: weekStart, view: "week" });
   }
 
@@ -737,40 +556,19 @@ export function CalendarView({
     void queryClient.invalidateQueries({ queryKey: ["calendar"] });
     void queryClient.invalidateQueries({ queryKey: ["coach", "calendar"] });
     void queryClient.invalidateQueries({ queryKey: ["garmin", "calendar"] });
-    void queryClient.invalidateQueries({ queryKey: ["heatmap", "activities"] });
     void queryClient.invalidateQueries({ queryKey: ["wellness"] });
-  }
-
-  function handleLoadOlder() {
-    if (!calendarWindow) return;
-    setMapAll(false);
-    const base =
-      mapOlderFrom && mapOlderFrom < calendarWindow.visibleStart
-        ? mapOlderFrom
-        : calendarWindow.visibleStart;
-    setMapOlderFrom(olderHeatmapStart(base));
-  }
-
-  function handleLoadAll() {
-    setMapOlderFrom(null);
-    setMapAll(true);
-  }
-
-  function handleShowPeriod() {
-    resetMapRange();
   }
 
   function handleUploadDone(message: string) {
     setUploadOpen(false);
     showNotice("success", message);
     void queryClient.invalidateQueries({ queryKey: ["calendar"] });
-    void queryClient.invalidateQueries({ queryKey: ["heatmap", "activities"] });
     void queryClient.invalidateQueries({ queryKey: ["strava"] });
   }
 
   function handleSelectSearchDay(day: DateKey) {
     setSearchOpen(false);
-    setCalendarState({ anchor: day });
+    moveToAnchor(day);
     setSelectedDay(day);
   }
 
@@ -914,43 +712,52 @@ export function CalendarView({
         </div>
       ) : null}
 
-      {!todayKey || !anchorKey || !calendarWindow ? (
-        <CalendarSkeleton />
-      ) : (
-        <>
+      <>
           <section
             aria-label="Training calendar"
             className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
           >
-            <CalendarToolbar
-              periodTitle={periodTitle}
-              monthLabel={formatMonthYear(anchorKey)}
-              anchorKey={anchorKey}
-              todayKey={todayKey}
-              onSelectMonth={handlePickMonth}
-              onToday={goToToday}
-              onAddEvent={() => openCreateEditor(anchorKey)}
-              addEventButtonRef={addEventButtonRef}
-              showAddEvent={intervalsConnected}
-              onUpload={() => setUploadOpen(true)}
-              showUpload={intervalsConnected}
-              onSearch={() => setSearchOpen(true)}
-              onSync={handleRefresh}
-              syncing={isFetching || olderFetching}
-              screenMode={screenMode}
-              onScreenModeChange={changeScreenMode}
-              view={view}
-              onViewChange={changeView}
-              sportGroups={sportGroups}
-              selectedSports={selectedSports}
-              onSportsChange={setSelectedSports}
-            >
-              {preferences.progressEnabled ? (
-                <span className="hidden sm:inline-flex">
-                  <ProgressWeekPill providers={providers} />
-                </span>
-              ) : null}
-            </CalendarToolbar>
+            {todayKey && anchorKey && calendarWindow ? (
+              <CalendarToolbar
+                periodTitle={periodTitle}
+                monthLabel={formatMonthYear(anchorKey)}
+                anchorKey={anchorKey}
+                todayKey={todayKey}
+                onSelectMonth={handlePickMonth}
+                onToday={goToToday}
+                onAddEvent={() => openCreateEditor(anchorKey)}
+                addEventButtonRef={addEventButtonRef}
+                showAddEvent={intervalsConnected}
+                onUpload={() => setUploadOpen(true)}
+                showUpload={intervalsConnected}
+                onSearch={() => setSearchOpen(true)}
+                onSync={handleRefresh}
+                syncing={isFetching}
+                view={view}
+                onViewChange={changeView}
+                sportGroups={sportGroups}
+                selectedSports={selectedSports}
+                onSportsChange={setSelectedSports}
+              >
+                {preferences.progressEnabled ? (
+                  <span className="hidden sm:inline-flex">
+                    <ProgressWeekPill providers={providers} />
+                  </span>
+                ) : null}
+              </CalendarToolbar>
+            ) : (
+              <div
+                aria-hidden="true"
+                className="flex items-center gap-2 border-b border-outline px-3 py-2 md:px-4"
+              >
+                <Skeleton className="h-9 w-9" rounded="lg" />
+                <Skeleton className="h-9 w-28" rounded="lg" />
+                <div className="ml-auto flex gap-2">
+                  <Skeleton className="h-9 w-36" rounded="lg" />
+                  <Skeleton className="h-9 w-20" rounded="lg" />
+                </div>
+              </div>
+            )}
 
             <span role="status" className="sr-only">
               {isFetching && !isPending ? "Updating calendar" : ""}
@@ -981,80 +788,7 @@ export function CalendarView({
               </div>
             ) : null}
 
-            {screenMode === "map" ? (
-              showBodyError ? (
-                <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-                  <DataError
-                    title="Could not load your activities for the map"
-                    error={error}
-                    onRetry={() => void refetch()}
-                    isRetrying={isFetching}
-                  />
-                </div>
-              ) : showBodySkeleton ? (
-                <div
-                  aria-busy="true"
-                  aria-label="Loading activity map"
-                  className="min-h-0 flex-1 p-3 sm:p-4"
-                >
-                  <span className="sr-only">Loading map data...</span>
-                  <Skeleton
-                    className="h-[420px] w-full sm:h-[520px]"
-                    rounded="2xl"
-                  />
-                </div>
-              ) : (
-                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-                  {showActivities ? (
-                    <ActivityHeatmap
-                      key={mapAll ? "all" : "period"}
-                      activities={mapActivities}
-                      totalCandidates={mapCandidateCount}
-                      unitSystem={unitSystem}
-                      periodLabel={mapPeriodLabel}
-                      onLoadOlder={handleLoadOlder}
-                      loadingOlder={olderFetching && olderRange !== null}
-                      onLoadAll={handleLoadAll}
-                      loadingAll={olderFetching && allRange !== null}
-                      allLoaded={mapAll}
-                      onShowPeriod={
-                        mapAll || mapOlderFrom !== null
-                          ? handleShowPeriod
-                          : undefined
-                      }
-                      olderError={olderIsError}
-                      canLoadOlder={
-                        !mapAll &&
-                        Boolean(
-                          mapRangeStart && mapRangeStart > MIN_DATE_KEY,
-                        )
-                      }
-                      canLoadAll={!mapAll}
-                      downloadFilename={mapDownloadName}
-                    />
-                  ) : (
-                    <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/50 p-4">
-                      <EmptyPanel
-                        pose="stretch"
-                        icon={MapIcon}
-                        title="Activities are hidden"
-                        body="Turn activities on in Settings → Calendar display to see your routes and heatmap."
-                      >
-                        <Link
-                          href="/settings"
-                          className={buttonClassName({
-                            variant: "outline",
-                            size: "sm",
-                          })}
-                        >
-                          Open settings
-                        </Link>
-                      </EmptyPanel>
-                    </div>
-                  )}
-                </div>
-              )
-            ) : showBodyError ? (
+            {showBodyError ? (
               <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
                 <DataError
                   title="Could not load your calendar"
@@ -1063,7 +797,7 @@ export function CalendarView({
                   isRetrying={isFetching}
                 />
               </div>
-            ) : showBodySkeleton ? (
+            ) : showBodySkeleton || !anchorKey || !todayKey || !calendarWindow ? (
               <CalendarBodySkeleton view={view} />
             ) : (
               <DndContext
@@ -1082,55 +816,68 @@ export function CalendarView({
                     view === "week" && "touch-pan-y",
                   )}
                 >
-                  {view === "week" ? (
-                    <WeekView
-                      anchorKey={anchorKey}
-                      todayKey={todayKey}
-                      weekStartsOn={weekStartsOn}
-                      activitiesByDate={activitiesByDate}
-                      eventsByDate={eventsByDate}
-                      metricsByDate={displayMetricsByDate}
-                      complianceByEvent={complianceByEvent}
-                      unitSystem={unitSystem}
-                      onSelectDay={handleSelectDay}
-                      hasSportFilters={hasSportFilters}
-                      inverted={inverted}
-                    />
-                  ) : view === "month" ? (
-                    <MonthView
-                      anchorKey={anchorKey}
-                      todayKey={todayKey}
-                      weekStartsOn={weekStartsOn}
-                      activitiesByDate={activitiesByDate}
-                      eventsByDate={eventsByDate}
-                      metricsByDate={displayMetricsByDate}
-                      complianceByEvent={complianceByEvent}
-                      unitSystem={unitSystem}
-                      onSelectDay={handleSelectDay}
-                      onClearFilters={clearSports}
-                      hasSportFilters={hasSportFilters}
-                      inverted={inverted}
-                    />
-                  ) : (
-                    <AgendaView
-                      anchorKey={anchorKey}
-                      todayKey={todayKey}
-                      calendarWindow={calendarWindow}
-                      activitiesByDate={activitiesByDate}
-                      eventsByDate={eventsByDate}
-                      metricsByDate={displayMetricsByDate}
-                      visibleActivities={visibleActivities}
-                      visibleEvents={visibleEvents}
-                      complianceByEvent={complianceByEvent}
-                      unitSystem={unitSystem}
-                      onSelectDay={handleSelectDay}
-                      onOpenWeek={openWeek}
-                      onClearFilters={clearSports}
-                      onToday={goToToday}
-                      hasSportFilters={hasSportFilters}
-                      inverted={inverted}
-                    />
-                  )}
+                  <div
+                    key={`${view}:${anchorKey}`}
+                    data-calendar-grid=""
+                    data-direction={
+                      inverted && periodDirection !== "fade"
+                        ? periodDirection === "next"
+                          ? "previous"
+                          : "next"
+                        : periodDirection
+                    }
+                    className="calendar-period-enter flex min-h-0 flex-1 flex-col"
+                  >
+                    {view === "week" ? (
+                      <WeekView
+                        anchorKey={anchorKey}
+                        todayKey={todayKey}
+                        weekStartsOn={weekStartsOn}
+                        activitiesByDate={activitiesByDate}
+                        eventsByDate={eventsByDate}
+                        metricsByDate={displayMetricsByDate}
+                        complianceByEvent={complianceByEvent}
+                        unitSystem={unitSystem}
+                        onSelectDay={handleSelectDay}
+                        hasSportFilters={hasSportFilters}
+                        inverted={inverted}
+                      />
+                    ) : view === "month" ? (
+                      <MonthView
+                        anchorKey={anchorKey}
+                        todayKey={todayKey}
+                        weekStartsOn={weekStartsOn}
+                        activitiesByDate={activitiesByDate}
+                        eventsByDate={eventsByDate}
+                        metricsByDate={displayMetricsByDate}
+                        complianceByEvent={complianceByEvent}
+                        unitSystem={unitSystem}
+                        onSelectDay={handleSelectDay}
+                        onClearFilters={clearSports}
+                        hasSportFilters={hasSportFilters}
+                        inverted={inverted}
+                      />
+                    ) : (
+                      <AgendaView
+                        anchorKey={anchorKey}
+                        todayKey={todayKey}
+                        calendarWindow={calendarWindow}
+                        activitiesByDate={activitiesByDate}
+                        eventsByDate={eventsByDate}
+                        metricsByDate={displayMetricsByDate}
+                        visibleActivities={visibleActivities}
+                        visibleEvents={visibleEvents}
+                        complianceByEvent={complianceByEvent}
+                        unitSystem={unitSystem}
+                        onSelectDay={handleSelectDay}
+                        onOpenWeek={openWeek}
+                        onClearFilters={clearSports}
+                        onToday={goToToday}
+                        hasSportFilters={hasSportFilters}
+                        inverted={inverted}
+                      />
+                    )}
+                  </div>
                 </div>
                 <DragOverlay dropAnimation={null}>
                   {draggedEvent ? (
@@ -1180,7 +927,7 @@ export function CalendarView({
             />
           ) : null}
 
-          {uploadOpen && intervalsConnected ? (
+          {uploadOpen && intervalsConnected && anchorKey ? (
             <ActivityUploadDialog
               defaultDate={anchorKey}
               stravaConnected={Boolean(providers.strava)}
@@ -1198,8 +945,7 @@ export function CalendarView({
               onSelectDay={handleSelectSearchDay}
             />
           ) : null}
-        </>
-      )}
+      </>
     </div>
   );
 }

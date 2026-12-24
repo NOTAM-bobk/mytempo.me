@@ -21,7 +21,13 @@ import {
   issueStoredSessionToken,
   parseRuleList,
 } from "@/lib/automation-server";
-import { ensureStravaWebhookSubscription } from "@/lib/strava/webhook";
+import {
+  checkStravaWebhookSubscription,
+  ensureStravaWebhookSubscription,
+  stravaWebhookStatusFromSetup,
+  type StravaWebhookStatus,
+} from "@/lib/strava/webhook";
+import type { AutomationRule } from "@/lib/automation";
 import type { SessionPayload } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +66,7 @@ function inactive(
   active: false;
   state: AutomationServerState;
   updatedAt: string | null;
+  webhook: null;
 } {
   return {
     ok: true,
@@ -67,11 +74,38 @@ function inactive(
     active: false,
     state: emptyAutomationState(),
     updatedAt: null,
+    webhook: null,
   };
 }
 
+/** True when the rules ask for activity edits, so a Strava push is useful. */
+function hasEnabledActivityRule(rules: readonly AutomationRule[]): boolean {
+  return rules.some(
+    (rule) => rule.enabled && rule.trigger.type === "activity",
+  );
+}
+
+/**
+ * Status of the Strava push subscription for this host. Strava sends a
+ * webhook as soon as an activity is uploaded, so rules run with the site
+ * closed. Read-only: POST creates the subscription when rules are saved.
+ */
+async function readWebhookStatus(
+  request: Request,
+  stravaAthleteId: string | null,
+  rules: readonly AutomationRule[],
+): Promise<StravaWebhookStatus | null> {
+  if (!stravaAthleteId || !hasEnabledActivityRule(rules)) return null;
+  const result = await checkStravaWebhookSubscription(request).catch(
+    () => null,
+  );
+  return result
+    ? stravaWebhookStatusFromSetup(result)
+    : { active: false, reason: "list_failed" };
+}
+
 /** Current background automation status for the signed-in session. */
-export async function GET() {
+export async function GET(request: NextRequest) {
   const session = await readSessionFromCookies();
   if (!session) {
     return jsonError(401, "reauth_required", "Connect an account to continue.");
@@ -86,12 +120,18 @@ export async function GET() {
   try {
     const account = await findAutomationAccount(identity);
     if (!account) return noStoreJson(inactive(configured));
+    const webhook = await readWebhookStatus(
+      request,
+      identity.stravaAthleteId,
+      account.rules,
+    );
     return noStoreJson({
       ok: true,
       configured: true,
       active: account.rules.length > 0,
       state: account.state,
       updatedAt: account.updatedAt,
+      webhook,
     });
   } catch (error) {
     return storeFailure(error);
@@ -194,13 +234,17 @@ export async function POST(request: NextRequest) {
       state,
     });
 
-    // Push events give instant Strava runs. Best effort: without a public
-    // HTTPS callback or verify token, the scheduled check still covers Strava.
-    const hasStravaActivityRule = rules.some(
-      (rule) => rule.enabled && rule.trigger.type === "activity",
-    );
-    if (identity.stravaAthleteId && hasStravaActivityRule) {
-      await ensureStravaWebhookSubscription(request).catch(() => null);
+    // Push events give instant Strava runs as soon as an activity is uploaded.
+    // Best effort: without a public HTTPS callback or verify token, the
+    // scheduled check still covers Strava.
+    let webhook: StravaWebhookStatus | null = null;
+    if (identity.stravaAthleteId && hasEnabledActivityRule(rules)) {
+      const setup = await ensureStravaWebhookSubscription(request).catch(
+        () => null,
+      );
+      webhook = setup
+        ? stravaWebhookStatusFromSetup(setup)
+        : { active: false, reason: "create_failed" };
     }
 
     return noStoreJson({
@@ -209,6 +253,7 @@ export async function POST(request: NextRequest) {
       active: true,
       state: saved.state,
       updatedAt: saved.updatedAt,
+      webhook,
     });
   } catch (error) {
     return storeFailure(error);

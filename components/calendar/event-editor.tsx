@@ -65,7 +65,7 @@ const API_FIELD_TO_FORM: Record<string, EventFormField> = {
 
 function fieldClass(hasError: boolean): string {
   return cn(
-    "h-11 w-full rounded-xl border bg-surface px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+    "h-11 w-full rounded-xl border bg-surface px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
     hasError ? "border-error" : "border-outline",
   );
 }
@@ -111,6 +111,32 @@ function Field({
         </p>
       ) : null}
     </div>
+  );
+}
+
+function FormSection({
+  title,
+  columns = 2,
+  children,
+}: {
+  title: string;
+  columns?: 2 | 3;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-4">
+      <h3 className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted">
+        {title}
+      </h3>
+      <div
+        className={cn(
+          "grid gap-4",
+          columns === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2",
+        )}
+      >
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -448,22 +474,27 @@ export function EventEditor({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[620px] flex-col overflow-hidden border border-outline bg-surface text-on-surface rounded-xl shadow-panel sm:max-h-[88dvh] sm:rounded-xl">
+        <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[600px] flex-col overflow-hidden rounded-t-2xl bg-surface text-on-surface shadow-panel sm:max-h-[88dvh] sm:rounded-2xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
               <h2
                 id={`${formId}-title`}
-                className="display-title text-[clamp(1.4rem,5vw,1.75rem)] text-on-surface"
+                className="display-title text-[clamp(1.35rem,4.5vw,1.6rem)] text-on-surface"
               >
                 {isEdit ? "Edit event" : "New event"}
               </h2>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                {isEdit
+                  ? "Change the details or remove this event."
+                  : "Add a session, race, note, or rest day."}
+              </p>
             </div>
             <button
               type="button"
               onClick={requestClose}
               disabled={isBusy}
               aria-label="Close event editor"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface disabled:opacity-50"
+              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
@@ -475,18 +506,18 @@ export function EventEditor({
             noValidate
             className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 sm:py-6">
               {serverError ? (
                 <div
                   role="alert"
-                  className="mb-4 rounded-xl border border-error/35 bg-error-container/60 px-3.5 py-3 text-sm text-on-error-container"
+                  className="mb-5 rounded-xl border border-error/35 bg-error-container/60 px-4 py-3 text-sm text-on-error-container"
                 >
                   {serverError}
                 </div>
               ) : null}
 
               {!isEdit ? (
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-outline bg-surface-muted/45 px-3.5 py-3">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-outline bg-surface-muted/45 px-4 py-3.5">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-on-surface">
                       Saved workout
@@ -499,7 +530,7 @@ export function EventEditor({
                     type="button"
                     onClick={() => setLibraryOpen(true)}
                     disabled={isBusy}
-                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                   >
                     <Library aria-hidden="true" className="size-4" strokeWidth={1.8} />
                     Get from library
@@ -510,13 +541,14 @@ export function EventEditor({
               {!isEdit && libraryMessage ? (
                 <p
                   role="status"
-                  className="mb-4 rounded-xl border border-secondary/30 bg-secondary-container/40 px-3.5 py-2.5 text-xs font-medium text-on-surface"
+                  className="mb-5 rounded-xl border border-secondary/30 bg-secondary-container/40 px-4 py-2.5 text-xs font-medium text-on-surface"
                 >
                   {libraryMessage}
                 </p>
               ) : null}
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-6">
+                <FormSection title="Details">
                 <Field
                   label="Type"
                   htmlFor={`${formId}-category`}
@@ -567,9 +599,7 @@ export function EventEditor({
                       ))}
                     </select>
                   </Field>
-                ) : (
-                  <div className="hidden sm:block" aria-hidden="true" />
-                )}
+                ) : null}
 
                 <Field
                   label="Name"
@@ -611,7 +641,9 @@ export function EventEditor({
                     className={fieldClass(Boolean(errors.name))}
                   />
                 </Field>
+                </FormSection>
 
+                <FormSection title="Schedule">
                 <Field
                   label="Date"
                   htmlFor={`${formId}-startDate`}
@@ -661,9 +693,7 @@ export function EventEditor({
                       )}
                     />
                   </Field>
-                ) : (
-                  <div className="hidden sm:block" aria-hidden="true" />
-                )}
+                ) : null}
 
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-outline bg-surface-muted/60 px-3.5 py-3 text-sm sm:col-span-2">
                   <input
@@ -791,9 +821,10 @@ export function EventEditor({
                     />
                   </Field>
                 ) : null}
+                </FormSection>
 
                 {showsTargets ? (
-                  <>
+                  <FormSection title="Targets" columns={3}>
                     <Field
                       label="Duration"
                       htmlFor={`${formId}-durationMinutes`}
@@ -871,7 +902,6 @@ export function EventEditor({
                       error={errors.load}
                       errorId={errorId("load")}
                       optional
-                      className="sm:col-span-2"
                     >
                       <input
                         id={`${formId}-load`}
@@ -895,9 +925,10 @@ export function EventEditor({
                         )}
                       />
                     </Field>
-                  </>
+                  </FormSection>
                 ) : null}
 
+                <FormSection title="Notes">
                 <Field
                   label="Description"
                   htmlFor={`${formId}-description`}
@@ -924,21 +955,22 @@ export function EventEditor({
                       descriptionHint,
                     )}
                     className={cn(
-                      "min-h-24 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60",
+                      "min-h-24 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
                       errors.description ? "border-error" : "border-outline",
                     )}
                   />
                 </Field>
+                </FormSection>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-outline bg-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-6">
+            <div className="flex flex-wrap items-center gap-2.5 border-t border-outline bg-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-6">
               {canDelete ? (
                 confirmingDelete ? (
                   <div
                     role="group"
                     aria-label="Confirm delete"
-                    className="mr-auto flex flex-wrap items-center gap-2 rounded-xl border border-error/40 bg-error-container/50 px-3 py-2 text-xs text-on-error-container"
+                    className="flex flex-wrap items-center gap-2 rounded-xl border border-error/40 bg-error-container/50 px-3 py-2 text-xs text-on-error-container"
                   >
                     <span className="font-medium">Delete this event?</span>
                     <button
@@ -970,7 +1002,7 @@ export function EventEditor({
                     type="button"
                     onClick={() => setConfirmingDelete(true)}
                     disabled={isBusy}
-                    className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-full border border-error/50 px-4 text-sm font-semibold text-error transition-colors hover:bg-error-container/50 disabled:opacity-50"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-error/50 px-4 text-sm font-semibold text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                     Delete
@@ -978,27 +1010,29 @@ export function EventEditor({
                 )
               ) : null}
 
-              <button
-                type="button"
-                onClick={requestClose}
-                disabled={isBusy}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isBusy}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
-              >
-                {isBusy ? (
-                  <LoaderCircle
-                    aria-hidden="true"
-                    className="size-4 animate-spin"
-                  />
-                ) : null}
-                {isEdit ? "Save changes" : "Add event"}
-              </button>
+              <div className="ml-auto flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={requestClose}
+                  disabled={isBusy}
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isBusy}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                >
+                  {isBusy ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-4 animate-spin"
+                    />
+                  ) : null}
+                  {isEdit ? "Save changes" : "Add event"}
+                </button>
+              </div>
             </div>
           </form>
         </div>

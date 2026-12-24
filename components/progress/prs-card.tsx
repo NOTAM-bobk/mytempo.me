@@ -20,7 +20,7 @@ export function PrsCard({
   return (
     <section
       aria-labelledby="progress-prs-heading"
-      className="overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
+      className="overflow-hidden rounded-2xl surface-3d shadow-panel"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 pb-3 pt-4 sm:px-5 sm:pt-5">
         <div className="flex min-w-0 items-start gap-3">
@@ -79,7 +79,7 @@ export function PrsCard({
               <button
                 type="button"
                 onClick={onViewAll}
-                className="rounded-md font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="rounded-md font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 +{remaining} more
               </button>

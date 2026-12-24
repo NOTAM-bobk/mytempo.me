@@ -10,6 +10,8 @@ import { FitnessProgressionChart } from "@/components/fitness/fitness-progressio
 import { SectionError } from "@/components/fitness/section-error";
 import { SPORT_COLOR_VAR } from "@/components/fitness/volume-chart";
 import { SportProgressionChart } from "@/components/fitness/sport-progression-chart";
+import { AnimatedValue } from "@/components/ui/animated-value";
+import { Reveal } from "@/components/ui/reveal";
 import { SPORT_ICONS, SPORT_TONES } from "@/components/ui/sport-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DateRange } from "@/lib/calendar";
@@ -130,6 +132,7 @@ export function ProgressionSection({
 
   return (
     <section aria-labelledby="progression-heading" className="space-y-4">
+      <Reveal>
       <div>
         <h2
           id="progression-heading"
@@ -141,10 +144,12 @@ export function ProgressionSection({
           Fitness, load, and sport trends over the selected range.
         </p>
       </div>
+      </Reveal>
 
+      <Reveal>
       <section
         aria-labelledby="fitness-progression-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
       >
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
@@ -163,14 +168,14 @@ export function ProgressionSection({
               <div>
                 <dt className="inline">Fitness </dt>
                 <dd className="tnum inline font-semibold text-on-surface">
-                  {fitness.latestCtl.toFixed(1)}
+                  <AnimatedValue text={fitness.latestCtl.toFixed(1)} />
                 </dd>
               </div>
               {fitness.ctlChange !== null ? (
                 <div>
                   <dt className="inline">Range change </dt>
                   <dd className="tnum inline font-semibold text-on-surface">
-                    {formatSigned(fitness.ctlChange)}
+                    <AnimatedValue text={formatSigned(fitness.ctlChange)} />
                   </dd>
                 </div>
               ) : null}
@@ -222,10 +227,12 @@ export function ProgressionSection({
           </div>
         )}
       </section>
+      </Reveal>
 
+      <Reveal>
       <section
         aria-labelledby="sport-progression-heading"
-        className="rounded-xl border border-outline bg-surface p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+        className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
       >
         <div className="min-w-0">
           <h3
@@ -284,7 +291,7 @@ export function ProgressionSection({
                     aria-pressed={active}
                     onClick={() => setSelectedSport(item.group)}
                     className={cn(
-                      "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                      "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       active
                         ? SPORT_TONES[item.group].chipActive
                         : SPORT_TONES[item.group].chipIdle,
@@ -307,7 +314,7 @@ export function ProgressionSection({
                   Sessions
                 </dt>
                 <dd className="tnum mt-1 text-base font-semibold text-on-surface">
-                  {activeSport.totalSessions}
+                  <AnimatedValue text={String(activeSport.totalSessions)} />
                 </dd>
               </div>
               <div className="min-w-0 rounded-xl bg-surface-container/45 px-3.5 py-3">
@@ -315,11 +322,13 @@ export function ProgressionSection({
                   {activeSport.volumeKind === "distance" ? "Distance" : "Time"}
                 </dt>
                 <dd className="tnum mt-1 text-base font-semibold text-on-surface">
-                  {formatSportVolume(
-                    activeSport.volumeKind,
-                    activeSport.totalVolume,
-                    unitSystem,
-                  )}
+                  <AnimatedValue
+                    text={formatSportVolume(
+                      activeSport.volumeKind,
+                      activeSport.totalVolume,
+                      unitSystem,
+                    )}
+                  />
                 </dd>
               </div>
               {activeSport.metric && activeSport.latestPerformance !== null ? (
@@ -328,20 +337,24 @@ export function ProgressionSection({
                     {performanceLabel(activeSport)}
                   </dt>
                   <dd className="tnum mt-1 text-base font-semibold text-on-surface">
-                    {formatSportPerformance(
-                      activeSport.metric,
-                      activeSport.latestPerformance,
-                      unitSystem,
-                    )}
+                    <AnimatedValue
+                      text={formatSportPerformance(
+                        activeSport.metric,
+                        activeSport.latestPerformance,
+                        unitSystem,
+                      )}
+                    />
                   </dd>
                   {activeSport.bestPerformance !== null ? (
                     <dd className="tnum mt-0.5 truncate text-[0.68rem] text-muted">
                       Best{" "}
-                      {formatSportPerformance(
-                        activeSport.metric,
-                        activeSport.bestPerformance,
-                        unitSystem,
-                      )}
+                      <AnimatedValue
+                        text={formatSportPerformance(
+                          activeSport.metric,
+                          activeSport.bestPerformance,
+                          unitSystem,
+                        )}
+                      />
                     </dd>
                   ) : null}
                 </div>
@@ -400,6 +413,7 @@ export function ProgressionSection({
           </div>
         )}
       </section>
+      </Reveal>
     </section>
   );
 }

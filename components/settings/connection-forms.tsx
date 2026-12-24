@@ -57,7 +57,7 @@ const PROVIDER_LABELS: Record<AddableProviderId, string> = {
   intervals: "intervals.icu",
   garmin: "Garmin",
   garminMcp: "Garmin MCP",
-  ai: "AI",
+  ai: "AI Coach",
 };
 
 const SUBMIT_LABELS: Record<AddableProviderId, string> = {
@@ -515,7 +515,7 @@ export function AddConnectionForm({
                 href={mcpPreset.linkUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline decoration-secondary/30 underline-offset-2 transition-colors hover:decoration-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="mt-3 inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline decoration-secondary/30 underline-offset-2 transition-colors hover:decoration-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {mcpPreset.linkLabel ?? "Open server page"}
                 <ArrowUpRight
@@ -702,7 +702,7 @@ export function AddConnectionForm({
                 href={aiOption.keyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline decoration-secondary/30 underline-offset-2 transition-colors hover:decoration-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="mt-3 inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline decoration-secondary/30 underline-offset-2 transition-colors hover:decoration-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Open {aiOption.shortLabel} API keys
                 <ArrowUpRight
