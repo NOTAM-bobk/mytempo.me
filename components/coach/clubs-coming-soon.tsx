@@ -25,7 +25,7 @@ export function ClubsComingSoon() {
   return (
     <div className="space-y-5">
       <PageHeading title="Clubs">
-        <span className="inline-flex items-center rounded-full border border-outline bg-surface-muted px-2.5 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-muted">
+        <span className="inline-flex items-center rounded-full border border-outline bg-surface-muted px-2.5 py-1 text-[0.7rem] font-medium text-muted">
           Paid feature
         </span>
       </PageHeading>
@@ -40,7 +40,7 @@ export function ClubsComingSoon() {
               <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-container text-on-primary-container">
                 <UsersRound aria-hidden="true" className="size-5" strokeWidth={1.8} />
               </span>
-              <span className="rounded-full border border-outline bg-surface-muted px-2.5 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-muted">
+              <span className="rounded-full border border-outline bg-surface-muted px-2.5 py-1 text-[0.7rem] font-medium text-muted">
                 Coming soon
               </span>
             </div>

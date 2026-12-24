@@ -703,6 +703,6 @@ describe("sport mix insights and tips", () => {
       (item) => item.id === "good-sport-mix",
     );
     expect(tip).toMatchObject({ title: "Good sport mix", tone: "good" });
-    expect(tip?.body).toContain("run, ride");
+    expect(tip?.body).toContain("run and ride sessions");
   });
 });

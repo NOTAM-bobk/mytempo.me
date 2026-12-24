@@ -284,13 +284,7 @@ function FileRow({
                   className="inline-flex items-center gap-1.5"
                 >
                   {index > 0 ? <span aria-hidden="true">·</span> : null}
-                  <span
-                    className={
-                      index === meta.length - 1 ? "uppercase tracking-wide" : undefined
-                    }
-                  >
-                    {part}
-                  </span>
+                  <span>{part}</span>
                 </span>
               ))}
             </p>

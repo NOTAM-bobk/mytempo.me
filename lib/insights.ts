@@ -797,13 +797,17 @@ export function buildAdaptiveTips(snapshot: TrainingSnapshot): AdaptiveTip[] {
     snapshot.sportMix.length >= 2 &&
     topSport.share <= 0.75
   ) {
-    const names = snapshot.sportMix
-      .map((item) => SPORT_GROUPS[item.group].label.toLowerCase())
-      .join(", ");
+    const names = snapshot.sportMix.map((item) =>
+      SPORT_GROUPS[item.group].label.toLowerCase(),
+    );
+    const list =
+      names.length === 2
+        ? `${names[0]} and ${names[1]}`
+        : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
     push({
       id: "good-sport-mix",
       title: "Good sport mix",
-      body: `You trained ${names} in the last 7 days. Spreading load across sports helps you stay fresh and strong.`,
+      body: `You logged ${list} sessions in the last 7 days. Spreading load across sports helps you stay fresh and strong.`,
       tone: "good",
     });
   }

@@ -52,7 +52,7 @@ export function GearCard({
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide",
+            "shrink-0 rounded-full px-2 py-0.5 text-[0.68rem] font-medium",
             GEAR_STATUS_PILL[stat.status],
           )}
         >

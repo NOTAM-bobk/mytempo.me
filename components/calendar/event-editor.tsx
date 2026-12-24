@@ -126,7 +126,7 @@ function FormSection({
 }) {
   return (
     <section className="space-y-4">
-      <h3 className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted">
+      <h3 className="text-[0.72rem] font-medium text-muted">
         {title}
       </h3>
       <div

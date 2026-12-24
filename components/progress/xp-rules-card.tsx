@@ -68,8 +68,8 @@ function LimitBox({
   caption: string;
 }) {
   return (
-    <div className="rounded-lg border border-outline bg-surface px-3 py-2.5">
-      <p className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted">
+    <div className="border-t border-outline pt-2.5">
+      <p className="text-[0.7rem] font-medium text-muted">
         {label}
       </p>
       <p className="tnum mt-0.5 text-sm font-semibold text-on-surface">{value}</p>
@@ -170,7 +170,7 @@ export function XpRulesCard({
           If an award is bigger than what is left under a limit, only the
           remaining XP is paid for that period.
         </p>
-        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        <div className="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-3">
           <LimitBox
             label="Daily limit"
             value={`${DAILY_XP_LIMIT.toLocaleString("en-US")} XP`}

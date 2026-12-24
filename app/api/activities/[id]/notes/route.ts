@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isValidActivityId } from "@/lib/activity-id";
-import type { ActivityNoteResponse } from "@/lib/activity-notes";
+import type {
+  ActivityCoachNote,
+  ActivityNoteResponse,
+} from "@/lib/activity-notes";
 import { activityNotePutSchema } from "@/lib/activity-notes";
 import {
   accountErrorResponse,
@@ -8,6 +11,13 @@ import {
   rateLimitResponse,
   readJsonBody,
 } from "@/lib/account/route-helpers";
+import { coachErrorResponse } from "@/lib/coach/route-helpers";
+import {
+  CoachStoreError,
+  isCoachStoreConfigured,
+  listCoachNotesForAthlete,
+  markCoachActivityNotesRead,
+} from "@/lib/coach/supabase";
 import {
   AccountStoreError,
   getActivityNote,
@@ -50,6 +60,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       ok: true,
       available: false,
       note: null,
+      coachNotes: [],
       ...(message ? { message } : {}),
     } satisfies ActivityNoteResponse);
 
@@ -58,10 +69,24 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 
   try {
     const note = await getActivityNote(session.account.id, id);
+    // Coach notes are optional: a missing table never blocks the athlete's
+    // own note, so a failure here returns an empty list.
+    let coachNotes: ActivityCoachNote[] = [];
+    if (isCoachStoreConfigured()) {
+      try {
+        coachNotes = await listCoachNotesForAthlete({
+          athleteAccountId: session.account.id,
+          activityId: id,
+        });
+      } catch {
+        coachNotes = [];
+      }
+    }
     return noStoreJson({
       ok: true,
       available: true,
       note: note && note.note.length > 0 ? note : null,
+      coachNotes,
     } satisfies ActivityNoteResponse);
   } catch (error) {
     if (
@@ -143,5 +168,61 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     } satisfies ActivityNoteResponse);
   } catch (error) {
     return accountErrorResponse(error);
+  }
+}
+
+/**
+ * PATCH /api/activities/[id]/notes
+ * Mark coach notes on this activity as read. Called when the athlete opens
+ * the Notes panel on an activity with an unread coach note.
+ */
+export async function PATCH(request: NextRequest, context: RouteContext) {
+  if (!isSameOriginRequest(request)) {
+    return jsonError(403, "forbidden", "This request came from another site.");
+  }
+  const { id } = await context.params;
+  if (!isValidActivityId(id)) {
+    return jsonError(404, "not_found", "This activity was not found.");
+  }
+
+  const session = await readSessionFromCookies();
+  if (!session) {
+    return jsonError(
+      401,
+      "reauth_required",
+      "Connect your account to read activity notes.",
+    );
+  }
+  if (session.demo) {
+    return jsonError(
+      403,
+      "demo_read_only",
+      "Demo mode is read-only. Connect your account to save notes.",
+    );
+  }
+  if (!session.account) {
+    return jsonError(401, "account_required", NO_ACCOUNT_MESSAGE);
+  }
+
+  const limit = accountSyncLimiter.check(session.account.id);
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
+  if (!isCoachStoreConfigured()) {
+    return noStoreJson({ ok: true, marked: false });
+  }
+
+  try {
+    await markCoachActivityNotesRead({
+      athleteAccountId: session.account.id,
+      activityId: id,
+    });
+    return noStoreJson({ ok: true, marked: true });
+  } catch (error) {
+    if (
+      error instanceof CoachStoreError &&
+      (error.code === "coach_not_ready" || error.code === "coach_not_configured")
+    ) {
+      return noStoreJson({ ok: true, marked: false });
+    }
+    return coachErrorResponse(error);
   }
 }

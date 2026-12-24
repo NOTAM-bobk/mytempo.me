@@ -62,7 +62,7 @@ export function QuestBanner({
               <Compass aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />
             </span>
             <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+              <p className="text-[0.7rem] font-medium text-muted">
                 Training quest
               </p>
               <h2

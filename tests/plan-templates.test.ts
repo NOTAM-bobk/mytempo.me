@@ -57,6 +57,7 @@ describe("plan templates", () => {
       "triathlon",
       "olympic",
       "half-iron",
+      "year",
     ]);
     expect(getPlanTemplate("10k").distanceMeters).toBe(10_000);
     expect(getPlanTemplate("marathon").distanceMeters).toBe(42_195);
@@ -871,6 +872,84 @@ describe("new race templates and plan options", () => {
       ok: true,
       seconds: 21_600,
     });
+  });
+
+  it("builds a one-year plan that ends on a goal day", () => {
+    const goalDate = raceDateForWeeks(52);
+    const result = buildTrainingPlan(
+      baseValues({
+        templateId: "year",
+        raceDate: goalDate,
+        daysPerWeek: "4",
+        weeklyDistance: "34",
+        targetTime: "50:00",
+      }),
+      { today: TODAY, units: "metric" },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { plan } = result;
+    expect(plan.weeks).toHaveLength(52);
+    expect(plan.title).toBe("One-year plan · 52 weeks");
+    const lastWeek = plan.weeks[plan.weeks.length - 1]!;
+    expect(lastWeek.phase).toBe("race");
+    const goalDay = lastWeek.sessions.find(
+      (session) => session.type === "race",
+    );
+    expect(goalDay?.name).toBe("Goal day");
+    expect(goalDay?.date).toBe(goalDate);
+    expect(plan.weeks.filter((week) => week.phase === "taper")).toHaveLength(2);
+    expect(plan.weeks.at(-2)?.phase).toBe("taper");
+    expect(plan.weeks.at(-3)?.phase).toBe("taper");
+    const tooSoon = buildTrainingPlan(
+      baseValues({ templateId: "year", raceDate: raceDateForWeeks(20) }),
+      { today: TODAY, units: "metric" },
+    );
+    expect(tooSoon.ok).toBe(false);
+    if (!tooSoon.ok) {
+      expect(tooSoon.errors.raceDate).toContain("at least 40 weeks");
+      expect(tooSoon.errors.raceDate).toContain("goal date");
+    }
+  });
+
+  it("changes the training emphasis for each goal", () => {
+    const build = (goal: PlanFormValues["goal"]) =>
+      buildTrainingPlan(baseValues({ goal, raceDate: raceDateForWeeks(12) }), {
+        today: TODAY,
+        units: "metric",
+      });
+    const race = build("race");
+    const distance = build("distance");
+    const speed = build("speed");
+    const threshold = build("threshold");
+    expect(race.ok && distance.ok && speed.ok && threshold.ok).toBe(true);
+    if (!race.ok || !distance.ok || !speed.ok || !threshold.ok) return;
+
+    expect(distance.plan.goal).toBe("distance");
+    expect(speed.plan.goal).toBe("speed");
+    expect(threshold.plan.goal).toBe("threshold");
+    expect(distance.plan.summary.totalDistanceMeters).toBeGreaterThan(
+      race.plan.summary.totalDistanceMeters,
+    );
+    expect(distance.plan.title).toBe(race.plan.title);
+    expect(
+      race.plan.notes.some((note) => note.startsWith("Goal:")),
+    ).toBe(true);
+
+    const firstSpeedQuality = allSessions(speed.plan.weeks).find(
+      (session) => session.type === "intervals" || session.type === "tempo",
+    );
+    expect(firstSpeedQuality?.type).toBe("intervals");
+    expect(
+      allSessions(threshold.plan.weeks).some((session) =>
+        session.name.startsWith("Threshold run"),
+      ),
+    ).toBe(true);
+    expect(
+      allSessions(race.plan.weeks).some((session) =>
+        session.name.startsWith("Threshold run"),
+      ),
+    ).toBe(false);
   });
 
   it("uses an optional race name in the plan title", () => {

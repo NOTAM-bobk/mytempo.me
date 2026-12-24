@@ -21,6 +21,7 @@ import { useActivitiesRange } from "@/hooks/use-activities";
 import { useHideOnScrollDown } from "@/hooks/use-hide-on-scroll";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
+import { useUnreadActivityNotes } from "@/hooks/use-unread";
 import { MascotBadge } from "@/components/ui/mascot";
 import {
   ACTIVITY_PAGE_SIZE,
@@ -106,6 +107,7 @@ export function ActivitiesView({
   const unitSystem = useUnitSystem();
   const router = useRouter();
   const controlsHidden = useHideOnScrollDown();
+  const { activityIds: unreadNoteIds } = useUnreadActivityNotes();
 
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<ActivitySort>("date-desc");
@@ -658,6 +660,7 @@ export function ActivitiesView({
                 unitSystem={unitSystem}
                 todayKey={todayKey ?? ""}
                 index={index}
+                hasUnreadNote={unreadNoteIds.has(activity.id)}
               />
             ))}
           </ul>

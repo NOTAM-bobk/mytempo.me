@@ -76,7 +76,7 @@ function StatusBadge({ status }: { status: CoachAthlete["status"] }) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.06em]",
+        "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[0.68rem] font-medium",
         pending
           ? "border-outline bg-surface-muted text-muted"
           : "border-[color-mix(in_oklab,var(--data)_35%,transparent)] bg-data-soft text-on-surface",
