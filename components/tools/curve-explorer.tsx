@@ -144,8 +144,12 @@ export function CurveExplorer() {
         title={`No ${kind === "power" ? "power" : "pace"} curve data in this period`}
         body={
           kind === "power"
-            ? "Power curves need rides with power data. Try a longer period, or check that your rides sync with power from Garmin or intervals.icu."
-            : "Pace curves need runs with distance data. Try a longer period, or check that your runs sync from Garmin or intervals.icu."
+            ? rangeId === "all"
+              ? "Power curves need rides with power data. Check that your rides include power in your connected app."
+              : "Power curves need rides with power data. Pick a longer period, or check that your rides include power in your connected app."
+            : rangeId === "all"
+              ? "Pace curves need runs with distance data. Check that your runs sync from your connected app."
+              : "Pace curves need runs with distance data. Pick a longer period, or check that your runs sync from your connected app."
         }
       >
         <Link
