@@ -936,7 +936,7 @@ export function ActivityChart({
         role="status"
         aria-live="polite"
         aria-label="Values at cursor"
-        className="sticky top-16 z-20 mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-outline/70 bg-surface/95 px-4 py-3 shadow-sm backdrop-blur-md md:top-4"
+        className="sticky top-4 z-20 mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-outline/70 bg-surface/95 px-4 py-3 shadow-sm backdrop-blur-md"
       >
         {activeIndex !== null ? (
           <>

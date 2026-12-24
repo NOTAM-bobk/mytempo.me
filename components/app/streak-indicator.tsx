@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Small activity streak number that sits on the corner of the profile avatar
- * in the top bar. It hides when there is no active streak. The account button
- * label carries the same information for screen readers.
+ * in the account menu. It hides when there is no active streak. The account
+ * button label carries the same information for screen readers.
  */
 export function StreakBadge({ className }: { className?: string }) {
   const { streak, today, ready } = useActivityStreak();

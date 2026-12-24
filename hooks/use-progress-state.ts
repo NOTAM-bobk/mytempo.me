@@ -290,8 +290,8 @@ export type EquippedBadge = {
 
 /**
  * Badge currently shown on the avatar. Reads the same device-local store as
- * the Progress ledger, so the top bar and account menu update as soon as a
- * badge is bought or equipped without loading Progress data.
+ * the Progress ledger, so the account menu updates as soon as a badge is
+ * bought or equipped without loading Progress data.
  */
 export function useEquippedBadge(): EquippedBadge {
   const stored = useSyncExternalStore(
@@ -311,9 +311,10 @@ export type ActivityStreakView = {
 };
 
 /**
- * Activity streak for the top bar. It previews finished-day rollovers (weekly
- * freezes, auto-used freezes, and a broken streak) from the device-local
- * ledger without waiting for Progress data. Progress writes the real state.
+ * Activity streak for the account menu. It previews finished-day rollovers
+ * (weekly freezes, auto-used freezes, and a broken streak) from the
+ * device-local ledger without waiting for Progress data. Progress writes the
+ * real state.
  */
 export function useActivityStreak(): ActivityStreakView {
   const today = useTodayKey();

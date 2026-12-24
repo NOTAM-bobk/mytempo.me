@@ -400,7 +400,7 @@ describe("streak freezes and weekly grants", () => {
   });
 });
 
-describe("top bar streak preview", () => {
+describe("account menu streak preview", () => {
   it("previews missed days and weekly grants without changing stored state", () => {
     const stored = seeded({
       current: 2,

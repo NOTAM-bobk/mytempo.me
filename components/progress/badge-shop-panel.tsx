@@ -79,7 +79,7 @@ export type BuyFreezeResult =
 /**
  * Rewards shop. Earned XP buys Streak Freezes, the premium Week Freeze, and
  * cosmetic avatar badges. One owned badge can be equipped on the avatar in
- * the top bar and account menu.
+ * the account menu.
  */
 export function BadgeShopPanel({
   totalXp,
@@ -208,8 +208,8 @@ export function BadgeShopPanel({
           </h3>
           <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-muted">
             Spend available XP on streak protection or a badge for your avatar.
-            Freezes are used automatically; equipped badges show in the top bar
-            and account menu.
+            Freezes are used automatically; equipped badges show in the account
+            menu.
           </p>
         </div>
         <div className="flex items-center gap-3 rounded-xl border border-outline bg-surface-muted/40 px-3.5 py-2.5">
@@ -380,7 +380,7 @@ export function BadgeShopPanel({
             <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted">
               Cosmetic rings for your avatar. Each price step adds polish:
               solid, glow, gradient, prism, and legend rings. Equip any badge
-              you own to show it in the top bar and account menu.
+              you own to show it in the account menu.
             </p>
           </div>
           {equipped ? (

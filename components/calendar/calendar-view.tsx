@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,30 +15,17 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   LoaderCircle,
   Map as MapIcon,
   RefreshCw,
   X,
 } from "lucide-react";
 import { DataError } from "@/components/app/data-error";
-import {
-  useTopBarLeadingSlot,
-  useTopBarSlot,
-} from "@/components/app/top-bar-slot";
 import { ActivityHeatmap } from "@/components/calendar/activity-heatmap";
 import { ActivityUploadDialog } from "@/components/calendar/activity-upload-dialog";
 import { AgendaView } from "@/components/calendar/agenda-view";
 import { CalendarSearchDialog } from "@/components/calendar/calendar-search-dialog";
-import {
-  CalendarModeSwitcher,
-  CalendarMoreMenu,
-  CalendarTopBar,
-  type CalendarScreenMode,
-} from "@/components/calendar/calendar-top-bar";
-import { SportDropdown } from "@/components/calendar/sport-dropdown";
+import { CalendarToolbar } from "@/components/calendar/calendar-toolbar";
 import { EventDragPreview } from "@/components/calendar/calendar-dnd";
 import { DaySheet } from "@/components/calendar/day-sheet";
 import {
@@ -56,10 +42,6 @@ import { useImportedCalendar } from "@/hooks/use-imported-calendar";
 import { toImportedCalendarEvent } from "@/lib/calendar-import";
 import { saveCalendarOfflineSnapshot } from "@/lib/offline-snapshot";
 import { buttonClassName } from "@/components/ui/button";
-import {
-  SegmentedControl,
-  type SegmentedOption,
-} from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   calendarDataQueryKey,
@@ -97,6 +79,7 @@ import {
   formatDateRange,
   formatDayLong,
   formatDayShort,
+  formatMonthYear,
 } from "@/lib/calendar-format";
 import {
   isValidDateKey,
@@ -120,6 +103,7 @@ import {
   shiftEventToDay,
   type EventCompliance,
 } from "@/lib/planning";
+import type { CalendarScreenMode } from "@/lib/calendar-state";
 import type { CalendarView as CalendarViewMode } from "@/lib/prefs";
 import { orderSportGroups, type SportGroupId } from "@/lib/sports";
 import { cn } from "@/lib/utils";
@@ -127,12 +111,6 @@ import { cn } from "@/lib/utils";
 // Opening the site shows the current date. Reset the saved anchor to today once
 // per page load, while keeping the saved view and screen mode.
 let resetAnchorOnLoad = false;
-
-const VIEW_OPTIONS: readonly SegmentedOption<CalendarViewMode>[] = [
-  { value: "week", label: "Week" },
-  { value: "month", label: "Month" },
-  { value: "agenda", label: "Agenda" },
-];
 
 // Stable empty list so memoized calendar props do not change every render.
 const NO_COACH_EVENTS: CalendarEventSummary[] = [];
@@ -162,15 +140,15 @@ function CalendarSkeleton() {
         aria-hidden="true"
         className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline px-3 py-2 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline px-3 py-2.5 sm:px-4">
           <div className="flex gap-2">
-            <Skeleton className="h-8 w-16" rounded="md" />
-            <Skeleton className="h-8 w-36" rounded="md" />
-            <Skeleton className="h-8 w-16" rounded="md" />
+            <Skeleton className="h-9 w-9" rounded="lg" />
+            <Skeleton className="h-9 w-36" rounded="lg" />
+            <Skeleton className="hidden h-9 w-28 sm:block" rounded="lg" />
           </div>
           <div className="flex gap-2">
-            <Skeleton className="h-8 w-36" rounded="md" />
-            <Skeleton className="h-8 w-24" rounded="md" />
+            <Skeleton className="h-9 w-40" rounded="lg" />
+            <Skeleton className="h-9 w-24" rounded="lg" />
           </div>
         </div>
         <div className="flex min-h-0 flex-1 flex-col p-2 sm:p-3">
@@ -296,8 +274,6 @@ export function CalendarView({
   const [searchOpen, setSearchOpen] = useState(false);
   const [mapOlderFrom, setMapOlderFrom] = useState<DateKey | null>(null);
   const [mapAll, setMapAll] = useState(false);
-  const topBarSlot = useTopBarSlot();
-  const topBarLeadingSlot = useTopBarLeadingSlot();
   const [notice, setNotice] = useState<{
     tone: "success" | "error";
     message: string;
@@ -696,20 +672,6 @@ export function CalendarView({
           olderRange ? olderRange.from : calendarWindow.visibleStart
         }-to-${calendarWindow.visibleEnd}.png`
     : "zone2-map.png";
-  const periodUnit = view === "week" ? "week" : "month";
-  const periodControls = [
-    { direction: -1 as const, label: `Previous ${periodUnit}`, Icon: ChevronLeft },
-    { direction: 1 as const, label: `Next ${periodUnit}`, Icon: ChevronRight },
-  ];
-  const orderedPeriodControls = inverted
-    ? [...periodControls].reverse()
-    : periodControls;
-  const todayInView = Boolean(
-    todayKey &&
-      calendarWindow &&
-      todayKey >= calendarWindow.visibleStart &&
-      todayKey <= calendarWindow.visibleEnd,
-  );
   const hasSportFilters = selectedSports.size > 0;
 
   const showBodyError = intervalsConnected && isError && !covered;
@@ -746,12 +708,19 @@ export function CalendarView({
     if (todayKey) setCalendarState({ anchor: todayKey });
   }
 
-  function handlePickDate(value: string) {
-    if (!isValidDateKey(value)) return;
+  function handlePickMonth(year: number, monthIndex: number) {
     resetMapRange();
-    if (value < MIN_DATE_KEY) setCalendarState({ anchor: MIN_DATE_KEY });
-    else if (value > MAX_DATE_KEY) setCalendarState({ anchor: MAX_DATE_KEY });
-    else setCalendarState({ anchor: value });
+    const month = String(monthIndex + 1).padStart(2, "0");
+    const monthPrefix = `${String(year).padStart(4, "0")}-${month}`;
+    // A month pick keeps today when it is in that month. Other months open on
+    // their first day, which is also the first week in week view.
+    const next =
+      todayKey && todayKey.startsWith(`${monthPrefix}-`)
+        ? todayKey
+        : `${monthPrefix}-01`;
+    if (next < MIN_DATE_KEY) setCalendarState({ anchor: MIN_DATE_KEY });
+    else if (next > MAX_DATE_KEY) setCalendarState({ anchor: MAX_DATE_KEY });
+    else setCalendarState({ anchor: next });
   }
 
   function clearSports() {
@@ -945,33 +914,6 @@ export function CalendarView({
         </div>
       ) : null}
 
-      {topBarLeadingSlot && todayKey && anchorKey && calendarWindow
-        ? createPortal(
-            <CalendarModeSwitcher
-              screenMode={screenMode}
-              onScreenModeChange={changeScreenMode}
-            />,
-            topBarLeadingSlot,
-          )
-        : null}
-
-      {topBarSlot && todayKey && anchorKey && calendarWindow
-        ? createPortal(
-            <CalendarTopBar
-              onUpload={() => setUploadOpen(true)}
-              onSearch={() => setSearchOpen(true)}
-              onRefresh={handleRefresh}
-              onAddEvent={() => openCreateEditor(anchorKey)}
-              refreshing={isFetching || olderFetching}
-              addDisabled={!anchorKey}
-              addEventButtonRef={addEventButtonRef}
-              showUpload={intervalsConnected}
-              showAddEvent={intervalsConnected}
-            />,
-            topBarSlot,
-          )
-        : null}
-
       {!todayKey || !anchorKey || !calendarWindow ? (
         <CalendarSkeleton />
       ) : (
@@ -980,94 +922,39 @@ export function CalendarView({
             aria-label="Training calendar"
             className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
           >
-            <div className="border-b border-outline">
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2.5 px-3 py-3 md:flex md:flex-wrap md:gap-2 md:px-4 md:py-2">
-                <div className="col-span-2 flex min-w-0 items-center gap-1 md:order-1 md:col-span-1 md:flex-none">
-                  {orderedPeriodControls.map(({ direction, label, Icon }) => (
-                    <button
-                      key={direction}
-                      type="button"
-                      onClick={() => shiftPeriod(direction)}
-                      aria-label={label}
-                      className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-95 md:size-8"
-                    >
-                      <Icon aria-hidden="true" className="size-4" />
-                    </button>
-                  ))}
-                  <h2 aria-live="polite" className="sr-only">
-                    {periodTitle}
-                  </h2>
-                  <label className="relative inline-flex min-w-0 flex-1 items-center md:ml-1 md:flex-none">
-                    <span className="sr-only">Jump to date</span>
-                    <CalendarDays
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-2.5 size-4 text-muted md:size-3.5"
-                    />
-                    <input
-                      type="date"
-                      aria-label="Jump to date"
-                      value={anchorKey}
-                      min={MIN_DATE_KEY}
-                      max={MAX_DATE_KEY}
-                      onChange={(event) => handlePickDate(event.target.value)}
-                      className="tnum h-9 w-full min-w-0 rounded-lg border border-outline bg-transparent pl-8 pr-2 text-base font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:h-8 md:w-[10.5rem] md:text-xs"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={goToToday}
-                    disabled={todayInView}
-                    className={cn(
-                      "inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-outline-strong bg-surface px-3 text-[13px] font-medium text-on-surface transition-[background-color,transform] duration-150 hover:bg-surface-muted active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 md:h-8 md:text-xs",
-                      todayInView && "hidden md:inline-flex",
-                    )}
-                  >
-                    Today
-                  </button>
-                  <span role="status" className="sr-only">
-                    {isFetching && !isPending ? "Updating calendar" : ""}
-                  </span>
-                </div>
+            <CalendarToolbar
+              periodTitle={periodTitle}
+              monthLabel={formatMonthYear(anchorKey)}
+              anchorKey={anchorKey}
+              todayKey={todayKey}
+              onSelectMonth={handlePickMonth}
+              onToday={goToToday}
+              onAddEvent={() => openCreateEditor(anchorKey)}
+              addEventButtonRef={addEventButtonRef}
+              showAddEvent={intervalsConnected}
+              onUpload={() => setUploadOpen(true)}
+              showUpload={intervalsConnected}
+              onSearch={() => setSearchOpen(true)}
+              onSync={handleRefresh}
+              syncing={isFetching || olderFetching}
+              screenMode={screenMode}
+              onScreenModeChange={changeScreenMode}
+              view={view}
+              onViewChange={changeView}
+              sportGroups={sportGroups}
+              selectedSports={selectedSports}
+              onSportsChange={setSelectedSports}
+            >
+              {preferences.progressEnabled ? (
+                <span className="hidden sm:inline-flex">
+                  <ProgressWeekPill providers={providers} />
+                </span>
+              ) : null}
+            </CalendarToolbar>
 
-                <div className="flex items-center gap-2 md:order-3 md:ml-auto">
-                  {preferences.progressEnabled ? (
-                    <span className="hidden sm:inline-flex">
-                      <ProgressWeekPill providers={providers} />
-                    </span>
-                  ) : null}
-                  {screenMode === "calendar" ? (
-                    <SegmentedControl
-                      name="calendarView"
-                      value={view}
-                      options={VIEW_OPTIONS}
-                      onChange={changeView}
-                      size="md"
-                    />
-                  ) : (
-                    <p className="tnum text-[13px] font-medium text-muted md:text-xs">
-                      {mapPeriodLabel}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-end gap-1 md:order-2 md:ml-1">
-                  {sportGroups.length > 0 ? (
-                    <SportDropdown
-                      groups={sportGroups}
-                      selected={selectedSports}
-                      onChange={setSelectedSports}
-                    />
-                  ) : null}
-                  <CalendarMoreMenu
-                    onUpload={() => setUploadOpen(true)}
-                    onSearch={() => setSearchOpen(true)}
-                    onRefresh={handleRefresh}
-                    refreshing={isFetching || olderFetching}
-                    showUpload={intervalsConnected}
-                  />
-                </div>
-              </div>
-            </div>
+            <span role="status" className="sr-only">
+              {isFetching && !isPending ? "Updating calendar" : ""}
+            </span>
 
             {isError && data && covered ? (
               <div

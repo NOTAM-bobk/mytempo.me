@@ -415,7 +415,7 @@ export function syncLedgerActivityStreak<T extends { streak: StreakState }>(
 }
 
 /**
- * Preview the streak for the top bar without activity data. It rolls finished
+ * Preview the streak for the account menu without activity data. It rolls finished
  * days forward, grants weekly freezes, and auto-uses freezes for missed days
  * without writing to the ledger. Progress sync persists the real state later.
  */

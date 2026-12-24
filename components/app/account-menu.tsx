@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, Settings } from "lucide-react";
+import { ChevronDown, ChevronUp, Settings } from "lucide-react";
 import { CopyPublicIdButton } from "@/components/account/copy-public-id";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
@@ -41,8 +41,9 @@ const ACCOUNT_MODE_OPTIONS: readonly SegmentedOption<AccountMode>[] = [
 ];
 
 /**
- * Account button in the top bar. It opens a dropdown with the profile,
- * units and theme controls, and sign out.
+ * Account button in the sidebar footer (or the phone More sheet). The menu
+ * opens upward in the sidebar and drops inline in the sheet. It holds the
+ * profile, units and theme controls, and sign out.
  */
 export function AccountMenu({
   providers,
@@ -50,6 +51,9 @@ export function AccountMenu({
   pending,
   account = null,
   showStreak = false,
+  placement = "sidebar",
+  collapsed = false,
+  onNavigate,
 }: {
   providers: ProviderStatus;
   athleteName?: string;
@@ -57,6 +61,12 @@ export function AccountMenu({
   account?: AccountInfo | null;
   /** Show the streak number on the avatar when Progress and streaks are on. */
   showStreak?: boolean;
+  /** Sidebar footer drop-up, or inline panel in the phone More sheet. */
+  placement?: "sidebar" | "sheet";
+  /** Icon-only sidebar button when the sidebar is collapsed. */
+  collapsed?: boolean;
+  /** Runs before a menu link leaves the page, such as closing the sheet. */
+  onNavigate?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -71,6 +81,8 @@ export function AccountMenu({
   const streakView = useActivityStreak();
   const streakOn = showStreak && preferences.streakEnabled && !pending;
   const streakDays = streakOn ? streakView.streak.current : 0;
+  const inSheet = placement === "sheet";
+  const iconOnly = collapsed && !inSheet;
 
   useEffect(() => {
     if (!open) return;
@@ -126,19 +138,164 @@ export function AccountMenu({
     streakOn && streakView.ready && streakDays > 0
       ? `. Activity streak: ${streakDays} ${streakDays === 1 ? "day" : "days"}`
       : "";
+  const triggerLabel = `Account menu${accountName ? `: ${accountName}` : ""}${streakLabel}`;
+
+  const panel = (
+    <div
+      id={panelId}
+      className={cn(
+        "menu-enter overflow-hidden rounded-xl border border-outline bg-surface",
+        inSheet
+          ? "mt-2 w-full"
+          : cn(
+              "absolute z-50 max-h-[calc(100dvh-5.5rem)] w-[17.5rem] max-w-[calc(100vw-2rem)] overflow-y-auto shadow-panel",
+              iconOnly
+                ? "bottom-0 left-[calc(100%+0.5rem)]"
+                : "bottom-[calc(100%+0.375rem)] left-0",
+            ),
+      )}
+    >
+      <div className="flex items-center gap-3 px-3.5 py-3">
+        {pending ? (
+          <span className="skeleton block size-9 shrink-0 rounded-full" />
+        ) : (
+          <AthleteAvatar name={avatarName} size="md" badgeId={badgeId} />
+        )}
+        <div className="min-w-0">
+          {pending ? (
+            <>
+              <span className="skeleton block h-3.5 w-28 rounded-full" />
+              <span className="skeleton mt-2 block h-2.5 w-16 rounded-full" />
+            </>
+          ) : (
+            <>
+              <p className="truncate text-sm font-medium text-on-surface">
+                {accountName}
+              </p>
+              {accountMeta ? (
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full",
+                      metaConnected ? "bg-secondary" : "bg-outline-strong",
+                    )}
+                  />
+                  <span className="truncate">{accountMeta}</span>
+                </p>
+              ) : null}
+              {badge ? (
+                <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2 py-0.5 text-[0.65rem] font-semibold text-muted">
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 rounded-full"
+                    style={{ backgroundColor: badge.color }}
+                  />
+                  {badge.name} · {getBadgeRingTier(badge.costXp).name}
+                </p>
+              ) : null}
+            </>
+          )}
+        </div>
+      </div>
+
+      {account ? (
+        <div className="border-t border-outline px-3.5 py-3">
+          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+            Public ID
+          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-outline bg-surface-muted/50 py-1 pl-2.5 pr-1">
+            <code className="truncate font-mono text-sm font-semibold tracking-wide text-on-surface">
+              {account.publicId}
+            </code>
+            <CopyPublicIdButton publicId={account.publicId} />
+          </div>
+        </div>
+      ) : null}
+
+      <div className="border-t border-outline px-1.5 py-1.5">
+        <Link
+          href="/settings"
+          onClick={() => {
+            setOpen(false);
+            onNavigate?.();
+          }}
+          className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <Settings
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted"
+            strokeWidth={1.75}
+          />
+          Settings
+        </Link>
+      </div>
+
+      <div className="space-y-3 border-t border-outline px-3.5 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <span id={modeLabelId} className="text-xs font-medium text-muted">
+            Account
+          </span>
+          <SegmentedControl
+            name="account-mode"
+            labelledBy={modeLabelId}
+            value={preferences.accountMode}
+            options={ACCOUNT_MODE_OPTIONS}
+            onChange={(accountMode) => setPreference({ accountMode })}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span id={unitsLabelId} className="text-xs font-medium text-muted">
+            Units
+          </span>
+          <SegmentedControl
+            name="account-units"
+            labelledBy={unitsLabelId}
+            value={unitSystem}
+            options={UNIT_OPTIONS}
+            onChange={(units) => setPreference({ units })}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span id={themeLabelId} className="text-xs font-medium text-muted">
+            Theme
+          </span>
+          <SegmentedControl
+            name="account-theme"
+            labelledBy={themeLabelId}
+            value={preferences.theme}
+            options={THEME_OPTIONS}
+            onChange={(theme) => setPreference({ theme })}
+          />
+        </div>
+      </div>
+
+      <div className="border-t border-outline px-1.5 py-1.5">
+        <SignOutButton
+          variant="ghost"
+          size="md"
+          className="w-full gap-0"
+          buttonClassName="w-full justify-start px-2"
+        />
+      </div>
+    </div>
+  );
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative min-w-0">
       <button
         ref={buttonRef}
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         aria-haspopup="true"
-        aria-label={`Account menu${streakLabel}`}
+        aria-label={triggerLabel}
+        title={iconOnly ? accountName || "Account menu" : undefined}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "flex h-10 items-center gap-2 rounded-lg pl-1 pr-1 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:pr-1.5",
+          "flex w-full items-center rounded-xl text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+          iconOnly ? "h-11 justify-center px-0" : "gap-2.5 px-2",
+          inSheet ? "py-2" : "min-h-11 py-1.5",
           open && "bg-surface-muted",
         )}
       >
@@ -150,66 +307,21 @@ export function AccountMenu({
           )}
           {streakDays > 0 ? <StreakBadge /> : null}
         </span>
-        <span className="hidden min-w-0 sm:block">
-          {pending ? (
-            <>
-              <span className="skeleton block h-3.5 w-24 rounded-full" />
-              <span className="skeleton mt-1.5 block h-2.5 w-14 rounded-full" />
-            </>
-          ) : (
-            <>
-              <span className="block max-w-[9rem] truncate text-[0.8125rem] font-medium leading-tight text-on-surface">
-                {accountName}
-              </span>
-              {accountMeta ? (
-                <span className="mt-0.5 flex items-center gap-1.5 text-[0.7rem] leading-none text-muted">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "size-1.5 rounded-full",
-                      metaConnected ? "bg-secondary" : "bg-outline-strong",
-                    )}
-                  />
-                  <span className="max-w-[8rem] truncate">{accountMeta}</span>
-                </span>
-              ) : null}
-            </>
-          )}
-        </span>
-        <ChevronDown
-          aria-hidden="true"
-          className={cn(
-            "hidden size-4 shrink-0 text-muted transition-transform duration-150 sm:block",
-            open && "rotate-180",
-          )}
-          strokeWidth={1.75}
-        />
-      </button>
-
-      {open ? (
-        <div
-          id={panelId}
-          className="menu-enter absolute right-0 top-[calc(100%+0.375rem)] z-50 w-[17.5rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-outline bg-surface shadow-panel"
-        >
-          <div className="flex items-center gap-3 px-3.5 py-3">
-            {pending ? (
-              <span className="skeleton block size-9 shrink-0 rounded-full" />
-            ) : (
-              <AthleteAvatar name={avatarName} size="md" badgeId={badgeId} />
-            )}
-            <div className="min-w-0">
+        {iconOnly ? null : (
+          <>
+            <span className="min-w-0 flex-1">
               {pending ? (
                 <>
-                  <span className="skeleton block h-3.5 w-28 rounded-full" />
-                  <span className="skeleton mt-2 block h-2.5 w-16 rounded-full" />
+                  <span className="skeleton block h-3.5 w-24 rounded-full" />
+                  <span className="skeleton mt-1.5 block h-2.5 w-14 rounded-full" />
                 </>
               ) : (
                 <>
-                  <p className="truncate text-sm font-medium text-on-surface">
+                  <span className="block truncate text-[0.8125rem] font-medium leading-tight text-on-surface">
                     {accountName}
-                  </p>
+                  </span>
                   {accountMeta ? (
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+                    <span className="mt-0.5 flex items-center gap-1.5 text-[0.7rem] leading-none text-muted">
                       <span
                         aria-hidden="true"
                         className={cn(
@@ -217,102 +329,36 @@ export function AccountMenu({
                           metaConnected ? "bg-secondary" : "bg-outline-strong",
                         )}
                       />
-                      <span className="truncate">{accountMeta}</span>
-                    </p>
-                  ) : null}
-                  {badge ? (
-                    <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2 py-0.5 text-[0.65rem] font-semibold text-muted">
-                      <span
-                        aria-hidden="true"
-                        className="size-1.5 rounded-full"
-                        style={{ backgroundColor: badge.color }}
-                      />
-                      {badge.name} · {getBadgeRingTier(badge.costXp).name}
-                    </p>
+                      <span className="min-w-0 truncate">{accountMeta}</span>
+                    </span>
                   ) : null}
                 </>
               )}
-            </div>
-          </div>
-
-          {account ? (
-            <div className="border-t border-outline px-3.5 py-3">
-              <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
-                Public ID
-              </p>
-              <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-outline bg-surface-muted/50 py-1 pl-2.5 pr-1">
-                <code className="truncate font-mono text-sm font-semibold tracking-wide text-on-surface">
-                  {account.publicId}
-                </code>
-                <CopyPublicIdButton publicId={account.publicId} />
-              </div>
-            </div>
-          ) : null}
-
-          <div className="border-t border-outline px-1.5 py-1.5">
-            <Link
-              href="/settings"
-              onClick={() => setOpen(false)}
-              className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <Settings
+            </span>
+            {inSheet ? (
+              <ChevronDown
                 aria-hidden="true"
-                className="size-4 shrink-0 text-muted"
+                className={cn(
+                  "size-4 shrink-0 text-muted transition-transform duration-150",
+                  open && "rotate-180",
+                )}
                 strokeWidth={1.75}
               />
-              Settings
-            </Link>
-          </div>
+            ) : (
+              <ChevronUp
+                aria-hidden="true"
+                className={cn(
+                  "size-4 shrink-0 text-muted transition-transform duration-150",
+                  open && "rotate-180",
+                )}
+                strokeWidth={1.75}
+              />
+            )}
+          </>
+        )}
+      </button>
 
-          <div className="space-y-3 border-t border-outline px-3.5 py-3">
-            <div className="flex items-center justify-between gap-3">
-              <span id={modeLabelId} className="text-xs font-medium text-muted">
-                Account
-              </span>
-              <SegmentedControl
-                name="account-mode"
-                labelledBy={modeLabelId}
-                value={preferences.accountMode}
-                options={ACCOUNT_MODE_OPTIONS}
-                onChange={(accountMode) => setPreference({ accountMode })}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span id={unitsLabelId} className="text-xs font-medium text-muted">
-                Units
-              </span>
-              <SegmentedControl
-                name="account-units"
-                labelledBy={unitsLabelId}
-                value={unitSystem}
-                options={UNIT_OPTIONS}
-                onChange={(units) => setPreference({ units })}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span id={themeLabelId} className="text-xs font-medium text-muted">
-                Theme
-              </span>
-              <SegmentedControl
-                name="account-theme"
-                labelledBy={themeLabelId}
-                value={preferences.theme}
-                options={THEME_OPTIONS}
-                onChange={(theme) => setPreference({ theme })}
-              />
-            </div>
-          </div>
-
-          <div className="border-t border-outline px-1.5 py-1.5">
-            <SignOutButton
-              variant="ghost"
-              size="md"
-              className="w-full gap-0"
-              buttonClassName="w-full justify-start px-2"
-            />
-          </div>
-        </div>
-      ) : null}
+      {open ? panel : null}
     </div>
   );
 }

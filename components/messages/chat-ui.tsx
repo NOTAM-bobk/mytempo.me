@@ -10,7 +10,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { createPortal } from "react-dom";
 import {
   Activity as ActivityIcon,
   ArrowLeft,
@@ -22,10 +21,6 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import {
-  useTopBarLeadingSlot,
-  useTopBarSlot,
-} from "@/components/app/top-bar-slot";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { inputClassName } from "@/components/ui/secret-input";
@@ -179,9 +174,9 @@ const SOURCE_OPTIONS: readonly {
 ];
 
 /**
- * Messages controls that sit in the app top bar: back button, chat name, the
- * Zone2/intervals switcher, New chat, and Refresh. Rendered through portals
- * into the AppShell top bar slots so the inbox card gets the full page height.
+ * Messages controls above the inbox: back button, chat name, the
+ * Zone2/intervals switcher, New chat, and Refresh. It sits at the top of the
+ * messages page so the inbox card keeps the rest of the page height.
  */
 export function MessagesTopBar({
   onBack,
@@ -216,114 +211,102 @@ export function MessagesTopBar({
   /** Hide the back button when there is no screen to go back to. */
   hideBack?: boolean;
 }) {
-  const leadingSlot = useTopBarLeadingSlot();
-  const actionsSlot = useTopBarSlot();
   const switchOptions = SOURCE_OPTIONS.filter(
     (option) => option.value === source || showIntervalsSwitch,
   );
 
   return (
-    <>
-      {leadingSlot
-        ? createPortal(
-            <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
-              {hideBack ? null : (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-3 pb-2 pt-3 sm:px-6 sm:pb-3 sm:pt-4">
+      <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
+        {hideBack ? null : (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label={backLabel}
+            title={backLabel}
+            className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:size-9"
+          >
+            <ArrowLeft
+              aria-hidden="true"
+              className="size-4"
+              strokeWidth={1.9}
+            />
+          </button>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold leading-tight text-on-surface">
+            {title}
+          </p>
+          {subtitle ? (
+            <p className="hidden truncate text-[0.68rem] leading-tight text-muted sm:block">
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-1.5">
+        {switchOptions.length > 1 ? (
+          <div
+            role="group"
+            aria-label="Message source"
+            className="flex shrink-0 rounded-lg border border-outline bg-surface-muted p-0.5"
+          >
+            {switchOptions.map((option) => {
+              const active = option.value === source;
+              return (
                 <button
+                  key={option.value}
                   type="button"
-                  onClick={onBack}
-                  aria-label={backLabel}
-                  title={backLabel}
-                  className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:size-9"
-                >
-                  <ArrowLeft
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={1.9}
-                  />
-                </button>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold leading-tight text-on-surface">
-                  {title}
-                </p>
-                {subtitle ? (
-                  <p className="hidden truncate text-[0.68rem] leading-tight text-muted sm:block">
-                    {subtitle}
-                  </p>
-                ) : null}
-              </div>
-            </div>,
-            leadingSlot,
-          )
-        : null}
-      {actionsSlot
-        ? createPortal(
-            <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
-              {switchOptions.length > 1 ? (
-              <div
-                role="group"
-                aria-label="Message source"
-                className="flex shrink-0 rounded-lg border border-outline bg-surface-muted p-0.5"
-              >
-                {switchOptions.map((option) => {
-                  const active = option.value === source;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => {
-                        if (!active) onSwitch(option.value);
-                      }}
-                      aria-pressed={active}
-                      aria-label={option.fullLabel}
-                      title={option.fullLabel}
-                      className={cn(
-                        "h-7 rounded-md px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-8 sm:px-2.5 sm:text-xs",
-                        active
-                          ? "bg-surface text-on-surface shadow-panel"
-                          : "text-muted hover:text-on-surface",
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-              ) : null}
-              <button
-                type="button"
-                onClick={onNewChat}
-                disabled={newChatDisabled}
-                aria-label={newChatLabel}
-                title={newChatTitle ?? newChatLabel}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-2.5"
-              >
-                <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
-                <span className="hidden lg:inline">{newChatLabel}</span>
-              </button>
-              <button
-                type="button"
-                onClick={onRefresh}
-                disabled={refreshing}
-                aria-label="Refresh messages"
-                title="Refresh messages"
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 sm:h-9 sm:px-2.5"
-              >
-                <RefreshCw
-                  aria-hidden="true"
+                  onClick={() => {
+                    if (!active) onSwitch(option.value);
+                  }}
+                  aria-pressed={active}
+                  aria-label={option.fullLabel}
+                  title={option.fullLabel}
                   className={cn(
-                    "size-3.5",
-                    refreshing && "animate-spin motion-reduce:animate-none",
+                    "h-7 rounded-md px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-8 sm:px-2.5 sm:text-xs",
+                    active
+                      ? "bg-surface text-on-surface shadow-panel"
+                      : "text-muted hover:text-on-surface",
                   )}
-                  strokeWidth={1.8}
-                />
-                <span className="hidden lg:inline">Refresh</span>
-              </button>
-            </div>,
-            actionsSlot,
-          )
-        : null}
-    </>
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+        <button
+          type="button"
+          onClick={onNewChat}
+          disabled={newChatDisabled}
+          aria-label={newChatLabel}
+          title={newChatTitle ?? newChatLabel}
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-2.5"
+        >
+          <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
+          <span className="hidden lg:inline">{newChatLabel}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={refreshing}
+          aria-label="Refresh messages"
+          title="Refresh messages"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 sm:h-9 sm:px-2.5"
+        >
+          <RefreshCw
+            aria-hidden="true"
+            className={cn(
+              "size-3.5",
+              refreshing && "animate-spin motion-reduce:animate-none",
+            )}
+            strokeWidth={1.8}
+          />
+          <span className="hidden lg:inline">Refresh</span>
+        </button>
+      </div>
+    </div>
   );
 }
 

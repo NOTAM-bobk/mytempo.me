@@ -84,8 +84,8 @@ export function ProfileIconSettings({ name }: { name?: string | null }) {
         </p>
         <p className="mt-0.5 max-w-md text-sm leading-relaxed text-muted">
           {savedToAccount
-            ? "Shown in the top bar, account menu, and Progress. The image is resized on this device and saved to your zone2 account."
-            : "Shown in the top bar, account menu, and Progress. The image is resized and saved only in this browser's local storage."}
+            ? "Shown in the account menu and Progress. The image is resized on this device and saved to your zone2 account."
+            : "Shown in the account menu and Progress. The image is resized and saved only in this browser's local storage."}
         </p>
         {error ? (
           <InlineAlert tone="error" className="mt-3">

@@ -29,9 +29,7 @@ import { NotificationWatcher } from "@/components/app/notification-watcher";
 import { CoachRequestBanner } from "@/components/coach/coach-request-banner";
 import { PlannedAutomationWatcher } from "@/components/automation/planned-automation-watcher";
 import { StravaAutomationWatcher } from "@/components/automation/strava-automation-watcher";
-import { TopBarBreadcrumb } from "@/components/app/top-bar-breadcrumb";
 import { TopProgressBar } from "@/components/app/top-progress-bar";
-import { TopBarSlotProvider } from "@/components/app/top-bar-slot";
 import {
   isActivePath,
   SidebarNav,
@@ -216,9 +214,6 @@ export function AppShell({
   // It closes on link click, Escape, backdrop click, or a resize to desktop.
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
-  const [topBarSlotEl, setTopBarSlotEl] = useState<HTMLDivElement | null>(null);
-  const [topBarLeadingEl, setTopBarLeadingEl] =
-    useState<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const restoreMoreFocusRef = useRef(false);
@@ -237,7 +232,8 @@ export function AppShell({
   const moreActive = moreItems.some((item) =>
     isActivePath(pathname, item.href),
   );
-  const tabCount = navItems.length + (moreItems.length > 0 ? 1 : 0);
+  // The More tab is always present on phones: the account menu lives there.
+  const tabCount = navItems.length + 1;
   const accountPending = providers.intervals && isPending;
 
   useEffect(() => {
@@ -309,7 +305,6 @@ export function AppShell({
   const isMessages = pathname === "/messages";
 
   return (
-    <TopBarSlotProvider leading={topBarLeadingEl} actions={topBarSlotEl}>
     <div className="min-h-dvh bg-background">
       <TopProgressBar />
       <NotificationWatcher
@@ -368,6 +363,17 @@ export function AppShell({
           )}
         >
           <div className="flex flex-col gap-1">
+            <AccountMenu
+              providers={providers}
+              athleteName={athlete?.name}
+              pending={accountPending}
+              account={account}
+              collapsed={collapsed}
+              showStreak={
+                preferences.progressEnabled &&
+                (providers.intervals || providers.garmin)
+              }
+            />
             <button
               type="button"
               onClick={() => setPreference({ sidebarCollapsed: !collapsed })}
@@ -408,48 +414,6 @@ export function AppShell({
           collapsed ? "md:pl-[4.5rem]" : "md:pl-56",
         )}
       >
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-outline bg-[color-mix(in_oklab,var(--surface)_82%,transparent)] px-4 backdrop-blur-md md:px-6">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            {isMessages ? null : (
-              <Brand
-                href={homeHref}
-                size={26}
-                compactWordmarkOnMobile
-                className="md:hidden"
-              />
-            )}
-            {isCalendar || isMessages ? null : (
-              <TopBarBreadcrumb pathname={pathname} />
-            )}
-            <div
-              id="top-bar-leading"
-              ref={setTopBarLeadingEl}
-              className="flex min-w-0 flex-1 items-center gap-1 empty:hidden"
-            />
-          </div>
-
-          {/* On phones the slot holds only the calendar Add button and sits
-              beside the account avatar. From md up it joins the header row. */}
-          <div
-            id="top-bar-slot"
-            ref={setTopBarSlotEl}
-            className="flex min-w-0 shrink-0 items-center gap-1 empty:hidden md:contents"
-          />
-
-          <div className="flex shrink-0 items-center gap-1">
-            <AccountMenu
-              providers={providers}
-              athleteName={athlete?.name}
-              pending={accountPending}
-              account={account}
-              showStreak={
-                preferences.progressEnabled &&
-                (providers.intervals || providers.garmin)
-              }
-            />
-          </div>
-        </header>
-
         <main
           id="main"
           tabIndex={-1}
@@ -462,14 +426,14 @@ export function AppShell({
           {isCalendar ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-3.5rem)]"
+              className="page-enter flex h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))] flex-col md:h-dvh"
             >
               {children}
             </div>
           ) : isAi || isMessages ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:h-[calc(100dvh-3.5rem)]"
+              className="page-enter flex h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:h-dvh"
             >
               {children}
             </div>
@@ -534,44 +498,42 @@ export function AppShell({
                 </li>
               );
             })}
-            {moreItems.length > 0 ? (
-              <li className="min-w-0 flex-1">
-                <button
-                  ref={moreButtonRef}
-                  type="button"
-                  onClick={() => setMoreOpen(true)}
-                  aria-haspopup="dialog"
-                  aria-expanded={moreOpen}
-                  aria-controls="mobile-more"
-                  className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
-                >
-                  {moreActive ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
-                    />
-                  ) : null}
-                  <Ellipsis
-                    aria-hidden="true"
-                    className={cn(
-                      "size-5 shrink-0",
-                      moreActive ? "text-primary" : "text-muted",
-                    )}
-                    strokeWidth={moreActive ? 2 : 1.75}
-                  />
+            <li className="min-w-0 flex-1">
+              <button
+                ref={moreButtonRef}
+                type="button"
+                onClick={() => setMoreOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={moreOpen}
+                aria-controls="mobile-more"
+                className="group relative flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                {moreActive ? (
                   <span
-                    className={cn(
-                      "max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
-                      moreActive
-                        ? "font-medium text-on-surface"
-                        : "text-muted",
-                    )}
-                  >
-                    More
-                  </span>
-                </button>
-              </li>
-            ) : null}
+                    aria-hidden="true"
+                    className="absolute inset-x-5 top-0 h-[2px] rounded-b bg-primary"
+                  />
+                ) : null}
+                <Ellipsis
+                  aria-hidden="true"
+                  className={cn(
+                    "size-5 shrink-0",
+                    moreActive ? "text-primary" : "text-muted",
+                  )}
+                  strokeWidth={moreActive ? 2 : 1.75}
+                />
+                <span
+                  className={cn(
+                    "max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
+                    moreActive
+                      ? "font-medium text-on-surface"
+                      : "text-muted",
+                  )}
+                >
+                  More
+                </span>
+              </button>
+            </li>
           </ul>
         </nav>
       ) : null}
@@ -593,7 +555,7 @@ export function AppShell({
           />
           <div
             ref={sheetRef}
-            className="sheet-panel absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-outline bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 shadow-panel"
+            className="sheet-panel absolute inset-x-0 bottom-0 max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain rounded-t-2xl border-t border-outline bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 shadow-panel"
           >
             <div
               aria-hidden="true"
@@ -615,7 +577,26 @@ export function AppShell({
                 />
               </button>
             </div>
-            <nav aria-label="More pages">
+            <div
+              className={cn(
+                "pb-2",
+                moreItems.length > 0 && "border-b border-outline",
+              )}
+            >
+              <AccountMenu
+                providers={providers}
+                athleteName={athlete?.name}
+                pending={accountPending}
+                account={account}
+                placement="sheet"
+                onNavigate={closeMore}
+                showStreak={
+                  preferences.progressEnabled &&
+                  (providers.intervals || providers.garmin)
+                }
+              />
+            </div>
+            <nav aria-label="More pages" className="pt-1">
               <ul role="list" className="flex list-none flex-col gap-0.5">
                 {moreItems.map((item) => {
                   const active = isActivePath(pathname, item.href);
@@ -654,6 +635,5 @@ export function AppShell({
         </div>
       ) : null}
     </div>
-    </TopBarSlotProvider>
   );
 }

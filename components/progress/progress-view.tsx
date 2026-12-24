@@ -72,8 +72,8 @@ const TABS: readonly { id: ProgressTab; label: string }[] = [
   { id: "xp", label: "XP history" },
 ];
 
-/** On/off switch shown at the top of Progress. The top bar already shows the
- * page name, so there is no repeated page title here. */
+/** On/off switch shown at the top of Progress. The sidebar marks the current
+ * page, so there is no repeated page title here. */
 function ProgressToolbar() {
   const { preferences, setPreference } = usePreferences();
   return (
