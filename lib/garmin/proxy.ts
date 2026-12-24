@@ -646,7 +646,7 @@ async function activityIntervals(
     intervals.push({
       id: String(index + 1),
       type: "WORK",
-      label: `Lap ${index + 1}`,
+      label: `Interval ${index + 1}`,
       startIndex: null,
       endIndex: null,
       startTimeSeconds: round(start),

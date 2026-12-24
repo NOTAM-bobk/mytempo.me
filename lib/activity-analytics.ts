@@ -3,6 +3,117 @@ import type {
   ActivityDetail,
   ActivityStreams,
 } from "@/lib/intervals/types";
+
+/**
+ * Aerobic decoupling from streams: the percentage change in efficiency
+ * (power per heartbeat, or speed per heartbeat without power) from the first
+ * half of the session to the second half. Returns null when the stream is too
+ * short or lacks heart rate and effort data.
+ */
+export function computeAerobicDecoupling(
+  streams: ActivityStreams | null | undefined,
+): number | null {
+  if (!streams) return null;
+  const count = streams.time.length;
+  if (count < 4) return null;
+
+  const times = streams.time;
+  const validTime = (index: number): number | null => {
+    const time = times[index];
+    return typeof time === "number" && Number.isFinite(time) && time >= 0
+      ? time
+      : null;
+  };
+  const heartRateAt = (index: number): number | null => {
+    const value = streams.heartrate[index];
+    return typeof value === "number" && Number.isFinite(value) && value > 0
+      ? value
+      : null;
+  };
+  const wattsAt = (index: number): number | null => {
+    const value = streams.watts[index];
+    return typeof value === "number" && Number.isFinite(value) && value > 0
+      ? value
+      : null;
+  };
+  const speedAt = (index: number): number | null => {
+    const value = streams.speed[index];
+    return typeof value === "number" && Number.isFinite(value) && value > 0
+      ? value
+      : null;
+  };
+
+  let powerSamples = 0;
+  let speedSamples = 0;
+  for (let index = 0; index < count; index += 1) {
+    if (validTime(index) === null || heartRateAt(index) === null) continue;
+    if (wattsAt(index) !== null) powerSamples += 1;
+    if (speedAt(index) !== null) speedSamples += 1;
+  }
+  const usePower = powerSamples >= 4;
+  const effortAt = usePower ? wattsAt : speedAt;
+  if ((usePower ? powerSamples : speedSamples) < 4) return null;
+
+  let firstTime: number | null = null;
+  let lastTime: number | null = null;
+  for (let index = 0; index < count; index += 1) {
+    const time = validTime(index);
+    if (time === null || effortAt(index) === null || heartRateAt(index) === null) {
+      continue;
+    }
+    if (firstTime === null) firstTime = time;
+    lastTime = time;
+  }
+  if (firstTime === null || lastTime === null) return null;
+  if (lastTime - firstTime < 300) return null;
+  const midpoint = (firstTime + lastTime) / 2;
+
+  let effortFirst = 0;
+  let effortSecond = 0;
+  let hrFirst = 0;
+  let hrSecond = 0;
+  let durationFirst = 0;
+  let durationSecond = 0;
+
+  for (let index = 0; index < count - 1; index += 1) {
+    const start = validTime(index);
+    const end = validTime(index + 1);
+    const effort = effortAt(index);
+    const hr = heartRateAt(index);
+    if (
+      start === null ||
+      end === null ||
+      end <= start ||
+      effort === null ||
+      hr === null
+    ) {
+      continue;
+    }
+    const firstPart = Math.max(0, Math.min(end, midpoint) - start);
+    const secondPart = Math.max(0, end - Math.max(start, midpoint));
+    if (firstPart > 0) {
+      effortFirst += effort * firstPart;
+      hrFirst += hr * firstPart;
+      durationFirst += firstPart;
+    }
+    if (secondPart > 0) {
+      effortSecond += effort * secondPart;
+      hrSecond += hr * secondPart;
+      durationSecond += secondPart;
+    }
+  }
+
+  if (durationFirst < 60 || durationSecond < 60) return null;
+  const efficiencyFirst =
+    effortFirst / durationFirst / (hrFirst / durationFirst);
+  const efficiencySecond =
+    effortSecond / durationSecond / (hrSecond / durationSecond);
+  if (!(efficiencyFirst > 0) || !(efficiencySecond > 0)) return null;
+  const decoupling =
+    ((efficiencyFirst - efficiencySecond) / efficiencyFirst) * 100;
+  if (!Number.isFinite(decoupling)) return null;
+  return Math.round(decoupling * 10) / 10;
+}
 import type { SportGroupId } from "@/lib/sports";
 import {
   formatDistanceShort,

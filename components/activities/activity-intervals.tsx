@@ -63,8 +63,7 @@ export function ActivityIntervals({
     <div className="overflow-x-auto rounded-2xl border border-outline">
       <table className="w-full min-w-[600px] border-collapse text-left text-sm">
         <caption className="sr-only">
-          Intervals and laps. Select a row to highlight it on the charts and
-          map.
+          Intervals. Select a row to highlight it on the charts and map.
         </caption>
         <thead>
           <tr className="bg-surface-container/60 text-xs font-medium text-muted">

@@ -499,7 +499,11 @@ export function FitnessView({
                   pose="stretch"
                   icon={TrendingUp}
                   title="No fitness data yet"
-                  body="Finish activities with training load, or sync wellness data in intervals.icu, to see fitness and form."
+                  body={
+                    garminConnected
+                      ? "Finish Garmin activities with training load to see fitness and form."
+                      : "Finish activities with training load, or sync wellness data in intervals.icu, to see fitness and form."
+                  }
                 >
                   {intervalsConnected ? (
                     <a

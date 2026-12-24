@@ -30,6 +30,7 @@ import { ActivityZones } from "@/components/activities/activity-zones";
 import { DataError } from "@/components/app/data-error";
 import { buttonClassName } from "@/components/ui/button";
 import { LimitedBadge } from "@/components/ui/limited-badge";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SportTile } from "@/components/ui/sport-mark";
 import {
@@ -41,6 +42,7 @@ import {
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError } from "@/lib/api-client";
+import { computeAerobicDecoupling } from "@/lib/activity-analytics";
 import {
   buildSplits,
   getRoutePoints,
@@ -56,6 +58,7 @@ import {
   resolveAdjacentActivities,
   type DetailStatGroup,
 } from "@/lib/activity-detail";
+import { detectAutoIntervals } from "@/lib/auto-intervals";
 import { getActivityDateKey } from "@/lib/calendar";
 import {
   formatActivityDate,
@@ -144,6 +147,16 @@ const GROUP_ICONS: Record<DetailStatGroup["id"], LucideIcon> = {
 };
 
 type CopyState = "idle" | "copied" | "error";
+
+type IntervalSource = "watch" | "auto";
+
+const INTERVAL_SOURCE_OPTIONS: readonly {
+  value: IntervalSource;
+  label: string;
+}[] = [
+  { value: "watch", label: "Watch intervals" },
+  { value: "auto", label: "Auto intervals" },
+];
 
 /** First GPS point in the streams, used as the place for activity weather. */
 function firstRoutePoint(
@@ -251,10 +264,10 @@ function IntervalsSkeleton() {
   return (
     <div
       aria-busy="true"
-      aria-label="Loading laps"
+      aria-label="Loading intervals"
       className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
     >
-      <span className="sr-only">Loading laps...</span>
+      <span className="sr-only">Loading intervals...</span>
       <div aria-hidden="true">
         <Skeleton className="h-5 w-28" rounded="md" />
         <Skeleton className="mt-2 h-3 w-64 max-w-full" rounded="md" />
@@ -372,6 +385,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   const intervalsQuery = useActivityIntervals(activityId, enabled);
   const streamsQuery = useActivityStreams(activityId, enabled);
 
+  const [intervalSource, setIntervalSource] = useState<IntervalSource>("watch");
   const [selectedIntervalIndex, setSelectedIntervalIndex] = useState<
     number | null
   >(null);
@@ -390,7 +404,29 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
 
   const streams = streamsQuery.data ?? null;
   const weatherPoint = firstRoutePoint(streams);
-  const intervals = intervalsQuery.data ?? [];
+  const watchIntervals = intervalsQuery.data ?? [];
+  const autoIntervals = useMemo(
+    () =>
+      streams && detail
+        ? detectAutoIntervals({
+            streams,
+            sportGroup: getSportGroup(detail.type),
+            ftpWatts: detail.ftpWatts,
+            weightedAverageWatts: detail.weightedAverageWatts,
+            maxHeartRate: detail.maxHeartRate,
+          })
+        : [],
+    [detail, streams],
+  );
+  // Use auto intervals by default when the watch recorded none.
+  const effectiveIntervalSource: IntervalSource =
+    intervalSource === "watch" &&
+    watchIntervals.length === 0 &&
+    autoIntervals.length > 0
+      ? "auto"
+      : intervalSource;
+  const intervals =
+    effectiveIntervalSource === "auto" ? autoIntervals : watchIntervals;
   const safeSelectedIndex =
     selectedIntervalIndex !== null &&
     selectedIntervalIndex >= 0 &&
@@ -401,14 +437,30 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
     safeSelectedIndex !== null ? intervals[safeSelectedIndex] ?? null : null;
 
   const streamMaximums = useMemo(() => getStreamMaximums(streams), [streams]);
+  const streamDecoupling = useMemo(
+    () =>
+      detail && detail.decouplingPercent === null
+        ? computeAerobicDecoupling(streams)
+        : null,
+    [detail, streams],
+  );
+  const statsDetail = useMemo(
+    () =>
+      detail && streamDecoupling !== null
+        ? { ...detail, decouplingPercent: streamDecoupling }
+        : detail,
+    [detail, streamDecoupling],
+  );
   const heroStats = useMemo(
     () => (detail ? buildHeroStats(detail, unitSystem) : []),
     [detail, unitSystem],
   );
   const statGroups = useMemo(
     () =>
-      detail ? buildStatGroups(detail, unitSystem, streamMaximums) : [],
-    [detail, streamMaximums, unitSystem],
+      statsDetail
+        ? buildStatGroups(statsDetail, unitSystem, streamMaximums)
+        : [],
+    [statsDetail, streamMaximums, unitSystem],
   );
   const splits = useMemo(
     () => buildSplits(streams, unitSystem),
@@ -428,7 +480,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
     selectedInterval && safeSelectedIndex !== null
       ? `interval ${safeSelectedIndex + 1}${
           getIntervalName(selectedInterval, safeSelectedIndex) ===
-          `Lap ${safeSelectedIndex + 1}`
+          `Interval ${safeSelectedIndex + 1}`
             ? ""
             : ` · ${getIntervalName(selectedInterval, safeSelectedIndex)}`
         }`
@@ -473,6 +525,11 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
     setSelectedIntervalIndex((previous) =>
       previous === index ? null : index,
     );
+  }
+
+  function handleIntervalSourceChange(next: IntervalSource) {
+    setIntervalSource(next);
+    setSelectedIntervalIndex(null);
   }
 
   function handleClearHighlight() {
@@ -925,11 +982,11 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
 
           {showIntervalsError ? (
             <section
-              aria-label="Laps error"
+              aria-label="Intervals error"
               className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <SectionError
-                title="Laps could not load"
+                title="Intervals could not load"
                 error={intervalsQuery.error}
                 onRetry={() => void intervalsQuery.refetch()}
                 isRetrying={intervalsQuery.isFetching}
@@ -937,35 +994,61 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             </section>
           ) : null}
 
-          {enabled && intervals.length > 0 ? (
+          {enabled && (watchIntervals.length > 0 || autoIntervals.length > 0) ? (
             <section
               aria-labelledby="intervals-heading"
               className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
             >
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <h2
-                  id="intervals-heading"
-                  className="display-title text-[1.35rem] text-on-surface"
-                >
-                  Intervals
-                </h2>
-                {safeSelectedIndex !== null ? (
-                  <button
-                    type="button"
-                    onClick={handleClearHighlight}
-                    className="inline-flex h-9 items-center rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
+                <div className="min-w-0">
+                  <h2
+                    id="intervals-heading"
+                    className="display-title text-[1.35rem] text-on-surface"
                   >
-                    Clear highlight
-                  </button>
-                ) : null}
+                    Intervals
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {effectiveIntervalSource === "auto"
+                      ? "Grouped from power, pace, and heart rate."
+                      : "Intervals recorded on your watch."}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span id="intervals-source-label" className="sr-only">
+                    Interval source
+                  </span>
+                  <SegmentedControl
+                    name="intervals-source"
+                    value={effectiveIntervalSource}
+                    options={INTERVAL_SOURCE_OPTIONS}
+                    onChange={handleIntervalSourceChange}
+                    labelledBy="intervals-source-label"
+                  />
+                  {safeSelectedIndex !== null ? (
+                    <button
+                      type="button"
+                      onClick={handleClearHighlight}
+                      className="inline-flex h-9 items-center rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
+                    >
+                      Clear highlight
+                    </button>
+                  ) : null}
+                </div>
               </div>
-              <ActivityIntervals
-                intervals={intervals}
-                selectedIndex={safeSelectedIndex}
-                onSelect={handleSelectInterval}
-                unitSystem={unitSystem}
-                group={group}
-              />
+              {intervals.length > 0 ? (
+                <ActivityIntervals
+                  intervals={intervals}
+                  selectedIndex={safeSelectedIndex}
+                  onSelect={handleSelectInterval}
+                  unitSystem={unitSystem}
+                  group={group}
+                />
+              ) : (
+                <p className="rounded-xl border border-dashed border-outline-strong bg-surface px-4 py-4 text-sm text-muted">
+                  No watch intervals were recorded for this activity. Switch to
+                  Auto intervals to group the stream.
+                </p>
+              )}
             </section>
           ) : null}
 

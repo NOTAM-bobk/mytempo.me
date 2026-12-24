@@ -177,9 +177,9 @@ const ROWS: readonly FeatureRow[] = [
     kicker: "Activities",
     icon: Activity,
     title: "Every session, opened up.",
-    body: "Open any activity for power, heart rate, pace, cadence, and elevation charts beside the route, laps, zones, and splits. Search the full list, check the weather at the start, or upload a FIT, TCX, GPX, or ZIP file.",
+    body: "Open any activity for power, heart rate, pace, cadence, and elevation charts beside the route, intervals, zones, and splits. Search the full list, check the weather at the start, or upload a FIT, TCX, GPX, or ZIP file.",
     facts: [
-      "Stream charts, route, laps, zones, and splits",
+      "Stream charts, route, intervals, zones, and splits",
       "Best efforts, gear, and weather at the start",
       "Upload FIT, TCX, GPX, or ZIP, or add a manual session",
     ],

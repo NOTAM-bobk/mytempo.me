@@ -362,7 +362,7 @@ describe("Garmin proxy payloads", () => {
     expect(intervals?.intervals).toHaveLength(2);
     expect((intervals?.intervals as Record<string, unknown>[])[1]).toMatchObject(
       {
-        label: "Lap 2",
+        label: "Interval 2",
         startTimeSeconds: 300,
         endTimeSeconds: 590,
         distanceMeters: 1000,
