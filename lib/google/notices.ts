@@ -57,3 +57,25 @@ export function buildGoogleCalendarNotice(
     "Google Calendar",
   );
 }
+
+/** Notice after Google Calendar is removed from Settings. */
+export function buildGoogleCleanupNotice(params: {
+  googleCleanup?: string | string[];
+}): GoogleNotice | null {
+  const value = first(params.googleCleanup);
+  if (value === "deleted") {
+    return {
+      tone: "success",
+      message:
+        "Google Calendar is disconnected. The planned training copies zone2.fyi added were removed from Google Calendar.",
+    };
+  }
+  if (value === "partial") {
+    return {
+      tone: "error",
+      message:
+        "Google Calendar is disconnected, but some planned training copies could not be removed. Check Google Calendar and delete any copies that remain.",
+    };
+  }
+  return null;
+}

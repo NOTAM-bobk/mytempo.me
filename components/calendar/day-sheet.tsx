@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import {
+  Check,
   ChevronRight,
   HeartPulse,
   ListChecks,
@@ -36,7 +37,10 @@ import {
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
 import type { DayMetrics } from "@/lib/day-metrics";
-import { isExternalCalendarCategory } from "@/lib/external-calendar";
+import {
+  GOOGLE_TASK_EVENT_CATEGORY,
+  isExternalCalendarCategory,
+} from "@/lib/external-calendar";
 import type {
   ActivitySummary,
   CalendarEventSummary,
@@ -289,11 +293,17 @@ function SheetEventCard({
   unitSystem,
   compliance,
   onEdit,
+  onCompleteTask,
+  onEditTask,
+  taskBusy = false,
 }: {
   event: CalendarEventSummary;
   unitSystem: UnitSystem;
   compliance?: EventCompliance;
   onEdit?: () => void;
+  onCompleteTask?: () => void;
+  onEditTask?: () => void;
+  taskBusy?: boolean;
 }) {
   const isNote = event.category === "NOTE";
   const isExternal = isExternalCalendarCategory(event.category);
@@ -387,6 +397,41 @@ function SheetEventCard({
         </div>
       ) : null}
 
+      {event.category === GOOGLE_TASK_EVENT_CATEGORY &&
+      (onCompleteTask || onEditTask) ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {onCompleteTask ? (
+            <button
+              type="button"
+              onClick={onCompleteTask}
+              disabled={taskBusy}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+            >
+              {taskBusy ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-3.5 animate-spin"
+                />
+              ) : (
+                <Check aria-hidden="true" className="size-3.5" />
+              )}
+              Complete
+            </button>
+          ) : null}
+          {onEditTask ? (
+            <button
+              type="button"
+              onClick={onEditTask}
+              disabled={taskBusy}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+            >
+              <Pencil aria-hidden="true" className="size-3.5" />
+              Edit task
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {event.fromCoach ? (
         <p className="mt-3 text-xs font-medium text-muted">
           Planned by your coach. Message {event.fromCoach.name} to change it.
@@ -422,6 +467,9 @@ export function DaySheet({
   onEditEvent,
   onAddEvent,
   onAddTask,
+  onCompleteTask,
+  onEditTask,
+  taskBusyId = null,
 }: {
   dateKey: string;
   activities: readonly ActivitySummary[];
@@ -433,6 +481,9 @@ export function DaySheet({
   onEditEvent?: (event: CalendarEventSummary) => void;
   onAddEvent?: (dateKey: string) => void;
   onAddTask?: (dateKey: string) => void;
+  onCompleteTask?: (event: CalendarEventSummary) => void;
+  onEditTask?: (event: CalendarEventSummary) => void;
+  taskBusyId?: string | null;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const unitSystem = useUnitSystem();
@@ -641,6 +692,19 @@ export function DaySheet({
                               ? () => onEditEvent(event)
                               : undefined
                           }
+                          onCompleteTask={
+                            onCompleteTask &&
+                            event.category === GOOGLE_TASK_EVENT_CATEGORY
+                              ? () => onCompleteTask(event)
+                              : undefined
+                          }
+                          onEditTask={
+                            onEditTask &&
+                            event.category === GOOGLE_TASK_EVENT_CATEGORY
+                              ? () => onEditTask(event)
+                              : undefined
+                          }
+                          taskBusy={taskBusyId === event.id}
                         />
                       ))}
                     </div>

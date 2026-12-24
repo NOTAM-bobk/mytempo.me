@@ -25,8 +25,8 @@ export default function CookiesPage() {
           zone2.fyi keeps browser storage small. It sets only the necessary
           cookies described below. When configured, Supabase stores zone2
           accounts and sign-in records, synced app data, calendar event copies,
-          Zone2 Group chat, and any activity files you upload in Activity
-          files. There are no analytics, advertising, or tracking cookies.
+          Google Calendar sync history, Zone2 Group chat, and any activity
+          files you upload in Activity files. There are no analytics, advertising, or tracking cookies.
         </>
       }
     >
@@ -60,7 +60,8 @@ export default function CookiesPage() {
           Personal API key, your Garmin MCP server URL and access token, and
           your AI provider API key, base URL, and model name, plus Strava
           tokens and separate Google Tasks and Google Calendar access and
-          refresh tokens when connected. Demo mode uses this cookie too. The cookie is set and read
+          refresh tokens plus your chosen Google calendar ID, task list ID,
+          and sync time zone when connected. Demo mode uses this cookie too. The cookie is set and read
           by zone2.fyi&apos;s server; browser code cannot read it. Connection
           keys are saved to your zone2 account by default, encrypted with
           AES-256-GCM, in the Supabase table{" "}
@@ -139,7 +140,11 @@ export default function CookiesPage() {
           returns, inside your encrypted session cookie. Google Tasks and
           Google Calendar sign-in happens on Google&apos;s pages; zone2.fyi
           stores the tokens in the encrypted session cookie and account
-          connection store and requests tasks and events live from Google. When an activity route
+          connection store and requests tasks and events live from Google.
+          Google Calendar sync history (last result, error text, hashed plan
+          keys, event IDs, fingerprints, and dates) is saved in the Supabase
+          table `mytempo_google_sync`; event titles, notes, and training
+          details are not stored there. When an activity route
           map is shown, tile images load from OpenStreetMap&apos;s tile server.
           That request does not include your zone2.fyi cookie, but OpenStreetMap
           sees your IP address and the map area. Requests to intervals.icu,

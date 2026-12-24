@@ -192,6 +192,7 @@ export const removeConnectionSchema = z.object({
     "googleCalendar",
     "ai",
   ]),
+  deleteGoogleCopies: z.boolean().optional(),
 });
 
 export function firstFieldError(error: z.ZodError, field: string): string | null {

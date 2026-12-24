@@ -7,16 +7,37 @@ import {
 } from "@/lib/google/config";
 import {
   GOOGLE_TRAINING_SOURCE,
+  dateKeyInTimeZone,
+  googleCopyDigest,
+  googleDesiredDigest,
   googleEventMatches,
   googleOwnerKey,
+  googlePlanKey,
   googleTrainingCopyStartDay,
   parseGoogleCalendarEvent,
   parseGoogleTrainingEvent,
   selectPlannedTrainingEvents,
   siteEventToGoogleBody,
+  withGoogleEventDigest,
 } from "@/lib/google/calendar";
 import { googleProxyFailure } from "@/lib/google/errors";
-import { listGoogleTasks } from "@/lib/google/server";
+import {
+  createGoogleTask,
+  deleteGoogleTask,
+  listGoogleCalendars,
+  listGoogleTasks,
+  listGoogleTaskLists,
+  updateGoogleTask,
+} from "@/lib/google/server";
+import {
+  emptyGoogleSyncState,
+  formatGoogleSyncResult,
+  parseGoogleSyncState,
+  pruneGoogleSyncState,
+  publicGoogleSyncStatus,
+  withGoogleSyncError,
+  withGoogleSyncSuccess,
+} from "@/lib/google/sync-state";
 import {
   createGoogleOAuthState,
   createGoogleOAuthStateToken,
@@ -24,9 +45,12 @@ import {
 } from "@/lib/google/oauth-state";
 import {
   googleTaskCreateSchema,
+  googleTaskUpdateSchema,
   isGoogleTaskInRange,
   parseGoogleTask,
+  parseGoogleTaskEventId,
   toGoogleTaskCalendarEvent,
+  toGoogleTaskEventId,
 } from "@/lib/google/tasks";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
 
@@ -76,13 +100,23 @@ describe("Google Tasks mapping", () => {
       false,
     );
     expect(task && toGoogleTaskCalendarEvent(task)).toMatchObject({
-      id: "google-task:task-1",
+      id: "google-task:list-1:task-1",
       startDateLocal: "2026-12-24",
       category: "GOOGLE_TASK",
       name: "Buy gels",
       description: "Two packs",
       canEdit: false,
     });
+    expect(
+      task && parseGoogleTaskEventId(toGoogleTaskEventId(task)),
+    ).toEqual({ taskId: "task-1", listId: "list-1" });
+    expect(
+      parseGoogleTaskEventId(
+        toGoogleTaskEventId({ id: "task:with:colons", listId: "list/1" }),
+      ),
+    ).toEqual({ taskId: "task:with:colons", listId: "list/1" });
+    expect(parseGoogleTaskEventId("google-task:only-one")).toBeNull();
+    expect(parseGoogleTaskEventId("plan-1")).toBeNull();
   });
 
   it("handles missing dates, completed, deleted, and hidden tasks", () => {
@@ -123,6 +157,44 @@ describe("Google Tasks mapping", () => {
       }).success,
     ).toBe(false);
   });
+
+  it("validates task edits and completion input", () => {
+    expect(
+      googleTaskUpdateSchema.safeParse({
+        taskId: "task-1",
+        listId: "list-1",
+        title: "Buy bars",
+        dueDate: "2026-12-25",
+        notes: "",
+      }).success,
+    ).toBe(true);
+    expect(
+      googleTaskUpdateSchema.safeParse({
+        taskId: "task-1",
+        listId: "list-1",
+        completed: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      googleTaskUpdateSchema.safeParse({ taskId: "task-1", listId: "list-1" })
+        .success,
+    ).toBe(false);
+    expect(
+      googleTaskUpdateSchema.safeParse({
+        taskId: "task-1",
+        listId: "list-1",
+        completed: true,
+        title: "Both",
+      }).success,
+    ).toBe(false);
+    expect(
+      googleTaskUpdateSchema.safeParse({
+        taskId: "task-1",
+        listId: "list-1",
+        title: "x".repeat(161),
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe("Google Calendar mapping", () => {
@@ -153,6 +225,62 @@ describe("Google Calendar mapping", () => {
       endDateLocal: null,
       name: "Call",
     });
+  });
+
+  it("shows timed Google events in the viewer time zone", () => {
+    const raw = {
+      id: "ev-tz",
+      summary: "Call",
+      start: { dateTime: "2026-12-24T09:30:00+01:00" },
+      end: { dateTime: "2026-12-24T10:30:00+01:00" },
+    };
+    expect(parseGoogleCalendarEvent(raw, { timeZone: "Europe/Berlin" })).toMatchObject({
+      startDateLocal: "2026-12-24T09:30:00",
+      endDateLocal: "2026-12-24T10:30:00",
+    });
+    expect(parseGoogleCalendarEvent(raw, { timeZone: "America/New_York" })).toMatchObject({
+      startDateLocal: "2026-12-24T03:30:00",
+      endDateLocal: "2026-12-24T04:30:00",
+    });
+    expect(
+      parseGoogleCalendarEvent(
+        {
+          ...raw,
+          start: { dateTime: "2026-12-24T23:30:00Z" },
+          end: { dateTime: "2026-12-25T00:30:00Z" },
+        },
+        { timeZone: "Asia/Tokyo" },
+      ),
+    ).toMatchObject({
+      startDateLocal: "2026-12-25T08:30:00",
+      endDateLocal: "2026-12-25T09:30:00",
+    });
+    expect(parseGoogleCalendarEvent(raw, { timeZone: "Not/AZone" })).toMatchObject({
+      startDateLocal: "2026-12-24T09:30:00",
+    });
+    // All-day events keep their date in every time zone.
+    expect(
+      parseGoogleCalendarEvent(
+        {
+          id: "ev-day",
+          summary: "Race",
+          start: { date: "2026-12-24" },
+          end: { date: "2026-12-25" },
+        },
+        { timeZone: "America/New_York" },
+      ),
+    ).toMatchObject({
+      startDateLocal: "2026-12-24",
+      endDateLocal: "2026-12-25",
+    });
+  });
+
+  it("derives the local date in a time zone", () => {
+    const now = Date.UTC(2026, 11, 24, 23, 30);
+    expect(dateKeyInTimeZone(now, "Asia/Tokyo")).toBe("2026-12-25");
+    expect(dateKeyInTimeZone(now, "UTC")).toBe("2026-12-24");
+    expect(dateKeyInTimeZone(now, "Not/AZone")).toBe("2026-12-24");
+    expect(dateKeyInTimeZone(now, "America/Los_Angeles")).toBe("2026-12-24");
   });
 
   it("skips training copies, cancelled events, and broken data", () => {
@@ -278,13 +406,55 @@ describe("Google Calendar mapping", () => {
     expect(siteEventToGoogleBody(plannedEvent({ startDateLocal: "bad" }))).toBeNull();
   });
 
-  it("derives stable per-account owner keys", async () => {
+  it("derives stable per-account owner keys and plan keys", async () => {
     const first = await googleOwnerKey("account-a");
     const again = await googleOwnerKey("account-a");
     const other = await googleOwnerKey("account-b");
     expect(first).toBe(again);
     expect(first).not.toBe(other);
     expect(first).toMatch(/^[0-9a-f]{24}$/);
+    const planKey = await googlePlanKey("plan-1");
+    expect(planKey).toBe(await googlePlanKey("plan-1"));
+    expect(planKey).not.toBe(await googlePlanKey("plan-2"));
+    expect(planKey).toMatch(/^[0-9a-f]{24}$/);
+  });
+
+  it("fingerprints training copies so edits in Google can be detected", async () => {
+    const body = siteEventToGoogleBody(
+      plannedEvent(),
+      "Europe/Berlin",
+      "owner-tag",
+    );
+    expect(body).not.toBeNull();
+    if (!body) return;
+    const digest = await googleDesiredDigest(body);
+    expect(digest).toMatch(/^[0-9a-f]{24}$/);
+    expect(await googleDesiredDigest({ ...body, summary: "Changed" })).not.toBe(
+      digest,
+    );
+    expect(
+      await googleDesiredDigest({
+        ...body,
+        extendedProperties: {
+          private: { ...body.extendedProperties.private, zone2Digest: digest },
+        },
+      }),
+    ).toBe(digest);
+
+    const withDigest = withGoogleEventDigest(body, digest);
+    expect(withDigest.extendedProperties.private.zone2Digest).toBe(digest);
+    const parsed = parseGoogleTrainingEvent({ id: "g-1", ...withDigest });
+    expect(parsed?.digest).toBe(digest);
+    expect(parsed && (await googleCopyDigest(parsed))).toBe(digest);
+
+    const edited = parseGoogleTrainingEvent({
+      id: "g-1",
+      ...withDigest,
+      summary: "My own title",
+    });
+    expect(edited?.digest).toBe(digest);
+    expect(edited && (await googleCopyDigest(edited))).not.toBe(digest);
+    expect(parseGoogleTrainingEvent({ id: "g-legacy", ...body })?.digest).toBeNull();
   });
 
   it("selects only planned workouts and races for sync", () => {
@@ -339,7 +509,7 @@ describe("Google OAuth helpers", () => {
       }),
     );
     expect(calendarUrl.searchParams.get("scope")).toBe(
-      "https://www.googleapis.com/auth/calendar.events",
+      "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly",
     );
     expect(hasGoogleScope("https://www.googleapis.com/auth/tasks", "tasks")).toBe(
       true,
@@ -347,6 +517,15 @@ describe("Google OAuth helpers", () => {
     expect(
       hasGoogleScope("https://www.googleapis.com/auth/tasks", "calendar"),
     ).toBe(false);
+    expect(
+      hasGoogleScope("https://www.googleapis.com/auth/calendar.events", "calendar"),
+    ).toBe(false);
+    expect(
+      hasGoogleScope(
+        "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+        "calendar",
+      ),
+    ).toBe(true);
     expect(hasGoogleScope(null, "tasks")).toBe(false);
   });
 
@@ -444,6 +623,19 @@ describe("Google API client", () => {
         },
       }),
     ).rejects.toMatchObject({ kind: "rate_limited" });
+
+    const missingScope = await call({
+      error: {
+        status: "PERMISSION_DENIED",
+        errors: [{ reason: "insufficientPermissions" }],
+        message: "Request had insufficient authentication scopes.",
+      },
+    }).catch((error: unknown) => error);
+    expect(missingScope).toMatchObject({ kind: "insufficient_scope" });
+    expect(googleProxyFailure(missingScope)).toMatchObject({
+      status: 401,
+      code: "reauth_required",
+    });
     expect(
       googleProxyFailure(
         await call({
@@ -479,6 +671,159 @@ describe("Google API client", () => {
     });
   });
 
+  it("uses the chosen task list for reads, creates, edits, and deletes", async () => {
+    const requests: { method: string; url: string; body: Record<string, unknown> | null }[] = [];
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      const body =
+        typeof init?.body === "string"
+          ? (JSON.parse(init.body) as Record<string, unknown>)
+          : null;
+      requests.push({ method, url, body });
+      if (url.includes("/users/@me/lists")) {
+        return jsonResponse(200, {
+          items: [
+            { id: "list-1", title: "Work" },
+            { id: "list-2", title: "Personal" },
+          ],
+        });
+      }
+      if (method === "GET") {
+        return jsonResponse(200, {
+          items: [
+            {
+              id: "t1",
+              title: "Chosen",
+              due: "2026-12-24T00:00:00.000Z",
+              status: "needsAction",
+            },
+          ],
+        });
+      }
+      if (method === "DELETE") return new Response(null, { status: 204 });
+      return jsonResponse(200, {
+        id: "task-9",
+        title: body?.title ?? "Chosen",
+        due: body?.due ?? "2026-12-24T00:00:00.000Z",
+        notes: body?.notes ?? null,
+        status: body?.status ?? "needsAction",
+      });
+    }) as typeof fetch;
+
+    const lists = await listGoogleTaskLists("token", { fetchImpl });
+    expect(lists).toEqual([
+      { id: "list-1", title: "Work" },
+      { id: "list-2", title: "Personal" },
+    ]);
+
+    const tasks = await listGoogleTasks("token", {
+      fetchImpl,
+      taskListId: "list-2",
+    });
+    expect(tasks.map((task) => task.id)).toEqual(["t1"]);
+    expect(tasks[0]?.listId).toBe("list-2");
+    expect(
+      requests.some((request) => request.url.includes("/lists/list-1/tasks")),
+    ).toBe(false);
+    expect(
+      requests.some((request) => request.url.includes("/lists/list-2/tasks")),
+    ).toBe(true);
+
+    const created = await createGoogleTask(
+      "token",
+      { title: "Buy gels", dueDate: "2026-12-24", notes: "Two packs" },
+      { fetchImpl, taskListId: "list-2" },
+    );
+    expect(created.listId).toBe("list-2");
+    expect(
+      requests.some(
+        (request) =>
+          request.method === "POST" &&
+          request.url.endsWith("/lists/list-2/tasks"),
+      ),
+    ).toBe(true);
+
+    const updated = await updateGoogleTask(
+      "token",
+      {
+        taskId: "task-9",
+        listId: "list-2",
+        title: "Buy bars",
+        dueDate: "2026-12-25",
+        notes: "",
+      },
+      { fetchImpl },
+    );
+    expect(updated.title).toBe("Buy bars");
+    const patch = requests.find((request) => request.method === "PATCH");
+    expect(patch?.url).toContain("/tasks/v1/lists/list-2/tasks/task-9");
+    expect(patch?.body).toEqual({
+      title: "Buy bars",
+      due: "2026-12-25T00:00:00.000Z",
+      notes: "",
+    });
+
+    const completed = await updateGoogleTask(
+      "token",
+      { taskId: "task-9", listId: "list-2", completed: true },
+      { fetchImpl },
+    );
+    expect(completed.completed).toBe(true);
+    expect(requests.filter((request) => request.method === "PATCH").at(-1)?.body)
+      .toMatchObject({ status: "completed" });
+
+    await deleteGoogleTask(
+      "token",
+      { taskId: "task-9", listId: "list-2" },
+      { fetchImpl },
+    );
+    expect(
+      requests.some(
+        (request) =>
+          request.method === "DELETE" &&
+          request.url.includes("/tasks/v1/lists/list-2/tasks/task-9"),
+      ),
+    ).toBe(true);
+  });
+
+  it("lists readable calendars with the primary calendar first", async () => {
+    const calendars = await listGoogleCalendars("token", {
+      fetchImpl: (async () =>
+        jsonResponse(200, {
+          items: [
+            { id: "team@example.com", summary: "Team", accessRole: "writer" },
+            {
+              id: "me@example.com",
+              summary: "Me",
+              primary: true,
+              accessRole: "owner",
+            },
+            {
+              id: "busy@example.com",
+              summary: "Busy",
+              accessRole: "freeBusyReader",
+            },
+            { id: "gone@example.com", summary: "Gone", deleted: true },
+          ],
+        })) as typeof fetch,
+    });
+    expect(calendars).toEqual([
+      {
+        id: "me@example.com",
+        name: "Me",
+        primary: true,
+        accessRole: "owner",
+      },
+      {
+        id: "team@example.com",
+        name: "Team",
+        primary: false,
+        accessRole: "writer",
+      },
+    ]);
+  });
+
   it("keeps Retry-After on 429 responses and maps 401 to reauth", async () => {
     const limited = listGoogleTasks("token", {
       fetchImpl: (async () =>
@@ -502,5 +847,138 @@ describe("Google API client", () => {
       status: 401,
       code: "reauth_required",
     });
+  });
+});
+
+describe("Google sync state", () => {
+  it("parses, prunes, and updates sync history safely", () => {
+    const base = emptyGoogleSyncState();
+    expect(parseGoogleSyncState(null)).toEqual(base);
+    expect(parseGoogleSyncState({ pushed: { bad: 1 } })).toEqual(base);
+    const keyA = "a".repeat(24);
+    const keyB = "b".repeat(24);
+    const saved = parseGoogleSyncState({
+      lastSyncedAt: "2026-12-24T10:00:00.000Z",
+      lastAttemptAt: "2026-12-24T10:00:00.000Z",
+      lastTrigger: "background",
+      lastRange: { from: "2026-12-23", to: "2027-01-23" },
+      lastResult: {
+        pushed: 2,
+        updated: 1,
+        removed: 0,
+        kept: 3,
+        skipped: 1,
+        unchanged: 4,
+      },
+      lastError: null,
+      lastBackgroundAt: "2026-12-24T10:00:00.000Z",
+      pushed: {
+        [keyA]: {
+          eventId: "g-1",
+          digest: "c".repeat(24),
+          day: "2026-12-24",
+          at: 10,
+        },
+        [keyB]: {
+          eventId: "g-2",
+          digest: "d".repeat(24),
+          day: "2026-12-25",
+          at: 20,
+        },
+        bad: {
+          eventId: "g-3",
+          digest: "e".repeat(24),
+          day: "2026-12-24",
+          at: 30,
+        },
+      },
+      dismissed: {
+        [keyA]: { digest: "f".repeat(24), day: "2026-12-24", at: 5 },
+        [keyB]: { digest: "nope", day: "2026-12-24", at: 6 },
+      },
+    });
+    expect(saved.pushed[keyA]).toMatchObject({ eventId: "g-1" });
+    expect(Object.keys(saved.pushed).sort()).toEqual([keyA, keyB].sort());
+    expect(saved.dismissed[keyA]).toMatchObject({ day: "2026-12-24" });
+    expect(Object.keys(saved.dismissed)).toEqual([keyA]);
+    expect(publicGoogleSyncStatus(saved)).toEqual({
+      lastSyncedAt: "2026-12-24T10:00:00.000Z",
+      lastAttemptAt: "2026-12-24T10:00:00.000Z",
+      lastTrigger: "background",
+      lastRange: { from: "2026-12-23", to: "2027-01-23" },
+      lastResult: {
+        pushed: 2,
+        updated: 1,
+        removed: 0,
+        kept: 3,
+        skipped: 1,
+        unchanged: 4,
+      },
+      lastError: null,
+    });
+    const pruned = pruneGoogleSyncState(saved, 1, 0);
+    expect(Object.keys(pruned.pushed)).toEqual([keyB]);
+    expect(Object.keys(pruned.dismissed)).toEqual([]);
+
+    const at = Date.parse("2026-12-25T09:00:00.000Z");
+    const success = withGoogleSyncSuccess(saved, {
+      at,
+      trigger: "browser",
+      range: { from: "2026-12-22", to: "2027-01-22" },
+      result: {
+        pushed: 1,
+        updated: 2,
+        removed: 3,
+        kept: 0,
+        skipped: 0,
+        unchanged: 5,
+      },
+    });
+    expect(success.lastSyncedAt).toBe("2026-12-25T09:00:00.000Z");
+    expect(success.lastError).toBeNull();
+    expect(success.lastBackgroundAt).toBe("2026-12-24T10:00:00.000Z");
+    const failed = withGoogleSyncError(success, {
+      at: at + 1_000,
+      message: "Google is down.",
+    });
+    expect(failed.lastSyncedAt).toBe(success.lastSyncedAt);
+    expect(failed.lastError).toBe("Google is down.");
+  });
+
+  it("formats sync results for people", () => {
+    expect(
+      formatGoogleSyncResult({
+        pushed: 2,
+        updated: 1,
+        removed: 0,
+        kept: 0,
+        skipped: 0,
+        unchanged: 3,
+      }),
+    ).toBe("Added 2, updated 1, removed 0.");
+    expect(
+      formatGoogleSyncResult({
+        pushed: 0,
+        updated: 0,
+        removed: 0,
+        kept: 2,
+        skipped: 1,
+        unchanged: 0,
+      }),
+    ).toBe(
+      "Added 0, updated 0, removed 0. Kept 2 copies you edited in Google Calendar. Skipped 1 copy you removed in Google Calendar.",
+    );
+    expect(
+      formatGoogleSyncResult({
+        pushed: 0,
+        updated: 0,
+        removed: 1,
+        kept: 1,
+        skipped: 0,
+        unchanged: 0,
+      }),
+    ).toBe(
+      "Added 0, updated 0, removed 1. Kept 1 copy you edited in Google Calendar.",
+    );
   });
 });

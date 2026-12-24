@@ -26,6 +26,9 @@ const GARMIN_MCP_TOKEN_PATTERN = /^[\x21-\x7E]{8,2048}$/;
 const AI_API_KEY_PATTERN = /^[\x21-\x7E]{8,300}$/;
 const TODOIST_TOKEN_PATTERN = /^[\x21-\x7E]{8,512}$/;
 const GOOGLE_TOKEN_PATTERN = /^[\x21-\x7E]{8,4096}$/;
+const GOOGLE_CALENDAR_ID_PATTERN = /^[\x21-\x7E]{1,256}$/;
+const GOOGLE_TASK_LIST_ID_PATTERN = /^[\x21-\x7E]{1,1024}$/;
+const GOOGLE_TIME_ZONE_PATTERN = /^[A-Za-z0-9_+\-/]{1,64}$/;
 const AI_BASE_URL_PATTERN = /^https?:\/\/[\x21-\x7E]{1,190}$/;
 const AI_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,79}$/;
 const ATHLETE_ID_PATTERN = /^i\d{1,12}$/;
@@ -90,6 +93,9 @@ const sessionPayloadSchema = z
     googleCalendarRefreshToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
     googleCalendarExpiresAt: z.number().int().positive().optional(),
     googleCalendarConnectedAt: z.number().int().positive().optional(),
+    googleCalendarId: z.string().regex(GOOGLE_CALENDAR_ID_PATTERN).optional(),
+    googleTaskListId: z.string().regex(GOOGLE_TASK_LIST_ID_PATTERN).optional(),
+    googleTimeZone: z.string().regex(GOOGLE_TIME_ZONE_PATTERN).optional(),
     demo: z.literal(true).optional(),
     demoDate: z
       .string()
@@ -274,6 +280,12 @@ export type SessionInput = {
   googleCalendarRefreshToken?: string;
   googleCalendarExpiresAt?: number;
   googleCalendarConnectedAt?: number;
+  /** Chosen Google calendar ID (defaults to "primary"). */
+  googleCalendarId?: string;
+  /** Chosen Google task list ID (defaults to the first list). */
+  googleTaskListId?: string;
+  /** IANA time zone used when syncing planned training to Google Calendar. */
+  googleTimeZone?: string;
   /** Demo sessions need no credentials and are read-only. */
   demo?: true;
   /** Local date (YYYY-MM-DD) the demo viewer started on. */
@@ -329,6 +341,15 @@ export function sessionCredentials(session: SessionPayload): SessionInput {
           googleCalendarExpiresAt: session.googleCalendarExpiresAt,
           googleCalendarConnectedAt: session.googleCalendarConnectedAt,
         }
+      : {}),
+    ...(session.googleCalendarId
+      ? { googleCalendarId: session.googleCalendarId }
+      : {}),
+    ...(session.googleTaskListId
+      ? { googleTaskListId: session.googleTaskListId }
+      : {}),
+    ...(session.googleTimeZone
+      ? { googleTimeZone: session.googleTimeZone }
       : {}),
   };
 }
@@ -543,6 +564,16 @@ export async function createSessionToken(
       throw new Error("Cannot create a session from invalid credentials.");
     }
   }
+  if (
+    (input.googleCalendarId !== undefined &&
+      !GOOGLE_CALENDAR_ID_PATTERN.test(input.googleCalendarId)) ||
+    (input.googleTaskListId !== undefined &&
+      !GOOGLE_TASK_LIST_ID_PATTERN.test(input.googleTaskListId)) ||
+    (input.googleTimeZone !== undefined &&
+      !GOOGLE_TIME_ZONE_PATTERN.test(input.googleTimeZone))
+  ) {
+    throw new Error("Cannot create a session from invalid credentials.");
+  }
   const hasStrava =
     input.stravaAccessToken !== undefined ||
     input.stravaRefreshToken !== undefined ||
@@ -650,6 +681,15 @@ export async function createSessionToken(
           googleCalendarExpiresAt: input.googleCalendarExpiresAt,
           googleCalendarConnectedAt: input.googleCalendarConnectedAt,
         }
+      : {}),
+    ...(input.googleCalendarId !== undefined
+      ? { googleCalendarId: input.googleCalendarId }
+      : {}),
+    ...(input.googleTaskListId !== undefined
+      ? { googleTaskListId: input.googleTaskListId }
+      : {}),
+    ...(input.googleTimeZone !== undefined
+      ? { googleTimeZone: input.googleTimeZone }
       : {}),
     iat: issuedAt,
     exp: issuedAt + SESSION_TTL_SECONDS,

@@ -25,7 +25,10 @@ import {
   EventEditor,
   type EventEditorTarget,
 } from "@/components/calendar/event-editor";
-import { GoogleTaskDialog } from "@/components/calendar/google-task-dialog";
+import {
+  GoogleTaskDialog,
+  type GoogleTaskDialogResult,
+} from "@/components/calendar/google-task-dialog";
 import { MonthView } from "@/components/calendar/month-view";
 import { WeekView } from "@/components/calendar/week-view";
 import { ProgressWeekPill } from "@/components/progress/progress-week-pill";
@@ -79,14 +82,18 @@ import {
   GOOGLE_CALENDAR_EVENT_CATEGORY,
   GOOGLE_TASK_EVENT_CATEGORY,
 } from "@/lib/external-calendar";
-import type { GoogleTask } from "@/lib/google/tasks";
+import { formatGoogleSyncResult } from "@/lib/google/sync-state";
+import {
+  parseGoogleTaskEventId,
+  type GoogleTask,
+} from "@/lib/google/tasks";
 import {
   mergeDayMetrics,
   metricsFromGarmin,
   metricsFromWellness,
   type DayMetrics,
 } from "@/lib/day-metrics";
-import { ApiClientError, requestFreshData } from "@/lib/api-client";
+import { ApiClientError, apiJson, requestFreshData } from "@/lib/api-client";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
 import type { ProviderStatus } from "@/lib/providers";
 import {
@@ -227,6 +234,8 @@ export function CalendarView({
   );
   const [searchOpen, setSearchOpen] = useState(false);
   const [taskDialogDate, setTaskDialogDate] = useState<DateKey | null>(null);
+  const [editingTask, setEditingTask] = useState<GoogleTask | null>(null);
+  const [taskCompletingId, setTaskCompletingId] = useState<string | null>(null);
   const [periodDirection, setPeriodDirection] = useState<
     "next" | "previous" | "fade"
   >("fade");
@@ -656,7 +665,15 @@ export function CalendarView({
 
   function handleRefresh() {
     requestFreshData();
-    void syncGoogleCalendar();
+    const syncResult = syncGoogleCalendar().then((result) => {
+      if (result) {
+        showNotice(
+          "success",
+          `Google Calendar sync finished. ${formatGoogleSyncResult(result)}`,
+        );
+      }
+      return result;
+    });
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["calendar"] }),
       queryClient.invalidateQueries({ queryKey: ["coach", "calendar"] }),
@@ -665,16 +682,86 @@ export function CalendarView({
       queryClient.invalidateQueries({ queryKey: ["google-tasks"] }),
       queryClient.invalidateQueries({ queryKey: ["google-calendar"] }),
       queryClient.invalidateQueries({ queryKey: ["wellness"] }),
+      syncResult,
     ]);
   }
 
-  function handleTaskCreated(task: GoogleTask) {
+  function handleTaskChanged({ task, action }: GoogleTaskDialogResult) {
     setTaskDialogDate(null);
-    showNotice("success", `Added "${task.title}" to Google Tasks.`);
+    setEditingTask(null);
     void queryClient.invalidateQueries({ queryKey: ["google-tasks"] });
-    if (task.dueDate && task.dueDate !== anchorKey) {
-      moveToAnchor(task.dueDate);
+    if (action === "created") {
+      showNotice("success", `Added "${task.title}" to Google Tasks.`);
+      if (task.dueDate && task.dueDate !== anchorKey) {
+        moveToAnchor(task.dueDate);
+      }
+      return;
     }
+    if (action === "updated") {
+      showNotice("success", `Updated "${task.title}" in Google Tasks.`);
+      return;
+    }
+    if (action === "completed") {
+      showNotice("success", `Completed "${task.title}".`);
+      return;
+    }
+    showNotice("success", `Deleted "${task.title}" from Google Tasks.`);
+  }
+
+  async function handleCompleteTask(event: CalendarEventSummary) {
+    const ref = parseGoogleTaskEventId(event.id);
+    if (!ref) {
+      showNotice(
+        "error",
+        "Could not find this Google Task. Refresh and try again.",
+      );
+      return;
+    }
+    if (taskCompletingId) return;
+    setTaskCompletingId(event.id);
+    try {
+      await apiJson<{ task: GoogleTask }>("/api/google/tasks", {
+        method: "PATCH",
+        body: JSON.stringify({
+          taskId: ref.taskId,
+          listId: ref.listId,
+          completed: true,
+        }),
+      });
+      void queryClient.invalidateQueries({ queryKey: ["google-tasks"] });
+      showNotice("success", `Completed "${event.name}".`);
+    } catch (error) {
+      showNotice(
+        "error",
+        error instanceof ApiClientError
+          ? error.message
+          : "Could not complete the task. Try again.",
+      );
+    } finally {
+      setTaskCompletingId(null);
+    }
+  }
+
+  function handleEditTask(event: CalendarEventSummary) {
+    const ref = parseGoogleTaskEventId(event.id);
+    const due = event.startDateLocal?.slice(0, 10) ?? "";
+    if (!ref || !isValidDateKey(due)) {
+      showNotice(
+        "error",
+        "Could not open this Google Task. Refresh and try again.",
+      );
+      return;
+    }
+    setSelectedDay(null);
+    setTaskDialogDate(null);
+    setEditingTask({
+      id: ref.taskId,
+      listId: ref.listId,
+      title: event.name,
+      notes: event.description,
+      dueDate: due,
+      completed: false,
+    });
   }
 
   function handleUploadDone(message: string) {
@@ -1064,6 +1151,13 @@ export function CalendarView({
                     }
                   : undefined
               }
+              onCompleteTask={
+                providers.googleTasks
+                  ? (event) => void handleCompleteTask(event)
+                  : undefined
+              }
+              onEditTask={providers.googleTasks ? handleEditTask : undefined}
+              taskBusyId={taskCompletingId}
             />
           ) : null}
 
@@ -1088,11 +1182,15 @@ export function CalendarView({
             />
           ) : null}
 
-          {taskDialogDate ? (
+          {taskDialogDate || editingTask ? (
             <GoogleTaskDialog
-              date={taskDialogDate}
-              onClose={() => setTaskDialogDate(null)}
-              onCreated={handleTaskCreated}
+              date={taskDialogDate ?? undefined}
+              task={editingTask ?? undefined}
+              onClose={() => {
+                setTaskDialogDate(null);
+                setEditingTask(null);
+              }}
+              onChanged={handleTaskChanged}
             />
           ) : null}
 

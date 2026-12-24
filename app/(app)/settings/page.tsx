@@ -4,6 +4,7 @@ import { serverAiConfig } from "@/lib/ai/config";
 import { isGoogleConnectionsConfigured } from "@/lib/google/config";
 import {
   buildGoogleCalendarNotice,
+  buildGoogleCleanupNotice,
   buildGoogleTasksNotice,
 } from "@/lib/google/notices";
 import { providersFromSession } from "@/lib/providers";
@@ -69,6 +70,7 @@ export default async function SettingsPage({
     strava?: string | string[];
     googleTasks?: string | string[];
     googleCalendar?: string | string[];
+    googleCleanup?: string | string[];
     welcome?: string | string[];
   }>;
 }) {
@@ -105,7 +107,9 @@ export default async function SettingsPage({
       stravaAthleteName={session.stravaAthleteName ?? null}
       googleConfigured={isGoogleConnectionsConfigured()}
       googleTasksNotice={buildGoogleTasksNotice(params)}
-      googleCalendarNotice={buildGoogleCalendarNotice(params)}
+      googleCalendarNotice={
+        buildGoogleCalendarNotice(params) ?? buildGoogleCleanupNotice(params)
+      }
       account={session.account ?? null}
       welcome={welcome}
     />

@@ -2,6 +2,10 @@ import { z } from "zod";
 import { isValidDateKey, type DateKey } from "@/lib/date-keys";
 import { GOOGLE_TASK_EVENT_CATEGORY } from "@/lib/external-calendar";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
+import {
+  GOOGLE_TASK_LIST_ID_PATTERN,
+  normalizeGoogleTaskListId,
+} from "./shared";
 
 export { GOOGLE_TASK_EVENT_CATEGORY };
 
@@ -66,13 +70,35 @@ export function isGoogleTaskInRange(
   return task.dueDate !== null && task.dueDate >= from && task.dueDate <= to;
 }
 
-/** Show a Google Task as a read-only calendar event on its due date. */
+/** Stable calendar event ID that carries the task list so edits reach it. */
+export function toGoogleTaskEventId(task: Pick<GoogleTask, "id" | "listId">): string {
+  return `google-task:${encodeURIComponent(task.listId)}:${encodeURIComponent(task.id)}`;
+}
+
+/** Read the task and list IDs back out of a calendar event ID. */
+export function parseGoogleTaskEventId(
+  eventId: string,
+): { taskId: string; listId: string } | null {
+  if (!eventId.startsWith("google-task:")) return null;
+  const parts = eventId.split(":");
+  if (parts.length !== 3) return null;
+  try {
+    const listId = normalizeGoogleTaskListId(decodeURIComponent(parts[1] ?? ""));
+    const taskId = normalizeGoogleTaskListId(decodeURIComponent(parts[2] ?? ""));
+    if (!listId || !taskId) return null;
+    return { taskId, listId };
+  } catch {
+    return null;
+  }
+}
+
+/** Show a Google Task as a calendar event on its due date. */
 export function toGoogleTaskCalendarEvent(
   task: GoogleTask,
 ): CalendarEventSummary | null {
   if (!task.dueDate) return null;
   return {
-    id: `google-task:${task.id}`,
+    id: toGoogleTaskEventId(task),
     startDateLocal: task.dueDate,
     endDateLocal: null,
     category: GOOGLE_TASK_EVENT_CATEGORY,
@@ -86,23 +112,82 @@ export function toGoogleTaskCalendarEvent(
   };
 }
 
+const googleTaskTitleSchema = z
+  .string()
+  .trim()
+  .min(1, "Add a title for the task.")
+  .max(160, "Keep the title to 160 characters or fewer.");
+
+const googleTaskDateSchema = z
+  .string()
+  .trim()
+  .refine((value) => isValidDateKey(value), "Choose a valid date.");
+
+const googleTaskNotesSchema = z
+  .string()
+  .trim()
+  .max(1_000, "Keep the notes to 1,000 characters or fewer.");
+
+const googleTaskListIdSchema = z
+  .string()
+  .trim()
+  .regex(GOOGLE_TASK_LIST_ID_PATTERN, "Choose a valid task list.");
+
+const googleTaskIdSchema = z
+  .string()
+  .trim()
+  .regex(GOOGLE_TASK_LIST_ID_PATTERN, "Choose a valid task.");
+
 export const googleTaskCreateSchema = z
   .object({
-    title: z
-      .string()
-      .trim()
-      .min(1, "Add a title for the task.")
-      .max(160, "Keep the title to 160 characters or fewer."),
-    dueDate: z
-      .string()
-      .trim()
-      .refine((value) => isValidDateKey(value), "Choose a valid date."),
-    notes: z
-      .string()
-      .trim()
-      .max(1_000, "Keep the notes to 1,000 characters or fewer.")
-      .optional(),
+    title: googleTaskTitleSchema,
+    dueDate: googleTaskDateSchema,
+    notes: googleTaskNotesSchema.optional(),
   })
   .strict();
 
 export type GoogleTaskCreateInput = z.infer<typeof googleTaskCreateSchema>;
+
+export const googleTaskListSelectSchema = z
+  .object({
+    listId: googleTaskListIdSchema,
+  })
+  .strict();
+
+export const googleTaskUpdateSchema = z
+  .object({
+    taskId: googleTaskIdSchema,
+    listId: googleTaskListIdSchema,
+    title: googleTaskTitleSchema.optional(),
+    dueDate: googleTaskDateSchema.optional(),
+    notes: googleTaskNotesSchema.optional(),
+    completed: z.literal(true).optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const hasEdit =
+      value.title !== undefined ||
+      value.dueDate !== undefined ||
+      value.notes !== undefined;
+    if (!hasEdit && value.completed !== true) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["title"],
+        message: "Add a change for this task.",
+      });
+    }
+    if (value.completed === true && hasEdit) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["completed"],
+        message: "Complete a task on its own.",
+      });
+    }
+  });
+
+export type GoogleTaskUpdateInput = z.infer<typeof googleTaskUpdateSchema>;
+
+export const googleTaskDeleteQuerySchema = z.object({
+  taskId: googleTaskIdSchema,
+  listId: googleTaskListIdSchema,
+});

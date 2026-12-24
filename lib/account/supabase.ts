@@ -833,6 +833,38 @@ export async function deleteAccountConnections(
   });
 }
 
+/** Every saved encrypted key row, oldest first (for background jobs). */
+export async function listAccountConnections(
+  limit = 50,
+): Promise<{ accountId: string; ciphertext: string }[]> {
+  const rows = await rest<{ account_id?: unknown; ciphertext?: unknown }[]>(
+    "mytempo_account_connections",
+    {
+      query: {
+        select: "account_id,ciphertext",
+        order: "updated_at.asc",
+        limit: String(Math.min(Math.max(limit, 1), 200)),
+      },
+    },
+  );
+  if (!Array.isArray(rows)) return [];
+  const result: { accountId: string; ciphertext: string }[] = [];
+  for (const row of rows) {
+    if (
+      typeof row.account_id === "string" &&
+      row.account_id.length > 0 &&
+      typeof row.ciphertext === "string" &&
+      row.ciphertext.length > 0
+    ) {
+      result.push({
+        accountId: row.account_id,
+        ciphertext: row.ciphertext,
+      });
+    }
+  }
+  return result;
+}
+
 /**
  * Delete the app profile row. Synced data and added calendar events cascade
  * through their foreign keys. Connection keys are removed separately (and by

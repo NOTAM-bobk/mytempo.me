@@ -47,6 +47,9 @@ const STRAVA_ATHLETE_NAME_PATTERN = /^[\x20-\x7E]{1,120}$/;
 const STRAVA_SCOPE_PATTERN = /^[A-Za-z0-9_:, ]{0,200}$/;
 const TODOIST_TOKEN_PATTERN = /^[\x21-\x7E]{8,512}$/;
 const GOOGLE_TOKEN_PATTERN = /^[\x21-\x7E]{8,4096}$/;
+const GOOGLE_CALENDAR_ID_PATTERN = /^[\x21-\x7E]{1,256}$/;
+const GOOGLE_TASK_LIST_ID_PATTERN = /^[\x21-\x7E]{1,1024}$/;
+const GOOGLE_TIME_ZONE_PATTERN = /^[A-Za-z0-9_+\-/]{1,64}$/;
 
 export type ConnectionKeys = {
   apiKey?: string;
@@ -73,6 +76,9 @@ export type ConnectionKeys = {
   googleCalendarRefreshToken?: string;
   googleCalendarExpiresAt?: number;
   googleCalendarConnectedAt?: number;
+  googleCalendarId?: string;
+  googleTaskListId?: string;
+  googleTimeZone?: string;
 };
 
 const connectionKeysSchema = z
@@ -101,6 +107,9 @@ const connectionKeysSchema = z
     googleCalendarRefreshToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
     googleCalendarExpiresAt: z.number().int().positive().optional(),
     googleCalendarConnectedAt: z.number().int().positive().optional(),
+    googleCalendarId: z.string().regex(GOOGLE_CALENDAR_ID_PATTERN).optional(),
+    googleTaskListId: z.string().regex(GOOGLE_TASK_LIST_ID_PATTERN).optional(),
+    googleTimeZone: z.string().regex(GOOGLE_TIME_ZONE_PATTERN).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -205,6 +214,9 @@ const KEY_FIELDS = [
   "googleCalendarRefreshToken",
   "googleCalendarExpiresAt",
   "googleCalendarConnectedAt",
+  "googleCalendarId",
+  "googleTaskListId",
+  "googleTimeZone",
 ] as const satisfies readonly (keyof ConnectionKeys)[];
 
 /** Copy only provider keys and tokens out of a session-shaped object. */
