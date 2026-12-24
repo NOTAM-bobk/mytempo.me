@@ -96,6 +96,7 @@ export default async function SettingsPage({
       stravaAthleteName={session.stravaAthleteName ?? null}
       account={session.account ?? null}
       welcome={welcome}
+      readOnly={Boolean(session.demo)}
     />
   );
 }

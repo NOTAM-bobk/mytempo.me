@@ -74,10 +74,8 @@ function ListSkeleton() {
 }
 
 export function IntervalsInbox({
-  onBack,
   onSwitch,
 }: {
-  onBack: () => void;
   onSwitch: (source: MessageSource) => void;
 }) {
   const queryClient = useQueryClient();
@@ -384,13 +382,9 @@ export function IntervalsInbox({
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col">
       <MessagesTopBar
-        onBack={() => {
-          if (selectedId) openChat(null);
-          else onBack();
-        }}
-        backLabel={
-          selectedId ? "Back to chats" : "Back to messaging options"
-        }
+        onBack={() => openChat(null)}
+        hideBack={!selectedId}
+        backLabel="Back to chats"
         title={selectedId ? (activeChat?.name ?? "Chat") : "Messages"}
         subtitle={
           selectedId

@@ -160,6 +160,18 @@ export const accountSyncLimiter = new SlidingWindowRateLimiter(
   60_000,
 );
 
+/** Update checks, per session: 30 per minute. */
+export const appUpdateCheckLimiter = new SlidingWindowRateLimiter(
+  30,
+  60_000,
+);
+
+/** Update requests (start a deploy), per session: 5 per 10 minutes. */
+export const appUpdateRateLimiter = new SlidingWindowRateLimiter(
+  5,
+  10 * 60_000,
+);
+
 function firstHeaderValue(value: string | null): string | null {
   if (!value) return null;
   const first = value.split(",")[0]?.trim();
