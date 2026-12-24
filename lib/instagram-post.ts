@@ -1,4 +1,5 @@
 import { getActivityDateKey } from "@/lib/calendar";
+import { addDays } from "@/lib/date-keys";
 import type { ActivitySummary } from "@/lib/intervals/types";
 import { getSportGroup, getSportLabel, type SportGroupId } from "@/lib/sports";
 import {
@@ -398,6 +399,9 @@ export type InstaPostOptions = {
   /** 0 to 90: how much the style color covers a custom background image. */
   backgroundShade: number;
 };
+
+/** Shared post design: every option except the per-activity custom text. */
+export type InstaDesign = Omit<InstaPostOptions, "customText">;
 
 export const DEFAULT_INSTA_OPTIONS: InstaPostOptions = {
   style: "scoreboard",
@@ -2152,6 +2156,132 @@ function paintBackdropImage(
     ctx.fillRect(0, 0, W, H);
   }
   ctx.restore();
+}
+
+/** Drop the custom text so the rest of the design can be saved or applied. */
+export function designFromOptions(options: InstaPostOptions): InstaDesign {
+  return {
+    style: options.style,
+    format: options.format,
+    mood: options.mood,
+    background: options.background,
+    position: options.position,
+    align: options.align,
+    showEyebrow: options.showEyebrow,
+    showTitle: options.showTitle,
+    showHero: options.showHero,
+    showStats: options.showStats,
+    branding: options.branding,
+    custom: { ...options.custom },
+    offsets: sanitizeOffsets(options.offsets),
+    backgroundShade: options.backgroundShade,
+  };
+}
+
+/** Apply a saved design and keep the post's own custom text. */
+export function applyDesign(
+  options: InstaPostOptions,
+  design: InstaDesign,
+): InstaPostOptions {
+  return { ...options, ...design, customText: options.customText };
+}
+
+/** True when two offset maps place every block in the same spot. */
+export function offsetsEqual(left: InstaOffsets, right: InstaOffsets): boolean {
+  const a = sanitizeOffsets(left);
+  const b = sanitizeOffsets(right);
+  return INSTA_BLOCK_IDS.every(
+    (id) => (a[id]?.x ?? 0) === (b[id]?.x ?? 0) && (a[id]?.y ?? 0) === (b[id]?.y ?? 0),
+  );
+}
+
+/**
+ * Workouts in one seven-day week, oldest first. The week starts at
+ * `weekStartKey` and each activity uses its local date.
+ */
+export function selectWeekActivities(
+  activities: readonly ActivitySummary[],
+  weekStartKey: string,
+): ActivitySummary[] {
+  const weekEndKey = addDays(weekStartKey, 6);
+  return activities
+    .filter((activity) => {
+      const key = getActivityDateKey(activity);
+      return key !== null && key >= weekStartKey && key <= weekEndKey;
+    })
+    .sort((a, b) =>
+      (a.startDateLocal ?? a.startDate ?? "").localeCompare(
+        b.startDateLocal ?? b.startDate ?? "",
+      ),
+    );
+}
+
+export type InstaSnapGuide = {
+  /** "x" is a vertical guide at a canvas width fraction; "y" is horizontal. */
+  axis: "x" | "y";
+  position: number;
+};
+
+/**
+ * Snap a dragged block to the canvas center line or the center of another
+ * block. `box` is the block box when the offset is `from`; `to` is the
+ * candidate offset from the pointer. Returns the adjusted offset and the
+ * guide lines to draw while dragging.
+ */
+export function snapOffset(input: {
+  box: InstaBlockBox;
+  from: InstaBlockOffset;
+  to: InstaBlockOffset;
+  canvasWidth: number;
+  canvasHeight: number;
+  otherBoxes?: readonly InstaBlockBox[];
+  thresholdPx?: number;
+}): { offset: InstaBlockOffset; guides: InstaSnapGuide[] } {
+  const { box, from, to, canvasWidth: W, canvasHeight: H } = input;
+  const clamp = (value: number) => Math.max(-0.9, Math.min(0.9, value));
+  const threshold = input.thresholdPx ?? 14;
+  const targetX = clamp(to.x);
+  const targetY = clamp(to.y);
+  const shiftX = (targetX - from.x) * W;
+  const shiftY = (targetY - from.y) * H;
+  const centerX = box.x + box.width / 2 + shiftX;
+  const centerY = box.y + box.height / 2 + shiftY;
+
+  const xTargets: number[] = [W / 2];
+  const yTargets: number[] = [H / 2];
+  for (const other of input.otherBoxes ?? []) {
+    if (other.id === box.id) continue;
+    xTargets.push(other.x + other.width / 2);
+    yTargets.push(other.y + other.height / 2);
+  }
+
+  function nearest(targets: readonly number[], center: number): number | null {
+    let best: number | null = null;
+    let bestDistance = threshold;
+    for (const target of targets) {
+      const distance = Math.abs(center - target);
+      if (distance <= bestDistance) {
+        bestDistance = distance;
+        best = target;
+      }
+    }
+    return best;
+  }
+
+  const guides: InstaSnapGuide[] = [];
+  let x = targetX;
+  let y = targetY;
+  const snapX = nearest(xTargets, centerX);
+  if (snapX !== null) {
+    x = clamp(targetX + (snapX - centerX) / W);
+    guides.push({ axis: "x", position: snapX / W });
+  }
+  const snapY = nearest(yTargets, centerY);
+  if (snapY !== null) {
+    y = clamp(targetY + (snapY - centerY) / H);
+    guides.push({ axis: "y", position: snapY / H });
+  }
+  return { offset: { x, y }, guides };
 }
 
 /** Keep only valid, finite drag offsets and clamp them near the canvas. */
