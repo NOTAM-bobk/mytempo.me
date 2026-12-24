@@ -27,6 +27,7 @@ import {
   YAxis,
 } from "recharts";
 import { ActivityFilesTabs } from "@/components/activities/activity-files-tabs";
+import { ActivitySourcePicker } from "@/components/activities/activity-source-picker";
 import { DataError } from "@/components/app/data-error";
 import { ChartTooltipCard } from "@/components/fitness/chart-tooltip";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,9 @@ import {
   useActivityFilesOverview,
   useActivityFileStreamsMany,
 } from "@/hooks/use-activity-files";
+import { useActivitySourceEntries } from "@/hooks/use-activity-sources";
+import { useProviderActivityStreamsMany } from "@/hooks/use-activity-streams";
+import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
   CUSTOM_METRICS_STORAGE_KEY,
   CUSTOM_METRIC_AI_PROMPT,
@@ -58,10 +62,15 @@ import {
   interpolateAt,
   overlayColorVar,
 } from "@/lib/activity-files/overlay";
-import type {
-  ActivityFileStreamsResponse,
-  ActivityFileSummary,
-} from "@/lib/activity-files/types";
+import type { ActivityFileSummary } from "@/lib/activity-files/types";
+import {
+  activityFileSourceMeta,
+  activityMetricSummary,
+  activitySourceKey,
+  toActivitySourceOptions,
+  type ActivitySourceChoice,
+} from "@/lib/activity-sources";
+import type { ActivityStreams } from "@/lib/intervals/types";
 import { formatDuration } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
@@ -90,8 +99,8 @@ const numberFormat = new Intl.NumberFormat("en-US", {
 });
 
 type MetricRunResult = {
-  fileId: string;
-  fileTitle: string;
+  key: string;
+  title: string;
   result: CustomMetricResult;
 };
 
@@ -139,7 +148,7 @@ function buildSeriesRows(
 
   const keys = seriesResults.map((item, index) => ({
     key: `s${index}`,
-    label: item.fileTitle,
+    label: item.title,
     color: overlayColorVar(index),
   }));
   const prepared = seriesResults.map((item) => {
@@ -205,78 +214,42 @@ function SeriesTooltip({
   );
 }
 
-function MetricFilePicker({
-  files,
-  selectedIds,
-  onToggle,
-  disabled,
-}: {
-  files: readonly ActivityFileSummary[];
-  selectedIds: readonly string[];
-  onToggle: (fileId: string) => void;
-  disabled: boolean;
-}) {
-  if (files.length === 0) {
-    return (
-      <p className="rounded-2xl border border-dashed border-outline px-4 py-4 text-xs leading-relaxed text-muted">
-        No ready activity files yet. Upload a FIT, GPX, or TCX file in Activity
-        files first, then run formulas on it here.
-      </p>
-    );
-  }
-  return (
-    <ul className="space-y-1.5">
-      {files.map((file) => {
-        const selected = selectedIds.includes(file.id);
-        const atLimit = selectedIds.length >= MAX_RESULT_FILES;
-        return (
-          <li key={file.id}>
-            <button
-              type="button"
-              onClick={() => onToggle(file.id)}
-              aria-pressed={selected}
-              disabled={disabled || (!selected && atLimit)}
-              className={cn(
-                "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
-                selected
-                  ? "border-primary/40 bg-surface-muted"
-                  : "border-outline bg-surface hover:bg-surface-muted/60",
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "grid size-5 shrink-0 place-items-center rounded-md border",
-                  selected
-                    ? "border-primary bg-primary text-on-primary"
-                    : "border-outline-strong",
-                )}
-              >
-                {selected ? <Check className="size-3.5" strokeWidth={2.5} /> : null}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-on-surface">
-                  {file.title}
-                </span>
-                <span className="mt-0.5 block truncate text-xs text-muted">
-                  {[
-                    file.startedAtLocal ? file.startedAtLocal.slice(0, 10) : null,
-                    formatDuration(file.movingTimeSeconds ?? file.durationSeconds),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
+function fileMetricSummary(file: ActivityFileSummary): Record<string, unknown> {
+  return {
+    title: file.title,
+    sport: file.sport,
+    format: file.format,
+    startedAt: file.startedAt,
+    durationSeconds: file.durationSeconds,
+    movingTimeSeconds: file.movingTimeSeconds,
+    distanceMeters: file.distanceMeters,
+    averageHeartRate: file.averageHeartRate,
+    maxHeartRate: file.maxHeartRate,
+    averagePowerWatts: file.averagePowerWatts,
+    maxPowerWatts: file.maxPowerWatts,
+    averageSpeedMps: file.averageSpeedMps,
+    elevationGainMeters: file.elevationGainMeters,
+    calories: file.calories,
+    trainingLoad: file.trainingLoad,
+  };
 }
 
-export function ActivityMetricsView() {
+export function ActivityMetricsView({
+  activitiesEnabled = false,
+}: {
+  /** True when intervals.icu or Garmin is connected (both show as true in demo). */
+  activitiesEnabled?: boolean;
+}) {
   const overviewQuery = useActivityFilesOverview();
+  const unitSystem = useUnitSystem(false);
+  const {
+    activities: activityEntries,
+    saved: savedEntries,
+    activitiesPending,
+    activitiesError,
+    activitiesRetrying,
+    activitiesRefetch,
+  } = useActivitySourceEntries(activitiesEnabled);
   const storedMetricsRaw = useSyncExternalStore(
     subscribeMetrics,
     readStoredMetricsRaw,
@@ -300,7 +273,7 @@ export function ActivityMetricsView() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const [selectedMetricId, setSelectedMetricId] = useState<string | null>(null);
-  const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [results, setResults] = useState<MetricRunResult[] | null>(null);
   const [resultMetricName, setResultMetricName] = useState<string>("");
   const [resultUnit, setResultUnit] = useState<string>("");
@@ -359,12 +332,68 @@ export function ActivityMetricsView() {
         : [],
     [overviewQuery.data],
   );
-  const activeFileIds = useMemo(
+  const fileSources = useMemo<ActivitySourceChoice[]>(
     () =>
-      selectedFileIds.filter((id) => readyFiles.some((file) => file.id === id)),
-    [selectedFileIds, readyFiles],
+      readyFiles.map((file) => ({
+        key: activitySourceKey("file", file.id),
+        kind: "file",
+        id: file.id,
+        title: file.title,
+        meta: activityFileSourceMeta(file, unitSystem),
+        file,
+      })),
+    [readyFiles, unitSystem],
   );
-  const streamsQueries = useActivityFileStreamsMany(activeFileIds, true);
+  const sourcesByKey = useMemo(() => {
+    const map = new Map<string, ActivitySourceChoice>();
+    for (const source of [...activityEntries, ...savedEntries, ...fileSources]) {
+      map.set(source.key, source);
+    }
+    return map;
+  }, [activityEntries, savedEntries, fileSources]);
+  const selectedSources = useMemo(
+    () =>
+      selectedKeys.flatMap((key) => {
+        const source = sourcesByKey.get(key);
+        return source ? [source] : [];
+      }),
+    [selectedKeys, sourcesByKey],
+  );
+  const activeSourceKeys = useMemo(
+    () => selectedSources.map((source) => source.key),
+    [selectedSources],
+  );
+  const selectedFileIds = useMemo(
+    () =>
+      selectedSources
+        .filter((source) => source.kind === "file" && source.file)
+        .map((source) => source.id),
+    [selectedSources],
+  );
+  const selectedActivityIds = useMemo(
+    () =>
+      selectedSources
+        .filter((source) => source.kind !== "file" && source.activity)
+        .map((source) => source.id),
+    [selectedSources],
+  );
+  const fileStreams = useActivityFileStreamsMany(selectedFileIds, true);
+  const activityStreams = useProviderActivityStreamsMany(
+    selectedActivityIds,
+    activitiesEnabled,
+  );
+  const activityOptions = useMemo(
+    () => toActivitySourceOptions(activityEntries),
+    [activityEntries],
+  );
+  const savedOptions = useMemo(
+    () => toActivitySourceOptions(savedEntries),
+    [savedEntries],
+  );
+  const fileOptions = useMemo(
+    () => toActivitySourceOptions(fileSources),
+    [fileSources],
+  );
 
   const seriesModel = useMemo(
     () => (results ? buildSeriesRows(results) : null),
@@ -457,11 +486,23 @@ export function ActivityMetricsView() {
     startNewMetric();
   }
 
-  function toggleFile(fileId: string) {
-    setSelectedFileIds((current) => {
-      if (current.includes(fileId)) return current.filter((id) => id !== fileId);
-      if (current.length >= MAX_RESULT_FILES) return current;
-      return [...current, fileId];
+  function toggleSource(key: string) {
+    setSelectedKeys((current) => {
+      if (current.includes(key)) return current.filter((item) => item !== key);
+      // Count only sources that are still listed, so removed items never block a pick.
+      const active = current.filter((item) => sourcesByKey.has(item));
+      if (active.length >= MAX_RESULT_FILES) return current;
+      const next = sourcesByKey.get(key);
+      if (!next) return current;
+      // The same provider activity can be listed as both recent and saved.
+      const withoutSameActivity =
+        next.kind === "file"
+          ? active
+          : active.filter((item) => {
+              const source = sourcesByKey.get(item);
+              return !source || source.kind === "file" || source.id !== next.id;
+            });
+      return [...withoutSameActivity, key];
     });
   }
 
@@ -475,27 +516,51 @@ export function ActivityMetricsView() {
       setRunError("Save or pick a metric first.");
       return;
     }
-    if (activeFileIds.length === 0) {
-      setRunError("Choose at least one ready activity file to run the formula on.");
+    if (selectedSources.length === 0) {
+      setRunError("Choose at least one activity or file to run the formula on.");
       return;
     }
     setRunning(true);
     try {
-      // Make sure streams for every chosen file are loaded.
-      const payloads = streamsQueries.data;
-      const items: Array<{ file: ActivityFileSummary; payload: ActivityFileStreamsResponse }> = [];
-      activeFileIds.forEach((id, index) => {
-        const file = readyFiles.find((item) => item.id === id);
-        const payload = payloads[index];
-        if (file && payload) items.push({ file, payload });
-      });
-      if (items.length === 0) {
-        await streamsQueries.refetch();
-        throw new Error("Workout streams are still loading. Try again in a moment.");
+      let fileData = fileStreams.data;
+      let activityData = activityStreams.data;
+      const missingStreams = selectedSources.some((source) =>
+        source.kind === "file"
+          ? !fileData[selectedFileIds.indexOf(source.id)]
+          : !activityData[selectedActivityIds.indexOf(source.id)],
+      );
+      if (missingStreams) {
+        if (selectedFileIds.length > 0) fileData = await fileStreams.refetch();
+        if (selectedActivityIds.length > 0) {
+          activityData = await activityStreams.refetch();
+        }
       }
       const next: MetricRunResult[] = [];
-      for (const item of items) {
-        const streams = item.payload.streams;
+      let fileIndex = 0;
+      let activityIndex = 0;
+      for (const source of selectedSources) {
+        let streams: ActivityStreams | null = null;
+        let summary: Record<string, unknown> = {};
+        if (source.kind === "file" && source.file) {
+          const payload = fileData[fileIndex];
+          fileIndex += 1;
+          if (payload) {
+            streams = payload.streams;
+            summary = fileMetricSummary(source.file);
+          }
+        } else {
+          const payload = activityData[activityIndex];
+          activityIndex += 1;
+          if (payload && source.activity) {
+            streams = payload;
+            summary = activityMetricSummary(source.activity);
+          }
+        }
+        if (!streams) {
+          throw new Error(
+            `${source.title}: stream data is not available. Pick another activity or file.`,
+          );
+        }
         let result: CustomMetricResult;
         try {
           result = await runCustomMetric({
@@ -512,38 +577,18 @@ export function ActivityMetricsView() {
               latitude: streams.latitude,
               longitude: streams.longitude,
             },
-            summary: {
-              title: item.file.title,
-              sport: item.file.sport,
-              format: item.file.format,
-              startedAt: item.file.startedAt,
-              durationSeconds: item.file.durationSeconds,
-              movingTimeSeconds: item.file.movingTimeSeconds,
-              distanceMeters: item.file.distanceMeters,
-              averageHeartRate: item.file.averageHeartRate,
-              maxHeartRate: item.file.maxHeartRate,
-              averagePowerWatts: item.file.averagePowerWatts,
-              maxPowerWatts: item.file.maxPowerWatts,
-              averageSpeedMps: item.file.averageSpeedMps,
-              elevationGainMeters: item.file.elevationGainMeters,
-              calories: item.file.calories,
-              trainingLoad: item.file.trainingLoad,
-            },
+            summary,
           });
         } catch (formulaError) {
           throw new Error(
-            `${item.file.title}: ${
+            `${source.title}: ${
               formulaError instanceof Error
                 ? formulaError.message
                 : "The formula failed."
             }`,
           );
         }
-        next.push({
-          fileId: item.file.id,
-          fileTitle: item.file.title,
-          result,
-        });
+        next.push({ key: source.key, title: source.title, result });
       }
       setResultMetricName(metric.name);
       setResultUnit(metric.unit);
@@ -580,9 +625,10 @@ export function ActivityMetricsView() {
               Custom metrics
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-              Write JavaScript formulas that read the raw arrays from your FIT
-              files and return your own numbers or charts. Formulas run in a
-              sandboxed frame in this browser, never on the server.
+              Write JavaScript formulas that read the raw arrays from your
+              activities and FIT files and return your own numbers or charts.
+              Formulas run in a sandboxed frame in this browser, never on the
+              server.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
               <Button
@@ -634,8 +680,8 @@ export function ActivityMetricsView() {
 
       {overviewUnavailable ? (
         <InlineAlert tone="info">
-          {overviewUnavailable} You can still save formulas, but you need ready
-          activity files to run them.
+          {overviewUnavailable} You can still save formulas. Pick an activity,
+          saved activity, or ready file to run them.
         </InlineAlert>
       ) : null}
 
@@ -919,11 +965,12 @@ export function ActivityMetricsView() {
               Run and results
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              Pick one saved metric and up to {MAX_RESULT_FILES} ready files.
-              Each file runs the formula on its chart-ready streams.
+              Pick one saved metric and up to {MAX_RESULT_FILES} activities,
+              saved activities, or ready files. Each one runs the formula on
+              its chart-ready streams.
             </p>
 
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="mt-4 grid gap-4 xl:grid-cols-2">
               <div>
                 <p
                   id="metric-pick-label"
@@ -979,26 +1026,46 @@ export function ActivityMetricsView() {
                 )}
               </div>
               <div>
-                <p className="mb-1.5 text-xs font-medium text-muted">
-                  Files ({activeFileIds.length} / {MAX_RESULT_FILES})
-                </p>
-                {overviewQuery.isPending ? (
-                  <p className="text-xs text-muted">Loading files...</p>
-                ) : (
-                  <MetricFilePicker
-                    files={readyFiles}
-                    selectedIds={activeFileIds}
-                    onToggle={toggleFile}
-                    disabled={running}
-                  />
-                )}
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <p
+                    id="metric-sources-label"
+                    className="text-xs font-medium text-muted"
+                  >
+                    Activities and files
+                  </p>
+                  <span className="tnum text-xs text-muted">
+                    {activeSourceKeys.length} / {MAX_RESULT_FILES}
+                  </span>
+                </div>
+                <ActivitySourcePicker
+                  idPrefix="metric-source"
+                  labelledBy="metric-sources-label"
+                  activities={activityOptions}
+                  saved={savedOptions}
+                  files={fileOptions}
+                  selectedKeys={activeSourceKeys}
+                  onToggle={toggleSource}
+                  limit={MAX_RESULT_FILES}
+                  disabled={running}
+                  activitiesEnabled={activitiesEnabled}
+                  savedEnabled={activitiesEnabled}
+                  activitiesPending={activitiesPending}
+                  activitiesError={activitiesError ? activitiesError.message : null}
+                  activitiesRetrying={activitiesRetrying}
+                  onRetryActivities={activitiesRefetch}
+                  filesPending={overviewQuery.isPending}
+                  filesAvailable={overviewQuery.data ? overviewQuery.data.available : true}
+                  filesUnavailableMessage={overviewUnavailable}
+                />
               </div>
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button
                 onClick={() => void handleRun()}
-                disabled={running || !selectedMetricId || activeFileIds.length === 0}
+                disabled={
+                  running || !selectedMetricId || activeSourceKeys.length === 0
+                }
               >
                 {running ? (
                   <LoaderCircle
@@ -1010,9 +1077,9 @@ export function ActivityMetricsView() {
                 )}
                 {running ? "Running formula..." : "Run metric"}
               </Button>
-              {streamsQueries.isError ? (
+              {fileStreams.isError || activityStreams.isError ? (
                 <span className="text-xs text-muted">
-                  Some streams failed to load. Try again.
+                  Some workout streams failed to load. Try again.
                 </span>
               ) : null}
             </div>
@@ -1038,11 +1105,11 @@ export function ActivityMetricsView() {
                   <dl className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {results.map((item) => (
                       <div
-                        key={item.fileId}
+                        key={item.key}
                         className="min-w-0 rounded-2xl bg-surface-container/45 px-4 py-3.5"
                       >
                         <dt className="truncate text-xs font-medium text-muted">
-                          {item.fileTitle}
+                          {item.title}
                         </dt>
                         <dd className="tnum mt-1 break-words text-[1.5rem] font-semibold leading-tight text-on-surface">
                           {item.result.kind === "number"
