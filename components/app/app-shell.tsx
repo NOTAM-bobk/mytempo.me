@@ -467,6 +467,7 @@ export function AppShell({
               pending={accountPending}
               account={account}
               collapsed={collapsed}
+              demo={demo}
             />
             <button
               type="button"
@@ -720,6 +721,7 @@ export function AppShell({
                 pending={accountPending}
                 account={account}
                 placement="sheet"
+                demo={demo}
                 onNavigate={closeMore}
               />
             </div>
