@@ -17,6 +17,7 @@ import {
   Search,
   Upload,
 } from "lucide-react";
+import { CalendarDisplayMenu } from "@/components/calendar/calendar-display-menu";
 import { SportDropdown } from "@/components/calendar/sport-dropdown";
 import {
   SegmentedControl,
@@ -437,6 +438,7 @@ export function CalendarToolbar({
               onChange={onSportsChange}
             />
           ) : null}
+          <CalendarDisplayMenu />
         </div>
       </div>
     </div>
