@@ -43,8 +43,13 @@ const TABS = [
   },
 ] as const;
 
-/** Switch between provider activities, saved activities, the file library, overlay, and custom metrics. */
-export function ActivityFilesTabs() {
+/**
+ * Switch between provider activities, saved activities, the file library,
+ * overlay, and custom metrics. On its own pages the bar sticks to the top of
+ * the viewport and slides away while scrolling down. `inline` renders just
+ * the bar so the Activities page can group it with the filters.
+ */
+export function ActivityFilesTabs({ inline = false }: { inline?: boolean } = {}) {
   const pathname = usePathname();
   const path =
     pathname.length > 1 && pathname.endsWith("/")
@@ -53,19 +58,9 @@ export function ActivityFilesTabs() {
 
   const hidden = useHideOnScrollDown();
 
-  return (
-    <div
-      aria-hidden={hidden || undefined}
-      inert={hidden || undefined}
-      className={cn(
-        "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
-        hidden
-          ? "pointer-events-none grid-rows-[0fr] opacity-0"
-          : "grid-rows-[1fr] opacity-100",
-      )}
-    >
-      <nav aria-label="Activity views" className="min-h-0 overflow-hidden">
-        <div className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible">
+  const nav = (
+    <nav aria-label="Activity views">
+      <div className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible">
         {TABS.map((tab) => {
           const active = tab.isActive(path);
           return (
@@ -84,8 +79,22 @@ export function ActivityFilesTabs() {
             </Link>
           );
         })}
-        </div>
-      </nav>
+      </div>
+    </nav>
+  );
+
+  if (inline) return nav;
+
+  return (
+    <div
+      aria-hidden={hidden || undefined}
+      inert={hidden || undefined}
+      className={cn(
+        "sticky top-0 z-30 -mx-4 -mb-2 -mt-3 bg-background px-4 pb-2 pt-3 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none sm:-mx-6 sm:-mt-4 sm:px-6 sm:pt-4 md:-mx-8 md:px-8",
+        hidden && "pointer-events-none -translate-y-full opacity-0",
+      )}
+    >
+      {nav}
     </div>
   );
 }

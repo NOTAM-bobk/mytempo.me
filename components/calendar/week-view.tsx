@@ -922,9 +922,10 @@ export function WeekView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <div className="calendar-scroll-blur flex min-h-0 flex-1 flex-col md:hidden">
       <div
         ref={mobileScrollRef}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:hidden"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         <PullRefreshIndicator
           phase={mobilePull.phase}
@@ -945,6 +946,7 @@ export function WeekView({
             />
           ))}
         </div>
+      </div>
       </div>
 
       <div className="hidden min-h-0 flex-1 flex-col md:flex">
@@ -987,6 +989,7 @@ export function WeekView({
         </div>
       </div>
 
+      <div className="calendar-scroll-blur flex min-h-0 flex-1 flex-col">
       <div
         ref={scrollRef}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
@@ -1040,6 +1043,7 @@ export function WeekView({
             ))}
           </div>
         </div>
+      </div>
       </div>
       </div>
     </div>
