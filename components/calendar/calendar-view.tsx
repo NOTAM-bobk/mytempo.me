@@ -553,10 +553,12 @@ export function CalendarView({
 
   function handleRefresh() {
     requestFreshData();
-    void queryClient.invalidateQueries({ queryKey: ["calendar"] });
-    void queryClient.invalidateQueries({ queryKey: ["coach", "calendar"] });
-    void queryClient.invalidateQueries({ queryKey: ["garmin", "calendar"] });
-    void queryClient.invalidateQueries({ queryKey: ["wellness"] });
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["calendar"] }),
+      queryClient.invalidateQueries({ queryKey: ["coach", "calendar"] }),
+      queryClient.invalidateQueries({ queryKey: ["garmin", "calendar"] }),
+      queryClient.invalidateQueries({ queryKey: ["wellness"] }),
+    ]);
   }
 
   function handleUploadDone(message: string) {
@@ -839,6 +841,7 @@ export function CalendarView({
                         complianceByEvent={complianceByEvent}
                         unitSystem={unitSystem}
                         onSelectDay={handleSelectDay}
+                        onRefresh={handleRefresh}
                         hasSportFilters={hasSportFilters}
                         inverted={inverted}
                       />
@@ -854,6 +857,7 @@ export function CalendarView({
                         unitSystem={unitSystem}
                         onSelectDay={handleSelectDay}
                         onClearFilters={clearSports}
+                        onRefresh={handleRefresh}
                         hasSportFilters={hasSportFilters}
                         inverted={inverted}
                       />
@@ -872,6 +876,7 @@ export function CalendarView({
                         onSelectDay={handleSelectDay}
                         onOpenWeek={openWeek}
                         onClearFilters={clearSports}
+                        onRefresh={handleRefresh}
                         onToday={goToToday}
                         hasSportFilters={hasSportFilters}
                         inverted={inverted}

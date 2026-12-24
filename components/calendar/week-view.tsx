@@ -15,6 +15,8 @@ import {
   useDayDropTarget,
 } from "@/components/calendar/calendar-dnd";
 import { SPORT_COLORS } from "@/components/ui/sport-mark";
+import { PullRefreshIndicator } from "@/components/ui/pull-refresh-indicator";
+import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { getWeekDays } from "@/lib/calendar";
 import {
   formatDayLong,
@@ -821,6 +823,7 @@ export function WeekView({
   complianceByEvent,
   unitSystem,
   onSelectDay,
+  onRefresh,
   hasSportFilters,
   inverted = false,
 }: {
@@ -833,6 +836,7 @@ export function WeekView({
   complianceByEvent: ReadonlyMap<string, EventCompliance>;
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
+  onRefresh: () => void | Promise<unknown>;
   hasSportFilters: boolean;
   inverted?: boolean;
 }) {
@@ -858,6 +862,8 @@ export function WeekView({
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const mobileScrollRef = useRef<HTMLDivElement>(null);
+  const pull = usePullToRefresh(scrollRef, onRefresh);
+  const mobilePull = usePullToRefresh(mobileScrollRef, onRefresh);
 
   // Start the week near the first session, with an hour of context above it.
   // A day without timed sessions opens at 7 AM instead of midnight.
@@ -894,8 +900,12 @@ export function WeekView({
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         ref={mobileScrollRef}
-        className="min-h-0 flex-1 overflow-y-auto md:hidden"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:hidden"
       >
+        <PullRefreshIndicator
+          phase={mobilePull.phase}
+          distance={mobilePull.distance}
+        />
         <div className="divide-y divide-outline">
           {orderedDays.map((day) => (
             <MobileWeekDay
@@ -953,7 +963,11 @@ export function WeekView({
         </div>
       </div>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      >
+        <PullRefreshIndicator phase={pull.phase} distance={pull.distance} />
         <div className="flex min-h-full">
           <div
             aria-hidden="true"

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Bot,
   Brain,
@@ -37,7 +38,9 @@ import {
 } from "@/components/app/sidebar-nav";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Brand } from "@/components/ui/brand";
-import { useAthleteProfile } from "@/hooks/use-athlete";
+import { PullRefreshIndicator } from "@/components/ui/pull-refresh-indicator";
+import { athleteQueryKey, useAthleteProfile } from "@/hooks/use-athlete";
+import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import type { AccountInfo } from "@/lib/account/rules";
 import { isNavItemHidden } from "@/lib/nav";
 import { isNavItemId, type NavItemId } from "@/lib/prefs";
@@ -218,6 +221,8 @@ export function AppShell({
   account?: AccountInfo | null;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const { preferences, setPreference } = usePreferences();
   const collapsed = preferences.sidebarCollapsed;
   const { data: athlete, isPending } = useAthleteProfile(providers.intervals);
@@ -240,6 +245,22 @@ export function AppShell({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const restoreMoreFocusRef = useRef(false);
+  const sidebarScrollRef = useRef<HTMLDivElement>(null);
+
+  // Pulling down inside the sidebar (or the phone More sheet) refreshes what
+  // the sidebar shows: the athlete profile and the account data from the
+  // server. Other pages keep their own data and are not reloaded.
+  function handleSidebarRefresh() {
+    const tasks: Array<Promise<unknown>> = [];
+    if (providers.intervals) {
+      tasks.push(queryClient.invalidateQueries({ queryKey: athleteQueryKey }));
+    }
+    router.refresh();
+    return Promise.all(tasks);
+  }
+
+  const sidebarPull = usePullToRefresh(sidebarScrollRef, handleSidebarRefresh);
+  const sheetPull = usePullToRefresh(sheetRef, handleSidebarRefresh, moreOpen);
 
   const showNavItem = (id: ShellNavItem["id"]) =>
     isNavItemId(id) ? !isNavItemHidden(preferences, id) : true;
@@ -379,11 +400,20 @@ export function AppShell({
         </div>
 
         <div
+          ref={sidebarScrollRef}
           className={cn(
-            "min-h-0 flex-1 overflow-y-auto pb-3 pt-2",
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 pt-2",
             collapsed ? "px-2" : "px-3",
           )}
         >
+          <PullRefreshIndicator
+            phase={sidebarPull.phase}
+            distance={sidebarPull.distance}
+            compact={collapsed}
+          />
+          <span role="status" className="sr-only">
+            {sidebarPull.phase === "refreshing" ? "Refreshing sidebar" : ""}
+          </span>
           <SidebarNav items={sidebarItems} collapsed={collapsed} />
         </div>
 
@@ -582,6 +612,13 @@ export function AppShell({
             ref={sheetRef}
             className="sheet-panel surface-3d absolute inset-x-0 bottom-0 max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain rounded-t-3xl px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 shadow-panel"
           >
+            <PullRefreshIndicator
+              phase={sheetPull.phase}
+              distance={sheetPull.distance}
+            />
+            <span role="status" className="sr-only">
+              {sheetPull.phase === "refreshing" ? "Refreshing menu" : ""}
+            </span>
             <div
               aria-hidden="true"
               className="mx-auto mb-1 h-1 w-10 rounded-full bg-outline"

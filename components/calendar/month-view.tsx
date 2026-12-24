@@ -9,6 +9,8 @@ import {
   useDayDropTarget,
 } from "@/components/calendar/calendar-dnd";
 import { SPORT_COLORS } from "@/components/ui/sport-mark";
+import { PullRefreshIndicator } from "@/components/ui/pull-refresh-indicator";
+import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { getMonthGridDays } from "@/lib/calendar";
 import {
   formatDayLong,
@@ -406,6 +408,7 @@ export function MonthView({
   unitSystem,
   onSelectDay,
   onClearFilters,
+  onRefresh,
   hasSportFilters,
   inverted = false,
 }: {
@@ -419,11 +422,13 @@ export function MonthView({
   unitSystem: UnitSystem;
   onSelectDay: (day: DateKey) => void;
   onClearFilters: () => void;
+  onRefresh: () => void | Promise<unknown>;
   hasSportFilters: boolean;
   inverted?: boolean;
 }) {
   const days = getMonthGridDays(anchorKey, weekStartsOn);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const pull = usePullToRefresh(scrollRef, onRefresh);
 
   // Open the month with today in view, centered in the scroll area, so the
   // current date never sits below the fold.
@@ -493,8 +498,9 @@ export function MonthView({
 
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5 sm:px-2 sm:pb-2"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5 sm:px-2 sm:pb-2"
       >
+        <PullRefreshIndicator phase={pull.phase} distance={pull.distance} />
         <div className="flex min-h-full flex-col gap-1 sm:gap-1.5">
           {weeks.map((week) => (
             <div key={week[0]} className="grid flex-1 grid-cols-7 gap-1 sm:gap-1.5">

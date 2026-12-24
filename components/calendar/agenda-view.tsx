@@ -12,6 +12,8 @@ import {
 import { DayMetricsInline } from "@/components/calendar/day-metrics";
 import { Button } from "@/components/ui/button";
 import { MascotBadge } from "@/components/ui/mascot";
+import { PullRefreshIndicator } from "@/components/ui/pull-refresh-indicator";
+import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import {
   getMonthDays,
   summarizeRange,
@@ -187,6 +189,7 @@ export function AgendaView({
   onSelectDay,
   onOpenWeek,
   onClearFilters,
+  onRefresh,
   onToday,
   hasSportFilters,
   inverted = false,
@@ -204,6 +207,7 @@ export function AgendaView({
   onSelectDay: (day: DateKey) => void;
   onOpenWeek: (weekStart: DateKey) => void;
   onClearFilters: () => void;
+  onRefresh: () => void | Promise<unknown>;
   onToday: () => void;
   hasSportFilters: boolean;
   inverted?: boolean;
@@ -267,6 +271,7 @@ export function AgendaView({
   }
   const scrollRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef(new Map<DateKey, HTMLElement>());
+  const pull = usePullToRefresh(scrollRef, onRefresh);
   // Open the agenda on today when this month lists it, otherwise on the week
   // that holds the anchor date. This avoids landing on a day below the fold.
   const todayInAgenda = orderedGroups.some((group) =>
@@ -297,7 +302,11 @@ export function AgendaView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto">
+      <div
+        ref={scrollRef}
+        className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      >
+        <PullRefreshIndicator phase={pull.phase} distance={pull.distance} />
         {orderedGroups.length === 0 ? (
           <div className="flex min-h-full flex-col items-center justify-center px-5 py-10 text-center">
             <MascotBadge pose="stretch" size={72} className="mb-4" />

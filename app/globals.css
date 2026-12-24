@@ -342,6 +342,9 @@
   html {
     min-height: 100%;
     -webkit-text-size-adjust: 100%;
+    /* Do not reload the whole page on a downward pull. The calendar and the
+       sidebar handle pull-to-refresh inside their own scroll areas. */
+    overscroll-behavior-y: none;
   }
 
   body {
@@ -352,6 +355,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    overscroll-behavior-y: none;
   }
 
   ::placeholder {
