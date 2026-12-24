@@ -2,6 +2,16 @@ export const SITE_URL = "https://zone2.fyi";
 export const SITE_NAME = "zone2.fyi";
 export const CONTENT_UPDATED = "2026-12-23";
 
+/** Public contact details for the owner of zone2.fyi, used in footers and legal pages. */
+export const SITE_CONTACT = {
+  email: "train@zone2.fyi",
+  phone: "(763) 250-5401",
+  phoneHref: "tel:+17632505401",
+  city: "Minneapolis",
+  region: "MN",
+  location: "Minneapolis, MN",
+} as const;
+
 /** The shared link preview image (1200 x 630) used by every public page. */
 export const SHARE_IMAGE = {
   url: "/og/zone2-share.png",

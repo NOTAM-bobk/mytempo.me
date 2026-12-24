@@ -40,7 +40,7 @@ export function SportFilter({
         aria-pressed={selected.size === 0}
         onClick={() => onChange(new Set())}
         className={cn(
-          "inline-flex h-8 items-center rounded-lg border px-2.5 text-xs transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          "inline-flex h-9 items-center rounded-lg border px-3 text-xs transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-2.5",
           selected.size === 0
             ? "border-transparent bg-on-surface font-semibold text-surface shadow-panel"
             : "border-outline bg-transparent font-medium text-muted hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface",
@@ -58,7 +58,7 @@ export function SportFilter({
             aria-pressed={active}
             onClick={() => toggle(group)}
             className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-2.5",
               active ? SPORT_TONES[group].chipActive : SPORT_TONES[group].chipIdle,
             )}
           >

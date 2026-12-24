@@ -16,13 +16,16 @@ import {
   Plus,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Upload,
 } from "lucide-react";
 import { CalendarDisplayMenu } from "@/components/calendar/calendar-display-menu";
+import { CalendarMobileMenu } from "@/components/calendar/calendar-mobile-menu";
 import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
+import { formatMonthShort } from "@/lib/calendar-format";
 import { MAX_DATE_KEY, MIN_DATE_KEY, type DateKey } from "@/lib/date-keys";
 import type { CalendarView as CalendarViewMode } from "@/lib/prefs";
 import type { SportGroupId } from "@/lib/sports";
@@ -62,7 +65,17 @@ const TASK_CHIP_CLASS =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-outline-strong bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 const YEAR_BUTTON_CLASS =
-  "grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40";
+  "grid size-10 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 md:size-8";
+
+// Phone top bar controls: 40px round targets that clear the touch minimum.
+const MOBILE_STEP_CLASS =
+  "inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40";
+
+const MOBILE_ADD_CLASS =
+  "inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-full bg-on-surface px-3.5 text-[0.8125rem] font-semibold text-surface transition-colors duration-150 hover:bg-on-surface/90 active:bg-on-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
+
+const MOBILE_MENU_CLASS =
+  "inline-flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface transition-colors duration-150 hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /**
  * Month name button for the calendar toolbar. It has no arrows: click the
@@ -140,13 +153,16 @@ function MonthSwitcher({
         aria-controls={panelId}
         aria-label={`Switch month, ${monthLabel}`}
         title="Switch month"
-        className="inline-flex h-9 min-w-0 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="inline-flex h-10 max-w-full min-w-0 items-center gap-1 rounded-full px-2.5 text-sm font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9 md:rounded-lg md:px-2 md:text-[13px]"
       >
-        <span className="truncate">{monthLabel}</span>
+        <span className="truncate min-[380px]:hidden">
+          {formatMonthShort(anchorKey)} {anchorKey.slice(0, 4)}
+        </span>
+        <span className="hidden truncate min-[380px]:inline">{monthLabel}</span>
         <ChevronDown
           aria-hidden="true"
           className={cn(
-            "size-3.5 shrink-0 text-muted transition-transform duration-150",
+            "size-4 shrink-0 text-muted transition-transform duration-150 md:size-3.5",
             open && "rotate-180",
           )}
           strokeWidth={1.75}
@@ -158,7 +174,7 @@ function MonthSwitcher({
           id={panelId}
           role="dialog"
           aria-label="Switch month"
-          className="menu-enter absolute left-0 top-[calc(100%+0.375rem)] z-50 w-[16.5rem] max-w-[calc(100vw-4rem)] rounded-xl border border-outline bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-2 shadow-panel backdrop-blur-xl"
+          className="menu-enter absolute left-0 top-[calc(100%+0.375rem)] z-50 w-[18.5rem] max-w-[calc(100vw-3.5rem)] rounded-xl border border-outline bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-2.5 shadow-panel backdrop-blur-xl md:w-[16.5rem] md:max-w-[calc(100vw-4rem)] md:p-2"
         >
           <div className="flex items-center justify-between gap-1 pb-1">
             <button
@@ -232,7 +248,7 @@ function MonthSwitcher({
                   aria-pressed={isSelected}
                   aria-current={isThisMonth ? "date" : undefined}
                   className={cn(
-                    "tnum h-9 rounded-lg text-[13px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    "tnum h-11 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9 md:text-[13px]",
                     isSelected
                       ? "bg-primary text-on-primary hover:bg-primary-hover"
                       : isThisMonth
@@ -250,7 +266,7 @@ function MonthSwitcher({
             <button
               type="button"
               onClick={pickToday}
-              className="flex h-8 w-full items-center justify-center rounded-lg text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex h-11 w-full items-center justify-center rounded-lg text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-8 md:text-xs"
             >
               Go to today
             </button>
@@ -273,6 +289,7 @@ export function CalendarToolbar({
   todayKey,
   onSelectMonth,
   onToday,
+  onShiftPeriod,
   onAddEvent,
   addEventButtonRef,
   showAddEvent,
@@ -296,6 +313,8 @@ export function CalendarToolbar({
   todayKey: DateKey;
   onSelectMonth: (year: number, monthIndex: number) => void;
   onToday: () => void;
+  /** Move to the previous or next week or month. */
+  onShiftPeriod: (direction: -1 | 1) => void;
   onAddEvent: () => void;
   addEventButtonRef: RefObject<HTMLButtonElement | null>;
   showAddEvent: boolean;
@@ -342,16 +361,90 @@ export function CalendarToolbar({
   }
 
   const syncActive = syncing || spinning;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const periodWord = view === "week" ? "week" : "month";
 
   return (
     <div className="border-b border-outline">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2 md:px-4">
+      {/* Phone bar: one compact row with period arrows, month picker, Add, and options. */}
+      <div className="flex items-center gap-0.5 px-2 py-1.5 md:hidden">
+        <button
+          type="button"
+          onClick={() => onShiftPeriod(-1)}
+          aria-label={`Previous ${periodWord}`}
+          title={`Previous ${periodWord}`}
+          className={MOBILE_STEP_CLASS}
+        >
+          <ChevronLeft
+            aria-hidden="true"
+            className="size-5 shrink-0"
+            strokeWidth={1.75}
+          />
+        </button>
+        <MonthSwitcher
+          monthLabel={monthLabel}
+          anchorKey={anchorKey}
+          todayKey={todayKey}
+          onSelectMonth={onSelectMonth}
+          onToday={onToday}
+        />
+        <button
+          type="button"
+          onClick={() => onShiftPeriod(1)}
+          aria-label={`Next ${periodWord}`}
+          title={`Next ${periodWord}`}
+          className={MOBILE_STEP_CLASS}
+        >
+          <ChevronRight
+            aria-hidden="true"
+            className="size-5 shrink-0"
+            strokeWidth={1.75}
+          />
+        </button>
+        <div className="ml-auto flex shrink-0 items-center gap-1 pl-1">
+          {showAddEvent ? (
+            <button
+              type="button"
+              onClick={onAddEvent}
+              data-calendar-add=""
+              aria-label="Add event"
+              className={MOBILE_ADD_CLASS}
+            >
+              <Plus
+                aria-hidden="true"
+                className="size-4 shrink-0"
+                strokeWidth={2}
+              />
+              Add
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            aria-controls="calendar-mobile-menu"
+            aria-label="Calendar options"
+            title="Calendar options"
+            className={MOBILE_MENU_CLASS}
+          >
+            <SlidersHorizontal
+              aria-hidden="true"
+              className="size-5 shrink-0"
+              strokeWidth={1.75}
+            />
+          </button>
+        </div>
+      </div>
+
+      <div className="hidden flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2 md:flex md:px-4">
         <div className="flex min-w-0 flex-wrap items-center gap-0.5 sm:gap-1">
           {showAddEvent ? (
             <button
               ref={addEventButtonRef}
               type="button"
               onClick={onAddEvent}
+              data-calendar-add=""
               aria-label="Add event"
               title="Add event"
               className={ADD_CHIP_CLASS}
@@ -462,6 +555,25 @@ export function CalendarToolbar({
           />
         </div>
       </div>
+
+      {menuOpen ? (
+        <CalendarMobileMenu
+          view={view}
+          onViewChange={onViewChange}
+          onToday={onToday}
+          onUpload={onUpload}
+          showUpload={showUpload}
+          onAddTask={onAddTask}
+          showAddTask={showAddTask}
+          onSearch={onSearch}
+          onSync={handleSyncClick}
+          syncing={syncActive}
+          sportGroups={sportGroups}
+          selectedSports={selectedSports}
+          onSportsChange={onSportsChange}
+          onClose={() => setMenuOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

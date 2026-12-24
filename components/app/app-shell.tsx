@@ -492,7 +492,7 @@ export function AppShell({
           id="main"
           tabIndex={-1}
           className={cn(
-            "flex-1",
+            "flex-1 pt-[env(safe-area-inset-top)]",
             (isCalendar || isAi || isMessages || isBrain) &&
               "flex min-h-0 flex-col",
           )}
@@ -501,14 +501,14 @@ export function AppShell({
           {isCalendar ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom))] flex-col md:mx-2 md:my-2 md:h-[calc(100dvh-1rem)] md:overflow-hidden md:rounded-3xl md:bg-surface md:shadow-panel"
+              className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] flex-col md:mx-2 md:my-2 md:h-[calc(100dvh-1rem-env(safe-area-inset-top))] md:overflow-hidden md:rounded-3xl md:bg-surface md:shadow-panel"
             >
               {children}
             </div>
           ) : isAi || isMessages || isBrain ? (
             <div
               key={pathname}
-              className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:mx-2 md:my-2 md:h-[calc(100dvh-1rem)] md:rounded-3xl md:bg-surface md:shadow-panel"
+              className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] min-h-0 flex-col overflow-hidden md:mx-2 md:my-2 md:h-[calc(100dvh-1rem-env(safe-area-inset-top))] md:rounded-3xl md:bg-surface md:shadow-panel"
             >
               {children}
             </div>
@@ -560,7 +560,7 @@ export function AppShell({
                     />
                     <span
                       className={cn(
-                        "relative max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
+                        "relative max-w-full truncate text-[11px] leading-none max-[339px]:sr-only",
                         active
                           ? "font-medium text-on-surface"
                           : "text-muted",
@@ -598,7 +598,7 @@ export function AppShell({
                   />
                   <span
                     className={cn(
-                      "relative max-w-full truncate text-[10px] leading-none min-[400px]:text-[10.5px] max-[359px]:sr-only",
+                      "relative max-w-full truncate text-[11px] leading-none max-[339px]:sr-only",
                       moreActive
                         ? "font-medium text-on-surface"
                         : "text-muted",

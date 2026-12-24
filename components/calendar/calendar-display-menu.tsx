@@ -20,11 +20,11 @@ const WEEK_START_OPTIONS: readonly SegmentedOption<"1" | "0">[] = [
 ];
 
 /**
- * Calendar display settings in the toolbar. The button sits at the far right
- * and opens a dropdown so the calendar and the sport filter can be changed
- * without leaving it.
+ * Switches for what the calendar shows, which weekday starts the week, and
+ * the optional sport filter. Shared by the desktop calendar settings
+ * dropdown and the phone calendar options sheet so both stay in sync.
  */
-export function CalendarDisplayMenu({
+export function CalendarDisplayControls({
   className,
   sportGroups = [],
   selectedSports = EMPTY_SPORTS,
@@ -35,35 +35,8 @@ export function CalendarDisplayMenu({
   selectedSports?: ReadonlySet<SportGroupId>;
   onSportsChange?: (next: Set<SportGroupId>) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const panelId = useId();
   const idBase = useId();
   const { preferences, setPreference } = usePreferences();
-
-  useEffect(() => {
-    if (!open) return;
-    // Move keyboard focus into the panel so Tab reaches the controls first.
-    panelRef.current
-      ?.querySelector<HTMLElement>('[role="switch"]')
-      ?.focus({ preventScroll: true });
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      buttonRef.current?.focus();
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
 
   const toggles = [
     {
@@ -102,6 +75,122 @@ export function CalendarDisplayMenu({
   const sportsLabelId = `${idBase}-sports`;
   const showSports = sportGroups.length > 0 && onSportsChange !== undefined;
   const sportFilterCount = selectedSports.size;
+
+  return (
+    <div className={className}>
+      <ul>
+        {toggles.map((toggle) => {
+          const labelId = `${idBase}-${toggle.key}`;
+          return (
+            <li
+              key={toggle.key}
+              className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 py-1.5 md:min-h-0"
+            >
+              <span
+                id={labelId}
+                className="min-w-0 text-[0.8125rem] font-medium text-on-surface"
+              >
+                {toggle.label}
+              </span>
+              <ToggleSwitch
+                labelledBy={labelId}
+                checked={toggle.checked}
+                onChange={toggle.onChange}
+              />
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="mt-1 flex items-center justify-between gap-3 border-t border-outline px-2 pb-0.5 pt-2.5">
+        <span
+          id={weekStartLabelId}
+          className="text-[0.8125rem] font-medium text-on-surface"
+        >
+          First day of week
+        </span>
+        <SegmentedControl
+          name={idBase}
+          labelledBy={weekStartLabelId}
+          value={preferences.firstDayOfWeek === 1 ? "1" : "0"}
+          options={WEEK_START_OPTIONS}
+          onChange={(value) =>
+            setPreference({ firstDayOfWeek: value === "1" ? 1 : 0 })
+          }
+        />
+      </div>
+
+      {showSports ? (
+        <div className="mt-1.5 border-t border-outline pt-2.5">
+          <div className="flex items-center justify-between gap-3 px-2 pb-1">
+            <span
+              id={sportsLabelId}
+              className="text-[0.8125rem] font-medium text-on-surface"
+            >
+              Sports
+            </span>
+            {sportFilterCount > 0 ? (
+              <span className="text-xs text-muted">
+                {sportFilterCount} filtered
+              </span>
+            ) : null}
+          </div>
+          <SportFilterOptions
+            groups={sportGroups}
+            selected={selectedSports}
+            onChange={onSportsChange}
+            className="[&_ul]:max-h-64 [&_ul]:overflow-y-auto [&_ul]:overscroll-contain"
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Calendar display settings in the toolbar. The button sits at the far right
+ * and opens a dropdown so the calendar and the sport filter can be changed
+ * without leaving it.
+ */
+export function CalendarDisplayMenu({
+  className,
+  sportGroups = [],
+  selectedSports = EMPTY_SPORTS,
+  onSportsChange,
+}: {
+  className?: string;
+  sportGroups?: readonly SportGroupId[];
+  selectedSports?: ReadonlySet<SportGroupId>;
+  onSportsChange?: (next: Set<SportGroupId>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  const sportFilterCount = selectedSports.size;
+
+  useEffect(() => {
+    if (!open) return;
+    // Move keyboard focus into the panel so Tab reaches the controls first.
+    panelRef.current
+      ?.querySelector<HTMLElement>('[role="switch"]')
+      ?.focus({ preventScroll: true });
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   return (
     <div ref={rootRef} className={cn("relative shrink-0", className)}>
@@ -151,72 +240,11 @@ export function CalendarDisplayMenu({
           <p className="px-2 pb-1 pt-0.5 text-xs font-semibold text-on-surface">
             Calendar display
           </p>
-
-          <ul>
-            {toggles.map((toggle) => {
-              const labelId = `${idBase}-${toggle.key}`;
-              return (
-                <li
-                  key={toggle.key}
-                  className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5"
-                >
-                  <span
-                    id={labelId}
-                    className="min-w-0 text-[0.8125rem] font-medium text-on-surface"
-                  >
-                    {toggle.label}
-                  </span>
-                  <ToggleSwitch
-                    labelledBy={labelId}
-                    checked={toggle.checked}
-                    onChange={toggle.onChange}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-
-          <div className="mt-1 flex items-center justify-between gap-3 border-t border-outline px-2 pb-0.5 pt-2.5">
-            <span
-              id={weekStartLabelId}
-              className="text-[0.8125rem] font-medium text-on-surface"
-            >
-              First day of week
-            </span>
-            <SegmentedControl
-              name="calendar-week-start"
-              labelledBy={weekStartLabelId}
-              value={preferences.firstDayOfWeek === 1 ? "1" : "0"}
-              options={WEEK_START_OPTIONS}
-              onChange={(value) =>
-                setPreference({ firstDayOfWeek: value === "1" ? 1 : 0 })
-              }
-            />
-          </div>
-
-          {showSports ? (
-            <div className="mt-1.5 border-t border-outline pt-2.5">
-              <div className="flex items-center justify-between gap-3 px-2 pb-1">
-                <span
-                  id={sportsLabelId}
-                  className="text-[0.8125rem] font-medium text-on-surface"
-                >
-                  Sports
-                </span>
-                {sportFilterCount > 0 ? (
-                  <span className="text-xs text-muted">
-                    {sportFilterCount} filtered
-                  </span>
-                ) : null}
-              </div>
-              <SportFilterOptions
-                groups={sportGroups}
-                selected={selectedSports}
-                onChange={onSportsChange}
-                className="[&_ul]:max-h-64 [&_ul]:overflow-y-auto [&_ul]:overscroll-contain"
-              />
-            </div>
-          ) : null}
+          <CalendarDisplayControls
+            sportGroups={sportGroups}
+            selectedSports={selectedSports}
+            onSportsChange={onSportsChange}
+          />
         </div>
       ) : null}
     </div>

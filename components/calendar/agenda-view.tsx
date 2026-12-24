@@ -107,7 +107,7 @@ function AgendaDay({
         type="button"
         onClick={() => onSelectDay(day)}
         aria-label={`Open day insights for ${dayLabel}`}
-        className="group flex w-full items-center justify-between gap-2 rounded-lg py-0.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="group flex min-h-10 w-full items-center justify-between gap-2 rounded-lg py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <span className="inline-flex flex-wrap items-center gap-2">
           <span
@@ -280,8 +280,9 @@ export function AgendaView({
   useEffect(() => {
     const container = scrollRef.current;
     if (!container) return;
-    const frame = window.requestAnimationFrame(() => {
-      if (!container.isConnected) return;
+    let stopped = false;
+    const scrollToFocus = () => {
+      if (stopped || !container.isConnected) return;
       const todayRow = todayInAgenda
         ? container.querySelector<HTMLElement>(
             `[data-agenda-day="${todayKey}"]`,
@@ -295,9 +296,31 @@ export function AgendaView({
         container.getBoundingClientRect().top +
         container.scrollTop;
       const padding = todayRow ? 8 : 0;
-      container.scrollTop = Math.max(0, top - padding);
-    });
-    return () => window.cancelAnimationFrame(frame);
+      const next = Math.max(0, top - padding);
+      if (Math.abs(container.scrollTop - next) < 1) return;
+      container.scrollTop = next;
+    };
+    const stop = () => {
+      stopped = true;
+    };
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(scrollToFocus)
+        : null;
+    if (observer && container.lastElementChild) {
+      observer.observe(container.lastElementChild);
+    }
+    container.addEventListener("pointerdown", stop, { passive: true });
+    container.addEventListener("wheel", stop, { passive: true });
+    container.addEventListener("touchstart", stop, { passive: true });
+    const frame = window.requestAnimationFrame(scrollToFocus);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      container.removeEventListener("pointerdown", stop);
+      container.removeEventListener("wheel", stop);
+      container.removeEventListener("touchstart", stop);
+    };
   }, [focusWeekStart, anchorKey, todayKey, todayInAgenda]);
 
   return (
@@ -385,7 +408,7 @@ export function AgendaView({
                   <button
                     type="button"
                     onClick={() => onOpenWeek(weekStart)}
-                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-3 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
+                    className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-3"
                   >
                     {inverted ? (
                       <ChevronLeft aria-hidden="true" className="size-3.5" />

@@ -400,7 +400,7 @@ function SheetEventCard({
           <button
             type="button"
             onClick={onEdit}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
           >
             <Pencil aria-hidden="true" className="size-3.5" />
             Edit event
@@ -488,7 +488,7 @@ export function DaySheet({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[88dvh] w-full max-w-[600px] flex-col overflow-hidden bg-surface text-on-surface rounded-xl shadow-panel sm:max-h-[85dvh] sm:rounded-xl">
+        <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[600px] flex-col overflow-hidden rounded-t-2xl bg-surface text-on-surface shadow-panel sm:max-h-[85dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
               <p className="text-xs font-medium text-muted">
