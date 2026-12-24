@@ -48,11 +48,16 @@ export default async function ActivitiesPage({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <ActivityFilesTabs />
       {hasTrainingData ? (
-        <ActivitiesView initialCustomRange={initialCustomRange} />
+        <ActivitiesView
+          tabs={<ActivityFilesTabs inline />}
+          initialCustomRange={initialCustomRange}
+        />
       ) : (
-        <ConnectRequired title="Activities" provider="wearable" />
+        <>
+          <ActivityFilesTabs />
+          <ConnectRequired title="Activities" provider="wearable" />
+        </>
       )}
     </div>
   );

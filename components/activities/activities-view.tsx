@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowDownUp,
@@ -99,8 +99,11 @@ function ListSkeleton() {
 
 export function ActivitiesView({
   initialCustomRange,
+  tabs,
 }: {
   initialCustomRange: ActivityDateRange | null;
+  /** Optional tab bar shown above the filters in the sticky header group. */
+  tabs?: ReactNode;
 }) {
   const todayKey = useTodayKey();
   const unitSystem = useUnitSystem();
@@ -295,19 +298,21 @@ export function ActivitiesView({
 
   return (
     <div className="space-y-5 sm:space-y-6">
+      {/* Sticky header group: the tabs and filters slide away while scrolling
+          down and back down from the top edge when scrolling up. The wrapper
+          stays in the layout flow, so hiding it never shifts the list. */}
       <div
         aria-hidden={controlsHidden || undefined}
         inert={controlsHidden || undefined}
         className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
-          controlsHidden
-            ? "pointer-events-none grid-rows-[0fr] opacity-0"
-            : "grid-rows-[1fr] opacity-100",
+          "sticky top-0 z-30 -mx-4 -mb-3 -mt-3 bg-background px-4 pb-3 pt-3 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none sm:-mx-6 sm:-mb-4 sm:-mt-4 sm:px-6 sm:pb-4 sm:pt-4 md:-mx-8 md:px-8",
+          controlsHidden && "pointer-events-none -translate-y-full opacity-0",
         )}
       >
+      {tabs ? <div className="mb-5 sm:mb-6">{tabs}</div> : null}
       <section
         aria-label="Activity filters"
-        className="min-h-0 overflow-hidden rounded-2xl surface-3d p-3 shadow-panel sm:p-4"
+        className="rounded-2xl surface-3d p-3 shadow-panel sm:p-4"
       >
         <div className="flex flex-col gap-3">
           <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_13rem_auto]">
