@@ -33,6 +33,7 @@ import { PlannedAutomationWatcher } from "@/components/automation/planned-automa
 import { StravaAutomationWatcher } from "@/components/automation/strava-automation-watcher";
 import { TopProgressBar } from "@/components/app/top-progress-bar";
 import {
+  formatUnreadCount,
   isActivePath,
   SidebarNav,
 } from "@/components/app/sidebar-nav";
@@ -41,6 +42,10 @@ import { Mascot } from "@/components/ui/mascot";
 import { PullRefreshIndicator } from "@/components/ui/pull-refresh-indicator";
 import { athleteQueryKey, useAthleteProfile } from "@/hooks/use-athlete";
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
+import {
+  useUnreadActivityNotes,
+  useUnreadMessageCount,
+} from "@/hooks/use-unread";
 import type { AccountInfo } from "@/lib/account/rules";
 import { isNavItemHidden } from "@/lib/nav";
 import { isNavItemId, type NavItemId } from "@/lib/prefs";
@@ -68,6 +73,8 @@ type ShellNavItem = {
   phoneBar?: boolean;
   /** Small tag at the end of the row, such as "Soon". */
   badge?: string;
+  /** Unread count shown as a number badge on the row or icon. */
+  count?: number;
   /** Match the path exactly, for section home routes like /coach. */
   exact?: boolean;
 };
@@ -227,6 +234,13 @@ export function AppShell({
   const collapsed = preferences.sidebarCollapsed;
   const { data: athlete, isPending } = useAthleteProfile(providers.intervals);
   const isCoachMode = preferences.accountMode === "coach";
+  const unreadMessages = useUnreadMessageCount({
+    intervals: Boolean(providers.intervals) || demo,
+    mytempo: Boolean(account) || demo,
+  });
+  const { count: unreadNotes } = useUnreadActivityNotes(
+    Boolean(account) && !demo,
+  );
   const homeHref = isCoachMode
     ? "/coach"
     : providers.intervals
@@ -268,11 +282,20 @@ export function AppShell({
   // missing open to a connect prompt instead of hiding from the sidebar.
   const isShellNavAvailable = (item: ShellNavItem) =>
     item.requires === "progress" ? preferences.progressEnabled : true;
-  const sidebarItems = (isCoachMode ? COACH_NAV : SHELL_NAV).filter(
-    (item) => isShellNavAvailable(item) && showNavItem(item.id),
-  );
+  const sidebarItems = (isCoachMode ? COACH_NAV : SHELL_NAV)
+    .filter((item) => isShellNavAvailable(item) && showNavItem(item.id))
+    .map((item) => ({
+      ...item,
+      count:
+        item.id === "messages"
+          ? unreadMessages
+          : item.id === "activities"
+            ? unreadNotes
+            : 0,
+    }));
   const navItems = sidebarItems.filter((item) => item.phoneBar);
   const moreItems = sidebarItems.filter((item) => !item.phoneBar);
+  const moreUnread = moreItems.reduce((sum, item) => sum + (item.count ?? 0), 0);
   const isItemActive = (item: ShellNavItem) =>
     item.exact ? pathname === item.href : isActivePath(pathname, item.href);
   const moreActive = moreItems.some(isItemActive);
@@ -548,14 +571,24 @@ export function AppShell({
                         className="chip-3d absolute inset-x-1.5 inset-y-1.5 rounded-[1.25rem]"
                       />
                     ) : null}
-                    <Icon
-                      aria-hidden="true"
-                      className={cn(
-                        "relative size-5 shrink-0",
-                        active ? "text-primary" : "text-muted",
-                      )}
-                      strokeWidth={active ? 2 : 1.75}
-                    />
+                    <span className="relative grid shrink-0 place-items-center">
+                      <Icon
+                        aria-hidden="true"
+                        className={cn(
+                          "size-5 shrink-0",
+                          active ? "text-primary" : "text-muted",
+                        )}
+                        strokeWidth={active ? 2 : 1.75}
+                      />
+                      {item.count && item.count > 0 ? (
+                        <span
+                          aria-hidden="true"
+                          className="tnum absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.6rem] font-semibold leading-none text-on-primary ring-2 ring-[var(--surface)]"
+                        >
+                          {formatUnreadCount(item.count)}
+                        </span>
+                      ) : null}
+                    </span>
                     <span
                       className={cn(
                         "relative max-w-full truncate text-[11px] leading-none max-[339px]:sr-only",
@@ -566,6 +599,11 @@ export function AppShell({
                     >
                       {"shortLabel" in item ? item.shortLabel : item.label}
                     </span>
+                    {item.count && item.count > 0 ? (
+                      <span className="sr-only">
+                        , {formatUnreadCount(item.count)} unread
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               );
@@ -586,14 +624,24 @@ export function AppShell({
                       className="chip-3d absolute inset-x-1.5 inset-y-1.5 rounded-[1.25rem]"
                     />
                   ) : null}
-                  <Ellipsis
-                    aria-hidden="true"
-                    className={cn(
-                      "relative size-5 shrink-0",
-                      moreActive ? "text-primary" : "text-muted",
-                    )}
-                    strokeWidth={moreActive ? 2 : 1.75}
-                  />
+                  <span className="relative grid shrink-0 place-items-center">
+                    <Ellipsis
+                      aria-hidden="true"
+                      className={cn(
+                        "size-5 shrink-0",
+                        moreActive ? "text-primary" : "text-muted",
+                      )}
+                      strokeWidth={moreActive ? 2 : 1.75}
+                    />
+                    {moreUnread > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className="tnum absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.6rem] font-semibold leading-none text-on-primary ring-2 ring-[var(--surface)]"
+                      >
+                        {formatUnreadCount(moreUnread)}
+                      </span>
+                    ) : null}
+                  </span>
                   <span
                     className={cn(
                       "relative max-w-full truncate text-[11px] leading-none max-[339px]:sr-only",
@@ -604,6 +652,9 @@ export function AppShell({
                   >
                     More
                   </span>
+                  {moreUnread > 0 ? (
+                    <span className="sr-only">, {moreUnread} unread</span>
+                  ) : null}
                 </button>
               </li>
           </ul>
@@ -694,6 +745,19 @@ export function AppShell({
                         <span className="min-w-0 flex-1 truncate">
                           {item.label}
                         </span>
+                        {item.count && item.count > 0 ? (
+                          <span
+                            aria-hidden="true"
+                            className="tnum grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[0.65rem] font-semibold leading-none text-on-primary"
+                          >
+                            {formatUnreadCount(item.count)}
+                          </span>
+                        ) : null}
+                        {item.count && item.count > 0 ? (
+                          <span className="sr-only">
+                            , {formatUnreadCount(item.count)} unread
+                          </span>
+                        ) : null}
                         <ChevronRight
                           aria-hidden="true"
                           className="size-4 shrink-0 text-muted"

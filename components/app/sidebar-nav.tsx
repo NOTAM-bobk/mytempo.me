@@ -15,9 +15,16 @@ export type SidebarNavItem = {
   description?: string;
   /** Small tag at the end of the row, such as "Soon". */
   badge?: string;
+  /** Unread count shown as a number badge on the row or icon. */
+  count?: number;
   /** Match the path exactly, for section home routes like /coach. */
   exact?: boolean;
 };
+
+/** Short badge label: numbers above 99 read as "99+". */
+export function formatUnreadCount(count: number): string {
+  return count > 99 ? "99+" : String(Math.max(0, Math.floor(count)));
+}
 
 type TooltipState = {
   label: string;
@@ -121,9 +128,11 @@ export function SidebarNav({
                 aria-current={active ? "page" : undefined}
                 aria-label={
                   collapsed
-                    ? item.badge
-                      ? `${item.label}, ${item.badge}`
-                      : item.label
+                    ? `${item.label}${
+                        item.count && item.count > 0
+                          ? `, ${formatUnreadCount(item.count)} unread`
+                          : ""
+                      }${item.badge ? `, ${item.badge}` : ""}`
                     : undefined
                 }
                 onPointerEnter={
@@ -162,14 +171,24 @@ export function SidebarNav({
                     : "text-muted hover:bg-[var(--chip)] hover:text-on-surface",
                 )}
               >
-                <Icon
-                  aria-hidden="true"
-                  className={cn(
-                    "size-5 shrink-0",
-                    active && "text-primary",
-                  )}
-                  strokeWidth={active ? 2 : 1.75}
-                />
+                <span className="relative grid shrink-0 place-items-center">
+                  <Icon
+                    aria-hidden="true"
+                    className={cn(
+                      "size-5 shrink-0",
+                      active && "text-primary",
+                    )}
+                    strokeWidth={active ? 2 : 1.75}
+                  />
+                  {item.count && item.count > 0 && collapsed ? (
+                    <span
+                      aria-hidden="true"
+                      className="tnum absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.6rem] font-semibold leading-none text-on-primary"
+                    >
+                      {formatUnreadCount(item.count)}
+                    </span>
+                  ) : null}
+                </span>
                 <span
                   aria-hidden={collapsed || undefined}
                   className={cn(
@@ -179,6 +198,14 @@ export function SidebarNav({
                 >
                   {item.label}
                 </span>
+                {item.count && item.count > 0 && !collapsed ? (
+                  <span
+                    aria-hidden="true"
+                    className="tnum grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[0.65rem] font-semibold leading-none text-on-primary"
+                  >
+                    {formatUnreadCount(item.count)}
+                  </span>
+                ) : null}
                 {item.badge && !collapsed ? (
                   <span className="shrink-0 rounded-full border border-outline px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase leading-none tracking-wide text-muted">
                     {item.badge}

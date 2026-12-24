@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiJson } from "@/lib/api-client";
+import { UNREAD_NOTES_KEY } from "@/hooks/use-unread";
 import type { DateRange } from "@/lib/calendar";
 import type {
   CoachAthleteStatus,
@@ -315,6 +316,34 @@ export function useSaveCoachWorkout() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: coachKeys.workouts });
+    },
+  });
+}
+
+export type SaveCoachActivityNoteInput = {
+  athlete: string;
+  activityId: string;
+  note: string;
+  activityName: string;
+  activityDate: string;
+};
+
+/** Save this coach's note on one activity an athlete shared. */
+export function useSaveCoachActivityNote() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    { ok: true; note: { activityId: string; note: string; updatedAt: string } },
+    Error,
+    SaveCoachActivityNoteInput
+  >({
+    mutationFn: (input) =>
+      apiJson("/api/coach/activity-notes", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: coachKeys.all });
+      void queryClient.invalidateQueries({ queryKey: UNREAD_NOTES_KEY });
     },
   });
 }

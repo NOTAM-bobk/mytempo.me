@@ -20,16 +20,21 @@ import { PlannedActivityForm } from "@/components/coach/planned-activity-form";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
+import { inputClassName } from "@/components/ui/secret-input";
 import {
   useCoachActivityNotes,
   useCoachEvents,
   useCoachOverview,
   useCoachRemoveAthlete,
   useDeleteCoachEvent,
+  useSaveCoachActivityNote,
 } from "@/hooks/use-coach";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { formatDayLong, getEventTimeLabel } from "@/lib/calendar-format";
-import type { CoachPlannedEvent } from "@/lib/coach/types";
+import type {
+  CoachPlannedEvent,
+  CoachSharedActivityNote,
+} from "@/lib/coach/types";
 import {
   getEventCategoryLabel,
   getEventStartParts,
@@ -39,6 +44,105 @@ import { formatDistanceShort, formatDurationShort } from "@/lib/units";
 
 function pageError(caught: unknown, fallback: string): string {
   return caught instanceof Error ? caught.message : fallback;
+}
+
+/** Short note from the coach on an activity the athlete shared. */
+function CoachNoteForm({
+  athlete,
+  note,
+  onDone,
+}: {
+  athlete: string;
+  note: CoachSharedActivityNote;
+  onDone: (message: string) => void;
+}) {
+  const saveCoachNote = useSaveCoachActivityNote();
+  const [draft, setDraft] = useState(note.coachNote ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const saved = (note.coachNote ?? "").trim();
+  const trimmed = draft.trim();
+  const dirty = trimmed !== saved;
+
+  async function handleSave() {
+    if (!trimmed) {
+      setError("Write a note first.");
+      return;
+    }
+    setError(null);
+    try {
+      await saveCoachNote.mutateAsync({
+        athlete,
+        activityId: note.activityId,
+        note: trimmed,
+        activityName: note.activityName,
+        activityDate: note.activityDate,
+      });
+      onDone("Coaching note saved. It shows on the activity page.");
+    } catch (caught) {
+      setError(pageError(caught, "Could not save the note. Try again."));
+    }
+  }
+
+  return (
+    <div className="mt-2.5">
+      <label
+        htmlFor={`coach-note-${note.activityId}`}
+        className="block text-xs font-medium text-on-surface"
+      >
+        {note.coachNote ? "Edit your coaching note" : "Add a coaching note"}
+      </label>
+      <textarea
+        id={`coach-note-${note.activityId}`}
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          if (error) setError(null);
+        }}
+        rows={2}
+        maxLength={4000}
+        disabled={saveCoachNote.isPending}
+        placeholder="e.g. Strong tempo. Keep the first km easier next time."
+        className={inputClassName(Boolean(error), "mt-1.5 min-h-16 w-full py-2 text-sm")}
+      />
+      {error ? (
+        <p role="alert" className="mt-1 text-xs font-medium text-error">
+          {error}
+        </p>
+      ) : null}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void handleSave()}
+          disabled={!dirty || !trimmed || saveCoachNote.isPending}
+        >
+          {saveCoachNote.isPending ? (
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-3.5 animate-spin motion-reduce:animate-none"
+            />
+          ) : (
+            <MessageSquare
+              aria-hidden="true"
+              className="size-3.5"
+              strokeWidth={1.8}
+            />
+          )}
+          {saveCoachNote.isPending
+            ? "Saving..."
+            : note.coachNote
+              ? "Update note"
+              : "Save note"}
+        </Button>
+        {note.coachNote && !dirty ? (
+          <span className="text-[0.68rem] text-muted">
+            The athlete sees this on the activity page.
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 function PlannedEventCard({
@@ -540,6 +644,21 @@ export function AthleteDetail({ athletePublicId }: { athletePublicId: string }) 
                 <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted">
                   {note.note}
                 </p>
+                {note.coachNote ? (
+                  <p className="mt-3 rounded-xl bg-primary-container/25 px-3 py-2 text-xs leading-relaxed text-on-surface">
+                    <span className="font-semibold">Your coaching note:</span>{" "}
+                    <span className="whitespace-pre-line">{note.coachNote}</span>
+                  </p>
+                ) : null}
+                <CoachNoteForm
+                  key={`${note.activityId}-${note.coachNoteUpdatedAt ?? ""}`}
+                  athlete={athletePublicId}
+                  note={note}
+                  onDone={(message) => {
+                    setActionError(null);
+                    setNotice(message);
+                  }}
+                />
               </li>
             ))}
           </ul>

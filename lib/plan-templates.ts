@@ -26,11 +26,102 @@ export const PLAN_TEMPLATE_IDS = [
   "triathlon",
   "olympic",
   "half-iron",
+  "year",
 ] as const;
 export type PlanTemplateId = (typeof PLAN_TEMPLATE_IDS)[number];
 
+/** What the athlete wants the plan to improve. */
+export const PLAN_GOALS = ["race", "distance", "speed", "threshold"] as const;
+export type PlanGoal = (typeof PLAN_GOALS)[number];
+
+export const PLAN_GOAL_OPTIONS: readonly {
+  value: PlanGoal;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    value: "race",
+    label: "Race",
+    hint: "Train to peak on your race date, with a full taper and a mixed build.",
+  },
+  {
+    value: "distance",
+    label: "Distance",
+    hint: "Go further with more easy volume, fewer hard days, and a longer long run.",
+  },
+  {
+    value: "speed",
+    label: "Speed",
+    hint: "Get faster with weekly interval work and short, quick repetitions.",
+  },
+  {
+    value: "threshold",
+    label: "Threshold",
+    hint: "Raise your threshold with longer tempo and threshold sessions each week.",
+  },
+];
+
+/** Use a valid goal or fall back to race training. */
+export function resolvePlanGoal(value: unknown): PlanGoal {
+  return typeof value === "string" &&
+    (PLAN_GOALS as readonly string[]).includes(value)
+    ? (value as PlanGoal)
+    : "race";
+}
+
 /** Sport family that drives session names, pacing, and race-day structure. */
 export type PlanTemplateFamily = "run" | "ride" | "swim" | "tri";
+
+/** How a plan goal changes volume, long sessions, and quality work. */
+type PlanGoalSettings = {
+  /** Added to weekly volume growth across the plan. */
+  growthDelta: number;
+  /** Added to the long-session share of weekly volume. */
+  longShareDelta: number;
+  /** Changes the number of quality days (always at least one). */
+  qualityCountDelta: number;
+  /** Which quality session comes first. */
+  qualityOrder: "template" | "intervals-first" | "tempo-first";
+  /** One-line summary added to the plan notes. */
+  note: string;
+  /** Short phrase added to week focus lines. */
+  focus: string;
+};
+
+export const PLAN_GOAL_SETTINGS: Record<PlanGoal, PlanGoalSettings> = {
+  race: {
+    growthDelta: 0,
+    longShareDelta: 0,
+    qualityCountDelta: 0,
+    qualityOrder: "template",
+    note: "Goal: race training. Volume builds, then tapers into race week.",
+    focus: "",
+  },
+  distance: {
+    growthDelta: 0.04,
+    longShareDelta: 0.06,
+    qualityCountDelta: -1,
+    qualityOrder: "tempo-first",
+    note: "Goal: build distance. More easy volume and a longer long run build your endurance.",
+    focus: "Longer easy volume and a longer long run build distance.",
+  },
+  speed: {
+    growthDelta: 0,
+    longShareDelta: -0.02,
+    qualityCountDelta: 0,
+    qualityOrder: "intervals-first",
+    note: "Goal: get faster. Weekly interval work sharpens speed, and easy days stay easy.",
+    focus: "Short, fast interval work sharpens speed.",
+  },
+  threshold: {
+    growthDelta: 0,
+    longShareDelta: -0.015,
+    qualityCountDelta: 0,
+    qualityOrder: "tempo-first",
+    note: "Goal: raise your threshold. Tempo and threshold work builds speed you can hold.",
+    focus: "Threshold work lifts the pace you can hold.",
+  },
+};
 
 /** How a two-part goal time is read: "25:00" is 25 min for runs/swims, 25 h is not valid. */
 export type GoalTimeFormat = "min:sec" | "hours:minutes";
@@ -385,6 +476,26 @@ export const PLAN_TEMPLATES: readonly PlanTemplate[] = [
     triSwimCapMeters: 9_000,
     triPeakRunMeters: { beginner: 16_000, intermediate: 19_000, advanced: 22_000 },
   },
+  {
+    id: "year",
+    family: "run",
+    name: "One-year plan",
+    distanceMeters: 10_000,
+    tagline: "A full year of steady, goal-led training.",
+    description:
+      "Twelve months of base, build, peak, and taper blocks with recovery weeks and a goal day at the end.",
+    minWeeks: 40,
+    maxWeeks: 52,
+    defaultWeeks: 52,
+    baseWeeklyKm: { beginner: 24, intermediate: 34, advanced: 46 },
+    peakLongMeters: { beginner: 16_000, intermediate: 21_000, advanced: 25_000 },
+    longRunShare: 0.36,
+    targetTimeExample: "50:00",
+    goalTimeFormat: "min:sec",
+    longDayLabel: "Long-run day",
+    weeklyDistanceLabel: "Weekly distance",
+    defaultDaysPerWeek: 4,
+  },
 ];
 
 export function getPlanTemplate(id: PlanTemplateId): PlanTemplate {
@@ -451,6 +562,7 @@ export type PlanWeek = {
 
 export type TrainingPlan = {
   templateId: PlanTemplateId;
+  goal: PlanGoal;
   title: string;
   goalDistanceMeters: number;
   raceDate: DateKey;
@@ -467,6 +579,8 @@ export type TrainingPlan = {
 
 export type PlanFormValues = {
   templateId: PlanTemplateId;
+  /** What the plan is for. Defaults to race training. */
+  goal?: PlanGoal;
   raceDate: string;
   daysPerWeek: string;
   /** Current weekly distance in the athlete's display units. */
@@ -566,6 +680,7 @@ const GOAL_TIME_RANGES: Record<PlanTemplateId, { min: number; max: number }> = {
   triathlon: { min: 45 * 60, max: 4 * 3_600 },
   olympic: { min: 90 * 60, max: 6 * 3_600 },
   "half-iron": { min: 3 * 3_600, max: 12 * 3_600 },
+  year: { min: 25 * 60, max: 2 * 3_600 },
 };
 
 export type TargetTimeResult =
@@ -666,6 +781,7 @@ export function defaultPlanForm(
   const weeklyDisplay = Math.round(weeklyMeters / unitMeters);
   return {
     templateId,
+    goal: "race",
     raceDate,
     daysPerWeek: String(template.defaultDaysPerWeek),
     weeklyDistance: String(weeklyDisplay),
@@ -779,19 +895,35 @@ function buildQualitySession(
   budgetMeters: number,
   templateId: PlanTemplateId,
   level: PlanLevel,
-): { name: string; description: string; distanceMeters: number } {
+  goal: PlanGoal = "race",
+): {
+  type: PlanSessionType;
+  name: string;
+  description: string;
+  distanceMeters: number;
+} {
   const adj = EASY_PACE_ADJUST[level];
   if (kind === "intervals") {
-    const repMeters = budgetMeters < 4_500 ? 400 : budgetMeters < 7_000 ? 800 : 1_000;
+    const speed = goal === "speed";
+    const repMeters = budgetMeters < 4_500 ? (speed ? 200 : 400) : budgetMeters < 7_000 ? 800 : speed ? 600 : 1_000;
     const workBudget = Math.max(1_200, budgetMeters - 1_800);
-    const reps = clamp(Math.round(workBudget / (repMeters + 200)), 4, 10);
+    const reps = clamp(
+      Math.round(workBudget / (repMeters + 200)),
+      speed ? 5 : 4,
+      speed ? 12 : 10,
+    );
     const recovery = repMeters >= 1_000 ? "2-3 min" : "90 s";
     const distanceMeters = roundMeters(1_800 + reps * (repMeters + 150));
     return {
+      type: "intervals",
       name: `Intervals · ${reps} × ${formatRepDistance(repMeters)}`,
-      description: `Warm up 12 min easy with 4 × 20 s strides. Main set: ${reps} × ${formatRepDistance(
-        repMeters,
-      )} at a hard but controlled effort (RPE 8/10), with ${recovery} easy jog between reps. Cool down 10 min easy.`,
+      description: speed
+        ? `Warm up 12 min easy with 4 × 20 s strides. Main set: ${reps} × ${formatRepDistance(
+            repMeters,
+          )} at a fast, controlled effort (RPE 8/10), quick and relaxed, with ${recovery} easy jog between reps. Cool down 10 min easy.`
+        : `Warm up 12 min easy with 4 × 20 s strides. Main set: ${reps} × ${formatRepDistance(
+            repMeters,
+          )} at a hard but controlled effort (RPE 8/10), with ${recovery} easy jog between reps. Cool down 10 min easy.`,
       distanceMeters,
     };
   }
@@ -802,24 +934,42 @@ function buildQualitySession(
     const minutes = clamp(Math.round((paceMeters / 1_000) * pace), 20, 70);
     const distanceMeters = roundMeters(2_500 + (minutes / pace) * 1_000);
     return {
+      type: "tempo",
       name: `Marathon-pace run · ${minutes} min`,
       description: `Warm up 10 min easy. Run ${minutes} min at goal marathon pace (RPE 6-7/10, steady and controlled), then cool down 10 min easy.`,
       distanceMeters,
     };
   }
 
+  const threshold = goal === "threshold";
   const tempoMeters = clamp(budgetMeters - 2_000, 1_500, 8_000);
   const tempoPace = easyPace(templateId, level) - 1.6 + adj * 0;
-  const minutes = clamp(Math.round((tempoMeters / 1_000) * tempoPace), 15, 45);
+  const minutes = clamp(
+    Math.round((tempoMeters / 1_000) * tempoPace),
+    threshold ? 20 : 15,
+    threshold ? 50 : 45,
+  );
   const distanceMeters = roundMeters(2_000 + (minutes / tempoPace) * 1_000);
   return {
-    name: `Tempo run · ${minutes} min`,
-    description: `Warm up 10 min easy, then ${minutes} min at a comfortably hard tempo effort (RPE 7/10, you can speak in short phrases), then cool down 10 min easy.`,
+    type: "tempo",
+    name: threshold
+      ? `Threshold run · ${minutes} min`
+      : `Tempo run · ${minutes} min`,
+    description: threshold
+      ? `Warm up 10 min easy, then ${minutes} min at threshold effort (RPE 7-8/10, hard but sustainable, you can say a few words at a time), then cool down 10 min easy.`
+      : `Warm up 10 min easy, then ${minutes} min at a comfortably hard tempo effort (RPE 7/10, you can speak in short phrases), then cool down 10 min easy.`,
     distanceMeters,
   };
 }
 
-function qualityKinds(templateId: PlanTemplateId, weekIndex: number): [QualityKind, QualityKind] {
+function qualityKinds(
+  templateId: PlanTemplateId,
+  weekIndex: number,
+  goal: PlanGoal = "race",
+): [QualityKind, QualityKind] {
+  const order = PLAN_GOAL_SETTINGS[goal].qualityOrder;
+  if (order === "intervals-first") return ["intervals", "tempo"];
+  if (order === "tempo-first") return ["tempo", "intervals"];
   if (templateId === "marathon") {
     const cycle: QualityKind[] = ["tempo", "intervals", "marathon-pace"];
     return [cycle[weekIndex % 3]!, cycle[(weekIndex + 1) % 3]!];
@@ -828,6 +978,35 @@ function qualityKinds(templateId: PlanTemplateId, weekIndex: number): [QualityKi
     return weekIndex % 2 === 0 ? ["tempo", "intervals"] : ["intervals", "tempo"];
   }
   return weekIndex % 2 === 0 ? ["intervals", "tempo"] : ["tempo", "intervals"];
+}
+
+/** Week focus line with the goal phrase added. */
+function planWeekFocus(
+  family: PlanTemplateFamily,
+  phase: PlanPhase,
+  goal: PlanGoal,
+): string {
+  const base = family === "run" ? PHASE_FOCUS[phase] : phaseFocus(family, phase);
+  const extra = PLAN_GOAL_SETTINGS[goal].focus;
+  return extra ? `${base} ${extra}` : base;
+}
+
+/** Plan title that reads well when the template name already ends in "plan". */
+function planTitleFor(template: PlanTemplate, totalWeeks: number): string {
+  const base = /\bplan$/i.test(template.name)
+    ? template.name
+    : `${template.name} plan`;
+  return `${base} · ${totalWeeks} week${totalWeeks === 1 ? "" : "s"}`;
+}
+
+/** Name of the final day for a template. One-year plans end with a goal day. */
+function finalDayName(template: PlanTemplate): string {
+  return template.id === "year" ? "Goal day" : `${template.name} race day`;
+}
+
+function delayedStartNote(template: PlanTemplate, planStartDate: DateKey): string {
+  const target = template.id === "year" ? "goal date" : "race";
+  return `Your ${target} is more than ${template.maxWeeks} weeks away, so this ${template.maxWeeks}-week plan starts later on ${planStartDate}.`;
 }
 
 function longRunDescription(
@@ -875,6 +1054,7 @@ function addSession(
 
 type PlanBuildContext = {
   template: PlanTemplate;
+  goal: PlanGoal;
   raceDate: DateKey;
   today: DateKey;
   daysPerWeek: number;
@@ -1042,7 +1222,7 @@ function buildPlanResult(
   totalSessions: number,
   trainingNote: string,
 ): PlanBuildResult {
-  const { template, targetLabel, daysPerWeek, delayedStart, planStartDate, raceDate, totalWeeks } = ctx;
+  const { template, goal, targetLabel, daysPerWeek, delayedStart, planStartDate, raceDate, totalWeeks } = ctx;
   const totalDistanceMeters = weeks.reduce(
     (sum, week) => sum + week.targetDistanceMeters,
     0,
@@ -1053,20 +1233,22 @@ function buildPlanResult(
   );
   const notes: string[] = [
     `Plan runs ${planStartDate} to ${raceDate}.`,
+    PLAN_GOAL_SETTINGS[goal].note,
     `Peak week: ${(peakWeekMeters / 1_000).toFixed(1)} km across ${daysPerWeek} days.`,
     trainingNote,
   ];
-  if (targetLabel) notes.push(`Goal time: ${targetLabel} on race day.`);
-  if (delayedStart) {
+  if (targetLabel) {
     notes.push(
-      `Your race is more than ${template.maxWeeks} weeks away, so this ${template.maxWeeks}-week plan starts later on ${planStartDate}.`,
+      `Goal time: ${targetLabel} on ${template.id === "year" ? "goal day" : "race day"}.`,
     );
   }
+  if (delayedStart) notes.push(delayedStartNote(template, planStartDate));
   return {
     ok: true,
     plan: {
       templateId: template.id,
-      title: `${template.name} plan · ${totalWeeks} week${totalWeeks === 1 ? "" : "s"}`,
+      goal,
+      title: planTitleFor(template, totalWeeks),
       goalDistanceMeters: Math.round(template.distanceMeters),
       raceDate,
       startDate: planStartDate,
@@ -1167,6 +1349,7 @@ function applyPlanOptions(
 function buildSingleSportPlan(ctx: PlanBuildContext): PlanBuildResult {
   const {
     template,
+    goal,
     raceDate,
     today,
     daysPerWeek,
@@ -1184,9 +1367,17 @@ function buildSingleSportPlan(ctx: PlanBuildContext): PlanBuildResult {
     longDay,
   } = ctx;
   const sport: SportPlanSport = template.family === "ride" ? "Ride" : "Swim";
-  const qualityCount = daysPerWeek >= 5 ? 2 : 1;
+  const goalSettings = PLAN_GOAL_SETTINGS[goal];
+  const qualityCount = Math.max(
+    1,
+    (daysPerWeek >= 5 ? 2 : 1) + goalSettings.qualityCountDelta,
+  );
   const peakLong = template.peakLongMeters[level];
-  const longShare = template.longRunShare;
+  const longShare = clamp(
+    template.longRunShare + goalSettings.longShareDelta,
+    0.24,
+    0.52,
+  );
   const minLong = sport === "Ride" ? 15_000 : 800;
   const minEasy = sport === "Ride" ? 8_000 : 600;
   const minQualityBudget = sport === "Ride" ? 15_000 : 1_200;
@@ -1290,11 +1481,12 @@ function buildSingleSportPlan(ctx: PlanBuildContext): PlanBuildResult {
       longMeters = roundMeters(longValue);
       focus = isCutback
         ? "Cutback week: less volume so you absorb the training."
-        : phaseFocus(template.family, phase);
+        : planWeekFocus(template.family, phase, goal);
     }
 
     const planned = buildSingleSportWeek({
       template,
+      goal,
       level,
       daysPerWeek,
       longDay,
@@ -1338,6 +1530,7 @@ function buildSingleSportPlan(ctx: PlanBuildContext): PlanBuildResult {
 
 function buildSingleSportWeek({
   template,
+  goal,
   level,
   daysPerWeek,
   longDay,
@@ -1355,6 +1548,7 @@ function buildSingleSportWeek({
   longName,
 }: {
   template: PlanTemplate;
+  goal: PlanGoal;
   level: PlanLevel;
   daysPerWeek: number;
   longDay: number;
@@ -1378,7 +1572,7 @@ function buildSingleSportWeek({
   qualityDays.sort((a, b) =>
     weekDateForDay(weekStart, a).localeCompare(weekDateForDay(weekStart, b)),
   );
-  const rawKinds = qualityKinds(template.id, weekIndex);
+  const rawKinds = qualityKinds(template.id, weekIndex, goal);
   const kinds: SportQualityKind[] =
     qualityCount === 2
       ? [rawKinds[0] === "intervals" ? "intervals" : "tempo", rawKinds[1] === "intervals" ? "intervals" : "tempo"]
@@ -1508,6 +1702,7 @@ function triSwimSession(
 function buildTriathlonPlan(ctx: PlanBuildContext): PlanBuildResult {
   const {
     template,
+    goal,
     raceDate,
     today,
     daysPerWeek,
@@ -1633,7 +1828,7 @@ function buildTriathlonPlan(ctx: PlanBuildContext): PlanBuildResult {
       phase = weekIndex < baseEnd ? "base" : weekIndex < buildEnd ? "build" : "peak";
       focus = isCutback
         ? "Cutback week: less volume so you absorb the training."
-        : phaseFocus(template.family, phase);
+        : planWeekFocus(template.family, phase, goal);
     }
 
     const longProgress =
@@ -1647,7 +1842,11 @@ function buildTriathlonPlan(ctx: PlanBuildContext): PlanBuildResult {
     const bikeMeters = weeklyTarget * 0.55;
     const runMeters = weeklyTarget * 0.35;
     const longRideMeters = roundMeters(
-      clamp(bikeMeters * 0.58, 6_000, peakLong * longProgress),
+      clamp(
+        bikeMeters * (goal === "distance" ? 0.64 : 0.58),
+        6_000,
+        peakLong * longProgress,
+      ),
     );
     let brickRideMeters = roundMeters(
       clamp(bikeMeters * 0.3, 5_000, Math.max(8_000, peakLong * longProgress * 0.6)),
@@ -1661,7 +1860,13 @@ function buildTriathlonPlan(ctx: PlanBuildContext): PlanBuildResult {
     );
     let longRunMeters =
       daysPerWeek >= 4
-        ? roundMeters(clamp(runMeters * 0.55, 3_000, peakLongRun * longProgress))
+        ? roundMeters(
+            clamp(
+              runMeters * (goal === "distance" ? 0.6 : 0.55),
+              3_000,
+              peakLongRun * longProgress,
+            ),
+          )
         : 0;
     if (isCutback) {
       brickRideMeters = roundMeters(brickRideMeters * 0.8);
@@ -1742,7 +1947,8 @@ function buildTriathlonPlan(ctx: PlanBuildContext): PlanBuildResult {
     const twoSwims = daysPerWeek >= 5;
     if (twoSwims) {
       const technique = triSwimSession(swimTotal * 0.45, "technique", level, phase);
-      const secondStyle = weekIndex % 2 === 0 ? "endurance" : "intervals";
+      const secondStyle =
+        goal === "speed" || weekIndex % 2 === 1 ? "intervals" : "endurance";
       const second = triSwimSession(swimTotal * 0.55, secondStyle, level, phase);
       planned.push({ weekday: addDaysOffset(longDay, 4), session: { ...technique, sport: "Swim" } });
       planned.push({ weekday: addDaysOffset(longDay, 2), session: { ...second, sport: "Swim" } });
@@ -1805,6 +2011,9 @@ export function buildTrainingPlan(
   options: { today: DateKey; units: UnitSystem },
 ): PlanBuildResult {
   const template = getPlanTemplate(values.templateId);
+  const goal = resolvePlanGoal(values.goal);
+  const goalSettings = PLAN_GOAL_SETTINGS[goal];
+  const targetWord = template.id === "year" ? "goal date" : "race date";
   const errors: PlanFormErrors = {};
   const today = options.today;
   const startWeek = startOfWeekKey(today, 1);
@@ -1814,16 +2023,16 @@ export function buildTrainingPlan(
   let totalWeeks = 0;
   let delayedStart = false;
   if (!isValidDateKey(values.raceDate)) {
-    errors.raceDate = "Pick a valid race date.";
+    errors.raceDate = `Pick a valid ${targetWord}.`;
   } else if (values.raceDate <= today) {
-    errors.raceDate = "Pick a race date in the future.";
+    errors.raceDate = `Pick a ${targetWord} in the future.`;
   } else {
     raceDate = values.raceDate;
     const raceWeekStart = startOfWeekKey(raceDate, 1);
     totalWeeks = Math.floor(diffDays(raceWeekStart, startWeek) / 7) + 1;
     if (totalWeeks < template.minWeeks) {
       const earliest = addDays(startWeek, (template.minWeeks - 1) * 7);
-      errors.raceDate = `A ${template.name} plan needs at least ${template.minWeeks} weeks. Pick a race date on or after ${earliest}.`;
+      errors.raceDate = `A ${template.name} plan needs at least ${template.minWeeks} weeks. Pick a ${targetWord} on or after ${earliest}.`;
     } else if (totalWeeks > template.maxWeeks) {
       totalWeeks = template.maxWeeks;
       delayedStart = true;
@@ -1893,10 +2102,14 @@ export function buildTrainingPlan(
   const floorMeters = template.baseWeeklyKm.beginner * 1_000;
   const baseWeekly = Math.max(inputWeeklyMeters, floorMeters);
 
-  const growth =
+  let growth =
     level === "beginner" ? 0.28 : level === "advanced" ? 0.46 : 0.38;
+  growth = clamp(growth + goalSettings.growthDelta, 0.2, 0.6);
+  if (template.id === "year") growth = Math.min(growth, 0.3);
   let taperWeeks =
-    template.id === "marathon" || template.id === "50k" ? 3 : 2;
+    template.id === "marathon" || template.id === "50k" || template.id === "year"
+      ? 3
+      : 2;
   if (totalWeeks <= 5) taperWeeks = 1;
   taperWeeks = Math.min(taperWeeks, Math.max(1, totalWeeks - 1));
   const nonTaperWeeks = totalWeeks - taperWeeks;
@@ -1906,12 +2119,16 @@ export function buildTrainingPlan(
   const buildEnd = Math.max(baseEnd + 1, Math.round(nonTaperWeeks * 0.7));
 
   const peakLong = template.peakLongMeters[level];
-  const longShare = template.longRunShare;
-  const qualityCount = daysPerWeek >= 5 ? 2 : 1;
+  const longShare = clamp(template.longRunShare + goalSettings.longShareDelta, 0.24, 0.52);
+  const qualityCount = Math.max(
+    1,
+    (daysPerWeek >= 5 ? 2 : 1) + goalSettings.qualityCountDelta,
+  );
 
   if (template.family !== "run") {
     const planContext: PlanBuildContext = {
       template,
+      goal,
       raceDate,
       today,
       daysPerWeek,
@@ -1967,7 +2184,7 @@ export function buildTrainingPlan(
           addSession(sessions, date, {
             type: "easy",
             sport: "Run",
-            name: "Pre-race shakeout",
+            name: template.id === "year" ? "Shakeout run" : "Pre-race shakeout",
             description:
               "20-25 min very easy run, then 4 × 20 s relaxed strides. Keep the legs light and stop early if anything feels off.",
             durationMinutes: 20,
@@ -1978,10 +2195,13 @@ export function buildTrainingPlan(
         addSession(sessions, raceDate, {
           type: "race",
           sport: "Run",
-          name: `${template.name} race day`,
-          description: `Race day! ${template.name}${
-            targetLabel ? ` — target time ${targetLabel}` : ""
-          }. Start controlled, settle into your goal rhythm, and finish strong.`,
+          name: finalDayName(template),
+          description:
+            template.id === "year"
+              ? `Goal day! ${targetLabel ? `Target time ${targetLabel}. ` : ""}Close the year with a controlled, strong effort. Start controlled, settle into your goal rhythm, and finish strong.`
+              : `Race day! ${template.name}${
+                  targetLabel ? ` — target time ${targetLabel}` : ""
+                }. Start controlled, settle into your goal rhythm, and finish strong.`,
           durationMinutes: raceDuration,
           distanceMeters: raceMeters,
         });
@@ -2020,7 +2240,7 @@ export function buildTrainingPlan(
       qualityDays.sort((a, b) => weekDateForDay(weekStart, a).localeCompare(weekDateForDay(weekStart, b)));
 
       const sessions: PlanSession[] = [];
-      const [firstKind, secondKind] = qualityKinds(template.id, weekIndex);
+      const [firstKind, secondKind] = qualityKinds(template.id, weekIndex, goal);
       const kinds: QualityKind[] = qualityCount === 2 ? [firstKind, secondKind] : [firstKind];
       const qualityBudget = weeklyTarget * (qualityCount === 2 ? 0.42 : 0.24);
       const qualitySessions = kinds.map((kind, index) => {
@@ -2028,7 +2248,7 @@ export function buildTrainingPlan(
           kinds.length === 2
             ? qualityBudget * (index === 0 ? 0.57 : 0.43)
             : qualityBudget;
-        return buildQualitySession(kind, Math.max(3_200, budget), template.id, level);
+        return buildQualitySession(kind, Math.max(3_200, budget), template.id, level, goal);
       });
       const qualityTotal = qualitySessions.reduce(
         (sum, item) => sum + item.distanceMeters,
@@ -2068,14 +2288,12 @@ export function buildTrainingPlan(
         planned.push({
           date: weekDateForDay(weekStart, weekday),
           session: {
-            type: quality.name.startsWith("Intervals")
-              ? "intervals"
-              : "tempo",
+            type: quality.type,
             sport: "Run",
             name: quality.name,
             description: quality.description,
             durationMinutes: sessionDuration(
-              quality.name.startsWith("Intervals") ? "intervals" : "tempo",
+              quality.type,
               quality.distanceMeters,
               template.id,
               level,
@@ -2136,7 +2354,7 @@ export function buildTrainingPlan(
     for (const day of qualityDays) usedWeekdays.add(day);
     qualityDays.sort((a, b) => weekDateForDay(weekStart, a).localeCompare(weekDateForDay(weekStart, b)));
 
-    const [firstKind, secondKind] = qualityKinds(template.id, weekIndex);
+    const [firstKind, secondKind] = qualityKinds(template.id, weekIndex, goal);
     const kinds: QualityKind[] =
       qualityCount === 2 ? [firstKind, secondKind] : [firstKind];
     const qualityBudget = weeklyTarget * (qualityCount === 2 ? 0.44 : 0.25);
@@ -2150,6 +2368,7 @@ export function buildTrainingPlan(
         Math.max(3_200, roundMeters(budget)),
         template.id,
         level,
+        goal,
       );
     });
     const qualityTotal = qualitySessions.reduce(
@@ -2190,9 +2409,7 @@ export function buildTrainingPlan(
 
     qualityDays.forEach((weekday, index) => {
       const quality = qualitySessions[index]!;
-      const type: PlanSessionType = quality.name.startsWith("Intervals")
-        ? "intervals"
-        : "tempo";
+      const type: PlanSessionType = quality.type;
       planned.push({
         date: weekDateForDay(weekStart, weekday),
         session: {
@@ -2215,8 +2432,11 @@ export function buildTrainingPlan(
       const meters = roundMeters(perEasy);
       const withStrides =
         index === 0 &&
-        weekIndex % 2 === 0 &&
-        (template.id === "5k" || template.id === "10k");
+        (goal === "speed" ||
+          (weekIndex % 2 === 0 &&
+            (template.id === "5k" ||
+              template.id === "10k" ||
+              template.id === "year")));
       planned.push({
         date: weekDateForDay(weekStart, weekday),
         session: {
@@ -2250,7 +2470,7 @@ export function buildTrainingPlan(
       phase,
       focus: isCutback
         ? "Cutback week: less volume so you absorb the training."
-        : PHASE_FOCUS[phase],
+        : planWeekFocus("run", phase, goal),
       targetDistanceMeters,
       sessions,
     });
@@ -2266,22 +2486,24 @@ export function buildTrainingPlan(
   );
   const notes: string[] = [
     `Plan runs ${planStartDate} to ${raceDate}.`,
+    goalSettings.note,
     `Peak week: ${(peakWeekMeters / 1_000).toFixed(1)} km across ${daysPerWeek} days.`,
     "Cutback every fourth week and a final taper are built in. Swap an easy day for rest whenever you feel run down.",
   ];
-  if (targetLabel) notes.push(`Goal time: ${targetLabel} on race day.`);
-  if (delayedStart) {
+  if (targetLabel) {
     notes.push(
-      `Your race is more than ${template.maxWeeks} weeks away, so this ${template.maxWeeks}-week plan starts later on ${planStartDate}.`,
+      `Goal time: ${targetLabel} on ${template.id === "year" ? "goal day" : "race day"}.`,
     );
   }
+  if (delayedStart) notes.push(delayedStartNote(template, planStartDate));
 
   return applyPlanOptions(
     {
       ok: true,
       plan: {
         templateId: template.id,
-        title: `${template.name} plan · ${totalWeeks} week${totalWeeks === 1 ? "" : "s"}`,
+        goal,
+        title: planTitleFor(template, totalWeeks),
         goalDistanceMeters: Math.round(template.distanceMeters),
         raceDate,
         startDate: planStartDate,

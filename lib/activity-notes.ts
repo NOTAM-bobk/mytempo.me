@@ -22,10 +22,22 @@ export type ActivityNote = {
   updatedAt: string;
 };
 
+/** A note a coach left on an athlete activity. */
+export type ActivityCoachNote = {
+  activityId: string;
+  note: string;
+  coachName: string;
+  createdAt: string;
+  updatedAt: string;
+  readAt: string | null;
+};
+
 export type ActivityNoteResponse = {
   ok: true;
   available: boolean;
   note: ActivityNote | null;
+  /** Notes from coaches linked to the athlete, newest first. */
+  coachNotes?: ActivityCoachNote[];
   message?: string;
 };
 

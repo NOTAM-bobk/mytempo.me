@@ -109,3 +109,23 @@ export const coachWorkoutSaveSchema = z
     form: workoutFormSchema,
   })
   .strict();
+
+/** A coach's note on one activity an athlete shared with them. */
+export const coachActivityNoteSchema = z
+  .object({
+    athlete: coachPublicIdSchema,
+    activityId: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, "Choose an activity first."),
+    note: z
+      .string()
+      .trim()
+      .min(1, "Write a note first.")
+      .max(4000, "Keep the note to 4,000 characters or fewer."),
+    activityName: z.string().max(160).optional(),
+    activityDate: z.string().max(40).optional(),
+  })
+  .strict();
+
+export type CoachActivityNoteInput = z.infer<typeof coachActivityNoteSchema>;

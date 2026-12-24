@@ -36,6 +36,7 @@ import {
   getPlanTemplate,
   parseTargetTimeInput,
   type PlanFormValues,
+  type PlanGoal,
   type PlanLevel,
   type PlanTemplateId,
 } from "@/lib/plan-templates";
@@ -1033,6 +1034,7 @@ export type DemoAiPlanInput = {
   weekStartsOn?: 0 | 1;
   raceDate?: DateKey | null;
   daysPerWeek?: number | null;
+  goal?: PlanGoal | null;
 };
 
 function parseCount(token: string | undefined): number | null {
@@ -1043,8 +1045,21 @@ function parseCount(token: string | undefined): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
+function detectPlanGoal(prompt: string): PlanGoal {
+  const text = prompt.toLowerCase();
+  if (/\bthreshold\b/.test(text)) return "threshold";
+  if (/\b(?:speed|faster|quicker|sprint|speedwork)\b/.test(text)) return "speed";
+  if (/\b(?:distance|endurance|longer|further|stamina|go further)\b/.test(text)) {
+    return "distance";
+  }
+  return "race";
+}
+
 function detectPlanTemplate(prompt: string): PlanTemplateId {
   const text = prompt.toLowerCase();
+  if (/\b(?:one|1)[\s-]*year\b|\b12[\s-]*months?\b|\byear[\s-]*(?:long|plan)\b/.test(text)) {
+    return "year";
+  }
   if (/half[\s-]*(?:iron(?:man)?|distance)|70\.3/.test(text)) return "half-iron";
   if (/olympic[\s-]*tri|standard tri/.test(text)) return "olympic";
   if (/sprint[\s-]*tri|\btriathlon\b/.test(text)) return "triathlon";
@@ -1147,6 +1162,7 @@ export function buildDemoAiPlan(input: DemoAiPlanInput): AiTrainingPlan {
   );
   const longRunDay = String(detectLongRunDay(prompt));
   const targetTime = detectTargetTime(prompt, templateId);
+  const goal = input.goal ?? detectPlanGoal(prompt);
   const startWeek = startOfWeekKey(today, 1);
   const defaultRaceDate = addDays(startWeek, requestedWeeks * 7 - 1);
   const unitMeters = input.units === "imperial" ? 1_609.344 : 1_000;
@@ -1174,6 +1190,7 @@ export function buildDemoAiPlan(input: DemoAiPlanInput): AiTrainingPlan {
 
   const values: PlanFormValues = {
     templateId,
+    goal,
     raceDate,
     daysPerWeek: String(daysPerWeek),
     weeklyDistance,
@@ -1199,9 +1216,12 @@ export function buildDemoAiPlan(input: DemoAiPlanInput): AiTrainingPlan {
     0,
   );
 
+  const templateLabel = /\bplan$/i.test(template.name)
+    ? template.name
+    : `${template.name} plan`;
   return {
-    title: `AI ${template.name} plan · ${plan.summary.totalWeeks} weeks`,
-    summary: `A ${plan.summary.totalWeeks}-week ${template.name} plan for a ${level} runner with ${daysPerWeek} training days a week. It includes ${sessionCount} sessions and ends on ${formatDemoDate(
+    title: `AI ${plan.title}`,
+    summary: `A ${plan.summary.totalWeeks}-week ${templateLabel} for a ${level} athlete with ${daysPerWeek} training days a week, focused on ${goal}. It includes ${sessionCount} sessions and ends on ${formatDemoDate(
       plan.raceDate,
     )}.${note}`,
     raceDate: plan.raceDate,

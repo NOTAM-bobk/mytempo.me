@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Bike,
   CalendarClock,
+  CalendarRange,
   Footprints,
   Mountain,
   Sparkles,
@@ -25,6 +26,7 @@ import { useUnitSystem } from "@/hooks/use-unit-system";
 import { distanceUnitLabel } from "@/lib/units";
 import {
   LONG_RUN_DAY_OPTIONS,
+  PLAN_GOAL_OPTIONS,
   PLAN_LEVEL_OPTIONS,
   PLAN_TEMPLATES,
   buildTrainingPlan,
@@ -33,6 +35,7 @@ import {
   type PlanFormErrors,
   type PlanFormField,
   type PlanFormValues,
+  type PlanGoal,
   type PlanTemplateId,
   type TrainingPlan,
 } from "@/lib/plan-templates";
@@ -78,6 +81,7 @@ const TEMPLATE_ICONS: Record<PlanTemplateId, LucideIcon> = {
   triathlon: Trophy,
   olympic: Trophy,
   "half-iron": Trophy,
+  year: CalendarRange,
 };
 
 const WEEKLY_DISTANCE_HINTS: Partial<Record<PlanTemplateId, string>> = {
@@ -124,7 +128,11 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
   function selectTemplate(nextId: PlanTemplateId) {
     if (nextId === templateId) return;
     setTemplateId(nextId);
-    setOverride(null);
+    // Keep the chosen goal when switching distance or sport.
+    setOverride({
+      ...defaultPlanForm(nextId, todayKey ?? "2000-01-01", unitSystem),
+      goal: form.goal ?? "race",
+    });
     clearResult();
   }
 
@@ -179,6 +187,10 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
 
   const errorDescribedBy = (field: PlanFormField) =>
     errors[field] ? errorIdFor(field) : undefined;
+  const isYearPlan = template.id === "year";
+  const goal = form.goal ?? "race";
+  const goalHint =
+    PLAN_GOAL_OPTIONS.find((option) => option.value === goal)?.hint ?? "";
 
   return (
     <div className="space-y-4">
@@ -196,10 +208,10 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                 id="race-plan-heading"
                 className="display-title text-[1.3rem] text-on-surface"
               >
-                Plan for a race
+                Build a training plan
               </h2>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                Pick a sport and distance, then your race day. We build the
+                Pick a sport, distance, and goal, then your date. We build the
                 weeks, key sessions, cutback weeks, and taper.
               </p>
             </div>
@@ -230,13 +242,13 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                     aria-checked={selected}
                     onClick={() => selectTemplate(option.id)}
                     className={cn(
-                      "flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-3.5",
                       selected
                         ? "border-primary bg-primary-container/25 shadow-panel"
                         : "border-outline bg-surface hover:border-outline-strong hover:bg-surface-muted/60",
                     )}
                   >
-                    <span className="flex w-full items-center justify-between gap-2">
+                    <span className="flex w-full flex-wrap items-center justify-between gap-x-1.5 gap-y-1">
                       <span className="flex min-w-0 items-center gap-1.5">
                         <Icon
                           aria-hidden="true"
@@ -246,13 +258,13 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                           )}
                           strokeWidth={1.9}
                         />
-                        <span className="truncate text-sm font-semibold text-on-surface">
+                        <span className="min-w-0 break-words text-sm font-semibold leading-snug text-on-surface">
                           {option.name}
                         </span>
                       </span>
                       <span
                         className={cn(
-                          "tnum shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.65rem] font-semibold",
+                          "tnum shrink-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[0.62rem] font-semibold",
                           selected
                             ? "bg-primary text-on-primary"
                             : "bg-surface-muted text-muted",
@@ -274,17 +286,42 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
             </p>
           </PlanningStep>
 
+          <PlanningStep step={2} title="Your goal">
+            <span
+              id="plan-goal-label"
+              className="sr-only"
+            >
+              Main goal
+            </span>
+            <SegmentedControl
+              name="plan-goal"
+              labelledBy="plan-goal-label"
+              value={goal}
+              options={PLAN_GOAL_OPTIONS.map((option) => ({
+                value: option.value,
+                label: option.label,
+              }))}
+              onChange={(value) => update("goal", value as PlanGoal)}
+            />
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              {goalHint}
+            </p>
+          </PlanningStep>
+
           <form
             ref={formRef}
             onSubmit={handleSubmit}
             noValidate
-            aria-label="Personalize your race plan"
+            aria-label="Personalize your training plan"
             className="border-t border-outline pt-6"
           >
-            <PlanningStep step={2} title="Race details">
+            <PlanningStep
+              step={3}
+              title={isYearPlan ? "Plan details" : "Race details"}
+            >
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <PlanningField
-                  label="Race date"
+                  label={isYearPlan ? "Goal date" : "Race date"}
                   htmlFor={FIELD_IDS.raceDate}
                   error={errors.raceDate}
                   errorId={errorIdFor("raceDate")}
@@ -437,7 +474,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                 </PlanningField>
 
                 <PlanningField
-                  label="Race name"
+                  label={isYearPlan ? "Goal name" : "Race name"}
                   htmlFor={FIELD_IDS.raceName}
                   error={errors.raceName}
                   errorId={errorIdFor("raceName")}
@@ -453,7 +490,9 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                     onChange={(event) =>
                       update("raceName", event.target.value)
                     }
-                    placeholder="e.g. Autumn half marathon"
+                    placeholder={
+                      isYearPlan ? "e.g. Spring 10K" : "e.g. Autumn half marathon"
+                    }
                     autoComplete="off"
                     aria-invalid={errors.raceName ? true : undefined}
                     aria-describedby={errorDescribedBy("raceName")}
@@ -503,6 +542,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
           plan={{
             title: plan.title,
             raceDate: plan.raceDate,
+            endDateLabel: isYearPlan ? "Goal day" : "Race day",
             weeks: plan.weeks,
             notes: plan.notes,
           }}
