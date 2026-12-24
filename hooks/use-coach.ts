@@ -11,6 +11,7 @@ import { UNREAD_NOTES_KEY } from "@/hooks/use-unread";
 import type { DateRange } from "@/lib/calendar";
 import type {
   CoachAthleteStatus,
+  CoachCalendarActivity,
   CoachCalendarEvent,
   CoachOverview,
   CoachPlannedEvent,
@@ -32,6 +33,8 @@ export const coachKeys = {
   calendar: (from: string, to: string) =>
     ["coach", "calendar", from, to] as const,
   plan: (from: string, to: string) => ["coach", "plan", from, to] as const,
+  activities: (from: string, to: string) =>
+    ["coach", "activities", from, to] as const,
   workouts: ["coach", "workouts"] as const,
 };
 
@@ -151,6 +154,41 @@ export function useCoachCalendarPlan(
     placeholderData: keepPreviousData,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,
+  });
+}
+
+/**
+ * Completed activities accepted athletes shared in a date range. Powers the
+ * completed entries on the coach calendar. A failure stays quiet: the
+ * calendar still works without them.
+ */
+export function useCoachCalendarActivities(
+  range: DateRange | null,
+  enabled: boolean,
+) {
+  return useQuery<CoachCalendarActivity[], Error>({
+    queryKey: range
+      ? coachKeys.activities(range.from, range.to)
+      : (["coach", "activities", "idle"] as const),
+    queryFn: async () => {
+      if (!range) return [];
+      try {
+        const data = await apiJson<{
+          ok: true;
+          activities: CoachCalendarActivity[];
+        }>(
+          `/api/coach/activities?oldest=${encodeURIComponent(range.from)}&newest=${encodeURIComponent(range.to)}`,
+        );
+        return data.activities;
+      } catch {
+        return [];
+      }
+    },
+    enabled: enabled && range !== null,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    placeholderData: keepPreviousData,
+    retry: false,
   });
 }
 

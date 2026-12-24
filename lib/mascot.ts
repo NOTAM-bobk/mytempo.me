@@ -19,7 +19,7 @@ export type MascotPose = (typeof MASCOT_POSES)[number];
 
 const DEFAULT_MASCOT_POSE: MascotPose = "rest";
 
-/** Pose used by the AI chat until the athlete picks another one. */
+/** Default pose for AI chat message avatars. */
 export const DEFAULT_CHAT_MASCOT_POSE: MascotPose = "think";
 
 type MascotPoseMeta = {

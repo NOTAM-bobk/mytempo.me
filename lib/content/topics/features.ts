@@ -399,7 +399,7 @@ export const FEATURE_PAGES: readonly TopicPage[] = [
       {
         question: "Does zone2.fyi support WHOOP or Apple Health?",
         answer:
-          "Not yet. COROS, WHOOP, and Apple Health are on the way. Garmin Connect, intervals.icu, Strava automations, and activity upload work today.",
+          "Not directly. zone2.fyi connects to Garmin Connect, intervals.icu, Strava automations, and activity upload today. Watches and apps that sync to intervals.icu, such as COROS, Polar, Suunto, Wahoo, and Zwift, can bring their activities in through intervals.icu.",
       },
     ],
     relatedTopics: ["/integrations/garmin-connect", "/features/fitness-fatigue-form", "/features/training-calendar"],
@@ -731,7 +731,7 @@ export const FEATURE_PAGES: readonly TopicPage[] = [
         blocks: [
           {
             type: "paragraph",
-            text: "Messages include group chats hosted by zone2.fyi and your existing intervals.icu chats. Clubs are coming soon.",
+            text: "Messages include group chats hosted by zone2.fyi and your existing intervals.icu chats. Clubs are a paid feature at $4 a month and are coming soon.",
           },
         ],
       },
@@ -744,7 +744,8 @@ export const FEATURE_PAGES: readonly TopicPage[] = [
       },
       {
         question: "Does zone2.fyi have clubs?",
-        answer: "Clubs are coming soon.",
+        answer:
+          "Not yet. Clubs are a paid feature at $4 a month and are coming soon.",
       },
     ],
     relatedTopics: [

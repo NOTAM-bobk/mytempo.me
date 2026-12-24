@@ -127,12 +127,15 @@ export function BrainCanvas({
   selectedId,
   onSelect,
   loading = false,
+  fill = false,
 }: {
   nodes: readonly BrainNode[];
   links: readonly BrainLink[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   loading?: boolean;
+  /** Fill the parent instead of using a fixed height. */
+  fill?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -469,7 +472,9 @@ export function BrainCanvas({
         }
       }}
       className={cn(
-        "relative h-[clamp(25rem,58vh,30rem)] w-full touch-pan-y select-none overflow-hidden rounded-3xl bg-black lg:h-[clamp(34rem,74vh,54rem)]",
+        fill
+          ? "relative h-full min-h-0 w-full flex-1 touch-pan-y select-none overflow-hidden bg-black"
+          : "relative h-[clamp(25rem,58vh,30rem)] w-full touch-pan-y select-none overflow-hidden rounded-3xl bg-black lg:h-[clamp(34rem,74vh,54rem)]",
         dragging ? "cursor-grabbing" : "cursor-grab",
       )}
     >
@@ -569,13 +574,13 @@ export function BrainCanvas({
             <p className="mt-1 text-xs leading-relaxed text-white/60">
               {loading
                 ? "Activity facts will appear as dots in a moment."
-                : "Use Add detail at the top, connect intervals.icu to collect activity facts, or ask the AI to remember something."}
+                : "Use Add detail to add a note, connect intervals.icu to collect activity facts, or ask the AI to remember something."}
             </p>
           </div>
         </div>
       ) : null}
 
-      {compact ? (
+      {fill ? null : compact ? (
         <p className="pointer-events-none absolute inset-x-4 bottom-4 z-30 text-center text-[11px] text-white/60">
           Tap a dot to open it. Drag sideways to turn.
         </p>

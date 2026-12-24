@@ -7,18 +7,22 @@ import {
   useState,
   type MouseEvent,
 } from "react";
-import { LoaderCircle, Trash2, X } from "lucide-react";
+import { CircleCheck, LoaderCircle, Trash2, X } from "lucide-react";
 import { PlannedActivityForm } from "@/components/coach/planned-activity-form";
+import { SPORT_COLORS } from "@/components/ui/sport-mark";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { useDeleteCoachEvent } from "@/hooks/use-coach";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { formatDayLong, getEventTimeLabel } from "@/lib/calendar-format";
 import type { CoachDayGroup } from "@/lib/coach/agenda";
-import type { CoachAthleteOption } from "@/lib/coach/types";
+import type {
+  CoachAthleteOption,
+  CoachCalendarActivity,
+} from "@/lib/coach/types";
 import type { DateKey } from "@/lib/date-keys";
 import { getEventCategoryLabel } from "@/lib/planning";
-import { getSportLabel } from "@/lib/sports";
+import { getSportGroup, getSportLabel } from "@/lib/sports";
 import { formatDistanceShort, formatDurationShort } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
@@ -34,13 +38,14 @@ function groupLabel(names: readonly string[]): string {
 }
 
 /**
- * Day panel for the coach calendar. It lists the planned activities for the
- * day and holds the form that adds one activity to the calendars of every
- * chosen athlete.
+ * Day panel for the coach calendar. It lists the planned activities and the
+ * completed athlete activities for the day, and holds the form that adds one
+ * activity to the calendars of every chosen athlete.
  */
 export function CoachDayDialog({
   day,
   groups,
+  activities = [],
   athletes,
   onClose,
   onSaved,
@@ -48,6 +53,7 @@ export function CoachDayDialog({
 }: {
   day: DateKey;
   groups: readonly CoachDayGroup[];
+  activities?: readonly CoachCalendarActivity[];
   athletes: readonly CoachAthleteOption[];
   onClose: () => void;
   onSaved: (message: string) => void;
@@ -290,6 +296,99 @@ export function CoachDayDialog({
                             </Button>
                           </div>
                         ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            <section aria-label="Completed activities" className="mt-5">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-on-surface">
+                  Completed by athletes
+                </h3>
+                <span className="tnum rounded-full bg-surface-container px-2 py-0.5 text-xs font-semibold text-muted">
+                  {activities.length}
+                </span>
+              </div>
+
+              {activities.length === 0 ? (
+                <p className="mt-2.5 rounded-xl border border-dashed border-outline bg-surface-muted/35 px-3.5 py-3 text-xs leading-relaxed text-muted">
+                  No athlete activities have been shared for this day yet.
+                </p>
+              ) : (
+                <ul className="mt-2.5 space-y-2">
+                  {activities.map((activity) => {
+                    const tone = SPORT_COLORS[getSportGroup(activity.type)];
+                    const time = getEventTimeLabel(activity.startDateLocal);
+                    const chips: string[] = [];
+                    if (
+                      activity.distanceMeters !== null &&
+                      activity.distanceMeters > 0
+                    ) {
+                      chips.push(
+                        formatDistanceShort(
+                          activity.distanceMeters,
+                          unitSystem,
+                        ),
+                      );
+                    }
+                    if (
+                      activity.movingTimeSeconds !== null &&
+                      activity.movingTimeSeconds > 0
+                    ) {
+                      chips.push(
+                        formatDurationShort(activity.movingTimeSeconds),
+                      );
+                    }
+                    if (
+                      activity.averageHeartRate !== null &&
+                      activity.averageHeartRate > 0
+                    ) {
+                      chips.push(
+                        `${Math.round(activity.averageHeartRate)} bpm avg`,
+                      );
+                    }
+                    return (
+                      <li
+                        key={activity.id}
+                        className="flex items-start gap-3 rounded-2xl border border-dashed border-outline bg-surface-muted/30 p-3"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg"
+                          style={{
+                            backgroundColor: `color-mix(in oklab, ${tone} 16%, var(--surface))`,
+                            color: tone,
+                          }}
+                        >
+                          <CircleCheck className="size-4" strokeWidth={2} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-semibold text-on-surface">
+                            {activity.name}
+                          </p>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+                            <span>{activity.athlete.name}</span>
+                            {activity.type ? (
+                              <span>· {getSportLabel(activity.type)}</span>
+                            ) : null}
+                            {time ? <span>· {time}</span> : null}
+                          </p>
+                          {chips.length > 0 ? (
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {chips.map((chip) => (
+                                <span
+                                  key={chip}
+                                  className="tnum rounded-full bg-surface-container px-2 py-0.5 text-[0.68rem] font-semibold text-on-surface"
+                                >
+                                  {chip}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
                       </li>
                     );
                   })}

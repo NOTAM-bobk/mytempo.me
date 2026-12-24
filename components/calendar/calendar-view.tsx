@@ -25,6 +25,7 @@ import {
   EventEditor,
   type EventEditorTarget,
 } from "@/components/calendar/event-editor";
+import { EventTypePicker } from "@/components/calendar/event-type-picker";
 import { GoogleTaskDialog } from "@/components/calendar/google-task-dialog";
 import { MonthView } from "@/components/calendar/month-view";
 import { WeekView } from "@/components/calendar/week-view";
@@ -49,6 +50,7 @@ import {
   withoutFutureDayMetrics,
 } from "@/hooks/use-calendar-data";
 import { useCoachCalendarEvents } from "@/hooks/use-coach";
+import { useCoachActivityShare } from "@/hooks/use-coach-activity-share";
 import { useEventMutations } from "@/hooks/use-planning";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
@@ -95,6 +97,7 @@ import {
   isManageableEvent,
   shiftEventToDay,
   type EventCompliance,
+  type PlannedEventCategory,
 } from "@/lib/planning";
 import type { CalendarView as CalendarViewMode } from "@/lib/prefs";
 import { orderSportGroups, type SportGroupId } from "@/lib/sports";
@@ -221,6 +224,7 @@ export function CalendarView({
     () => new Set(),
   );
   const [selectedDay, setSelectedDay] = useState<DateKey | null>(null);
+  const [typePickerDate, setTypePickerDate] = useState<DateKey | null>(null);
   const [editor, setEditor] = useState<EventEditorTarget | null>(null);
   const [uploadOpen, setUploadOpen] = useState(
     initialUploadOpen && providers.intervals,
@@ -407,6 +411,9 @@ export function CalendarView({
     : Boolean(range && calendarWindow);
 
   const activities = useMemo(() => data?.activities ?? [], [data]);
+  // Signed-in athletes with an accepted coach share the loaded activity
+  // summaries so the coach calendar can show them as completed workouts.
+  useCoachActivityShare({ activities, enabled: coachEnabled });
   const importedEvents = useMemo(
     () => importedCalendar?.events.map(toImportedCalendarEvent) ?? [],
     [importedCalendar],
@@ -494,11 +501,18 @@ export function CalendarView({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  // Return focus after the event editor closes. The event editor can be opened
-  // from a button that unmounts with the day sheet, so fall back to the day's
-  // open button (or the toolbar Add event button) when the trigger is gone.
+  // Return focus after the event type picker or the event editor closes. Both
+  // can be opened from a button that unmounts with the day sheet, so fall back
+  // to the day's open button (or the toolbar Add event button) when the
+  // trigger is gone.
   useEffect(() => {
-    if (editor !== null || !pendingEditorFocusRef.current) return;
+    if (
+      editor !== null ||
+      typePickerDate !== null ||
+      !pendingEditorFocusRef.current
+    ) {
+      return;
+    }
     pendingEditorFocusRef.current = false;
     const trigger = editorTriggerRef.current;
     editorTriggerRef.current = null;
@@ -527,7 +541,7 @@ export function CalendarView({
       document.querySelectorAll<HTMLElement>("[data-calendar-add]"),
     ).find((element) => element.getClientRects().length > 0);
     (visibleAdd ?? addEventButtonRef.current)?.focus();
-  }, [editor]);
+  }, [editor, typePickerDate]);
 
   const visibleActivities = useMemo(
     () =>
@@ -718,7 +732,14 @@ export function CalendarView({
   function openCreateEditor(date: DateKey) {
     rememberEditorTrigger(date);
     setSelectedDay(null);
-    setEditor({ mode: "create", date });
+    setTypePickerDate(date);
+  }
+
+  function handlePickEventType(category: PlannedEventCategory) {
+    if (!typePickerDate) return;
+    const date = typePickerDate;
+    setTypePickerDate(null);
+    setEditor({ mode: "create", date, category });
   }
 
   function openEditEditor(event: CalendarEventSummary) {
@@ -1070,6 +1091,14 @@ export function CalendarView({
                     }
                   : undefined
               }
+            />
+          ) : null}
+
+          {typePickerDate ? (
+            <EventTypePicker
+              date={typePickerDate}
+              onPick={handlePickEventType}
+              onClose={() => setTypePickerDate(null)}
             />
           ) : null}
 
