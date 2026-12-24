@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  avatarUpstreamUrl,
   DEFAULT_AVATAR_API_BASE,
+  DEFAULT_AVATAR_ROUTE_PREFIX,
   defaultAvatarUrl,
   isValidAvatarDataUrl,
+  isValidAvatarKey,
   parseStoredAvatar,
   PROFILE_AVATAR_MAX_DATA_URL_LENGTH,
   validateAvatarFile,
@@ -42,22 +45,13 @@ describe("profile avatar helpers", () => {
     expect(PROFILE_AVATAR_MAX_DATA_URL_LENGTH).toBe(700_000);
   });
 
-  it("builds a stable DiceBear default avatar without sending the raw name", () => {
+  it("builds a stable same-origin default avatar without sending the raw name", () => {
     const url = defaultAvatarUrl("Sawyer Bobk");
-    const parsed = new URL(url);
-    expect(parsed.origin + parsed.pathname).toBe(DEFAULT_AVATAR_API_BASE);
-    expect(parsed.origin + parsed.pathname).toBe(
-      "https://api.dicebear.com/11.x/lorelei/svg",
-    );
-    expect(parsed.searchParams.get("backgroundColor")).toBe(
-      "fbe4da,b6f0e6,fbe8dc,dcf5ef",
-    );
-    // DiceBear rejects percent-encoded commas with HTTP 400.
-    expect(url).toContain("backgroundColor=fbe4da,b6f0e6,fbe8dc,dcf5ef");
-    expect(url).not.toContain("%2C");
-    const seed = parsed.searchParams.get("seed") ?? "";
-    expect(seed.length).toBeGreaterThan(0);
-    expect(seed).not.toContain("Sawyer");
+    expect(url.startsWith(DEFAULT_AVATAR_ROUTE_PREFIX)).toBe(true);
+    const key = url.slice(DEFAULT_AVATAR_ROUTE_PREFIX.length);
+    expect(key.length).toBeGreaterThan(0);
+    expect(isValidAvatarKey(key)).toBe(true);
+    expect(key).not.toContain("sawyer");
     expect(url.toLowerCase()).not.toContain("sawyer");
     // Same input gives the same avatar across browsers and page loads.
     expect(defaultAvatarUrl("Sawyer Bobk")).toBe(url);
@@ -65,17 +59,32 @@ describe("profile avatar helpers", () => {
     // Different people get different default avatars.
     expect(defaultAvatarUrl("Someone Else")).not.toBe(url);
     expect(defaultAvatarUrl("Someone Else")).not.toContain("Someone");
+    // The server-side proxy builds the upstream DiceBear URL.
+    const upstream = new URL(avatarUpstreamUrl(key));
+    expect(upstream.origin + upstream.pathname).toBe(DEFAULT_AVATAR_API_BASE);
+    expect(upstream.origin + upstream.pathname).toBe(
+      "https://api.dicebear.com/11.x/lorelei/svg",
+    );
+    expect(upstream.searchParams.get("backgroundColor")).toBe(
+      "fbe4da,b6f0e6,fbe8dc,dcf5ef",
+    );
+    // DiceBear rejects percent-encoded commas with HTTP 400.
+    expect(avatarUpstreamUrl(key)).toContain(
+      "backgroundColor=fbe4da,b6f0e6,fbe8dc,dcf5ef",
+    );
+    expect(avatarUpstreamUrl(key)).not.toContain("%2C");
+    expect(upstream.searchParams.get("seed")).toBe(key);
   });
 
-  it("uses one fallback avatar for empty seeds", () => {
+  it("uses one fallback avatar for empty seeds and rejects odd keys", () => {
     const fallback = defaultAvatarUrl();
+    expect(fallback).toBe("/api/avatar/zone2-athlete");
     expect(defaultAvatarUrl(null)).toBe(fallback);
     expect(defaultAvatarUrl("   ")).toBe(fallback);
-    const parsed = new URL(fallback);
-    expect(parsed.searchParams.get("seed")).toBe("zone2-athlete");
-    expect(fallback.startsWith("https://api.dicebear.com/11.x/lorelei/svg?")).toBe(
-      true,
-    );
+    expect(isValidAvatarKey("zone2-athlete")).toBe(true);
+    expect(isValidAvatarKey("../secret")).toBe(false);
+    expect(isValidAvatarKey("UPPER")).toBe(false);
+    expect(isValidAvatarKey("a".repeat(41))).toBe(false);
   });
 
   it("validates picked files by type and size", () => {

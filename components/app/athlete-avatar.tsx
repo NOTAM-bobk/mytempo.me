@@ -73,8 +73,8 @@ export function AthleteAvatar({
       ) : null}
       <span className="relative grid size-full place-items-center overflow-hidden rounded-full bg-surface-container font-medium text-on-surface ring-1 ring-outline">
         {showImage ? (
-          // Custom icons are device-local data URLs; the default comes from
-          // the DiceBear avatar API. Neither needs an image loader.
+          // Custom icons are data URLs; the default comes from the
+          // same-origin /api/avatar proxy. Neither needs an image loader.
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={src}

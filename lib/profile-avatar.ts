@@ -8,6 +8,9 @@
 export const PROFILE_AVATAR_STORAGE_KEY = "splitline:profile-avatar:v1";
 export const DEFAULT_AVATAR_API_BASE =
   "https://api.dicebear.com/11.x/lorelei/svg";
+export const DEFAULT_AVATAR_ROUTE_PREFIX = "/api/avatar/";
+export const FALLBACK_AVATAR_KEY = "zone2-athlete";
+const AVATAR_KEY_PATTERN = /^[a-z0-9-]{1,40}$/;
 export const DEFAULT_AVATAR_BACKGROUNDS = [
   "fbe4da",
   "b6f0e6",
@@ -42,18 +45,35 @@ function hashAvatarSeed(value: string): string {
   return (hash >>> 0).toString(36);
 }
 
-/**
- * Free default avatar from the DiceBear HTTP API. The seed is hashed so a
- * display name or email never leaves the browser. Empty seeds share one
- * friendly fallback avatar.
- */
-export function defaultAvatarUrl(seed?: string | null): string {
+/** Short hashed key for a seed. Empty seeds share one fallback key. */
+function avatarKey(seed?: string | null): string {
   const trimmed = (seed ?? "").trim().toLowerCase();
-  const key = trimmed.length > 0 ? hashAvatarSeed(trimmed) : "zone2-athlete";
+  return trimmed.length > 0 ? hashAvatarSeed(trimmed) : FALLBACK_AVATAR_KEY;
+}
+
+/** True for the short hashed keys accepted by the avatar proxy route. */
+export function isValidAvatarKey(value: string): boolean {
+  return AVATAR_KEY_PATTERN.test(value);
+}
+
+/**
+ * Upstream DiceBear URL for a hashed key. Only the server-side avatar proxy
+ * calls this, so browsers on networks that block DiceBear still get icons.
+ */
+export function avatarUpstreamUrl(key: string): string {
   // DiceBear expects the color list with raw commas (encoded commas fail
   // query validation with HTTP 400). The palette is fixed hex, so it is safe.
   const backgrounds = DEFAULT_AVATAR_BACKGROUNDS.join(",");
   return `${DEFAULT_AVATAR_API_BASE}?seed=${encodeURIComponent(key)}&backgroundColor=${backgrounds}`;
+}
+
+/**
+ * Same-origin URL for the free default avatar. The /api/avatar route serves
+ * the DiceBear image through this site. The seed is hashed so a display name
+ * or email never leaves the browser. Empty seeds share one fallback avatar.
+ */
+export function defaultAvatarUrl(seed?: string | null): string {
+  return `${DEFAULT_AVATAR_ROUTE_PREFIX}${avatarKey(seed)}`;
 }
 
 /** Read a stored avatar. Missing, corrupt, or unexpected values return null. */

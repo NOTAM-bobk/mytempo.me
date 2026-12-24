@@ -177,8 +177,9 @@ export default function SecurityPage() {
           load tile images directly from OpenStreetMap&apos;s tile server, which
           sees your IP address and the map area. Activity weather requests go
           from zone2.fyi&apos;s server to Open-Meteo with the activity start
-          point and time. Default avatars load from the DiceBear API with a
-          hashed seed, which sees your IP address. If you use the optional AI
+          point and time. Default avatars load through a zone2.fyi server
+          proxy; the DiceBear API receives a hashed seed from our server, not
+          your browser&apos;s IP address. If you use the optional AI
           Coach, your messages and a training snapshot go to the AI provider
           and base URL you configure, and a server backup provider such as Groq
           when the primary provider fails and a backup key is set. If the

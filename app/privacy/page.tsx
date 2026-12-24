@@ -330,9 +330,11 @@ export default function PrivacyPage() {
           sees your IP address and the map area, but no key or account data.
           When you open an activity, its start coordinates and start time are
           sent to Open-Meteo (open-meteo.com) to load the weather at that time.
-          Default avatars load from the DiceBear API with a hashed seed, never
-          your name or email; DiceBear receives your IP address. A custom
-          profile icon you add stays on this device or your zone2 account.
+          Default avatars load through a same-origin zone2.fyi proxy. Our
+          server asks the DiceBear API for the image with a hashed seed, never
+          your name or email, so DiceBear does not receive your browser&apos;s
+          IP address. A custom profile icon you add stays on this device or
+          your zone2 account.
         </p>
       </LegalSection>
 
