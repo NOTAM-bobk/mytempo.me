@@ -200,6 +200,32 @@ return smooth.map((hr, i) => ({ x: fit.time[i], y: hr }));`,
 ];
 
 /**
+ * Prompt for the "Copy AI prompt" button in Custom metrics. It tells the AI
+ * to find out what chart the athlete wants before it writes any code, and
+ * gives it the same context the formula editor has.
+ */
+export const CUSTOM_METRIC_AI_PROMPT = `You are helping me write a custom metric formula for the Custom metrics page on zone2.fyi.
+
+First, ask me what I want the chart to show. Ask short, concrete questions: what the chart is for, the metric or story it should show, what goes on the x-axis (elapsed time in seconds, distance in metres, or sample index), and the unit for the y-axis. If my idea would not make a useful chart, say so and suggest a clearer one. Wait for my answers before you write any code.
+
+Context for the formula you write:
+- The formula is the body of a JavaScript function. Do not wrap it in a function. Do not use imports, require, fetch, DOM APIs, or async code.
+- It receives two objects:
+  - fit: raw second-by-second arrays from an activity file. fit.time (seconds, always numbers), fit.distance (metres), fit.heartrate, fit.watts, fit.speed (m/s), fit.cadence, fit.altitude, fit.temp, fit.latitude, fit.longitude. Every array except fit.time can contain null samples, and arrays may have different lengths.
+  - summary: file stats, as title, sport, format, startedAt, durationSeconds, movingTimeSeconds, distanceMeters, averageHeartRate, maxHeartRate, averagePowerWatts, maxPowerWatts, averageSpeedMps, elevationGainMeters, calories, and trainingLoad.
+- Helpers in scope (they skip nulls): mean(list), sum(list), min(list), max(list), round(value, digits), rollingMean(list, window).
+- For a chart, return an array of at least 2 points shaped { x, y } with finite numbers, sorted by x ascending. For a single number, return a number. Return null when there is not enough data.
+- Use seconds for x when the chart is over time and metres when it is over distance, so the axis labels format correctly. The chart treats x values from 60 to 7 days as time.
+- Keep the code under 4,000 characters. Smooth noisy streams where it helps (for example with rollingMean), and handle nulls and empty arrays safely.
+- Keep the code plain and readable. Add only short comments that explain the steps.
+
+When I answer, reply with:
+1. Name (60 characters or fewer)
+2. Unit (16 characters or fewer, may be empty)
+3. Description (160 characters or fewer, one plain sentence)
+4. JavaScript formula in one fenced code block, ready to paste into the formula field.`;
+
+/**
  * Source for the sandboxed iframe. It runs user formulas with a strict
  * self-CSP: no network, no images, no styles, only scripts and eval. The
  * parent adds `sandbox="allow-scripts"`, so the frame also has an opaque

@@ -11,6 +11,7 @@ import {
   ChartLine,
   Check,
   Code2,
+  Copy,
   LoaderCircle,
   Play,
   Plus,
@@ -37,6 +38,7 @@ import {
 } from "@/hooks/use-activity-files";
 import {
   CUSTOM_METRICS_STORAGE_KEY,
+  CUSTOM_METRIC_AI_PROMPT,
   CUSTOM_METRIC_CODE_MAX,
   CUSTOM_METRIC_DESCRIPTION_MAX,
   CUSTOM_METRIC_EXAMPLES,
@@ -285,6 +287,9 @@ export function ActivityMetricsView() {
     [storedMetricsRaw],
   );
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [promptCopied, setPromptCopied] = useState(false);
+  const [promptFailed, setPromptFailed] = useState(false);
+  const promptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -307,8 +312,35 @@ export function ActivityMetricsView() {
   useEffect(() => {
     return () => {
       disposeMetricSandbox();
+      if (promptTimerRef.current) clearTimeout(promptTimerRef.current);
     };
   }, []);
+
+  async function handleCopyPrompt() {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(CUSTOM_METRIC_AI_PROMPT);
+      } else {
+        const input = document.createElement("textarea");
+        input.value = CUSTOM_METRIC_AI_PROMPT;
+        input.setAttribute("readonly", "");
+        input.style.position = "fixed";
+        input.style.opacity = "0";
+        document.body.appendChild(input);
+        input.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(input);
+        if (!ok) throw new Error("Copy failed");
+      }
+      setPromptFailed(false);
+      setPromptCopied(true);
+      if (promptTimerRef.current) clearTimeout(promptTimerRef.current);
+      promptTimerRef.current = setTimeout(() => setPromptCopied(false), 1800);
+    } catch {
+      setPromptFailed(true);
+      setPromptCopied(false);
+    }
+  }
 
   function persist(next: CustomMetric[]) {
     try {
@@ -552,6 +584,36 @@ export function ActivityMetricsView() {
               files and return your own numbers or charts. Formulas run in a
               sandboxed frame in this browser, never on the server.
             </p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void handleCopyPrompt()}
+              >
+                {promptCopied ? (
+                  <Check
+                    aria-hidden="true"
+                    className="size-4 text-secondary"
+                    strokeWidth={2.2}
+                  />
+                ) : (
+                  <Copy aria-hidden="true" className="size-4" />
+                )}
+                {promptCopied ? "Copied" : "Copy AI prompt"}
+              </Button>
+              <p className="max-w-xl text-xs leading-relaxed text-muted">
+                Paste it into your AI assistant. The assistant asks what you
+                want the chart to show, then writes the formula to paste into
+                the editor below.
+              </p>
+              <span role="status" aria-live="polite" className="sr-only">
+                {promptCopied
+                  ? "AI prompt copied"
+                  : promptFailed
+                    ? "Could not copy the prompt. Try again."
+                    : ""}
+              </span>
+            </div>
           </div>
           <MascotBadge
             pose="think"

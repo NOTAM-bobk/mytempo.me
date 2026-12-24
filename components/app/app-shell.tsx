@@ -37,6 +37,7 @@ import {
 } from "@/components/app/sidebar-nav";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { BrandMark } from "@/components/ui/brand";
+import { Mascot } from "@/components/ui/mascot";
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import type { AccountInfo } from "@/lib/account/rules";
 import { isNavItemHidden } from "@/lib/nav";
@@ -361,36 +362,46 @@ export function AppShell({
           collapsed ? "w-14" : "w-56",
         )}
       >
-        <div className="flex shrink-0 items-center gap-2 overflow-hidden pb-1 pl-3.5 pr-2 pt-4">
-          <Link
-            href={homeHref}
-            aria-label="zone2.fyi home"
-            className="inline-flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-          >
-            <BrandMark size={28} />
-            <span
-              className={cn(
-                "wordmark whitespace-nowrap text-[1.15rem] leading-none text-on-surface transition-opacity duration-200 ease-out motion-reduce:transition-none",
-                collapsed ? "opacity-0" : "opacity-100",
-              )}
-            >
-              zone2.fyi
-            </span>
-          </Link>
-          {isCoachMode ? (
-            <span
-              title="Coach mode"
-              className={cn(
-                "ml-auto inline-flex h-6 shrink-0 items-center rounded-full bg-primary-container px-2.5 text-[0.7rem] font-semibold leading-none text-on-primary-container transition-opacity duration-200 ease-out motion-reduce:transition-none",
-                collapsed ? "opacity-0" : "opacity-100",
-              )}
-            >
-              Coach
-            </span>
+        <div className="relative flex shrink-0 items-center gap-2 pb-3 pl-3.5 pr-2 pt-8">
+          {!collapsed ? (
+            <Mascot
+              bare
+              pose="run"
+              size={100}
+              className="pointer-events-none absolute -top-2 left-12 z-0 -rotate-6 opacity-85"
+            />
           ) : null}
+          <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2">
+            <Link
+              href={homeHref}
+              aria-label="zone2.fyi home"
+              className="inline-flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            >
+              <BrandMark size={28} />
+              <span
+                className={cn(
+                  "wordmark whitespace-nowrap text-[1.15rem] leading-none text-on-surface transition-opacity duration-200 ease-out motion-reduce:transition-none",
+                  collapsed ? "opacity-0" : "opacity-100",
+                )}
+              >
+                zone2.fyi
+              </span>
+            </Link>
+            {isCoachMode ? (
+              <span
+                title="Coach mode"
+                className={cn(
+                  "ml-auto inline-flex h-6 shrink-0 items-center rounded-full bg-primary-container px-2.5 text-[0.7rem] font-semibold leading-none text-on-primary-container transition-opacity duration-200 ease-out motion-reduce:transition-none",
+                  collapsed ? "opacity-0" : "opacity-100",
+                )}
+              >
+                Coach
+              </span>
+            ) : null}
+          </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1.5 pb-3 pt-2">
+        <div className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1.5 pb-3 pt-2">
           <SidebarNav items={sidebarItems} collapsed={collapsed} />
         </div>
 
