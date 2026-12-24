@@ -64,11 +64,16 @@ export async function GET(request: NextRequest) {
       signal: request.signal,
     });
     const stored = getGoogleTaskListId(session);
-    const selectedId =
-      stored && lists.some((list) => list.id === stored)
-        ? stored
-        : (lists[0]?.id ?? null);
-    const response = noStoreJson({ ok: true, lists, selectedId });
+    const storedExists = stored
+      ? lists.some((list) => list.id === stored)
+      : false;
+    const selectedId = storedExists ? stored : (lists[0]?.id ?? null);
+    const response = noStoreJson({
+      ok: true,
+      lists,
+      selectedId,
+      selectedMissing: stored !== null && !storedExists,
+    });
     if (refreshed) {
       await setRefreshedGoogleSession(response, session, "tasks", refreshed);
     }

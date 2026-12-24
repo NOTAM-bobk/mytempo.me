@@ -101,13 +101,17 @@ export async function POST(request: NextRequest) {
         signal: request.signal,
       });
       const stored = getGoogleTaskListId(session);
-      const selected = stored
+      const storedList = stored
         ? (lists.find((list) => list.id === stored) ?? null)
-        : (lists[0] ?? null);
+        : null;
+      const selected = storedList ?? lists[0] ?? null;
+      const chosenMissing = stored !== null && storedList === null && selected !== null;
       result = {
         ok: true,
         message: selected
-          ? `Google Tasks is ready. New tasks go to ${selected.title}.`
+          ? chosenMissing
+            ? `Google Tasks is ready. The chosen task list is not in your Google account, so new tasks go to ${selected.title}.`
+            : `Google Tasks is ready. New tasks go to ${selected.title}.`
           : "Google Tasks is ready. No task list was found.",
         needsReconnect: false,
       };

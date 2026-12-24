@@ -252,12 +252,16 @@ export function withGoogleSyncSuccess(
 
 export function withGoogleSyncError(
   state: GoogleSyncState,
-  input: { at: number; message: string },
+  input: { at: number; message: string; background?: boolean },
 ): GoogleSyncState {
+  const iso = new Date(input.at).toISOString();
   return {
     ...state,
-    lastAttemptAt: new Date(input.at).toISOString(),
+    lastAttemptAt: iso,
     lastError: input.message.trim().slice(0, 300) || "The last sync failed.",
+    // A failed background attempt waits for the next daily slot instead of
+    // retrying every hour.
+    lastBackgroundAt: input.background === true ? iso : state.lastBackgroundAt,
   };
 }
 

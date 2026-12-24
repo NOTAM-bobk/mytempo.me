@@ -81,6 +81,7 @@ export function GoogleTasksConnectionSettings() {
 
   const [lists, setLists] = useState<TaskListOption[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedMissing, setSelectedMissing] = useState(false);
   const [listsLoading, setListsLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [savingList, setSavingList] = useState(false);
@@ -96,9 +97,11 @@ export function GoogleTasksConnectionSettings() {
         ok: true;
         lists: TaskListOption[];
         selectedId: string | null;
+        selectedMissing: boolean;
       }>("/api/google/tasks/lists");
       setLists(data.lists);
       setSelectedId((current) => data.selectedId ?? current ?? null);
+      setSelectedMissing(data.selectedMissing === true);
     } catch (error) {
       setListError(
         error instanceof ApiClientError
@@ -133,6 +136,7 @@ export function GoogleTasksConnectionSettings() {
         body: JSON.stringify({ listId: nextId }),
       });
       setSelectedId(data.selectedId);
+      setSelectedMissing(false);
       setLists((current) =>
         current
           ? current.map((item) =>
@@ -244,6 +248,12 @@ export function GoogleTasksConnectionSettings() {
         <p className="mt-1.5 text-xs leading-relaxed text-muted">
           New tasks go to this list. The calendar shows tasks from it.
         </p>
+        {selectedMissing && !listError && lists && lists.length > 0 ? (
+          <p className="mt-1.5 text-xs text-error">
+            The task list chosen earlier is not in your Google account. The
+            first list is used until you choose another.
+          </p>
+        ) : null}
         {savingList ? (
           <p className="mt-1.5 text-xs text-muted" role="status">
             Saving task list...
@@ -753,7 +763,9 @@ export function GoogleCalendarConnectionSettings({
         {!needsReconnect && !calendarError && !calendarsLoading && calendars.length > 0 ? (
           <p className="mt-1.5 text-xs leading-relaxed text-muted">
             Planned training copies to this calendar. Events from it show on
-            your calendar.
+            your calendar. Changing calendars removes copies this account
+            added to the previous calendar for the past week and next six
+            months.
           </p>
         ) : null}
         {!needsReconnect &&

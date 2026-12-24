@@ -6,6 +6,8 @@ import {
 import { listAccountConnections } from "@/lib/account/supabase";
 import { addDays } from "@/lib/date-keys";
 import { googleProxyFailure } from "./errors";
+import { proxyFailure } from "@/lib/intervals/errors";
+import { IntervalsRequestError } from "@/lib/intervals/server";
 import { dateKeyInTimeZone } from "./calendar";
 import {
   ensureGoogleTokens,
@@ -39,13 +41,19 @@ export type GoogleBackgroundResult = {
 };
 
 function safeErrorMessage(error: unknown): string {
-  if (
-    error instanceof GoogleSyncStoreError ||
-    error instanceof Error
-  ) {
-    return googleProxyFailure(error).message;
+  if (error instanceof IntervalsRequestError) {
+    return proxyFailure(error).message;
   }
-  return "One Google Calendar sync could not finish.";
+  if (
+    error instanceof Error &&
+    (error.name === "AccountStoreError" || error.name === "CoachStoreError")
+  ) {
+    return error.message;
+  }
+  const failure = googleProxyFailure(error);
+  return failure.code === "internal_error"
+    ? "Could not read planned training or reach Google. Try again."
+    : failure.message;
 }
 
 function withoutCalendarKeys(keys: ConnectionKeys): ConnectionKeys {
@@ -145,9 +153,10 @@ export async function runGoogleBackgroundSync(options: {
       refreshed = ensured.refreshed;
     } catch (error) {
       result.errors += 1;
-      await recordGoogleSyncFailure(row.accountId, safeErrorMessage(error)).catch(
-        () => undefined,
-      );
+      await recordGoogleSyncFailure(row.accountId, safeErrorMessage(error), {
+        at: nowMs,
+        background: true,
+      }).catch(() => undefined);
       const rejected =
         error instanceof Error &&
         "kind" in error &&
@@ -205,7 +214,7 @@ export async function runGoogleBackgroundSync(options: {
       await recordGoogleSyncFailure(
         row.accountId,
         safeErrorMessage(error),
-        { at: nowMs },
+        { at: nowMs, background: true },
       ).catch(() => undefined);
     }
   }

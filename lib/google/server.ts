@@ -270,8 +270,9 @@ async function resolveTaskList(
   const lists = await listTaskLists(accessToken, options);
   if (taskListId) {
     const chosen = lists.find((list) => list.id === taskListId);
-    if (!chosen) throw new GoogleApiError("not_found", 404);
-    return chosen;
+    if (chosen) return chosen;
+    // The chosen list was deleted in Google Tasks. Use the first list so
+    // tasks keep working until the person picks another list.
   }
   const first = lists[0];
   if (!first) throw new GoogleApiError("not_found", 404);

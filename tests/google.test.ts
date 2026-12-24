@@ -785,6 +785,14 @@ describe("Google API client", () => {
           request.url.includes("/tasks/v1/lists/list-2/tasks/task-9"),
       ),
     ).toBe(true);
+
+    // A chosen list that was deleted in Google falls back to the first list.
+    const fallbackTasks = await listGoogleTasks("token", {
+      fetchImpl,
+      taskListId: "list-gone",
+    });
+    expect(fallbackTasks.map((task) => task.id)).toEqual(["t1"]);
+    expect(fallbackTasks[0]?.listId).toBe("list-1");
   });
 
   it("lists readable calendars with the primary calendar first", async () => {
@@ -943,6 +951,15 @@ describe("Google sync state", () => {
     });
     expect(failed.lastSyncedAt).toBe(success.lastSyncedAt);
     expect(failed.lastError).toBe("Google is down.");
+    const backgroundFailure = withGoogleSyncError(success, {
+      at: at + 2_000,
+      message: "Background failed.",
+      background: true,
+    });
+    expect(backgroundFailure.lastBackgroundAt).toBe(
+      new Date(at + 2_000).toISOString(),
+    );
+    expect(backgroundFailure.lastSyncedAt).toBe(success.lastSyncedAt);
   });
 
   it("formats sync results for people", () => {

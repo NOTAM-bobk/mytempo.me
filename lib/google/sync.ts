@@ -317,15 +317,22 @@ export async function syncPlannedTrainingToGoogle(
       continue;
     }
     delete next.dismissed[planKey];
-    if (next.pushed[planKey]) {
+    const previous = next.pushed[planKey];
+    if (previous) {
       delete next.pushed[planKey];
-      next.dismissed[planKey] = {
-        digest: desiredDigest,
-        day: planDay,
-        at: nowMs,
-      };
-      counts.skipped += 1;
-      continue;
+      if (previous.digest === desiredDigest) {
+        // The person removed this copy in Google Calendar and the planned
+        // session is unchanged. Leave it removed.
+        next.dismissed[planKey] = {
+          digest: desiredDigest,
+          day: planDay,
+          at: nowMs,
+        };
+        counts.skipped += 1;
+        continue;
+      }
+      // The plan changed or moved since the copy disappeared: add a fresh
+      // copy below.
     }
     if (writes >= MAX_GOOGLE_SYNC_EVENTS) continue;
     const createdId = await createTrainingGoogleEvent(
@@ -364,7 +371,7 @@ export async function syncPlannedTrainingToGoogle(
 export async function recordGoogleSyncFailure(
   accountId: string,
   message: string,
-  options: { at?: number; store?: GoogleSyncStore } = {},
+  options: { at?: number; store?: GoogleSyncStore; background?: boolean } = {},
 ): Promise<void> {
   const store = options.store ?? defaultStore;
   try {
@@ -374,6 +381,7 @@ export async function recordGoogleSyncFailure(
       withGoogleSyncError(state, {
         at: options.at ?? Date.now(),
         message,
+        background: options.background === true,
       }),
     );
     await store.saveState(accountId, next);

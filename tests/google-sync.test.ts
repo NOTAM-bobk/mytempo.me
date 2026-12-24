@@ -307,6 +307,65 @@ describe("Google Calendar sync core", () => {
     expect(Object.keys(memory.get()?.dismissed ?? {})).toHaveLength(0);
   });
 
+  it("adds a fresh copy when the plan changes and the copy was removed in Google", async () => {
+    const memory = memoryStore();
+    const google = googleFetch();
+    const base = {
+      accountId: ACCOUNT,
+      accessToken: "token",
+      range: RANGE,
+      timeZone: "Europe/Berlin",
+      fetchImpl: google.fetchImpl,
+      store: memory.store,
+    };
+    await syncPlannedTrainingToGoogle({
+      ...base,
+      sourceEvents: [plannedEvent()],
+      nowMs: NOW,
+    });
+    google.items.clear();
+
+    const changed = await syncPlannedTrainingToGoogle({
+      ...base,
+      sourceEvents: [plannedEvent({ name: "Changed before next sync" })],
+      nowMs: NOW + 1_000,
+    });
+    expect(changed).toMatchObject({ pushed: 1, skipped: 0, kept: 0 });
+    expect(google.requests.filter((r) => r.method === "POST")).toHaveLength(2);
+    expect(google.items.has("g-new-2")).toBe(true);
+    expect(Object.keys(memory.get()?.dismissed ?? {})).toHaveLength(0);
+  });
+
+  it("adds a fresh copy when a plan moves to another month", async () => {
+    const memory = memoryStore();
+    const google = googleFetch();
+    await syncPlannedTrainingToGoogle({
+      accountId: ACCOUNT,
+      accessToken: "token",
+      range: RANGE,
+      timeZone: "Europe/Berlin",
+      fetchImpl: google.fetchImpl,
+      store: memory.store,
+      nowMs: NOW,
+      sourceEvents: [plannedEvent()],
+    });
+    google.items.clear();
+
+    const moved = await syncPlannedTrainingToGoogle({
+      accountId: ACCOUNT,
+      accessToken: "token",
+      range: { from: "2027-02-01", to: "2027-02-28" },
+      timeZone: "Europe/Berlin",
+      fetchImpl: google.fetchImpl,
+      store: memory.store,
+      nowMs: NOW + 1_000,
+      sourceEvents: [plannedEvent({ startDateLocal: "2027-02-10" })],
+    });
+    expect(moved).toMatchObject({ pushed: 1, skipped: 0, kept: 0 });
+    expect(google.requests.filter((r) => r.method === "POST")).toHaveLength(2);
+    expect(google.items.has("g-new-2")).toBe(true);
+  });
+
   it("attaches a fingerprint to an older matching copy without an update", async () => {
     const event = plannedEvent();
     const owner = await googleOwnerKey(ACCOUNT);
