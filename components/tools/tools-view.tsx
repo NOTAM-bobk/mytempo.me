@@ -34,7 +34,7 @@ const TOOL_OPTIONS = TOOL_IDS.map((value) => ({
   label: TOOL_LABELS[value],
 }));
 
-type ToolPanelProps = { intervalsConnected: boolean };
+type ToolPanelProps = { intervalsConnected: boolean; filesOnly?: boolean };
 
 /** Matches the shared tool card frame while a tool chunk loads on demand. */
 function ToolPanelSkeleton() {
@@ -138,9 +138,11 @@ const EDGE_BASE =
 export function ToolsView({
   initialTool = "zones",
   intervalsConnected = true,
+  filesOnly = false,
 }: {
   initialTool?: ToolId;
   intervalsConnected?: boolean;
+  filesOnly?: boolean;
 }) {
   const [tool, setTool] = useState<ToolId>(initialTool);
   const [previousInitial, setPreviousInitial] = useState(initialTool);
@@ -285,7 +287,7 @@ export function ToolsView({
         aria-labelledby={`tool-tab-${tool}`}
         className="row-enter"
       >
-        <Panel intervalsConnected={intervalsConnected} />
+        <Panel intervalsConnected={intervalsConnected} filesOnly={filesOnly} />
       </div>
     </div>
   );
