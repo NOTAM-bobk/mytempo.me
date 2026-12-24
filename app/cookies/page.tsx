@@ -55,11 +55,12 @@ export default function CookiesPage() {
           <code className="font-mono text-[0.9em]">splitline_session</code>. It
           is encrypted with AES-256-GCM and marked httpOnly, SameSite=Lax, and
           Secure in production. It expires after 30 days or when you sign out.
-          If you connect wearables or AI, it holds the credentials you enter:
-          your intervals.icu API key and athlete ID, your Garmin Personal API
-          key, your Garmin MCP server URL and access token, and your AI
-          provider API key, base URL, and model name, plus Strava tokens when
-          connected. Demo mode uses this cookie too. The cookie is set and read
+          If you connect wearables, AI, or Google, it holds the credentials you
+          enter: your intervals.icu API key and athlete ID, your Garmin
+          Personal API key, your Garmin MCP server URL and access token, and
+          your AI provider API key, base URL, and model name, plus Strava
+          tokens and separate Google Tasks and Google Calendar access and
+          refresh tokens when connected. Demo mode uses this cookie too. The cookie is set and read
           by zone2.fyi&apos;s server; browser code cannot read it. Connection
           keys are saved to your zone2 account by default, encrypted with
           AES-256-GCM, in the Supabase table{" "}
@@ -71,6 +72,19 @@ export default function CookiesPage() {
           fitness history are not copied to the account. Activity files you
           upload yourself are stored separately, as described in the Privacy
           policy.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="The Google sign-in cookie">
+        <p>
+          Starting a Google Tasks or Google Calendar connection sets a
+          short-lived cookie named{" "}
+          <code className="font-mono text-[0.9em]">splitline_google_oauth</code>.
+          It is encrypted with AES-256-GCM, httpOnly, SameSite=Lax, and Secure
+          in production. It is scoped to{" "}
+          <code className="font-mono text-[0.9em]">/api/google/oauth</code> and
+          expires after 10 minutes. It holds the pending OAuth state and which
+          connection (Tasks or Calendar) is being linked.
         </p>
       </LegalSection>
 
@@ -122,7 +136,10 @@ export default function CookiesPage() {
         <p>
           Garmin MCP servers that use a browser sign-in handle that sign-in on
           their own page; zone2.fyi stores only the access token the server
-          returns, inside your encrypted session cookie. When an activity route
+          returns, inside your encrypted session cookie. Google Tasks and
+          Google Calendar sign-in happens on Google&apos;s pages; zone2.fyi
+          stores the tokens in the encrypted session cookie and account
+          connection store and requests tasks and events live from Google. When an activity route
           map is shown, tile images load from OpenStreetMap&apos;s tile server.
           That request does not include your zone2.fyi cookie, but OpenStreetMap
           sees your IP address and the map area. Requests to intervals.icu,

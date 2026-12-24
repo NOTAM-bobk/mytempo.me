@@ -1,7 +1,5 @@
-import {
-  addDays,
-  type DateKey,
-} from "@/lib/date-keys";
+import { z } from "zod";
+import { addDays, type DateKey } from "@/lib/date-keys";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
 import {
   parseGoogleCalendarEvent,
@@ -15,7 +13,7 @@ export const GOOGLE_API_BASE = "https://www.googleapis.com";
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_TASK_LISTS = 5;
 const MAX_TASK_PAGES_PER_LIST = 4;
-const MAX_TASK_LIST_ITEMS = 500;
+const MAX_GOOGLE_ITEMS = 500;
 const MAX_CALENDAR_PAGES = 4;
 
 export type GoogleFailureKind =
@@ -23,6 +21,7 @@ export type GoogleFailureKind =
   | "forbidden"
   | "not_found"
   | "rate_limited"
+  | "api_disabled"
   | "upstream"
   | "network"
   | "invalid_response";
@@ -57,6 +56,47 @@ function parseRetryAfterMs(value: string | null): number | null {
   }
   return null;
 }
+
+/** Read the reason fields from a Google API error body without trusting it. */
+async function readGoogleErrorInfo(
+  response: Response,
+): Promise<{ reasons: string; message: string }> {
+  let text = "";
+  try {
+    text = await response.text();
+  } catch {
+    return { reasons: "", message: "" };
+  }
+  if (!text.trim()) return { reasons: "", message: "" };
+  try {
+    const parsed = JSON.parse(text) as {
+      error?: { message?: unknown; status?: unknown; errors?: unknown };
+    };
+    const error = parsed.error ?? {};
+    const status = typeof error.status === "string" ? error.status : "";
+    const message =
+      typeof error.message === "string" ? error.message.slice(0, 400) : "";
+    const reasons = Array.isArray(error.errors)
+      ? error.errors
+          .map((item) =>
+            item &&
+            typeof item === "object" &&
+            typeof (item as { reason?: unknown }).reason === "string"
+              ? (item as { reason: string }).reason
+              : "",
+          )
+          .join(" ")
+      : "";
+    return { reasons: `${status} ${reasons}`.trim(), message };
+  } catch {
+    return { reasons: "", message: text.slice(0, 400) };
+  }
+}
+
+const RATE_LIMIT_PATTERN =
+  /rateLimitExceeded|userRateLimitExceeded|quotaExceeded|dailyLimitExceeded|RESOURCE_EXHAUSTED/i;
+const API_DISABLED_PATTERN =
+  /accessNotConfigured|SERVICE_DISABLED|has not been used in project|is disabled|API is not enabled|not enabled for the project/i;
 
 async function googleRequest(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
@@ -103,18 +143,30 @@ async function googleRequest(
   if (response.status === 401) {
     throw new GoogleApiError("unauthorized", 401);
   }
-  if (response.status === 403) {
-    throw new GoogleApiError("forbidden", 403);
-  }
-  if (response.status === 404 || response.status === 410) {
-    throw new GoogleApiError("not_found", response.status);
-  }
   if (response.status === 429) {
     throw new GoogleApiError(
       "rate_limited",
       429,
       parseRetryAfterMs(response.headers.get("retry-after")) ?? undefined,
     );
+  }
+  if (response.status === 403) {
+    const info = await readGoogleErrorInfo(response);
+    const detail = `${info.reasons} ${info.message}`;
+    if (RATE_LIMIT_PATTERN.test(detail)) {
+      throw new GoogleApiError(
+        "rate_limited",
+        403,
+        parseRetryAfterMs(response.headers.get("retry-after")) ?? 60_000,
+      );
+    }
+    if (API_DISABLED_PATTERN.test(detail)) {
+      throw new GoogleApiError("api_disabled", 403);
+    }
+    throw new GoogleApiError("forbidden", 403);
+  }
+  if (response.status === 404 || response.status === 410) {
+    throw new GoogleApiError("not_found", response.status);
   }
   if (!response.ok) {
     throw new GoogleApiError("upstream", response.status);
@@ -137,33 +189,26 @@ async function googleRequest(
 
 /* Tasks ------------------------------------------------------------------ */
 
-type TaskList = { id: string; title: string };
+type TaskList = { id: string };
 
-const taskListsSchema = {
-  safeParse(payload: unknown): { success: boolean; items: TaskList[] } {
-    if (
-      !payload ||
-      typeof payload !== "object" ||
-      !Array.isArray((payload as { items?: unknown }).items)
-    ) {
-      return { success: true, items: [] };
-    }
-    const items: TaskList[] = [];
-    for (const item of (payload as { items: unknown[] }).items) {
-      if (!item || typeof item !== "object") continue;
-      const record = item as { id?: unknown; title?: unknown };
-      if (typeof record.id !== "string" || !record.id.trim()) continue;
-      items.push({
-        id: record.id.slice(0, 200),
-        title:
-          typeof record.title === "string" && record.title.trim()
-            ? record.title.trim().slice(0, 200)
-            : "My Tasks",
-      });
-    }
-    return { success: true, items };
-  },
-};
+const taskListsPayloadSchema = z.object({
+  items: z.array(z.unknown()).optional().nullable(),
+});
+const taskListItemSchema = z.object({
+  id: z.string().min(1).max(200),
+});
+
+function parseTaskLists(payload: unknown): TaskList[] {
+  const parsed = taskListsPayloadSchema.safeParse(payload);
+  if (!parsed.success || !Array.isArray(parsed.data.items)) return [];
+  const lists: TaskList[] = [];
+  for (const item of parsed.data.items) {
+    const one = taskListItemSchema.safeParse(item);
+    if (!one.success) continue;
+    lists.push({ id: one.data.id });
+  }
+  return lists;
+}
 
 async function listTaskLists(
   accessToken: string,
@@ -175,7 +220,7 @@ async function listTaskLists(
     accessToken,
     options,
   );
-  return taskListsSchema.safeParse(payload).items;
+  return parseTaskLists(payload);
 }
 
 async function resolveDefaultTaskList(
@@ -193,7 +238,7 @@ export async function listGoogleTasks(
   accessToken: string,
   options: GoogleRequestOptions & { maxTasks?: number } = {},
 ): Promise<GoogleTask[]> {
-  const maxTasks = options.maxTasks ?? MAX_TASK_LIST_ITEMS;
+  const maxTasks = options.maxTasks ?? MAX_GOOGLE_ITEMS;
   const lists = (await listTaskLists(accessToken, options)).slice(
     0,
     MAX_TASK_LISTS,
@@ -265,6 +310,43 @@ export async function createGoogleTask(
 
 /* Calendar --------------------------------------------------------------- */
 
+/** Read up to four pages of primary-calendar events with one parser. */
+async function listCalendarPages<T>(
+  accessToken: string,
+  baseParams: Record<string, string>,
+  parseItem: (raw: unknown) => T | null,
+  options: GoogleRequestOptions,
+): Promise<T[]> {
+  const items: T[] = [];
+  let pageToken: string | null = null;
+  for (let page = 0; page < MAX_CALENDAR_PAGES; page += 1) {
+    const params = new URLSearchParams({ ...baseParams, maxResults: "250" });
+    if (pageToken) params.set("pageToken", pageToken);
+    const payload = await googleRequest(
+      "GET",
+      `/calendar/v3/calendars/primary/events?${params.toString()}`,
+      accessToken,
+      options,
+    );
+    if (!payload || typeof payload !== "object") break;
+    const record = payload as { items?: unknown; nextPageToken?: unknown };
+    if (Array.isArray(record.items)) {
+      for (const item of record.items) {
+        const parsed = parseItem(item);
+        if (parsed !== null) items.push(parsed);
+        if (items.length >= MAX_GOOGLE_ITEMS) break;
+      }
+    }
+    pageToken =
+      typeof record.nextPageToken === "string" &&
+      record.nextPageToken.trim()
+        ? record.nextPageToken
+        : null;
+    if (!pageToken || items.length >= MAX_GOOGLE_ITEMS) break;
+  }
+  return items;
+}
+
 /**
  * Read the athlete's primary Google Calendar events for a date range. Events
  * that zone2.fyi copied there from planned training are filtered out.
@@ -276,43 +358,17 @@ export async function listGoogleCalendarEvents(
 ): Promise<CalendarEventSummary[]> {
   // Pad by one day so events near local midnight still arrive for time zones
   // on either side of UTC.
-  const timeMin = `${addDays(range.from, -1)}T00:00:00Z`;
-  const timeMax = `${addDays(range.to, 2)}T00:00:00Z`;
-  const events: CalendarEventSummary[] = [];
-  let pageToken: string | null = null;
-
-  for (let page = 0; page < MAX_CALENDAR_PAGES; page += 1) {
-    const params = new URLSearchParams({
-      timeMin,
-      timeMax,
+  return listCalendarPages(
+    accessToken,
+    {
+      timeMin: `${addDays(range.from, -1)}T00:00:00Z`,
+      timeMax: `${addDays(range.to, 2)}T00:00:00Z`,
       singleEvents: "true",
       orderBy: "startTime",
-      maxResults: "250",
-    });
-    if (pageToken) params.set("pageToken", pageToken);
-    const payload = await googleRequest(
-      "GET",
-      `/calendar/v3/calendars/primary/events?${params.toString()}`,
-      accessToken,
-      options,
-    );
-    if (!payload || typeof payload !== "object") break;
-    const record = payload as { items?: unknown; nextPageToken?: unknown };
-    if (Array.isArray(record.items)) {
-      for (const item of record.items) {
-        const event = parseGoogleCalendarEvent(item);
-        if (event) events.push(event);
-        if (events.length >= MAX_TASK_LIST_ITEMS) break;
-      }
-    }
-    pageToken =
-      typeof record.nextPageToken === "string" &&
-      record.nextPageToken.trim()
-        ? record.nextPageToken
-        : null;
-    if (!pageToken || events.length >= MAX_TASK_LIST_ITEMS) break;
-  }
-  return events;
+    },
+    parseGoogleCalendarEvent,
+    options,
+  );
 }
 
 /** Google Calendar events that zone2.fyi copied from planned training. */
@@ -321,45 +377,19 @@ export async function listTrainingGoogleEvents(
   range: { from: DateKey; to: DateKey },
   options: GoogleRequestOptions = {},
 ): Promise<GoogleTrainingEvent[]> {
-  // Same one-day padding as the read path, so a sync sees every existing
-  // training copy near the edges of the range.
-  const timeMin = `${addDays(range.from, -1)}T00:00:00Z`;
-  const timeMax = `${addDays(range.to, 2)}T00:00:00Z`;
-  const events: GoogleTrainingEvent[] = [];
-  let pageToken: string | null = null;
-
-  for (let page = 0; page < MAX_CALENDAR_PAGES; page += 1) {
-    const params = new URLSearchParams({
-      timeMin,
-      timeMax,
+  // Pad two days on each side to cover every UTC offset for the source
+  // window, which is one local day wider on both sides.
+  return listCalendarPages(
+    accessToken,
+    {
+      timeMin: `${addDays(range.from, -2)}T00:00:00Z`,
+      timeMax: `${addDays(range.to, 3)}T00:00:00Z`,
       privateExtendedProperty: "zone2Source=training",
       showDeleted: "false",
-      maxResults: "250",
-    });
-    if (pageToken) params.set("pageToken", pageToken);
-    const payload = await googleRequest(
-      "GET",
-      `/calendar/v3/calendars/primary/events?${params.toString()}`,
-      accessToken,
-      options,
-    );
-    if (!payload || typeof payload !== "object") break;
-    const record = payload as { items?: unknown; nextPageToken?: unknown };
-    if (Array.isArray(record.items)) {
-      for (const item of record.items) {
-        const event = parseGoogleTrainingEvent(item);
-        if (event) events.push(event);
-        if (events.length >= MAX_TASK_LIST_ITEMS) break;
-      }
-    }
-    pageToken =
-      typeof record.nextPageToken === "string" &&
-      record.nextPageToken.trim()
-        ? record.nextPageToken
-        : null;
-    if (!pageToken || events.length >= MAX_TASK_LIST_ITEMS) break;
-  }
-  return events;
+    },
+    parseGoogleTrainingEvent,
+    options,
+  );
 }
 
 function responseEventId(payload: unknown): string | null {

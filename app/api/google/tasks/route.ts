@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
   if (!isSameOriginRequest(request)) {
     return jsonError(403, "forbidden", "This request came from another site.");
   }
-  const parsedBody = await readJsonBody(request, 4_096);
+  const parsedBody = await readJsonBody(request, 8_192);
   if (!parsedBody.ok) return parsedBody.response;
   const parsed = googleTaskCreateSchema.safeParse(parsedBody.body);
   if (!parsed.success) {

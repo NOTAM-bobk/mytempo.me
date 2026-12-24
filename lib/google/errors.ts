@@ -37,6 +37,13 @@ export function googleProxyFailure(error: unknown): GoogleFailure {
               ? Math.max(1, Math.ceil(error.retryAfterMs / 1_000))
               : 60,
         };
+      case "api_disabled":
+        return {
+          status: 503,
+          code: "api_disabled",
+          message:
+            "Google Tasks or Google Calendar is not switched on for this site yet. Try again later.",
+        };
       case "config":
         return {
           status: 503,

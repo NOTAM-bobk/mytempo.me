@@ -105,6 +105,8 @@ export function parseGoogleCalendarEvent(
 export type GoogleTrainingEvent = {
   id: string;
   zone2EventId: string;
+  /** Hashed zone2 account that created this copy, when present. */
+  owner: string | null;
   summary: string;
   description: string;
   startKey: string;
@@ -140,11 +142,31 @@ export function parseGoogleTrainingEvent(
   return {
     id: item.id,
     zone2EventId: zone2EventId.slice(0, 80),
+    owner: priv.zone2Owner?.trim().slice(0, 64) || null,
     summary: item.summary ?? "",
     description: item.description ?? "",
     startKey,
     endKey,
   };
+}
+
+/** Local date (YYYY-MM-DD) on which a Google training copy starts. */
+export function googleTrainingCopyStartDay(
+  copy: Pick<GoogleTrainingEvent, "startKey">,
+): string {
+  return copy.startKey.slice(2, 12);
+}
+
+/** Stable, non-reversible owner tag so two zone2 accounts can share a Google
+ * Calendar without deleting each other's synced training copies. */
+export async function googleOwnerKey(accountId: string): Promise<string> {
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`zone2.google.owner.v1:${accountId}`),
+  );
+  return Array.from(new Uint8Array(bytes).slice(0, 12), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 }
 
 export type GoogleEventDateTime =
@@ -157,7 +179,11 @@ export type GoogleEventBody = {
   start: GoogleEventDateTime;
   end: GoogleEventDateTime;
   extendedProperties: {
-    private: { zone2Source: typeof GOOGLE_TRAINING_SOURCE; zone2EventId: string };
+    private: {
+      zone2Source: typeof GOOGLE_TRAINING_SOURCE;
+      zone2EventId: string;
+      zone2Owner?: string;
+    };
   };
 };
 
@@ -200,6 +226,7 @@ export function selectPlannedTrainingEvents(
 export function siteEventToGoogleBody(
   event: CalendarEventSummary,
   timeZone?: string,
+  owner?: string,
 ): GoogleEventBody | null {
   const startRaw = event.startDateLocal?.trim() ?? "";
   const startMatch = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(
@@ -217,15 +244,24 @@ export function siteEventToGoogleBody(
     Number(hours) <= 23 &&
     Number(minutes) <= 59;
 
-  let endDay = startDay;
-  if (event.endDateLocal) {
-    const endMatch = /^(\d{4}-\d{2}-\d{2})/.exec(event.endDateLocal.trim());
-    const candidate = endMatch?.[1];
-    if (candidate && isValidDateKey(candidate) && candidate > startDay) {
-      endDay = candidate;
-    }
+  // The app stores endDateLocal as an exclusive end (a race ending Dec 20
+  // has endDateLocal 2026-12-21T00:00:00), capped at 31 days like the
+  // calendar views. Google all-day end dates are exclusive too.
+  const maxExclusiveEnd = addDays(startDay, 31);
+  let exclusiveEndDay = addDays(startDay, 1);
+  const endMatch = /^(\d{4}-\d{2}-\d{2})/.exec(
+    event.endDateLocal?.trim() ?? "",
+  );
+  const endCandidate = endMatch?.[1];
+  const hasExclusiveEnd = Boolean(
+    endCandidate &&
+      isValidDateKey(endCandidate) &&
+      endCandidate > startDay,
+  );
+  if (hasExclusiveEnd && endCandidate) {
+    exclusiveEndDay =
+      endCandidate > maxExclusiveEnd ? maxExclusiveEnd : endCandidate;
   }
-  const endExclusive = addDays(endDay, 1);
 
   const summary =
     clip(event.name, 160) ?? "Planned training";
@@ -250,25 +286,37 @@ export function siteEventToGoogleBody(
   const description =
     clip(note ? `${note}\n\n${details}` : details, 5_000) ?? details;
 
+  const ownerTag = owner?.trim().slice(0, 64);
   const extendedProperties = {
     private: {
       zone2Source: GOOGLE_TRAINING_SOURCE,
       zone2EventId: event.id.slice(0, 80),
+      ...(ownerTag ? { zone2Owner: ownerTag } : {}),
     },
   } as const;
 
   if (timed) {
     const startLocal = `${startDay}T${hours}:${minutes}:00`;
-    const durationSeconds =
+    const hasDuration = Boolean(
       event.plannedTimeSeconds &&
-      event.plannedTimeSeconds >= 60 &&
-      event.plannedTimeSeconds <= 12 * 3_600
-        ? event.plannedTimeSeconds
-        : 3_600;
-    const endLocal = addMinutesToLocal(
-      startLocal,
-      Math.max(15, Math.round(durationSeconds / 60)),
+        event.plannedTimeSeconds >= 60 &&
+        event.plannedTimeSeconds <= 12 * 3_600,
     );
+    let endLocal: string;
+    if (hasDuration && event.plannedTimeSeconds) {
+      endLocal = addMinutesToLocal(
+        startLocal,
+        Math.max(15, Math.round(event.plannedTimeSeconds / 60)),
+      );
+    } else if (hasExclusiveEnd) {
+      // Timed entry without a set duration: keep its exclusive end date.
+      endLocal = `${exclusiveEndDay}T00:00:00`;
+    } else {
+      endLocal = addMinutesToLocal(startLocal, 60);
+    }
+    if (endLocal <= startLocal) {
+      endLocal = addMinutesToLocal(startLocal, 60);
+    }
     return {
       summary,
       description,
@@ -286,7 +334,7 @@ export function siteEventToGoogleBody(
     summary,
     description,
     start: { date: startDay },
-    end: { date: endExclusive },
+    end: { date: exclusiveEndDay },
     extendedProperties: { private: { ...extendedProperties.private } },
   };
 }
@@ -316,10 +364,3 @@ export function googleEventMatches(
   );
 }
 
-/** Point range used when matching a Google copy to a planned event. */
-export function googleBodyRange(body: GoogleEventBody): {
-  startKey: string;
-  endKey: string;
-} {
-  return eventBodyKeys(body);
-}

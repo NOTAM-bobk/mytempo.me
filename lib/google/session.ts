@@ -62,13 +62,6 @@ export function getGoogleConnection(
   };
 }
 
-export function hasGoogleConnection(
-  session: SessionPayload | null | undefined,
-  kind: GoogleConnectionKind,
-): boolean {
-  return getGoogleConnection(session, kind) !== null;
-}
-
 /** Refresh the access token shortly before it expires. */
 const REFRESH_WINDOW_SECONDS = 300;
 

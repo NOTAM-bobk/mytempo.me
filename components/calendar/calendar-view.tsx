@@ -299,20 +299,28 @@ export function CalendarView({
   );
   // Google Tasks and Google Calendar events show as read-only entries. Each
   // has its own visibility toggle in Settings.
-  const { data: googleTaskEvents } = useGoogleTasks(
-    range,
-    providers.googleTasks && preferences.calendarShowGoogleTasks,
-  );
-  const { data: googleCalendarEvents } = useGoogleCalendarEvents(
-    range,
-    providers.googleCalendar && preferences.calendarShowGoogleCalendar,
-  );
+  const googleTasksEnabled =
+    providers.googleTasks && preferences.calendarShowGoogleTasks;
+  const googleCalendarEnabled =
+    providers.googleCalendar && preferences.calendarShowGoogleCalendar;
+  const {
+    data: googleTaskEvents,
+    isError: googleTasksFailed,
+    error: googleTasksError,
+    refetch: refetchGoogleTasks,
+    isFetching: googleTasksFetching,
+  } = useGoogleTasks(range, googleTasksEnabled);
+  const {
+    data: googleCalendarEvents,
+    isError: googleCalendarFailed,
+    error: googleCalendarError,
+    refetch: refetchGoogleCalendar,
+    isFetching: googleCalendarFetching,
+  } = useGoogleCalendarEvents(range, googleCalendarEnabled);
   // Planned training is copied to Google Calendar for the visible range and
   // again after each calendar edit.
-  const { syncNow: syncGoogleCalendar } = useGoogleCalendarSync(
-    range,
-    providers.googleCalendar,
-  );
+  const { syncNow: syncGoogleCalendar, error: googleSyncError } =
+    useGoogleCalendarSync(range, providers.googleCalendar);
 
   // Day cards combine intervals wellness with Garmin daily totals (steps,
   // floors, burned calories) when Garmin is connected. The visible range, not
@@ -572,6 +580,32 @@ export function CalendarView({
   const showBodySkeleton =
     !showBodyError &&
     (!covered || (intervalsConnected && (isPending || !data)));
+  const googleIssueParts: string[] = [];
+  if (googleTasksEnabled && googleTasksFailed) {
+    googleIssueParts.push(
+      googleTasksError?.message ?? "Could not load Google Tasks.",
+    );
+  }
+  if (googleCalendarEnabled && googleCalendarFailed) {
+    googleIssueParts.push(
+      googleCalendarError?.message ?? "Could not load Google Calendar events.",
+    );
+  }
+  if (providers.googleCalendar && googleSyncError) {
+    googleIssueParts.push(googleSyncError);
+  }
+  const googleIssue = googleIssueParts.join(" ");
+  const googleRetrying = googleTasksFetching || googleCalendarFetching;
+
+  function handleRetryGoogle() {
+    if (googleTasksEnabled && googleTasksFailed) void refetchGoogleTasks();
+    if (googleCalendarEnabled && googleCalendarFailed) {
+      void refetchGoogleCalendar();
+    }
+    if (providers.googleCalendar && googleSyncError) {
+      void syncGoogleCalendar();
+    }
+  }
 
   function changeView(next: CalendarViewMode) {
     if (next !== view) setPeriodDirection("fade");
@@ -863,6 +897,31 @@ export function CalendarView({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50 disabled:opacity-60"
                 >
                   {isFetching ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-3.5 animate-spin"
+                    />
+                  ) : (
+                    <RefreshCw aria-hidden="true" className="size-3.5" />
+                  )}
+                  Try again
+                </button>
+              </div>
+            ) : null}
+
+            {googleIssue ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-outline bg-surface-muted px-4 py-2.5 text-sm text-on-surface sm:px-5"
+              >
+                <span className="min-w-0 break-words">{googleIssue}</span>
+                <button
+                  type="button"
+                  onClick={handleRetryGoogle}
+                  disabled={googleRetrying}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-surface-container disabled:opacity-60"
+                >
+                  {googleRetrying ? (
                     <LoaderCircle
                       aria-hidden="true"
                       className="size-3.5 animate-spin"

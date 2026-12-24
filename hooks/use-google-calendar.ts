@@ -5,8 +5,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef } from "react";
-import { apiJson } from "@/lib/api-client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { apiJson, ApiClientError } from "@/lib/api-client";
 import type { DateRange } from "@/lib/calendar";
 import {
   toGoogleTaskCalendarEvent,
@@ -21,7 +21,8 @@ export function googleTasksQueryKey(range: DateRange) {
 
 /**
  * Google Tasks with a due date inside the calendar window, mapped to
- * read-only calendar events. Failures stay quiet so the calendar still works.
+ * read-only calendar events. The error state lets the calendar show a short
+ * notice while other entries keep working.
  */
 export function useGoogleTasks(range: DateRange | null, enabled: boolean) {
   return useQuery<CalendarEventSummary[], Error>({
@@ -30,18 +31,14 @@ export function useGoogleTasks(range: DateRange | null, enabled: boolean) {
       : (["google-tasks", "idle"] as const),
     queryFn: async () => {
       if (!range) return [];
-      try {
-        const data = await apiJson<{ tasks: GoogleTask[] }>(
-          `/api/google/tasks?oldest=${encodeURIComponent(
-            range.from,
-          )}&newest=${encodeURIComponent(range.to)}`,
-        );
-        return data.tasks
-          .map(toGoogleTaskCalendarEvent)
-          .filter((event): event is CalendarEventSummary => event !== null);
-      } catch {
-        return [];
-      }
+      const data = await apiJson<{ tasks: GoogleTask[] }>(
+        `/api/google/tasks?oldest=${encodeURIComponent(
+          range.from,
+        )}&newest=${encodeURIComponent(range.to)}`,
+      );
+      return data.tasks
+        .map(toGoogleTaskCalendarEvent)
+        .filter((event): event is CalendarEventSummary => event !== null);
     },
     enabled: enabled && range !== null,
     staleTime: 5 * 60 * 1_000,
@@ -57,7 +54,7 @@ export function googleCalendarEventsQueryKey(range: DateRange) {
 
 /**
  * Events from the athlete's primary Google Calendar in the calendar window,
- * mapped to read-only entries. Failures stay quiet.
+ * mapped to read-only entries.
  */
 export function useGoogleCalendarEvents(
   range: DateRange | null,
@@ -69,16 +66,12 @@ export function useGoogleCalendarEvents(
       : (["google-calendar", "events", "idle"] as const),
     queryFn: async () => {
       if (!range) return [];
-      try {
-        const data = await apiJson<{ events: CalendarEventSummary[] }>(
-          `/api/google/calendar/events?oldest=${encodeURIComponent(
-            range.from,
-          )}&newest=${encodeURIComponent(range.to)}`,
-        );
-        return data.events;
-      } catch {
-        return [];
-      }
+      const data = await apiJson<{ events: CalendarEventSummary[] }>(
+        `/api/google/calendar/events?oldest=${encodeURIComponent(
+          range.from,
+        )}&newest=${encodeURIComponent(range.to)}`,
+      );
+      return data.events;
     },
     enabled: enabled && range !== null,
     staleTime: 5 * 60 * 1_000,
@@ -92,10 +85,20 @@ const AUTO_SYNC_DEBOUNCE_MS = 900;
 const AUTO_SYNC_MIN_INTERVAL_MS = 60_000;
 const TIME_ZONE_PATTERN = /^[A-Za-z0-9_+\-/]{1,64}$/;
 
+function rangeKeyOf(range: DateRange): string {
+  return `${range.from}:${range.to}`;
+}
+
+function syncErrorMessage(error: unknown): string {
+  if (error instanceof ApiClientError) return error.message;
+  return "Could not sync planned training to Google Calendar. Try again.";
+}
+
 /**
  * Push planned training for the visible range to Google Calendar. Runs once
- * per range when the calendar opens, and on demand after calendar edits.
- * Failures stay quiet so the calendar still works.
+ * per range when the calendar opens, and on demand after calendar edits. A
+ * queued request always syncs the latest visible range, and failures surface
+ * as an error string while the rest of the calendar keeps working.
  */
 export function useGoogleCalendarSync(
   range: DateRange | null,
@@ -103,53 +106,66 @@ export function useGoogleCalendarSync(
 ) {
   const queryClient = useQueryClient();
   const chainRef = useRef<Promise<void> | null>(null);
-  const queuedRef = useRef(false);
+  const pendingRef = useRef(false);
+  const rangeRef = useRef<DateRange | null>(range);
+  const enabledRef = useRef(enabled);
   const lastAutoRef = useRef<{ key: string; at: number } | null>(null);
-  const rangeKey = range ? `${range.from}:${range.to}` : "";
+  const [error, setError] = useState<string | null>(null);
+  const rangeKey = range ? rangeKeyOf(range) : "";
 
-  const runSync = useCallback(async (): Promise<void> => {
-    if (!range || !enabled) return;
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    await apiJson<{ ok: true }>("/api/google/calendar/sync", {
-      method: "POST",
-      body: JSON.stringify({
-        from: range.from,
-        to: range.to,
-        ...(timeZone && TIME_ZONE_PATTERN.test(timeZone) ? { timeZone } : {}),
-      }),
-    });
-    await queryClient.invalidateQueries({
-      queryKey: ["google-calendar", "events"],
-    });
-  }, [range, enabled, queryClient]);
+  useEffect(() => {
+    rangeRef.current = range;
+    enabledRef.current = enabled;
+  }, [range, enabled]);
+
+  const syncRange = useCallback(
+    async (target: DateRange): Promise<void> => {
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      await apiJson<{ ok: true }>("/api/google/calendar/sync", {
+        method: "POST",
+        body: JSON.stringify({
+          from: target.from,
+          to: target.to,
+          ...(timeZone && TIME_ZONE_PATTERN.test(timeZone) ? { timeZone } : {}),
+        }),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["google-calendar", "events"],
+      });
+    },
+    [queryClient],
+  );
 
   const syncNow = useCallback((): Promise<void> => {
-    if (!enabled || !range) return Promise.resolve();
+    if (!enabledRef.current || !rangeRef.current) return Promise.resolve();
     if (chainRef.current) {
-      queuedRef.current = true;
+      pendingRef.current = true;
       return chainRef.current;
     }
-    lastAutoRef.current = { key: rangeKey, at: Date.now() };
     const run = (async () => {
       try {
-        await runSync();
-        while (queuedRef.current) {
-          queuedRef.current = false;
+        for (;;) {
+          const target = rangeRef.current;
+          if (!target || !enabledRef.current) break;
           try {
-            await runSync();
-          } catch {
-            // Keep the calendar usable when a follow-up sync fails.
+            await syncRange(target);
+          } catch (err) {
+            setError(syncErrorMessage(err));
+            break;
           }
+          setError(null);
+          lastAutoRef.current = { key: rangeKeyOf(target), at: Date.now() };
+          if (!pendingRef.current) break;
+          pendingRef.current = false;
         }
-      } catch {
-        // Quiet: the calendar still works when sync fails.
       } finally {
+        pendingRef.current = false;
         chainRef.current = null;
       }
     })();
     chainRef.current = run;
     return run;
-  }, [enabled, range, rangeKey, runSync]);
+  }, [syncRange]);
 
   useEffect(() => {
     if (!enabled || !range) return;
@@ -167,5 +183,5 @@ export function useGoogleCalendarSync(
     return () => window.clearTimeout(timer);
   }, [enabled, range, rangeKey, syncNow]);
 
-  return { syncNow };
+  return { syncNow, error };
 }

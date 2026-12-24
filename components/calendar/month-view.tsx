@@ -15,9 +15,11 @@ import { getMonthGridDays } from "@/lib/calendar";
 import {
   formatDayLong,
   formatDayNumber,
+  formatEventCategory,
   getEventTimeLabel,
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
+import { isExternalCalendarCategory } from "@/lib/external-calendar";
 import type { DateKey } from "@/lib/date-keys";
 import type { DayMetrics } from "@/lib/day-metrics";
 import type {
@@ -140,6 +142,10 @@ function MonthEventBar({
 }) {
   const isNote = event.category === "NOTE";
   const isImported = event.category === "IMPORTED";
+  const isExternal = isExternalCalendarCategory(event.category);
+  const externalLabel = isImported
+    ? "Imported"
+    : formatEventCategory(event.category);
   const group = getSportGroup(event.type);
   const time = getEventTimeLabel(event.startDateLocal);
   const state = compliance?.state ?? "upcoming";
@@ -153,9 +159,11 @@ function MonthEventBar({
     ? (time ?? "")
     : isImported
       ? "Imported"
-      : [time ?? "All day", duration].filter(Boolean).join(", ");
+      : isExternal
+        ? externalLabel
+        : [time ?? "All day", duration].filter(Boolean).join(", ");
   const stateText =
-    isNote || isImported
+    isNote || isExternal
       ? ""
       : `, ${stateLabel.toLowerCase()}${
           percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
@@ -167,17 +175,19 @@ function MonthEventBar({
     coachLabel ? `, ${coachLabel}` : ""
   }${metaText ? `, ${metaText}` : ""}. Open day insights`;
   const color =
-    isNote || isImported ? "var(--sport-other)" : SPORT_COLORS[group];
-  const dot = isNote || isImported ? null : STATE_DOT[state];
+    isNote || isExternal ? "var(--sport-other)" : SPORT_COLORS[group];
+  const dot = isNote || isExternal ? null : STATE_DOT[state];
   // A note already shows its own name in the title. Do not repeat "Note"
   // underneath it, or the cell reads "Note / Note".
   const shortMeta = isNote
     ? time
     : isImported
       ? (time ?? "Imported")
-      : [time ?? "All day", event.fromCoach ? `Coach ${event.fromCoach.name}` : null]
-          .filter(Boolean)
-          .join(" · ");
+      : isExternal
+        ? externalLabel
+        : [time ?? "All day", event.fromCoach ? `Coach ${event.fromCoach.name}` : null]
+            .filter(Boolean)
+            .join(" · ");
 
   return (
     <button
@@ -318,13 +328,15 @@ function MonthDayCell({
                 );
               }
               const isNote = item.event.category === "NOTE";
-              const isImported = item.event.category === "IMPORTED";
+              const isExternal = isExternalCalendarCategory(
+                item.event.category,
+              );
               const group = getSportGroup(item.event.type);
               return (
                 <span
                   key={`event-${item.event.id}`}
                   style={sportStyle(
-                    isNote || isImported
+                    isNote || isExternal
                       ? "var(--sport-other)"
                       : SPORT_COLORS[group],
                   )}

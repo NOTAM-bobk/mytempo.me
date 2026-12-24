@@ -5,11 +5,18 @@ import { listAccountEvents } from "@/lib/account/supabase";
 import { addDays, isValidDateKey } from "@/lib/date-keys";
 import {
   googleEventMatches,
+  googleOwnerKey,
+  googleTrainingCopyStartDay,
   MAX_GOOGLE_SYNC_EVENTS,
   selectPlannedTrainingEvents,
   siteEventToGoogleBody,
   type GoogleTrainingEvent,
 } from "@/lib/google/calendar";
+import {
+  CoachStoreError,
+  isCoachStoreConfigured,
+  listCoachCalendarEvents,
+} from "@/lib/coach/supabase";
 import { googleProxyFailure } from "@/lib/google/errors";
 import {
   createTrainingGoogleEvent,
@@ -118,7 +125,7 @@ export async function POST(request: NextRequest) {
       "Demo mode is read-only. Connect your account to sync Google Calendar.",
     );
   }
-  if (!session.googleCalendarAccessToken) {
+  if (!session.googleCalendarAccessToken || !session.account) {
     return jsonError(
       401,
       "reauth_required",
@@ -142,9 +149,10 @@ export async function POST(request: NextRequest) {
       "calendar",
     );
 
-    // Read planned events from the same source the calendar shows. The
-    // source and Google lists use the same one-day padding as the read path,
-    // so edges near midnight in any time zone stay in sync.
+    // Read planned events from the same source the calendar shows: intervals.icu
+    // (when connected), account events, and coach-assigned activities. The
+    // source window is one local day wider on each side than the requested
+    // range, matching the padded Google listing.
     const sourceRange = { from: addDays(from, -1), to: addDays(to, 1) };
     let sourceEvents: CalendarEventSummary[] = [];
     if (session.apiKey && session.athleteId) {
@@ -159,21 +167,37 @@ export async function POST(request: NextRequest) {
       const events = toPublicEvents(raw);
       if (!events) throw new IntervalsRequestError("invalid_response");
       sourceEvents = events;
-    } else if (session.account) {
+    } else {
       const events = await listAccountEvents(session.account.id, 1_000);
       sourceEvents = events.filter((event) => eventTouchesRange(event, sourceRange));
+    }
+    if (isCoachStoreConfigured()) {
+      try {
+        const coachEvents = await listCoachCalendarEvents({
+          athleteAccountId: session.account.id,
+          from: sourceRange.from,
+          to: sourceRange.to,
+        });
+        sourceEvents = [...sourceEvents, ...coachEvents];
+      } catch (error) {
+        // Do not delete copies when coach plans could not be read.
+        if (!(error instanceof CoachStoreError && error.code === "coach_not_ready")) {
+          throw error;
+        }
+      }
     }
     const planned = selectPlannedTrainingEvents(sourceEvents).slice(
       0,
       MAX_GOOGLE_SYNC_EVENTS,
     );
     const plannedIds = new Set(planned.map((event) => event.id));
+    const owner = await googleOwnerKey(session.account.id);
 
-    const existing = await listTrainingGoogleEvents(
-      accessToken,
-      { from, to },
-      { signal: request.signal },
-    );
+    const existing = (
+      await listTrainingGoogleEvents(accessToken, { from, to }, {
+        signal: request.signal,
+      })
+    ).filter((item) => item.owner === owner);
     const byPlanId = new Map<string, GoogleTrainingEvent[]>();
     for (const item of existing) {
       const list = byPlanId.get(item.zone2EventId) ?? [];
@@ -186,11 +210,17 @@ export async function POST(request: NextRequest) {
     let removed = 0;
     let writes = 0;
 
-    // Remove copies for plans that are gone or duplicated.
+    // Remove copies for plans that are gone or duplicated. A copy outside the
+    // padded local source window belongs to another range (or time zone edge)
+    // and stays until that range is synced.
     for (const [planId, copies] of byPlanId) {
       const keepFirst = plannedIds.has(planId) ? 1 : 0;
       for (const copy of copies.slice(keepFirst)) {
         if (writes >= MAX_GOOGLE_SYNC_EVENTS) break;
+        if (!plannedIds.has(planId)) {
+          const startDay = googleTrainingCopyStartDay(copy);
+          if (startDay < sourceRange.from || startDay > sourceRange.to) continue;
+        }
         await deleteTrainingGoogleEvent(accessToken, copy.id, {
           signal: request.signal,
         });
@@ -201,7 +231,7 @@ export async function POST(request: NextRequest) {
 
     for (const event of planned) {
       if (writes >= MAX_GOOGLE_SYNC_EVENTS) break;
-      const body = siteEventToGoogleBody(event, timeZone);
+      const body = siteEventToGoogleBody(event, timeZone, owner);
       if (!body) continue;
       const copies = byPlanId.get(event.id);
       const current = copies?.[0];
