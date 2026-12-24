@@ -13,6 +13,12 @@ const DEFAULT_BRANCH = "main";
 const LATEST_TTL_MS = 5 * 60_000;
 const LATEST_FAILURE_TTL_MS = 30_000;
 
+/** "Update now" can start a new deployment at most once every 5 hours. */
+export const UPDATE_DEPLOY_COOLDOWN_MS = 5 * 60 * 60_000;
+const DEPLOY_STATE_CACHE_TTL_MS = 60_000;
+const DEPLOY_STORE_TIMEOUT_MS = 8_000;
+const DEPLOY_TABLE = "mytempo_app_update_deploys";
+
 /** Inlined at build time by next.config.ts. */
 const BUILT_COMMIT = normalizeCommit(process.env.APP_BUILD_COMMIT);
 const BUILT_VERSION = (process.env.APP_BUILD_VERSION ?? "").trim();
@@ -51,13 +57,33 @@ export type AppUpdateStatus = {
   updateAvailable: boolean | null;
   /** True when the server has a deploy hook to start a new deploy. */
   canTriggerDeploy: boolean;
+  /** Deployment start cooldown from the last triggered deploy. */
+  deployCooldown: AppUpdateDeployCooldown;
   repo: string;
   branch: string;
+};
+
+export type AppUpdateDeployCooldown = {
+  active: boolean;
+  retryAfterSeconds: number;
+  /** ISO time when another deployment can start. Null when ready now. */
+  nextAllowedAt: string | null;
 };
 
 export type TriggerUpdateResult =
   | { ok: true; triggered: boolean; reason?: "not_configured" }
   | { ok: false; message: string };
+
+export type StartUpdateResult =
+  | {
+      status: "started";
+      triggered: boolean;
+      reason?: "not_configured";
+      cooldown: AppUpdateDeployCooldown;
+    }
+  | { status: "cooldown"; cooldown: AppUpdateDeployCooldown }
+  | { status: "busy" }
+  | { status: "failed"; message: string };
 
 /** Accept only full or short hexadecimal commit SHAs, lowercased. */
 export function normalizeCommit(value: unknown): string {
@@ -90,6 +116,152 @@ export function currentBuildInfo(
   const version =
     (env.APP_BUILD_VERSION ?? "").trim() || BUILT_VERSION || "0.1.0";
   return { version, commit, shortCommit: commit.slice(0, 7) };
+}
+
+type DeployStoreConfig = { url: string; key: string };
+
+function deployStoreConfig(): DeployStoreConfig | null {
+  const rawUrl = envText("SUPABASE_URL");
+  const key = envText("SUPABASE_SERVICE_ROLE_KEY");
+  if (!rawUrl || !key) return null;
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  return { url: rawUrl.replace(/\/+$/, ""), key };
+}
+
+/** Last deploy start in this server instance. */
+let lastDeployStartedAt: number | null = null;
+/** Short cache of the shared deploy record so status checks stay cheap. */
+let persistedDeployCache: { value: number | null; expiresAt: number } | null =
+  null;
+let deployStartBusy = false;
+
+function parseDeployedAt(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+async function readPersistedDeployStart(
+  fetchImpl: FetchLike,
+): Promise<number | null> {
+  const config = deployStoreConfig();
+  if (!config) return null;
+  try {
+    const params = new URLSearchParams({
+      select: "deployed_at",
+      order: "deployed_at.desc",
+      limit: "1",
+    });
+    const response = await fetchImpl(
+      `${config.url}/rest/v1/${DEPLOY_TABLE}?${params.toString()}`,
+      {
+        headers: {
+          apikey: config.key,
+          Authorization: `Bearer ${config.key}`,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(DEPLOY_STORE_TIMEOUT_MS),
+      },
+    );
+    if (!response.ok) return null;
+    const rows: unknown = await response.json().catch(() => null);
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    const first = rows[0] as { deployed_at?: unknown } | null;
+    return parseDeployedAt(first?.deployed_at);
+  } catch {
+    return null;
+  }
+}
+
+async function persistDeployStart(
+  startedAt: number,
+  fetchImpl: FetchLike,
+): Promise<void> {
+  const config = deployStoreConfig();
+  if (!config) return;
+  try {
+    await fetchImpl(`${config.url}/rest/v1/${DEPLOY_TABLE}`, {
+      method: "POST",
+      headers: {
+        apikey: config.key,
+        Authorization: `Bearer ${config.key}`,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({ deployed_at: new Date(startedAt).toISOString() }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(DEPLOY_STORE_TIMEOUT_MS),
+    });
+  } catch {
+    // The in-memory cooldown still applies when storage is unreachable.
+  }
+}
+
+async function lastDeployStartedAtMs(
+  fetchImpl: FetchLike,
+): Promise<number | null> {
+  const now = Date.now();
+  let persisted: number | null;
+  if (persistedDeployCache && persistedDeployCache.expiresAt > now) {
+    persisted = persistedDeployCache.value;
+  } else {
+    persisted = await readPersistedDeployStart(fetchImpl);
+    persistedDeployCache = {
+      value: persisted,
+      expiresAt: now + DEPLOY_STATE_CACHE_TTL_MS,
+    };
+  }
+  if (persisted === null) return lastDeployStartedAt;
+  if (lastDeployStartedAt === null) return persisted;
+  return Math.max(persisted, lastDeployStartedAt);
+}
+
+/** Cooldown state for a last deploy start time. */
+export function deployCooldownFromLastStart(
+  lastStartedAt: number | null,
+  now = Date.now(),
+): AppUpdateDeployCooldown {
+  if (lastStartedAt === null) {
+    return { active: false, retryAfterSeconds: 0, nextAllowedAt: null };
+  }
+  const nextAllowed = lastStartedAt + UPDATE_DEPLOY_COOLDOWN_MS;
+  if (now >= nextAllowed) {
+    return { active: false, retryAfterSeconds: 0, nextAllowedAt: null };
+  }
+  return {
+    active: true,
+    retryAfterSeconds: Math.max(1, Math.ceil((nextAllowed - now) / 1_000)),
+    nextAllowedAt: new Date(nextAllowed).toISOString(),
+  };
+}
+
+/** Current deployment start cooldown, shared through Supabase when set. */
+export async function getDeployCooldown(
+  options: { fetchImpl?: FetchLike; now?: number } = {},
+): Promise<AppUpdateDeployCooldown> {
+  const last = await lastDeployStartedAtMs(options.fetchImpl ?? fetch);
+  return deployCooldownFromLastStart(last, options.now ?? Date.now());
+}
+
+/** Record that a new deployment was started and reset the cache. */
+export async function recordDeployStarted(
+  now = Date.now(),
+  fetchImpl: FetchLike = fetch,
+): Promise<void> {
+  lastDeployStartedAt = now;
+  persistedDeployCache = {
+    value: now,
+    expiresAt: now + DEPLOY_STATE_CACHE_TTL_MS,
+  };
+  await persistDeployStart(now, fetchImpl);
 }
 
 function deployHookUrl(): URL | null {
@@ -262,7 +434,10 @@ export async function getAppUpdateStatus(
   options: { bypass?: boolean; fetchImpl?: FetchLike } = {},
 ): Promise<AppUpdateStatus> {
   const current = currentBuildInfo();
-  const latest = await fetchLatestCommit(options);
+  const [latest, deployCooldown] = await Promise.all([
+    fetchLatestCommit(options),
+    getDeployCooldown({ fetchImpl: options.fetchImpl }),
+  ]);
   const updateAvailable =
     current.commit && latest
       ? !sameCommit(current.commit, latest.sha)
@@ -272,6 +447,7 @@ export async function getAppUpdateStatus(
     latest,
     updateAvailable,
     canTriggerDeploy: isUpdateDeployConfigured(),
+    deployCooldown,
     repo: updateRepo(),
     branch: updateBranch(),
   };
@@ -303,5 +479,39 @@ export async function triggerAppUpdate(
       ok: false,
       message: "Could not start the update. Check the connection and try again.",
     };
+  }
+}
+
+/**
+ * Start a new deployment at most once every 5 hours. Only a triggered deploy
+ * starts the cooldown; a failed request leaves the button available again.
+ */
+export async function startAppUpdate(
+  fetchImpl: FetchLike = fetch,
+): Promise<StartUpdateResult> {
+  if (deployStartBusy) return { status: "busy" };
+  deployStartBusy = true;
+  try {
+    const cooldown = await getDeployCooldown({ fetchImpl });
+    if (cooldown.active) return { status: "cooldown", cooldown };
+    const result = await triggerAppUpdate(fetchImpl);
+    if (!result.ok) return { status: "failed", message: result.message };
+    if (result.triggered) {
+      const startedAt = Date.now();
+      await recordDeployStarted(startedAt, fetchImpl);
+      return {
+        status: "started",
+        triggered: true,
+        cooldown: deployCooldownFromLastStart(startedAt, startedAt),
+      };
+    }
+    return {
+      status: "started",
+      triggered: false,
+      reason: "not_configured",
+      cooldown: deployCooldownFromLastStart(null),
+    };
+  } finally {
+    deployStartBusy = false;
   }
 }
