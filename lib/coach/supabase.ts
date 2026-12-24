@@ -4,16 +4,18 @@ import {
   PUBLIC_ID_PATTERN,
 } from "@/lib/account/rules";
 import { getEventCoveredDays } from "@/lib/calendar";
+import type { CoachActivityShareItem } from "@/lib/coach/rules";
 import type {
   AcceptedCoach,
   CoachAthlete,
   CoachAthleteStatus,
+  CoachCalendarActivity,
   CoachCalendarEvent,
   CoachPlannedEvent,
   CoachSharedActivityNote,
   IncomingCoachRequest,
 } from "@/lib/coach/types";
-import type { DateKey } from "@/lib/date-keys";
+import { isValidDateKey, type DateKey } from "@/lib/date-keys";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
 import { cleanDisplayName, cleanMessageContent } from "@/lib/messages/rules";
 import type { ChatMessage, DirectContact } from "@/lib/messages/types";
@@ -720,6 +722,149 @@ export async function listCoachCalendarPlan(input: {
       a.event.startDateLocal.localeCompare(b.event.startDateLocal) ||
       a.athlete.name.localeCompare(b.athlete.name) ||
       a.id.localeCompare(b.id),
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Athlete activities shared with a coach                                     */
+/* -------------------------------------------------------------------------- */
+
+type CoachActivityRow = {
+  account_id?: unknown;
+  activity_id?: unknown;
+  activity_name?: unknown;
+  activity_type?: unknown;
+  start_date_local?: unknown;
+  day?: unknown;
+  distance_meters?: unknown;
+  moving_time_seconds?: unknown;
+  average_heart_rate?: unknown;
+  training_load?: unknown;
+};
+
+const ACTIVITY_COLUMNS =
+  "account_id,activity_id,activity_name,activity_type,start_date_local,day,distance_meters,moving_time_seconds,average_heart_rate,training_load";
+
+function asFiniteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** True when at least one athlete accepted this account as their coach. */
+export async function hasAcceptedCoach(
+  athleteAccountId: string,
+): Promise<boolean> {
+  const rows = await rest<{ id?: unknown }[]>("mytempo_coach_athletes", {
+    query: {
+      select: "id",
+      athlete_account_id: `eq.${athleteAccountId}`,
+      status: "eq.accepted",
+      limit: "1",
+    },
+  });
+  return Array.isArray(rows) && rows.length > 0;
+}
+
+/**
+ * Upsert activity summaries the signed-in athlete shares with their accepted
+ * coaches. Only activity IDs the athlete sends are written; older rows stay
+ * so a coach can still see past weeks in the calendar.
+ */
+export async function saveCoachAthleteActivities(input: {
+  athleteAccountId: string;
+  activities: readonly CoachActivityShareItem[];
+}): Promise<number> {
+  if (input.activities.length === 0) return 0;
+  const now = new Date().toISOString();
+  const rows = input.activities.map((activity) => ({
+    account_id: input.athleteAccountId,
+    activity_id: activity.activityId,
+    activity_name: activity.name,
+    activity_type: activity.type ?? "",
+    start_date_local: activity.startDateLocal,
+    day: activity.startDateLocal.slice(0, 10),
+    distance_meters: activity.distanceMeters ?? null,
+    moving_time_seconds: activity.movingTimeSeconds ?? null,
+    average_heart_rate: activity.averageHeartRate ?? null,
+    training_load: activity.trainingLoad ?? null,
+    updated_at: now,
+  }));
+  await rest<null>("mytempo_coach_athlete_activities", {
+    method: "POST",
+    query: { on_conflict: "account_id,activity_id" },
+    body: rows,
+    prefer: "resolution=merge-duplicates,return=minimal",
+  });
+  return rows.length;
+}
+
+/**
+ * Completed activities that accepted athletes shared with this coach, in a
+ * date range. Each item carries the athlete's public ID and name for the
+ * coach calendar.
+ */
+export async function listCoachCalendarActivities(input: {
+  coachAccountId: string;
+  from: DateKey;
+  to: DateKey;
+}): Promise<CoachCalendarActivity[]> {
+  const links = await rest<LinkRow[]>("mytempo_coach_athletes", {
+    query: {
+      select: "athlete_account_id",
+      coach_account_id: `eq.${input.coachAccountId}`,
+      status: "eq.accepted",
+      limit: "200",
+    },
+  });
+  const athleteIds = Array.from(
+    new Set(
+      (Array.isArray(links) ? links : [])
+        .map((row) => asString(row.athlete_account_id, 40))
+        .filter(isUuid),
+    ),
+  );
+  if (athleteIds.length === 0) return [];
+
+  const [rows, refs] = await Promise.all([
+    rest<CoachActivityRow[]>("mytempo_coach_athlete_activities", {
+      query: {
+        select: ACTIVITY_COLUMNS,
+        account_id: `in.(${athleteIds.join(",")})`,
+        day: `gte.${input.from}`,
+        order: "day.asc,start_date_local.asc",
+        limit: "2000",
+      },
+    }),
+    accountRefsByIds(athleteIds),
+  ]);
+  const activities: CoachCalendarActivity[] = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const day = asString(row.day, 10);
+    const activityId = asString(row.activity_id, 120);
+    if (!isValidDateKey(day) || day > input.to || !activityId) continue;
+    const athlete = refs.get(asString(row.account_id, 40));
+    if (!athlete) continue;
+    const startDateLocal =
+      asString(row.start_date_local, 40) || `${day}T00:00:00`;
+    activities.push({
+      id: `${athlete.publicId}:${activityId}`,
+      activityId,
+      name: asString(row.activity_name, 200) || "Activity",
+      type: asString(row.activity_type, 80) || null,
+      startDateLocal,
+      day,
+      distanceMeters: asFiniteNumber(row.distance_meters),
+      movingTimeSeconds: asFiniteNumber(row.moving_time_seconds),
+      averageHeartRate: asFiniteNumber(row.average_heart_rate),
+      trainingLoad: asFiniteNumber(row.training_load),
+      athlete: { publicId: athlete.publicId, name: athlete.name },
+    });
+  }
+  return activities.sort(
+    (a, b) =>
+      a.day.localeCompare(b.day) ||
+      a.startDateLocal.localeCompare(b.startDateLocal) ||
+      a.athlete.name.localeCompare(b.athlete.name) ||
+      a.activityId.localeCompare(b.activityId),
   );
 }
 

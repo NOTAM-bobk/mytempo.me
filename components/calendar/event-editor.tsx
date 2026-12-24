@@ -37,6 +37,7 @@ import {
   type EventFormField,
   type EventFormValues,
   type EventRepeatFrequency,
+  type PlannedEventCategory,
   type EventWriteInput,
 } from "@/lib/planning";
 import { distanceUnitLabel, type UnitSystem } from "@/lib/units";
@@ -48,7 +49,7 @@ import { cn } from "@/lib/utils";
 import type { EventMutations } from "@/hooks/use-planning";
 
 export type EventEditorTarget =
-  | { mode: "create"; date: DateKey }
+  | { mode: "create"; date: DateKey; category?: PlannedEventCategory }
   | { mode: "edit"; event: CalendarEventSummary };
 
 const API_FIELD_TO_FORM: Record<string, EventFormField> = {
@@ -168,7 +169,7 @@ export function EventEditor({
   const [values, setValues] = useState<EventFormValues>(() =>
     target.mode === "edit"
       ? eventToFormValues(target.event, unitSystem)
-      : defaultEventForm(target.date),
+      : defaultEventForm(target.date, target.category),
   );
   const [errors, setErrors] = useState<EventFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
