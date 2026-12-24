@@ -81,7 +81,13 @@ export const FEATURE_PAGES: readonly TopicPage[] = [
           "Yes. The live demo on the [home page](/) opens a read-only sample athlete, so you can explore the calendar without signing up.",
       },
     ],
-    relatedTopics: ["/features/training-plans", "/integrations/intervals-icu", "/features/recovery-tracking"],
+    relatedTopics: [
+      "/features/training-plans",
+      "/features/calendar-connections",
+      "/features/offline-app",
+      "/integrations/intervals-icu",
+      "/features/recovery-tracking",
+    ],
     relatedArticles: [
       "sync-garmin-coros-wahoo-zwift-to-one-calendar",
       "balanced-training-week-for-busy-athletes",
@@ -163,7 +169,12 @@ export const FEATURE_PAGES: readonly TopicPage[] = [
           "Yes. Activity pages show time in zones using the heart-rate zones you set for each sport in Settings.",
       },
     ],
-    relatedTopics: ["/integrations/activity-files", "/features/fitness-fatigue-form", "/features/automation"],
+    relatedTopics: [
+      "/integrations/activity-files",
+      "/features/fitness-fatigue-form",
+      "/features/automation",
+      "/features/activity-notes",
+    ],
     relatedArticles: ["what-is-aerobic-decoupling", "80-20-training-easy-hard"],
     relatedComparisons: ["strava", "garmin-connect"],
     publishedAt: PUBLISHED,
@@ -238,7 +249,12 @@ export const FEATURE_PAGES: readonly TopicPage[] = [
           "The workout builder can send a workout to intervals.icu or Garmin Connect, and race plans can be added to your intervals.icu calendar. Many watches and indoor apps read planned workouts from intervals.icu; check your device's settings.",
       },
     ],
-    relatedTopics: ["/features/training-calendar", "/features/ai-coach", "/for/runners"],
+    relatedTopics: [
+      "/features/training-calendar",
+      "/features/workout-builder",
+      "/features/ai-coach",
+      "/for/runners",
+    ],
     relatedArticles: ["how-to-taper-before-a-race", "balanced-training-week-for-busy-athletes"],
     relatedComparisons: ["trainingpeaks", "final-surge"],
     publishedAt: PUBLISHED,
@@ -383,7 +399,7 @@ export const FEATURE_PAGES: readonly TopicPage[] = [
       {
         question: "Does zone2.fyi support WHOOP or Apple Health?",
         answer:
-          "Not yet. COROS, WHOOP, and Apple Health are on the way. Garmin Connect, intervals.icu, Strava automations, and activity upload work today.",
+          "Not directly. zone2.fyi connects to Garmin Connect, intervals.icu, Strava automations, and activity upload today. Watches and apps that sync to intervals.icu, such as COROS, Polar, Suunto, Wahoo, and Zwift, can bring their activities in through intervals.icu.",
       },
     ],
     relatedTopics: ["/integrations/garmin-connect", "/features/fitness-fatigue-form", "/features/training-calendar"],
@@ -715,7 +731,7 @@ export const FEATURE_PAGES: readonly TopicPage[] = [
         blocks: [
           {
             type: "paragraph",
-            text: "Messages include group chats hosted by zone2.fyi and your existing intervals.icu chats. Clubs are coming soon.",
+            text: "Messages include group chats hosted by zone2.fyi and your existing intervals.icu chats. Clubs are a paid feature at $4 a month and are coming soon.",
           },
         ],
       },
@@ -728,13 +744,419 @@ export const FEATURE_PAGES: readonly TopicPage[] = [
       },
       {
         question: "Does zone2.fyi have clubs?",
-        answer: "Clubs are coming soon.",
+        answer:
+          "Not yet. Clubs are a paid feature at $4 a month and are coming soon.",
       },
     ],
-    relatedTopics: ["/for/coaches", "/features/training-plans"],
+    relatedTopics: [
+      "/for/coaches",
+      "/features/training-plans",
+      "/features/messages",
+      "/features/workout-builder",
+    ],
     relatedArticles: [],
     relatedComparisons: ["trainingpeaks", "final-surge"],
     publishedAt: PUBLISHED,
     updatedAt: PUBLISHED,
+  },
+  {
+    slug: "messages",
+    kind: "feature",
+    name: "Messages",
+    title: "Messages and Zone2 Group: chat with your training crew",
+    description:
+      "Message friends and training partners in Zone2 Group, or open your intervals.icu chats, with your email always private and coaches close by.",
+    eyebrow: "Feature · Messages",
+    answer:
+      "Messages in zone2.fyi has two tabs: Zone2 Group, group chat hosted by zone2.fyi, and your intervals.icu chats. You can add people by their public ID, or by display name when they turned name search on, and accepted coaches and athletes show under Contacts so you can message each other directly.",
+    highlights: [
+      "Zone2 Group chats hosted by zone2.fyi",
+      "Your intervals.icu chats in the same place",
+      "Add people by public ID, or by display name when name search is on",
+      "Accepted coaches and athletes appear under Contacts",
+    ],
+    sections: [
+      {
+        id: "two-tabs",
+        heading: "Two ways to talk",
+        blocks: [
+          {
+            type: "paragraph",
+            text: "Open Messages and pick a tab. **Zone2 Group** is group chat hosted by zone2.fyi: create a group, add people, read the thread, and reply. The **intervals.icu** tab lists your intervals.icu chats, opens private, group, and activity conversations, marks unread chats as seen, and starts new chats with people you follow or any athlete ID.",
+          },
+          {
+            type: "paragraph",
+            text: "If you coach or work with a coach, accepted links appear under **Contacts** at the top of the Zone2 Group list. That makes it easy to send a message about a session, and both sides can reply. See [Coach mode](/features/coach-mode) for the rest of the coaching tools.",
+          },
+        ],
+      },
+      {
+        id: "privacy",
+        heading: "Your email stays private",
+        blocks: [
+          {
+            type: "list",
+            items: [
+              "People add you by your public ID, like **Z2-7K3M9Q2P**.",
+              "They can search for you by display name only when you turn name search on.",
+              "Your email address is never shown in Messages or in account search.",
+            ],
+          },
+          {
+            type: "paragraph",
+            text: "Group names, member public IDs and display names, and messages are stored so every group member sees the same conversation. The read-only demo shows the Messages screens without letting you post. Read the [privacy note](/privacy) for the details.",
+          },
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "How do people find me in Messages?",
+        answer:
+          "Share your public ID from the account menu or Settings. People can also find you by display name when you turn name search on. Your email is never shown.",
+      },
+      {
+        question: "Can I use my intervals.icu chats in zone2.fyi?",
+        answer:
+          "Yes. Connect [intervals.icu](/integrations/intervals-icu) and open the intervals.icu tab in Messages to read and reply to your chats.",
+      },
+      {
+        question: "Can I message my coach directly?",
+        answer:
+          "Yes. When you accept a coaching link, your coach appears under Contacts in Zone2 Group, and you can message each other directly.",
+      },
+    ],
+    relatedTopics: [
+      "/features/coach-mode",
+      "/integrations/intervals-icu",
+      "/for/coaches",
+    ],
+    relatedArticles: [],
+    relatedComparisons: ["strava"],
+    publishedAt: "2026-12-24",
+    updatedAt: "2026-12-24",
+  },
+  {
+    slug: "workout-builder",
+    kind: "feature",
+    name: "Workout builder",
+    title: "Workout builder and workout library for structured sessions",
+    description:
+      "Build a structured workout with heart-rate or pace targets, write it as text, reuse it from your library, and send it to intervals.icu or Garmin Connect.",
+    eyebrow: "Feature · Workout builder",
+    answer:
+      "The zone2.fyi workout builder makes one structured session: a warm-up, main intervals with heart-rate or pace targets, recovery, and a cool-down. You can also type a workout as short text. Save sessions to your workout library, export a .zwo file, or send the workout to intervals.icu or Garmin Connect.",
+    highlights: [
+      "Warm-up, intervals, recovery, and cool-down",
+      "Heart-rate or pace targets for each step",
+      "Type a workout as short text like 5x 3m 105% 2m 50%",
+      "Send to intervals.icu or Garmin Connect, or export .zwo",
+    ],
+    sections: [
+      {
+        id: "build-a-session",
+        heading: "Build one session",
+        blocks: [
+          {
+            type: "paragraph",
+            text: "Start in [Planning](/features/training-plans) and pick the Workout builder. Give the session a name and sport, add a warm-up and cool-down with heart-rate or pace targets, then set each main step with a duration and target. A recovery heart-rate zone keeps easy steps honest.",
+          },
+          {
+            type: "list",
+            items: [
+              "Add notes so you remember why the session is on the plan.",
+              "Repeat a step group, like five times three minutes hard with two minutes easy.",
+              "Choose the weekdays and weeks to turn the session into calendar events.",
+              "Save it to the workout library and reuse it whenever the plan calls for it.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "type-it",
+        heading: "Type it as text instead",
+        blocks: [
+          {
+            type: "paragraph",
+            text: "If you already know the session, write it as short lines in the workout text box, such as **- 10m 60%**, **5x 3m 105% 2m 50%**, and **- 10m 50%**. A line can be one step, an inline repeat, or a repeat header like **5x** that applies to the lines below it until a blank line. Use **s**, **m**, or **h** for time and **mtr**, **km**, or **mi** for distance. Targets can be a percentage like **60%**, a zone like **Z2**, or a pace like **4:30-4:45/km**. The builder labels easy first and last steps as warm-up and cool-down, and it points to the line to fix when something does not read right.",
+          },
+        ],
+      },
+      {
+        id: "send-it",
+        heading: "Send it anywhere",
+        blocks: [
+          {
+            type: "list",
+            items: [
+              "Export a **.zwo** file for intervals.icu and Zwift.",
+              "Send the steps to your [intervals.icu](/integrations/intervals-icu) calendar for a date you pick.",
+              "Send the workout to [Garmin Connect](/integrations/garmin-connect) through your Garmin MCP server.",
+            ],
+          },
+          {
+            type: "paragraph",
+            text: "Coaches can keep a shared workout library in [Coach mode](/features/coach-mode). For the full picture of race plans and the AI planner, see [Training plans](/features/training-plans).",
+          },
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Do I need an AI key to use the workout builder?",
+        answer:
+          "No. The workout builder, the text box, and the workout library work without an AI key. Only the AI planner in [Training plans](/features/training-plans) needs an AI provider.",
+      },
+      {
+        question: "How do I send a workout to my Garmin watch?",
+        answer:
+          "Connect a Garmin MCP server in Settings, which lets the builder send the structured workout to Garmin Connect. You can also send it to [intervals.icu](/integrations/intervals-icu), where many watches read planned workouts.",
+      },
+      {
+        question: "Can I reuse a workout from another week?",
+        answer:
+          "Yes. Save it to the workout library, then load it again and pick the new dates for your calendar.",
+      },
+    ],
+    relatedTopics: [
+      "/features/training-plans",
+      "/features/training-calendar",
+      "/features/coach-mode",
+      "/integrations/garmin-connect",
+    ],
+    relatedArticles: ["how-to-taper-before-a-race", "80-20-training-easy-hard"],
+    relatedComparisons: ["intervals-icu", "trainingpeaks"],
+    publishedAt: "2026-12-24",
+    updatedAt: "2026-12-24",
+  },
+  {
+    slug: "calendar-connections",
+    kind: "feature",
+    name: "Calendar sync and imports",
+    title: "Calendar sync: Google Calendar, Google Tasks, Todoist, and .ics",
+    description:
+      "Show Google Calendar events and Google Tasks or Todoist tasks beside your training, sync planned workouts to Google Calendar, or import an .ics file.",
+    eyebrow: "Feature · Calendar sync",
+    answer:
+      "zone2.fyi connects to Google Calendar, Google Tasks, and Todoist so their events and tasks sit on the same calendar as your training. Planned workouts can sync to your Google Calendar with private markers. An .ics calendar file can be imported as read-only dates that stay on your device.",
+    highlights: [
+      "Google Calendar events beside your planned sessions",
+      "Planned training copied to Google Calendar with private markers",
+      "Google Tasks and Todoist tasks with due dates on the calendar",
+      "Import .ics race dates and club schedules",
+    ],
+    sections: [
+      {
+        id: "google-calendar",
+        heading: "Google Calendar, in both directions",
+        blocks: [
+          {
+            type: "paragraph",
+            text: "Connect Google Calendar in Settings → Connections. Sign-in happens on Google's pages and asks for permission to read and edit calendar events. Events from your primary Google Calendar show on the [zone2.fyi calendar](/features/training-calendar), and planned training is copied to your Google Calendar with private zone2.fyi markers (visible only to the app), so your other calendar apps are not changed.",
+          },
+          {
+            type: "paragraph",
+            text: "When you change or remove planned training in zone2.fyi, the next sync updates or removes the Google Calendar copy. Removing the connection deletes the stored tokens. Details are in the [privacy note](/privacy).",
+          },
+        ],
+      },
+      {
+        id: "tasks",
+        heading: "Google Tasks and Todoist",
+        blocks: [
+          {
+            type: "list",
+            items: [
+              "**Google Tasks:** tasks with a due date show on the calendar as read-only entries. Use **Add task** in the calendar toolbar to create a task in your default Google Tasks list.",
+              "**Todoist:** add your Todoist API token in Settings → Connections to see tasks with a due date on the calendar. Todoist tasks are read-only in zone2.fyi and can be hidden without removing the connection.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "ics",
+        heading: "Import an .ics file",
+        blocks: [
+          {
+            type: "paragraph",
+            text: "Import an .ics calendar file to show race dates, camps, or a club schedule beside your sessions. Imported dates show as read-only entries and stay on your device. They are handy for planning around the races on your [training plan](/features/training-plans).",
+          },
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Does zone2.fyi read my whole Google Calendar?",
+        answer:
+          "It reads events from your primary Google Calendar to show them beside your training. It creates, updates, and removes only the planned training events that carry private zone2.fyi markers.",
+      },
+      {
+        question: "Are Google Tasks and Todoist tasks copied to Supabase?",
+        answer:
+          "No. Tasks and Google Calendar events are requested live when you open the calendar. Tokens stay encrypted in your session cookie and, by default, your account connection store.",
+      },
+      {
+        question: "Which cookies do these connections use?",
+        answer:
+          "The encrypted session cookie holds the tokens, and Google sign-in adds a short-lived sign-in cookie. The [cookie policy](/cookies) lists every cookie by name.",
+      },
+    ],
+    relatedTopics: [
+      "/features/training-calendar",
+      "/features/training-plans",
+      "/features/offline-app",
+    ],
+    relatedArticles: ["sync-garmin-coros-wahoo-zwift-to-one-calendar"],
+    relatedComparisons: ["trainingpeaks", "intervals-icu"],
+    publishedAt: "2026-12-24",
+    updatedAt: "2026-12-24",
+  },
+  {
+    slug: "offline-app",
+    kind: "feature",
+    name: "Installable app and offline snapshot",
+    title: "Install zone2.fyi and keep a read-only offline snapshot",
+    description:
+      "Add zone2.fyi to your home screen for an app-like view, and turn on an optional read-only offline snapshot of your latest calendar and fitness.",
+    eyebrow: "Feature · Offline",
+    answer:
+      "zone2.fyi installs as a web app on your phone or computer. When you turn on the offline snapshot option in Settings, the app keeps a read-only copy of your latest calendar events, recent activities, and fitness summary in browser storage on that device. It is off by default, holds no keys or session cookies, and is removed when you turn it off or sign out.",
+    highlights: [
+      "Add zone2.fyi to your home screen",
+      "Optional read-only offline snapshot, off by default",
+      "Keeps latest calendar events, recent activities, and fitness summary",
+      "No keys or session cookies in the snapshot",
+    ],
+    sections: [
+      {
+        id: "install",
+        heading: "Install it on your phone",
+        blocks: [
+          {
+            type: "paragraph",
+            text: "Open zone2.fyi in your phone browser and choose Add to Home Screen. It opens like an app, with the same [calendar](/features/training-calendar), [recovery](/features/recovery-tracking), and Progress screens. Static files and a short offline page are cached so the app still opens without a signal.",
+          },
+        ],
+      },
+      {
+        id: "snapshot",
+        heading: "Turn on the offline snapshot",
+        blocks: [
+          {
+            type: "list",
+            items: [
+              "Open Settings and turn on **Offline snapshot**. It is off by default.",
+              "zone2.fyi saves a read-only copy of your latest calendar events, recent activities, and fitness summary in this browser's Cache Storage.",
+              "When you open the app without a connection, the service worker shows that snapshot as plain HTML with no scripts.",
+              "Turn the setting off or sign out to remove it. It is never sent to zone2.fyi or another provider.",
+            ],
+          },
+          {
+            type: "paragraph",
+            text: "The snapshot is a short summary, not a full offline calendar, so numbers can be stale. See the [security page](/security) and the [cookie policy](/cookies) for what it stores.",
+          },
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Does zone2.fyi work without a connection?",
+        answer:
+          "If you turn on Offline snapshot in Settings, the installed app can show a read-only summary of your latest calendar, recent activities, and fitness. Planning and edits still need a connection.",
+      },
+      {
+        question: "Is the offline snapshot on by default?",
+        answer:
+          "No. It is off until you turn it on in Settings, and signing out or turning it off removes it from the device.",
+      },
+    ],
+    relatedTopics: [
+      "/features/training-calendar",
+      "/features/recovery-tracking",
+      "/features/calendar-connections",
+    ],
+    relatedArticles: [],
+    relatedComparisons: [],
+    publishedAt: "2026-12-24",
+    updatedAt: "2026-12-24",
+  },
+  {
+    slug: "activity-notes",
+    kind: "feature",
+    name: "Activity notes and saved activities",
+    title: "Activity notes, saved activities, and clean Garmin edits",
+    description:
+      "Add a private note to any activity or share it with your coach, bookmark sessions to revisit, and tidy your Garmin activity names and descriptions.",
+    eyebrow: "Feature · Activities",
+    answer:
+      "Each activity in zone2.fyi has a notes panel. Keep a note to yourself or share it with your coach, and bookmark sessions you want to revisit in Saved activities. You can also edit the name and description of Garmin activities so your list reads the way you want.",
+    highlights: [
+      "Private notes on any activity",
+      "Share a note with your coach after you accept a coaching link",
+      "Saved activities kept in this browser",
+      "Edit Garmin activity names and descriptions",
+    ],
+    sections: [
+      {
+        id: "notes",
+        heading: "Notes, yours or shared",
+        blocks: [
+          {
+            type: "paragraph",
+            text: "Open an activity and press Notes. Write how the session felt, what you ate, or what to change next time. Set the note to **Only me** to keep it private, or **My coach** to share it with coaches whose request you accepted. A shared note shows on your athlete page for that coach. Notes need a zone2 account and are stored in the mytempo_activity_notes table.",
+          },
+          {
+            type: "paragraph",
+            text: "A note is plain text up to 4,000 characters. Coaches see notes only for athletes they are linked with; read [Coach mode](/features/coach-mode) for how links work.",
+          },
+        ],
+      },
+      {
+        id: "saved",
+        heading: "Saved activities",
+        blocks: [
+          {
+            type: "paragraph",
+            text: "Press Save on any activity to keep it close. Saved activities live under Activities → Saved activities, so you can find a favourite session or a race rehearsal again without searching. Up to 100 sessions are kept in this browser only, never on the server, and clearing your site data removes them.",
+          },
+        ],
+      },
+      {
+        id: "garmin-edits",
+        heading: "Clean up a Garmin activity",
+        blocks: [
+          {
+            type: "paragraph",
+            text: "Garmin activities often arrive with a plain or missing name. You can edit the name and description of a [Garmin Connect](/integrations/garmin-connect) activity in zone2.fyi, and the edits stay with your account. Use [Automation](/features/automation) if you want new activities named for you.",
+          },
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Can my coach read my activity notes?",
+        answer:
+          "Only when you set the note to My coach and you have accepted a coaching link with that coach. Notes set to Only me stay private to your account.",
+      },
+      {
+        question: "Where are saved activities stored?",
+        answer:
+          "Saved activities are stored in this browser's local storage only. They do not sync to another device and contain no API keys or session tokens.",
+      },
+      {
+        question: "Can I edit activities from intervals.icu?",
+        answer:
+          "Activity name and description edits in zone2.fyi apply to Garmin activities. For intervals.icu and Strava, use [Automation](/features/automation) rules or edit the activity at the provider.",
+      },
+    ],
+    relatedTopics: [
+      "/features/activity-analysis",
+      "/features/coach-mode",
+      "/integrations/garmin-connect",
+    ],
+    relatedArticles: ["what-is-aerobic-decoupling"],
+    relatedComparisons: ["garmin-connect", "strava"],
+    publishedAt: "2026-12-24",
+    updatedAt: "2026-12-24",
   },
 ];

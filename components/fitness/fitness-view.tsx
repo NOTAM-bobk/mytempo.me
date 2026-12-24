@@ -802,8 +802,8 @@ export function FitnessView({
               Training volume
             </h2>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div>
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
+            <div className="min-w-0 max-w-full">
               <span id="volume-metric-label" className="sr-only">
                 Volume metric
               </span>
@@ -815,7 +815,7 @@ export function FitnessView({
                 labelledBy="volume-metric-label"
               />
             </div>
-            <div>
+            <div className="min-w-0 max-w-full">
               <span id="volume-granularity-label" className="sr-only">
                 Volume grouping
               </span>

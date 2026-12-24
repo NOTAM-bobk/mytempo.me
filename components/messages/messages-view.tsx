@@ -10,7 +10,8 @@ import type { MessageSource } from "@/lib/messages/types";
  * Messaging entry. `/messages` opens Zone2 Group by default. `?source=` opens
  * a source directly: `?source=intervals` for intervals.icu, `?source=mytempo`
  * for Zone2 Group. intervals.icu appears only when that account is connected.
- * The source lives in the URL so refresh and back work.
+ * The source lives in the URL so refresh keeps the open inbox, and the tabs
+ * in the top bar switch between Zone2 Group and intervals.icu.
  */
 export function MessagesView({
   initialSource,

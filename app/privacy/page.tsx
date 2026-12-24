@@ -23,16 +23,18 @@ export default function PrivacyPage() {
       intro={
         <>
           zone2.fyi uses a zone2 account that you create with email and
-          password or with Gmail (Google sign-in). Your account saves
-          Progress, Athlete Brain, Automation, settings, profile icon, and
-          added calendar events. Connection keys are encrypted and saved to your account by
-          default so they load when you log in on another device; you can keep
-          them on this device only or delete them in Settings. Only keys are
-          saved from your connected providers, never their activity or fitness
-          history; files you upload yourself in Activity files are kept only
-          when you choose to upload them. Full provider activity and wellness
-          history is requested as needed. You can delete your account and its
-          saved data in Settings.
+          password or with Gmail (Google sign-in). Your account saves settings,
+          Progress, Athlete Brain, Automation, activity notes, profile icon,
+          copies of calendar events you add or edit, coaching links and
+          plans, saved connection keys, and Zone2 Group messages. Connection
+          keys are encrypted and saved to your account by default so they load
+          when you log in on another device; you can keep them on this device
+          only or delete them in Settings. Only keys are saved from your
+          connected providers, never their activity or fitness history; files
+          you upload yourself in Activity files are kept only when you choose
+          to upload them. Full provider activity and wellness history is
+          requested as needed. You can delete your account and its saved data
+          in Settings.
         </>
       }
     >
@@ -112,11 +114,50 @@ export default function PrivacyPage() {
             activity and wellness history is not copied into the account.
           </li>
           <li>
+            <strong>Google Tasks and Google Calendar connections.</strong>{" "}
+            When you connect Google Tasks or Google Calendar, the Google access
+            and refresh tokens are stored encrypted in your session cookie and,
+            when you keep keys on your account, in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_account_connections
+            </code>
+            . Tasks and Google Calendar events are requested live from Google
+            when you open the calendar and are not copied to Supabase. Planned
+            training that you sync is created in your Google Calendar with
+            private markers so later syncs can update or remove it. Removing the
+            connection deletes the stored tokens.
+          </li>
+          <li>
             <strong>Zone2 Group.</strong> Group names, member public IDs and
             display names, and messages are stored in the Supabase chat tables
             so every group member sees the same conversation. Legacy
             intervals.icu chat members appear by their intervals.icu athlete
             ID and display name.
+          </li>
+          <li>
+            <strong>Coach mode and contacts.</strong> If you use Coach mode or
+            accept a coach request, the link between coach and athlete (with
+            its pending or accepted status) is stored in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_coach_athletes
+            </code>
+            . Planned activities a coach adds to an athlete&apos;s calendar are
+            stored in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_coach_events
+            </code>
+            , a coach&apos;s workout library in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_coach_workouts
+            </code>
+            , and direct messages between an accepted coach and athlete in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_direct_messages
+            </code>
+            . An athlete can decline or remove a request, and a coach can
+            remove an athlete; removing a link also removes the planned
+            activities that coach added. Deleting your account removes these
+            rows.
           </li>
           <li>
             <strong>Background automation.</strong> If the app operator has
@@ -127,9 +168,10 @@ export default function PrivacyPage() {
               mytempo_automation_accounts
             </code>{" "}
             so rules can run in the background when the site is closed. The
-            token uses the same encryption as the session cookie and is removed
-            when you disconnect Strava or intervals.icu. Delete all rules, or
-            disconnect, to remove the stored row.
+            token uses the same encryption as the session cookie and is
+            refreshed by the hourly check. It is removed when you disconnect
+            Strava or intervals.icu. Delete all rules, or disconnect, to remove
+            the stored row.
           </li>
           <li>
             <strong>Activity files.</strong> When you upload a FIT, GPX, or TCX
@@ -188,38 +230,54 @@ export default function PrivacyPage() {
           <li>
             An encrypted, httpOnly, SameSite=Lax cookie named{" "}
             <code className="font-mono text-[0.9em]">splitline_session</code>{" "}
-            holds the wearable and AI credentials you enter: your intervals.icu
-            API key and athlete ID, your Garmin Personal API key, your Garmin
-            MCP server URL and access token, your AI provider API key, base
-            URL, and model name, and, for Strava, the access and refresh
+            holds the wearable, calendar, and AI credentials you enter: your
+            intervals.icu API key and athlete ID, your Garmin Personal API key,
+            your Garmin MCP server URL and access token, your AI provider API
+            key, base URL, and model name, for Strava the access and refresh
             tokens, athlete ID and name, granted permissions, and connection
-            time. It also marks a read-only demo session. It expires after 30
-            days or when you sign out.
+            time, for Google Tasks and Google Calendar each connection&apos;s
+            separate access and refresh tokens and connection time, and your
+            Todoist API token. It also marks a read-only demo session. It
+            expires after 30 days or when you sign out.
           </li>
           <li>
-            Wearable keys stay out of the database. Removing your last wearable
+            Connection keys (intervals.icu, Garmin, Strava, Google Tasks and
+            Google Calendar, Garmin MCP, Todoist, and AI settings) are saved to
+            your zone2 account by default, encrypted with AES-256-GCM, in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_account_connections
+            </code>
+            . Choosing &ldquo;Only this device&rdquo; in Settings deletes that
+            account copy. Only keys are saved there, never provider activities,
+            wellness entries, or streams. Removing your last wearable
             connection keeps your zone2 account signed in on this browser.
           </li>
           <li>
             Short-lived encrypted cookies named{" "}
             <code className="font-mono text-[0.9em]">
               splitline_mcp_oauth
-            </code>{" "}
-            and{" "}
+            </code>
+            ,{" "}
             <code className="font-mono text-[0.9em]">
               splitline_strava_oauth
+            </code>
+            , and{" "}
+            <code className="font-mono text-[0.9em]">
+              splitline_google_oauth
             </code>{" "}
-            hold pending Garmin MCP and Strava browser sign-in state for up to
-            10 minutes. They are scoped to the matching sign-in routes. Gmail
-            sign-in keeps its pending OAuth state in a short-lived Better Auth
-            cookie in the same way.
+            hold pending Garmin MCP, Strava, and Google Tasks or Google Calendar
+            browser sign-in state for up to 10 minutes. They are scoped to the
+            matching sign-in routes. Gmail sign-in keeps its pending OAuth
+            state in a short-lived Better Auth cookie in the same way.
           </li>
           <li>
             Display preferences, Progress history, Athlete Brain notes,
-            automation rules, and AI chat history are kept in your
-            browser&apos;s local storage. Signing out removes the local copy of
-            synced account sections, Progress, Athlete Brain, and automation
-            rules from this device.
+            automation rules, AI chat history, saved activities, imported
+            .ics calendar dates, custom metrics for activity files, the device
+            workout library, and gear lists are kept in your browser&apos;s
+            local storage. Signing out removes the local copy of synced account
+            sections, Progress, Athlete Brain, and automation rules from this
+            device.
           </li>
           <li>
             If you turn on Offline snapshot in Settings, a read-only copy of
@@ -236,7 +294,8 @@ export default function PrivacyPage() {
           <li>
             No server-side copy of your provider activity or wellness history.
             Provider data is requested as needed, while your account keeps only
-            app state, synced sections, copies of events you add or edit, and
+            app state, synced sections, copies of events you add or edit,
+            activity notes you write, coaching plans and messages, and
             activity files you choose to upload yourself in Activity files.
           </li>
           <li>
@@ -260,15 +319,20 @@ export default function PrivacyPage() {
           decrypts your session cookie and sends the matching key to
           intervals.icu or Garmin Connect for the requested data, or sends
           your Strava access token to Strava to read gear and activities and
-          to update the activities that match your rules. The raw keys and
-          tokens stay on the server. Account pages and sync routes read and
-          write the Supabase tables through the server only. For intervals.icu,
-          fields such as the email address are removed before anything reaches
-          the browser. Activity route maps load tiles from OpenStreetMap&apos;s
-          tile server, which sees your IP address and the map area, but no key
-          or account data. When you open an activity, its start coordinates and
-          start time are sent to Open-Meteo (open-meteo.com) to load the
-          weather at that time.
+          to update the activities that match your rules. It also sends your
+          Google tokens to Google to read tasks and calendar events and to
+          sync planned training, and your Todoist API token to Todoist to read
+          tasks with due dates. The raw keys and tokens stay on the server.
+          Account pages and sync routes read and write the Supabase tables
+          through the server only. For intervals.icu, fields such as the email
+          address are removed before anything reaches the browser. Activity
+          route maps load tiles from OpenStreetMap&apos;s tile server, which
+          sees your IP address and the map area, but no key or account data.
+          When you open an activity, its start coordinates and start time are
+          sent to Open-Meteo (open-meteo.com) to load the weather at that time.
+          Default avatars load from the DiceBear API with a hashed seed, never
+          your name or email; DiceBear receives your IP address. A custom
+          profile icon you add stays on this device or your zone2 account.
         </p>
       </LegalSection>
 
@@ -290,12 +354,42 @@ export default function PrivacyPage() {
           permission to read your profile, gear, and activities and to update
           your activities. The server reads your Strava gear and recent
           activities, then updates the name, description, and gear of
-          activities that match your rules. Strava refresh tokens are stored
-          only in your encrypted session cookie. Rules run from your browser
-          when you open the app or select Check now; zone2.fyi does not keep
-          a server-side copy of your Strava activities. COROS, WHOOP, and
-          Apple Health are shown as coming soon. They are not connected yet,
-          and this page will describe each one before it launches.
+          activities that match your rules. Every Strava edit adds a short
+          &ldquo;edited by zone2.fyi&rdquo; line to the description. Strava
+          tokens are stored in your encrypted session cookie and, by default,
+          your account connection store. A rule never changes an activity that
+          started before the rule was saved. Rules run from your browser, right
+          after in-app uploads, and, when shared storage is configured, in the
+          background through the Strava webhook and an hourly check (Vercel
+          Cron or a Cloudflare Cron Trigger), even when the site is closed.
+          zone2.fyi does not keep a server-side copy of your Strava
+          activities.
+        </p>
+        <p>
+          If you connect Todoist, zone2.fyi sends your Todoist API token to
+          Todoist to read the tasks that have a due date and show them on the
+          calendar. Todoist tasks are read-only in zone2.fyi. Your token is
+          stored in your encrypted session cookie and, by default, your
+          account connection store; removing the connection deletes the
+          stored token. COROS, WHOOP, and Apple Health are shown as coming
+          soon. They are not connected yet, and this page will describe each
+          one before it launches.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Google Tasks and Google Calendar (optional)">
+        <p>
+          When you connect Google Tasks, sign-in happens on Google&apos;s
+          pages and zone2.fyi never sees your Google password. zone2.fyi asks
+          for permission to read and add your tasks. When you connect Google
+          Calendar, it asks for permission to read and edit calendar events.
+          The server reads tasks with due dates and events from your primary
+          Google Calendar to show them on the calendar. It creates, updates,
+          and removes planned training events in your Google Calendar that
+          carry private zone2.fyi markers (visible only to the app), so your
+          other calendar apps are not changed. Google refresh tokens are stored
+          only in your encrypted session cookie and account connection store,
+          and Google&apos;s own privacy terms apply.
         </p>
       </LegalSection>
 

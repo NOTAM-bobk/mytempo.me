@@ -14,6 +14,7 @@ import {
   Activity as ActivityIcon,
   ArrowLeft,
   LoaderCircle,
+  MessagesSquare,
   Plus,
   RefreshCw,
   Search,
@@ -23,7 +24,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
-import { inputClassName } from "@/components/ui/secret-input";
 import type { ChatKind, ChatMessage, MessageSource } from "@/lib/messages/types";
 import { cn, getInitials } from "@/lib/utils";
 
@@ -43,6 +43,9 @@ const AVATAR_SIZES = {
   md: "size-10 text-xs",
   lg: "size-11 text-sm",
 } as const;
+
+/** Messages from the same sender within this window group into one bubble run. */
+const RUN_WINDOW_MS = 5 * 60 * 1000;
 
 function hashText(value: string): number {
   let hash = 0;
@@ -170,13 +173,13 @@ const SOURCE_OPTIONS: readonly {
   fullLabel: string;
 }[] = [
   { value: "mytempo", label: "Zone2", fullLabel: "Zone2 Group" },
-  { value: "intervals", label: "intervals", fullLabel: "intervals.icu" },
+  { value: "intervals", label: "intervals.icu", fullLabel: "intervals.icu chats" },
 ];
 
 /**
- * Messages controls above the inbox: back button, chat name, the
- * Zone2/intervals switcher, New chat, and Refresh. It sits at the top of the
- * messages page so the inbox card keeps the rest of the page height.
+ * Header above the inbox: back button, title, the Zone2 / intervals.icu
+ * switch, refresh, and the New chat button. It sits at the top of the messages
+ * page so the inbox below keeps the rest of the page height.
  */
 export function MessagesTopBar({
   onBack,
@@ -216,97 +219,102 @@ export function MessagesTopBar({
   );
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-3 pb-2 pt-3 sm:px-6 sm:pb-3 sm:pt-4">
-      <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
-              {hideBack ? null : (
+    <header className="flex shrink-0 items-center gap-1.5 border-b border-outline bg-surface px-2.5 pb-2.5 pt-2.5 sm:gap-2.5 sm:px-5 sm:pb-3 sm:pt-3.5">
+      {hideBack ? null : (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label={backLabel}
+          title={backLabel}
+          className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <ArrowLeft aria-hidden="true" className="size-[1.1rem]" strokeWidth={1.9} />
+        </button>
+      )}
+
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <span
+          aria-hidden="true"
+          className="hidden size-9 shrink-0 place-items-center rounded-xl bg-primary-container text-on-primary-container sm:grid"
+        >
+          <MessagesSquare className="size-[1.05rem]" strokeWidth={1.8} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[0.95rem] font-semibold leading-tight text-on-surface">
+            {title}
+          </h1>
+          {subtitle ? (
+            <p className="mt-0.5 truncate text-[0.7rem] leading-tight text-muted">
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        {switchOptions.length > 1 ? (
+          <div
+            role="group"
+            aria-label="Chat source"
+            className="flex shrink-0 items-center gap-0.5 rounded-full border border-outline bg-surface-muted/60 p-0.5"
+          >
+            {switchOptions.map((option) => {
+              const active = option.value === source;
+              return (
                 <button
+                  key={option.value}
                   type="button"
-                  onClick={onBack}
-                  aria-label={backLabel}
-                  title={backLabel}
-                  className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-9"
-                >
-                  <ArrowLeft
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={1.9}
-                  />
-                </button>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold leading-tight text-on-surface">
-                  {title}
-                </p>
-                {subtitle ? (
-                  <p className="hidden truncate text-[0.68rem] leading-tight text-muted sm:block">
-                    {subtitle}
-                  </p>
-                ) : null}
-              </div>
-      </div>
-      <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-1.5">
-              {switchOptions.length > 1 ? (
-              <div
-                role="group"
-                aria-label="Message source"
-                className="flex shrink-0 rounded-lg border border-outline bg-surface-muted p-0.5"
-              >
-                {switchOptions.map((option) => {
-                  const active = option.value === source;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => {
-                        if (!active) onSwitch(option.value);
-                      }}
-                      aria-pressed={active}
-                      aria-label={option.fullLabel}
-                      title={option.fullLabel}
-                      className={cn(
-                        "h-7 rounded-md px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-2.5 sm:text-xs",
-                        active
-                          ? "bg-surface text-on-surface"
-                          : "text-muted hover:text-on-surface",
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-              ) : null}
-              <button
-                type="button"
-                onClick={onNewChat}
-                disabled={newChatDisabled}
-                aria-label={newChatLabel}
-                title={newChatTitle ?? newChatLabel}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-3"
-              >
-                <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
-                <span className="hidden sm:inline">{newChatLabel}</span>
-              </button>
-              <button
-                type="button"
-                onClick={onRefresh}
-                disabled={refreshing}
-                aria-label="Refresh messages"
-                title="Refresh messages"
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-outline bg-surface px-2 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:h-9 sm:px-2.5"
-              >
-                <RefreshCw
-                  aria-hidden="true"
+                  onClick={() => {
+                    if (!active) onSwitch(option.value);
+                  }}
+                  aria-pressed={active}
+                  aria-label={option.fullLabel}
+                  title={option.fullLabel}
                   className={cn(
-                    "size-3.5",
-                    refreshing && "animate-spin motion-reduce:animate-none",
+                    "h-7 rounded-full px-2 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-3 sm:text-xs",
+                    active
+                      ? "bg-surface text-on-surface shadow-sm"
+                      : "text-muted hover:text-on-surface",
                   )}
-                  strokeWidth={1.8}
-                />
-                <span className="hidden lg:inline">Refresh</span>
-              </button>
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={refreshing}
+          aria-label="Refresh messages"
+          title="Refresh messages"
+          className="grid size-8 shrink-0 place-items-center rounded-full border border-outline bg-surface text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:size-9"
+        >
+          <RefreshCw
+            aria-hidden="true"
+            className={cn(
+              "size-3.5 sm:size-4",
+              refreshing && "animate-spin motion-reduce:animate-none",
+            )}
+            strokeWidth={1.8}
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={onNewChat}
+          disabled={newChatDisabled}
+          aria-label={newChatLabel}
+          title={newChatTitle ?? newChatLabel}
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-2.5 text-xs font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-3.5"
+        >
+          <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
+          <span className="hidden sm:inline">{newChatLabel}</span>
+        </button>
       </div>
-    </div>
+    </header>
   );
 }
 
@@ -332,14 +340,14 @@ export function ConversationSearch({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         autoComplete="off"
-        className="h-9 w-full rounded-lg border border-outline bg-surface-muted/60 pl-9 pr-8 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/75 focus:border-ring focus:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="h-9 w-full rounded-xl border border-outline bg-surface-muted/50 pl-9 pr-8 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/75 hover:bg-surface-muted/70 focus:border-ring focus:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange("")}
           aria-label="Clear search"
-          className="absolute right-1.5 grid size-6 place-items-center rounded-md text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+          className="absolute right-1.5 grid size-6 place-items-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
         >
           <X aria-hidden="true" className="size-3.5" strokeWidth={1.9} />
         </button>
@@ -348,9 +356,164 @@ export function ConversationSearch({
   );
 }
 
+/** One row in a conversation list: avatar, title, time, preview, meta, unread. */
+export function ConversationRow({
+  avatar,
+  title,
+  time,
+  preview,
+  meta,
+  unread = 0,
+  active = false,
+  tone = "primary",
+  onClick,
+}: {
+  avatar: ReactNode;
+  title: string;
+  time?: string;
+  preview: string;
+  meta?: ReactNode;
+  unread?: number;
+  active?: boolean;
+  tone?: "primary" | "data";
+  onClick: () => void;
+}) {
+  const hasUnread = unread > 0;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? "true" : undefined}
+      className={cn(
+        "group flex w-full items-start gap-3 rounded-2xl px-2.5 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+        active
+          ? tone === "data"
+            ? "bg-data-soft ring-1 ring-inset ring-[color-mix(in_oklab,var(--data)_25%,transparent)]"
+            : "bg-primary-container/70 ring-1 ring-inset ring-[color-mix(in_oklab,var(--primary)_22%,transparent)]"
+          : "hover:bg-surface-muted/70",
+      )}
+    >
+      {avatar}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-2">
+          <span
+            className={cn(
+              "truncate text-sm leading-tight text-on-surface",
+              active || hasUnread ? "font-semibold" : "font-medium",
+            )}
+          >
+            {title}
+          </span>
+          {time ? (
+            <span
+              className={cn(
+                "shrink-0 text-[0.68rem] leading-none",
+                hasUnread ? "font-semibold text-primary" : "text-muted",
+              )}
+            >
+              {time}
+            </span>
+          ) : null}
+        </span>
+        <span className="mt-1 flex items-center justify-between gap-2">
+          <span
+            className={cn(
+              "truncate text-xs leading-snug",
+              hasUnread ? "font-medium text-on-surface" : "text-muted",
+            )}
+          >
+            {preview}
+          </span>
+          {hasUnread ? (
+            <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[0.62rem] font-semibold leading-none text-on-primary">
+              {unread > 99 ? "99+" : unread}
+              <span className="sr-only"> unread</span>
+            </span>
+          ) : null}
+        </span>
+        {meta ? (
+          <span className="mt-1.5 flex items-center gap-1.5 text-[0.68rem] leading-none text-muted">
+            {meta}
+          </span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+/** Small round action button in a conversation pane header. */
+export function PaneActionButton({
+  label,
+  onClick,
+  disabled = false,
+  title,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  title?: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={title ?? label}
+      className="grid size-8 shrink-0 place-items-center rounded-full border border-outline bg-surface text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45 sm:size-9"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Header inside an open conversation: avatar, title, meta, and actions. */
+export function ChatPaneHeader({
+  avatar,
+  title,
+  subtitle,
+  children,
+}: {
+  avatar: ReactNode;
+  title: string;
+  subtitle?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex shrink-0 items-center gap-3 border-b border-outline bg-surface px-3 py-2.5 sm:px-5 sm:py-3">
+      {avatar}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold leading-tight text-on-surface">
+          {title}
+        </p>
+        {subtitle ? (
+          <div className="mt-0.5 truncate text-xs leading-tight text-muted">
+            {subtitle}
+          </div>
+        ) : null}
+      </div>
+      {children ? (
+        <div className="flex shrink-0 items-center gap-1.5">{children}</div>
+      ) : null}
+    </div>
+  );
+}
+
+function sameRun(a: DisplayMessage, b: DisplayMessage): boolean {
+  if (a.pending || b.pending) return false;
+  if (a.senderId !== b.senderId) return false;
+  const aTime = toDate(a.createdAt)?.getTime();
+  const bTime = toDate(b.createdAt)?.getTime();
+  if (aTime === undefined || bTime === undefined) return false;
+  return Math.abs(bTime - aTime) <= RUN_WINDOW_MS;
+}
+
 /**
- * Scrollable conversation area. Groups messages by local day and keeps the
- * view pinned to the newest message unless the reader scrolled up.
+ * Scrollable conversation area. Groups messages by local day, joins runs from
+ * the same sender, and keeps the view pinned to the newest message unless the
+ * reader scrolled up.
  */
 export function MessageThread({
   threadKey,
@@ -422,12 +585,12 @@ export function MessageThread({
       {loading && messages.length === 0 ? (
         <div
           aria-label="Loading messages"
-          className="mx-auto flex w-full max-w-3xl flex-col gap-4"
+          className="mx-auto flex w-full max-w-3xl flex-col gap-3"
         >
-          <div className="skeleton h-9 w-44 self-start rounded-2xl" />
-          <div className="skeleton h-14 w-3/5 self-end rounded-2xl" />
-          <div className="skeleton h-9 w-52 self-start rounded-2xl" />
-          <div className="skeleton h-20 w-2/3 self-start rounded-2xl" />
+          <div className="skeleton h-8 w-44 self-start rounded-2xl" />
+          <div className="skeleton h-12 w-3/5 self-end rounded-2xl" />
+          <div className="skeleton h-8 w-52 self-start rounded-2xl" />
+          <div className="skeleton h-16 w-2/3 self-start rounded-2xl" />
         </div>
       ) : error && messages.length === 0 ? (
         <div className="mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center gap-3 py-8 text-center">
@@ -448,29 +611,43 @@ export function MessageThread({
           {empty}
         </div>
       ) : (
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+        <div className="mx-auto flex w-full max-w-3xl flex-col">
           {dayGroups.map((group) => (
-            <section key={group.day} aria-label={formatDayLabel(group.day)}>
-              <div className="mb-4 flex items-center gap-3" aria-hidden="true">
-                <span className="h-px flex-1 bg-outline" />
-                <span className="text-[0.68rem] font-medium text-muted">
+            <section
+              key={group.day}
+              aria-label={formatDayLabel(group.day)}
+              className="pb-4 last:pb-0"
+            >
+              <div className="mb-3 flex items-center gap-3" aria-hidden="true">
+                <span className="h-px flex-1 bg-outline/70" />
+                <span className="rounded-full bg-surface-container px-2.5 py-1 text-[0.65rem] font-medium leading-none text-muted">
                   {formatDayLabel(group.day)}
                 </span>
-                <span className="h-px flex-1 bg-outline" />
+                <span className="h-px flex-1 bg-outline/70" />
               </div>
-              <ul className="flex flex-col gap-2.5">
-                {group.items.map((message) => {
+              <ul className="flex flex-col">
+                {group.items.map((message, index) => {
                   const mine = message.mine;
                   const pending = message.pending === true;
+                  const previous = group.items[index - 1];
+                  const next = group.items[index + 1];
+                  const joinedPrevious = previous
+                    ? sameRun(previous, message)
+                    : false;
+                  const joinedNext = next ? sameRun(message, next) : false;
+                  const showAvatar = !mine && !joinedPrevious;
+                  const showSender = !mine && isGroup && !joinedPrevious;
+                  const showTime = !joinedNext || pending;
                   return (
                     <li
                       key={message.id}
                       className={cn(
                         "flex items-end gap-2",
+                        joinedPrevious ? "pt-1" : "pt-3 first:pt-0",
                         mine ? "justify-end" : "justify-start",
                       )}
                     >
-                      {!mine ? (
+                      {showAvatar ? (
                         <ChatAvatar
                           name={message.senderName}
                           size="sm"
@@ -479,21 +656,25 @@ export function MessageThread({
                       ) : null}
                       <div
                         className={cn(
-                          "flex min-w-0 max-w-[85%] flex-col sm:max-w-[76%]",
+                          "flex min-w-0 max-w-[85%] flex-col sm:max-w-[72%]",
                           mine ? "items-end" : "items-start",
                         )}
                       >
-                        {!mine && isGroup ? (
-                          <p className="mb-1 px-1 text-[0.7rem] font-medium text-muted">
+                        {showSender ? (
+                          <p className="mb-1 px-1 text-[0.7rem] font-semibold text-on-surface/80">
                             {message.senderName}
                           </p>
                         ) : null}
                         <div
                           className={cn(
-                            "rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
+                            "rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-[0_1px_2px_rgb(0_0_0/0.04)]",
                             mine
-                              ? "rounded-br-md bg-primary text-on-primary"
-                              : "rounded-bl-md border border-outline bg-surface text-on-surface",
+                              ? "bg-primary text-on-primary"
+                              : "border border-outline bg-surface text-on-surface",
+                            joinedPrevious &&
+                              (mine ? "rounded-tr-md" : "rounded-tl-md"),
+                            !joinedNext &&
+                              (mine ? "rounded-br-md" : "rounded-bl-md"),
                             pending && "opacity-70",
                           )}
                         >
@@ -501,11 +682,13 @@ export function MessageThread({
                             {message.content}
                           </p>
                         </div>
-                        <p className="mt-1 px-1 text-[0.65rem] leading-none text-muted">
-                          {pending
-                            ? "Sending..."
-                            : formatBubbleTime(message.createdAt)}
-                        </p>
+                        {showTime ? (
+                          <p className="mt-1 px-1 text-[0.62rem] leading-none text-muted">
+                            {pending
+                              ? "Sending..."
+                              : formatBubbleTime(message.createdAt)}
+                          </p>
+                        ) : null}
                       </div>
                     </li>
                   );
@@ -584,77 +767,79 @@ export function Composer({
   }
 
   return (
-    <div className="shrink-0 border-t border-outline bg-surface px-3 pb-3 pt-2.5 sm:px-6 sm:pb-4">
+    <div className="shrink-0 border-t border-outline bg-surface px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-4">
       <div className="mx-auto w-full max-w-3xl">
-      {error ? (
-        <InlineAlert tone="error" className="mb-2.5">
-          {error}
-        </InlineAlert>
-      ) : null}
-      {disabledNote ? (
-        <InlineAlert tone="info" className="mb-2.5 text-xs">
-          {disabledNote}
-        </InlineAlert>
-      ) : null}
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        className={cn(
-          "rounded-2xl border border-outline bg-surface-muted/50 p-2 transition-colors focus-within:border-primary/50 focus-within:bg-surface",
-          disabled && "opacity-70",
-        )}
-      >
-        <label htmlFor="message-composer" className="sr-only">
-          Message
-        </label>
-        <div className="flex items-end gap-2">
-          <textarea
-            ref={textareaRef}
-            id="message-composer"
-            name="message"
-            rows={1}
-            value={value}
-            onChange={(event) => handleChange(event.target.value)}
-            onKeyDown={handleKeyDown}
-            maxLength={MESSAGE_MAX_CHARS}
-            disabled={disabled || sending}
-            placeholder={disabled ? "Messaging is off in this view" : placeholder}
-            aria-describedby={helperId}
-            className={cn(
-              inputClassName(false),
-              "h-auto min-h-11 min-w-0 flex-1 resize-none border-transparent bg-transparent py-2.5 leading-relaxed focus:border-transparent focus:ring-0",
-            )}
-          />
-          <Button
-            type="submit"
-            className="h-11 shrink-0 rounded-xl px-3.5"
-            disabled={disabled || sending || value.trim().length === 0}
-            aria-label="Send message"
-          >
-            {sending ? (
-              <LoaderCircle
-                aria-hidden="true"
-                className="size-4 animate-spin motion-reduce:animate-none"
-                strokeWidth={1.9}
-              />
-            ) : (
-              <Send aria-hidden="true" className="size-4" strokeWidth={1.9} />
-            )}
-            <span className="hidden sm:inline">Send</span>
-          </Button>
-        </div>
-      </form>
-      <div
-        id={helperId}
-        className="mt-1.5 flex items-center justify-between gap-3 px-1 text-[0.68rem] text-muted"
-      >
-        <span>Enter to send. Shift + Enter for a new line.</span>
-        {value.length > MESSAGE_MAX_CHARS - 200 ? (
-          <span aria-live="polite">
-            {value.length}/{MESSAGE_MAX_CHARS}
-          </span>
+        {error ? (
+          <InlineAlert tone="error" className="mb-2.5">
+            {error}
+          </InlineAlert>
         ) : null}
-      </div>
+        {disabledNote ? (
+          <InlineAlert tone="info" className="mb-2.5 text-xs">
+            {disabledNote}
+          </InlineAlert>
+        ) : null}
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className={cn(
+            "rounded-2xl border border-outline bg-surface-muted/40 p-1.5 pl-3 transition-[border-color,background-color,box-shadow] focus-within:border-primary/50 focus-within:bg-surface focus-within:shadow-[0_0_0_3px_color-mix(in_oklab,var(--primary)_12%,transparent)]",
+            disabled && "opacity-70",
+          )}
+        >
+          <label htmlFor="message-composer" className="sr-only">
+            Message
+          </label>
+          <div className="flex items-end gap-1.5">
+            <textarea
+              ref={textareaRef}
+              id="message-composer"
+              name="message"
+              rows={1}
+              value={value}
+              onChange={(event) => handleChange(event.target.value)}
+              onKeyDown={handleKeyDown}
+              maxLength={MESSAGE_MAX_CHARS}
+              disabled={disabled || sending}
+              placeholder={disabled ? "Messaging is off in this view" : placeholder}
+              aria-describedby={helperId}
+              className="min-h-10 min-w-0 flex-1 resize-none bg-transparent px-0 py-2.5 text-sm leading-relaxed text-on-surface outline-none placeholder:text-muted/70 disabled:cursor-not-allowed"
+            />
+            <Button
+              type="submit"
+              className="h-9 shrink-0 rounded-full px-3 sm:px-4"
+              disabled={disabled || sending || value.trim().length === 0}
+              aria-label="Send message"
+            >
+              {sending ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-4 animate-spin motion-reduce:animate-none"
+                  strokeWidth={1.9}
+                />
+              ) : (
+                <Send aria-hidden="true" className="size-4" strokeWidth={1.9} />
+              )}
+              <span className="hidden sm:inline">Send</span>
+            </Button>
+          </div>
+        </form>
+        <div
+          id={helperId}
+          className="mt-2 flex items-center justify-between gap-3 px-1 text-[0.68rem] text-muted"
+        >
+          <span>
+            <span className="hidden sm:inline">
+              Enter to send. Shift + Enter for a new line.
+            </span>
+            <span className="sm:hidden">Enter sends</span>
+          </span>
+          {value.length > MESSAGE_MAX_CHARS - 200 ? (
+            <span aria-live="polite" className="tnum">
+              {value.length}/{MESSAGE_MAX_CHARS}
+            </span>
+          ) : null}
+        </div>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import type { DateKey } from "@/lib/date-keys";
 import type { EventWriteInput } from "@/lib/planning";
 
 /**
@@ -55,6 +56,27 @@ export type CoachCalendarEvent = CoachPlannedEvent & {
 
 /** Athlete that can receive a planned activity from a coach. */
 export type CoachAthleteOption = { publicId: string; name: string };
+
+/**
+ * One completed activity an accepted athlete shared with their coach. Only
+ * the summary is shared: no streams, notes, or provider keys.
+ */
+export type CoachCalendarActivity = {
+  /** Stable list key: athlete public ID plus activity ID. */
+  id: string;
+  activityId: string;
+  name: string;
+  type: string | null;
+  /** Athlete local start time, e.g. 2026-12-23T07:00:00. */
+  startDateLocal: string;
+  /** Local calendar day of the activity. */
+  day: DateKey;
+  distanceMeters: number | null;
+  movingTimeSeconds: number | null;
+  averageHeartRate: number | null;
+  trainingLoad: number | null;
+  athlete: CoachAthleteOption;
+};
 
 /** Activity note an athlete chose to share with their coach. */
 export type CoachSharedActivityNote = {

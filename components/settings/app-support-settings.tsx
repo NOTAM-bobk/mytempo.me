@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import type { AppUpdateStatus } from "@/lib/app-updates";
+import { SITE_CONTACT } from "@/lib/content/site";
 import { cn } from "@/lib/utils";
 
 const REPO_URL = "https://github.com/NOTAM-bobk/mytempo.me";
@@ -323,8 +324,8 @@ export function AppSupportSettings({ readOnly = false }: { readOnly?: boolean })
               Support
             </h2>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-              Need help, found a problem, or want a new feature? Open an issue
-              on GitHub. The zone2.fyi maintainers answer there. Issues are
+              Need help, found a problem, or want a new feature? Contact the
+              owner of zone2.fyi, or open an issue on GitHub. GitHub issues are
               public, so never include API keys, passwords, or health data.
             </p>
           </div>
@@ -332,9 +333,34 @@ export function AppSupportSettings({ readOnly = false }: { readOnly?: boolean })
 
         <dl className="mt-4 space-y-2 border-t border-outline pt-4 text-sm">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <dt className="font-medium text-on-surface">Support channel</dt>
+            <dt className="font-medium text-on-surface">Email</dt>
             <dd className="text-muted">
-              GitHub Issues.{" "}
+              <a
+                href={`mailto:${SITE_CONTACT.email}`}
+                className="font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary"
+              >
+                {SITE_CONTACT.email}
+              </a>
+            </dd>
+          </div>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <dt className="font-medium text-on-surface">Phone</dt>
+            <dd className="text-muted">
+              <a
+                href={SITE_CONTACT.phoneHref}
+                className="font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary"
+              >
+                {SITE_CONTACT.phone}
+              </a>
+            </dd>
+          </div>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <dt className="font-medium text-on-surface">Location</dt>
+            <dd className="text-muted">{SITE_CONTACT.location}</dd>
+          </div>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <dt className="font-medium text-on-surface">GitHub Issues</dt>
+            <dd className="text-muted">
               <a
                 href={ISSUES_URL}
                 target="_blank"
@@ -347,7 +373,8 @@ export function AppSupportSettings({ readOnly = false }: { readOnly?: boolean })
                   className="size-3"
                   strokeWidth={1.9}
                 />
-              </a>
+              </a>{" "}
+              for bugs and feature requests.
             </dd>
           </div>
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">

@@ -58,6 +58,8 @@ describe("demo session", () => {
       garminMcp: false,
 
       todoist: false,
+      googleTasks: false,
+      googleCalendar: false,
       ai: true,
     });
 

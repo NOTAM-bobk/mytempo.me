@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -18,21 +19,24 @@ import {
   CircleAlert,
   Copy,
   FileText,
+  Globe,
   HeartPulse,
   ImageIcon,
   LoaderCircle,
-  Mic,
+  Mail,
   Plus,
   RefreshCw,
   ShieldAlert,
+  Sparkles,
   Square,
   SquarePen,
+  Telescope,
   TrendingUp,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Markdown } from "@/components/ai/markdown";
-import { MascotPosePicker } from "@/components/ai/mascot-pose-picker";
+import { VoiceWaveIcon } from "@/components/ai/voice-wave-icon";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -42,7 +46,8 @@ import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import {
-  CHAT_ATTACHMENT_ACCEPT,
+  CHAT_IMAGE_MIME_TYPES,
+  CHAT_TEXT_EXTENSIONS,
   MAX_CHAT_ATTACHMENTS,
   createChatAttachment,
 } from "@/lib/ai/attachments";
@@ -62,7 +67,11 @@ import {
   type SpeechRecognitionLike,
 } from "@/lib/ai/speech";
 import { toBrainChatEntry } from "@/lib/brain";
-import { DEFAULT_CHAT_MASCOT_POSE } from "@/lib/mascot";
+import {
+  DEFAULT_CHAT_MASCOT_POSE,
+  MASCOT_POSES,
+  type MascotPose,
+} from "@/lib/mascot";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { Beam } from "@/components/ui/beam";
@@ -367,12 +376,148 @@ function resizeComposer(element: HTMLTextAreaElement | null): void {
   element.style.height = `${Math.min(element.scrollHeight, MAX_COMPOSER_HEIGHT)}px`;
 }
 
+/** Files the images picker accepts. */
+const IMAGE_ACCEPT = CHAT_IMAGE_MIME_TYPES.join(",");
+
+/** Files the text file picker accepts. */
+const FILE_ACCEPT = [
+  ...CHAT_TEXT_EXTENSIONS.map((extension) => `.${extension}`),
+  "text/*",
+  "application/json",
+  "application/xml",
+  "text/xml",
+].join(",");
+
+/** Options in the composer plus menu. Images and files work now. */
+type ComposerTool = {
+  id: "images" | "files" | "web-search" | "deep-research" | "image-gen" | "email";
+  label: string;
+  hint: string;
+  icon: LucideIcon;
+  soon: boolean;
+};
+
+const COMPOSER_TOOLS: readonly ComposerTool[] = [
+  {
+    id: "images",
+    label: "Images",
+    hint: "Attach a photo or screenshot",
+    icon: ImageIcon,
+    soon: false,
+  },
+  {
+    id: "files",
+    label: "Files",
+    hint: "Attach a text or data file",
+    icon: FileText,
+    soon: false,
+  },
+  {
+    id: "web-search",
+    label: "Web search",
+    hint: "Find current race, gear, and travel facts",
+    icon: Globe,
+    soon: true,
+  },
+  {
+    id: "deep-research",
+    label: "Deep research",
+    hint: "A longer, sourced look at one question",
+    icon: Telescope,
+    soon: true,
+  },
+  {
+    id: "image-gen",
+    label: "Image gen",
+    hint: "Make a chart or picture for your plan",
+    icon: Sparkles,
+    soon: true,
+  },
+  {
+    id: "email",
+    label: "Email sender",
+    hint: "Send a plan or recap to your inbox",
+    icon: Mail,
+    soon: true,
+  },
+];
+
+/** Remember the last welcome hare pose so each visit shows a new one. */
+const CENTER_POSE_STORAGE_KEY = "splitline:ai-center-pose:v1";
+
+function readLastCenterPose(): MascotPose | null {
+  try {
+    const stored = window.sessionStorage.getItem(CENTER_POSE_STORAGE_KEY);
+    return MASCOT_POSES.includes(stored as MascotPose)
+      ? (stored as MascotPose)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Pick a different hare pose from the last one shown. */
+function nextCenterPose(avoid?: MascotPose): MascotPose {
+  const previous = avoid ?? readLastCenterPose();
+  const pool = MASCOT_POSES.filter((pose) => pose !== previous);
+  const choices = pool.length > 0 ? pool : [...MASCOT_POSES];
+  const picked =
+    choices[Math.floor(Math.random() * choices.length)] ??
+    DEFAULT_CHAT_MASCOT_POSE;
+  try {
+    window.sessionStorage.setItem(CENTER_POSE_STORAGE_KEY, picked);
+  } catch {
+    // Storage is off. The pose still changes for this visit.
+  }
+  return picked;
+}
+
+/**
+ * Welcome hare pose store. The server snapshot keeps hydration stable; the
+ * client snapshot picks a new pose for each visit to AI Coach. Unsubscribing
+ * the last listener clears it, so the next visit picks another pose.
+ */
+let centerPoseSnapshot: MascotPose | null = null;
+const centerPoseListeners = new Set<() => void>();
+
+function subscribeCenterPose(listener: () => void) {
+  centerPoseListeners.add(listener);
+  return () => {
+    centerPoseListeners.delete(listener);
+    if (centerPoseListeners.size === 0) centerPoseSnapshot = null;
+  };
+}
+
+function getCenterPoseSnapshot(): MascotPose {
+  if (centerPoseSnapshot === null) {
+    centerPoseSnapshot = nextCenterPose();
+  }
+  return centerPoseSnapshot;
+}
+
+function getCenterPoseServerSnapshot(): MascotPose {
+  return DEFAULT_CHAT_MASCOT_POSE;
+}
+
+/** Swap to a new welcome hare pose, for a fresh chat. */
+function rotateCenterPose(): void {
+  centerPoseSnapshot = nextCenterPose(centerPoseSnapshot ?? undefined);
+  for (const listener of centerPoseListeners) listener();
+}
+
 export function AiChat({ providers }: { providers: ProviderStatus }) {
   const todayKey = useTodayKey();
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
   const brain = useBrainNodes(providers.intervals);
   const chatPose = preferences.chatMascotPose ?? DEFAULT_CHAT_MASCOT_POSE;
+  // The welcome hare shows a different pose on every visit and new chat.
+  const centerPose = useSyncExternalStore(
+    subscribeCenterPose,
+    getCenterPoseSnapshot,
+    getCenterPoseServerSnapshot,
+  );
+  const [toolsOpen, setToolsOpen] = useState(false);
 
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [input, setInput] = useState("");
@@ -406,7 +551,11 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   const abortRef = useRef<AbortController | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const toolsButtonRef = useRef<HTMLButtonElement>(null);
+  const toolsMenuRef = useRef<HTMLDivElement>(null);
+  const toolsMenuId = useId();
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const voiceBaseRef = useRef("");
   const voiceFinalRef = useRef("");
@@ -442,6 +591,24 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     }
     wasPendingRef.current = isPending;
   }, [isPending, providers.ai, rateLimit]);
+
+  // Move focus into the plus menu when it opens and close it on an outside
+  // press. The plus button toggles itself, so it is not an outside press.
+  useEffect(() => {
+    if (!toolsOpen) return;
+    const firstItem = toolsMenuRef.current?.querySelector<HTMLButtonElement>(
+      '[role="menuitem"]:not(:disabled)',
+    );
+    firstItem?.focus({ preventScroll: true });
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (toolsMenuRef.current?.contains(target)) return;
+      if (toolsButtonRef.current?.contains(target)) return;
+      setToolsOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [toolsOpen]);
 
   // Grow the composer with its text, up to a limit.
   useEffect(() => {
@@ -831,6 +998,49 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     setAttachmentError(null);
   }
 
+  function closeTools(returnFocus = false) {
+    setToolsOpen(false);
+    if (returnFocus) toolsButtonRef.current?.focus({ preventScroll: true });
+  }
+
+  function pickTool(id: ComposerTool["id"]) {
+    closeTools();
+    if (id === "images") imageInputRef.current?.click();
+    else if (id === "files") fileInputRef.current?.click();
+  }
+
+  // Arrow keys move through the plus menu; Escape closes it.
+  function handleToolsKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeTools(true);
+      return;
+    }
+    if (
+      event.key !== "ArrowDown" &&
+      event.key !== "ArrowUp" &&
+      event.key !== "Home" &&
+      event.key !== "End"
+    ) {
+      return;
+    }
+    const items = Array.from(
+      toolsMenuRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitem"]:not(:disabled)',
+      ) ?? [],
+    );
+    if (items.length === 0) return;
+    event.preventDefault();
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    let next = 0;
+    if (event.key === "ArrowDown") next = (index + 1) % items.length;
+    else if (event.key === "ArrowUp")
+      next = (index - 1 + items.length) % items.length;
+    else if (event.key === "End") next = items.length - 1;
+    items[next]?.focus({ preventScroll: true });
+  }
+
   function stopListening(abort = false) {
     const recognition = recognitionRef.current;
     recognitionRef.current = null;
@@ -930,6 +1140,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
       return;
     }
     stopListening(true);
+    setToolsOpen(false);
     const source = historySources([
       ...entries,
       {
@@ -990,6 +1201,8 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   function startNewChat() {
     if (isPending) return;
     stopListening(true);
+    setToolsOpen(false);
+    rotateCenterPose();
     setEntries([]);
     setInput("");
     setAttachments([]);
@@ -1154,18 +1367,43 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
       ? buildFollowUps(entries)
       : [];
 
+  const hasContent = input.trim().length > 0 || attachments.length > 0;
+  const canSubmit = !isLocked && !attaching && Boolean(todayKey) && hasContent;
+  const canListen = !isLocked && !attaching && Boolean(todayKey);
+
+  // Bare voice mark, no ring. With no words typed it sits in the Send slot.
+  // Once words are typed it moves out beside Send and enters from the side.
+  function renderVoiceButton(movedOut: boolean) {
+    return (
+      <button
+        type="button"
+        onClick={toggleListening}
+        disabled={!canListen}
+        aria-label={listening ? "Stop voice input" : "Start voice input"}
+        aria-pressed={listening}
+        title={listening ? "Stop voice input" : "Voice input"}
+        className={cn(
+          "relative grid size-11 shrink-0 place-items-center rounded-xl text-muted transition-colors duration-150 hover:bg-surface-muted/70 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40",
+          movedOut && "composer-tool-enter",
+          listening && "text-primary",
+        )}
+      >
+        {listening ? (
+          <span aria-hidden="true" className="voice-listening-aura" />
+        ) : null}
+        <VoiceWaveIcon active={listening} className="relative" />
+      </button>
+    );
+  }
+
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-background">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-outline/70 px-4 py-2.5 sm:px-6 sm:py-3">
         <p className="truncate text-sm font-semibold text-on-surface">
           AI Coach
         </p>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <MascotPosePicker
-            value={chatPose}
-            onChange={(pose) => setPreference({ chatMascotPose: pose })}
-          />
-          {entries.length > 0 || isPending ? (
+        {entries.length > 0 || isPending ? (
+          <div className="flex shrink-0 items-center gap-1.5">
             <Button
               variant="ghost"
               size="sm"
@@ -1181,8 +1419,8 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
               />
               <span className="hidden sm:inline">New chat</span>
             </Button>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </header>
 
       <div
@@ -1198,7 +1436,12 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                   aria-hidden="true"
                   className="absolute inset-2 -z-10 rounded-full bg-primary/20 blur-2xl"
                 />
-                <MascotBadge pose={chatPose} size={104} />
+                <MascotBadge
+                  key={centerPose}
+                  pose={centerPose}
+                  size={104}
+                  className="pose-enter"
+                />
               </div>
               <h2 className="display-title mt-5 text-[1.65rem] leading-tight text-on-surface sm:text-[1.95rem]">
                 What should we look at?
@@ -1579,10 +1822,11 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
 
           {/* The beam runs only while the composer is in use: focused,
               listening or waiting on a reply. At rest it keeps the bevel. */}
+          <div className="relative">
           <Beam
             size="md"
             colorVariant="colorful"
-            active={composerFocused || isPending || listening}
+            active={composerFocused || isPending || listening || toolsOpen}
           >
           <form
             onSubmit={handleSubmit}
@@ -1662,28 +1906,45 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
               </div>
             ) : null}
 
-            <div className="flex items-end gap-1.5">
+            <div className="flex items-end gap-1">
+              <input
+                ref={imageInputRef}
+                type="file"
+                multiple
+                accept={IMAGE_ACCEPT}
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(event) => void handleFilesSelected(event)}
+              />
               <input
                 ref={fileInputRef}
                 type="file"
                 multiple
-                accept={CHAT_ATTACHMENT_ACCEPT}
+                accept={FILE_ACCEPT}
                 className="sr-only"
                 tabIndex={-1}
                 aria-hidden="true"
                 onChange={(event) => void handleFilesSelected(event)}
               />
               <button
+                ref={toolsButtonRef}
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => setToolsOpen((open) => !open)}
                 disabled={
                   isLocked ||
                   attaching ||
                   attachments.length >= MAX_CHAT_ATTACHMENTS
                 }
-                aria-label="Add images or files"
-                title="Add images or files"
-                className="chip-3d grid size-11 shrink-0 place-items-center text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Add images, files, and more"
+                title="Add images, files, and more"
+                aria-haspopup="menu"
+                aria-expanded={toolsOpen}
+                aria-controls={toolsOpen ? toolsMenuId : undefined}
+                className={cn(
+                  "grid size-11 shrink-0 place-items-center rounded-xl text-muted transition-colors duration-150 hover:bg-surface-muted/70 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40",
+                  toolsOpen && "bg-surface-muted/70 text-on-surface",
+                )}
               >
                 {attaching ? (
                   <LoaderCircle
@@ -1694,7 +1955,10 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                 ) : (
                   <Plus
                     aria-hidden="true"
-                    className="size-5"
+                    className={cn(
+                      "size-5 transition-transform duration-200 motion-reduce:transition-none",
+                      toolsOpen && "rotate-45",
+                    )}
                     strokeWidth={1.9}
                   />
                 )}
@@ -1724,30 +1988,6 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                 }
                 className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-sm leading-relaxed text-on-surface outline-none placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-60"
               />
-              {speechSupported ? (
-                <button
-                  type="button"
-                  onClick={toggleListening}
-                  disabled={isLocked || attaching || !todayKey}
-                  aria-label={
-                    listening ? "Stop voice input" : "Start voice input"
-                  }
-                  aria-pressed={listening}
-                  title={listening ? "Stop voice input" : "Voice input"}
-                  className={cn(
-                    "grid size-11 shrink-0 place-items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40",
-                    listening
-                      ? "border-primary bg-primary-container text-primary"
-                      : "border-outline bg-surface text-on-surface hover:bg-surface-muted",
-                  )}
-                >
-                  <Mic
-                    aria-hidden="true"
-                    className="size-4.5"
-                    strokeWidth={1.9}
-                  />
-                </button>
-              ) : null}
               {listening ? (
                 <span role="status" className="sr-only">
                   Listening for voice input. Speak now.
@@ -1766,16 +2006,29 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                     strokeWidth={1.9}
                   />
                 </button>
+              ) : hasContent ? (
+                <>
+                  {speechSupported ? renderVoiceButton(true) : null}
+                  <button
+                    type="submit"
+                    aria-label="Send message"
+                    disabled={!canSubmit}
+                    className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <ArrowUp
+                      aria-hidden="true"
+                      className="size-4.5"
+                      strokeWidth={2.25}
+                    />
+                  </button>
+                </>
+              ) : speechSupported ? (
+                renderVoiceButton(false)
               ) : (
                 <button
                   type="submit"
                   aria-label="Send message"
-                  disabled={
-                    isLocked ||
-                    attaching ||
-                    !todayKey ||
-                    (input.trim().length === 0 && attachments.length === 0)
-                  }
+                  disabled
                   className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <ArrowUp
@@ -1788,6 +2041,66 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
             </div>
           </form>
           </Beam>
+
+          {toolsOpen ? (
+            <div
+              ref={toolsMenuRef}
+              id={toolsMenuId}
+              role="menu"
+              aria-label="Add to chat"
+              onKeyDown={handleToolsKeyDown}
+              className="composer-menu-enter absolute bottom-[calc(100%+0.5rem)] left-0 z-50 w-[19.5rem] max-w-[calc(100vw-1.5rem)] rounded-2xl surface-3d p-2 shadow-lift"
+            >
+              <p className="px-2 pb-1.5 pt-1 text-[0.68rem] font-semibold text-muted">
+                Add to chat
+              </p>
+              <ul>
+                {COMPOSER_TOOLS.map((tool) => {
+                  const Icon = tool.icon;
+                  return (
+                    <li key={tool.id} className="composer-menu-item">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={tool.soon}
+                        aria-disabled={tool.soon || undefined}
+                        onClick={() => pickTool(tool.id)}
+                        className={cn(
+                          "flex w-full items-start gap-3 rounded-xl px-2 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+                          tool.soon
+                            ? "cursor-not-allowed opacity-55"
+                            : "hover:bg-surface-muted",
+                        )}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-muted text-on-surface"
+                        >
+                          <Icon className="size-4" strokeWidth={1.8} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2">
+                            <span className="text-sm font-medium leading-tight text-on-surface">
+                              {tool.label}
+                            </span>
+                            {tool.soon ? (
+                              <span className="rounded-full border border-outline bg-surface-muted/60 px-1.5 py-0.5 text-[0.6rem] font-semibold leading-none text-muted">
+                                Soon
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="mt-1 block text-xs leading-snug text-muted">
+                            {tool.hint}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
+          </div>
           <p className="mt-2 hidden text-center text-[0.68rem] leading-relaxed text-muted sm:block">
             Enter to send · Shift+Enter for a new line · AI can make mistakes,
             so check important details.

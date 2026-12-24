@@ -7,6 +7,8 @@ export type ProviderId =
   | "strava"
   | "garminMcp"
   | "todoist"
+  | "googleTasks"
+  | "googleCalendar"
   | "ai";
 
 export type ProviderStatus = Record<ProviderId, boolean>;
@@ -20,6 +22,12 @@ type SessionProviders = {
   stravaAthleteId?: string;
   garminMcpUrl?: string;
   todoistApiKey?: string;
+  googleTasksAccessToken?: string;
+  googleTasksRefreshToken?: string;
+  googleTasksConnectedAt?: number;
+  googleCalendarAccessToken?: string;
+  googleCalendarRefreshToken?: string;
+  googleCalendarConnectedAt?: number;
   aiApiKey?: string;
   demo?: boolean;
 };
@@ -40,6 +48,20 @@ export function providersFromSession(
       ),
     garminMcp: !demo && Boolean(session?.garminMcpUrl),
     todoist: !demo && Boolean(session?.todoistApiKey),
+    googleTasks:
+      !demo &&
+      Boolean(
+        session?.googleTasksAccessToken &&
+          session?.googleTasksRefreshToken &&
+          session?.googleTasksConnectedAt,
+      ),
+    googleCalendar:
+      !demo &&
+      Boolean(
+        session?.googleCalendarAccessToken &&
+          session?.googleCalendarRefreshToken &&
+          session?.googleCalendarConnectedAt,
+      ),
     ai: demo || Boolean(session?.aiApiKey || hasServerAiKey()),
   };
 }

@@ -138,6 +138,8 @@ export async function readSessionFromCookies(): Promise<SessionPayload | null> {
         rest.garminMcpUrl ||
         rest.aiApiKey ||
         rest.todoistApiKey ||
+        rest.googleTasksRefreshToken ||
+        rest.googleCalendarRefreshToken ||
         (rest.stravaAccessToken &&
           rest.stravaRefreshToken &&
           rest.stravaAthleteId),

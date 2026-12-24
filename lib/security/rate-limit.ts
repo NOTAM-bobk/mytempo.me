@@ -115,6 +115,9 @@ export const webSearchRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
 /** Weather lookups are limited per session: 30 per minute. */
 export const weatherRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
 
+/** Google Tasks writes and Google Calendar syncs, per session: 30 per minute. */
+export const googleWriteRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
+
 /** Strava automation scans are limited per session: 10 per minute. */
 export const stravaAutomationRateLimiter = new SlidingWindowRateLimiter(
   10,

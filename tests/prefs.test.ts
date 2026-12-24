@@ -29,6 +29,8 @@ describe("preferences", () => {
       calendarShowNotes: true,
       calendarShowMetrics: true,
       calendarShowTodoist: true,
+      calendarShowGoogleTasks: true,
+      calendarShowGoogleCalendar: true,
       calendarInverted: false,
       offlineSnapshot: false,
       progressEnabled: true,
@@ -90,6 +92,8 @@ describe("preferences", () => {
       calendarShowNotes: false,
       calendarShowMetrics: false,
       calendarShowTodoist: true,
+      calendarShowGoogleTasks: true,
+      calendarShowGoogleCalendar: true,
       calendarInverted: true,
       offlineSnapshot: true,
       progressEnabled: false,
@@ -129,6 +133,8 @@ describe("preferences", () => {
       calendarShowNotes: true,
       calendarShowMetrics: true,
       calendarShowTodoist: true,
+      calendarShowGoogleTasks: true,
+      calendarShowGoogleCalendar: true,
       calendarInverted: false,
       offlineSnapshot: false,
       progressEnabled: true,
@@ -233,6 +239,8 @@ describe("preferences", () => {
           garminMcp: false,
 
           todoist: false,
+          googleTasks: false,
+          googleCalendar: false,
           ai: false,
         },
         DEFAULT_PREFERENCES,
@@ -254,6 +262,8 @@ describe("preferences", () => {
       garminMcp: false,
 
       todoist: false,
+      googleTasks: false,
+      googleCalendar: false,
       ai: false,
     };
     expect(getNavUnavailableReason("calendar", providers, preferences)).toMatch(
@@ -266,7 +276,7 @@ describe("preferences", () => {
       getNavUnavailableReason(
         "fitness",
         { intervals: false, garmin: true, strava: false, garminMcp: false,
- todoist: false, ai: false },
+ todoist: false, googleTasks: false, googleCalendar: false, ai: false },
         preferences,
       ),
     ).toBeNull();
@@ -275,7 +285,7 @@ describe("preferences", () => {
       getNavUnavailableReason(
         "progress",
         { intervals: true, garmin: false, strava: false, garminMcp: false,
- todoist: false, ai: false },
+ todoist: false, googleTasks: false, googleCalendar: false, ai: false },
         { progressEnabled: false },
       ),
     ).toMatch(/Progress & Achievements/);
@@ -283,7 +293,7 @@ describe("preferences", () => {
       getNavUnavailableReason(
         "progress",
         { intervals: true, garmin: false, strava: false, garminMcp: false,
- todoist: false, ai: false },
+ todoist: false, googleTasks: false, googleCalendar: false, ai: false },
         { progressEnabled: true },
       ),
     ).toBeNull();

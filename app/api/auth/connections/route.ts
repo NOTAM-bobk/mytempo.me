@@ -269,6 +269,16 @@ export async function DELETE(request: NextRequest) {
     delete nextCredentials.garminMcpToken;
   } else if (parsed.data.provider === "todoist") {
     delete nextCredentials.todoistApiKey;
+  } else if (parsed.data.provider === "googleTasks") {
+    delete nextCredentials.googleTasksAccessToken;
+    delete nextCredentials.googleTasksRefreshToken;
+    delete nextCredentials.googleTasksExpiresAt;
+    delete nextCredentials.googleTasksConnectedAt;
+  } else if (parsed.data.provider === "googleCalendar") {
+    delete nextCredentials.googleCalendarAccessToken;
+    delete nextCredentials.googleCalendarRefreshToken;
+    delete nextCredentials.googleCalendarExpiresAt;
+    delete nextCredentials.googleCalendarConnectedAt;
   } else {
     delete nextCredentials.aiApiKey;
     delete nextCredentials.aiBaseUrl;
@@ -283,6 +293,8 @@ export async function DELETE(request: NextRequest) {
     !providers.garmin &&
     !providers.strava &&
     !providers.todoist &&
+    !providers.googleTasks &&
+    !providers.googleCalendar &&
     !session.account
   ) {
     const response = NextResponse.json({ ok: true, providers });

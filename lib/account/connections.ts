@@ -46,6 +46,7 @@ const STRAVA_ATHLETE_ID_PATTERN = /^\d{1,20}$/;
 const STRAVA_ATHLETE_NAME_PATTERN = /^[\x20-\x7E]{1,120}$/;
 const STRAVA_SCOPE_PATTERN = /^[A-Za-z0-9_:, ]{0,200}$/;
 const TODOIST_TOKEN_PATTERN = /^[\x21-\x7E]{8,512}$/;
+const GOOGLE_TOKEN_PATTERN = /^[\x21-\x7E]{8,4096}$/;
 
 export type ConnectionKeys = {
   apiKey?: string;
@@ -64,6 +65,14 @@ export type ConnectionKeys = {
   aiBaseUrl?: string;
   aiModel?: string;
   todoistApiKey?: string;
+  googleTasksAccessToken?: string;
+  googleTasksRefreshToken?: string;
+  googleTasksExpiresAt?: number;
+  googleTasksConnectedAt?: number;
+  googleCalendarAccessToken?: string;
+  googleCalendarRefreshToken?: string;
+  googleCalendarExpiresAt?: number;
+  googleCalendarConnectedAt?: number;
 };
 
 const connectionKeysSchema = z
@@ -84,6 +93,14 @@ const connectionKeysSchema = z
     aiBaseUrl: z.string().regex(AI_BASE_URL_PATTERN).optional(),
     aiModel: z.string().regex(AI_MODEL_PATTERN).optional(),
     todoistApiKey: z.string().regex(TODOIST_TOKEN_PATTERN).optional(),
+    googleTasksAccessToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
+    googleTasksRefreshToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
+    googleTasksExpiresAt: z.number().int().positive().optional(),
+    googleTasksConnectedAt: z.number().int().positive().optional(),
+    googleCalendarAccessToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
+    googleCalendarRefreshToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
+    googleCalendarExpiresAt: z.number().int().positive().optional(),
+    googleCalendarConnectedAt: z.number().int().positive().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -129,6 +146,38 @@ const connectionKeysSchema = z
         message: "Strava connection details are incomplete.",
       });
     }
+    const googleTasksCore = [
+      value.googleTasksAccessToken,
+      value.googleTasksRefreshToken,
+      value.googleTasksExpiresAt,
+      value.googleTasksConnectedAt,
+    ];
+    if (
+      googleTasksCore.some((item) => item !== undefined) &&
+      !googleTasksCore.every((item) => item !== undefined)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["googleTasksAccessToken"],
+        message: "Google Tasks connection details are incomplete.",
+      });
+    }
+    const googleCalendarCore = [
+      value.googleCalendarAccessToken,
+      value.googleCalendarRefreshToken,
+      value.googleCalendarExpiresAt,
+      value.googleCalendarConnectedAt,
+    ];
+    if (
+      googleCalendarCore.some((item) => item !== undefined) &&
+      !googleCalendarCore.every((item) => item !== undefined)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["googleCalendarAccessToken"],
+        message: "Google Calendar connection details are incomplete.",
+      });
+    }
   });
 
 const KEY_FIELDS = [
@@ -148,6 +197,14 @@ const KEY_FIELDS = [
   "aiBaseUrl",
   "aiModel",
   "todoistApiKey",
+  "googleTasksAccessToken",
+  "googleTasksRefreshToken",
+  "googleTasksExpiresAt",
+  "googleTasksConnectedAt",
+  "googleCalendarAccessToken",
+  "googleCalendarRefreshToken",
+  "googleCalendarExpiresAt",
+  "googleCalendarConnectedAt",
 ] as const satisfies readonly (keyof ConnectionKeys)[];
 
 /** Copy only provider keys and tokens out of a session-shaped object. */
@@ -184,6 +241,8 @@ export function hasConnectionKeys(keys: ConnectionKeys): boolean {
     aiApiKey?: string;
     stravaRefreshToken?: string;
     todoistApiKey?: string;
+    googleTasksRefreshToken?: string;
+    googleCalendarRefreshToken?: string;
   };
   return Boolean(
     (keys.apiKey && keys.athleteId) ||
@@ -191,7 +250,9 @@ export function hasConnectionKeys(keys: ConnectionKeys): boolean {
       providers.garminMcpUrl ||
       providers.aiApiKey ||
       providers.stravaRefreshToken ||
-      providers.todoistApiKey,
+      providers.todoistApiKey ||
+      providers.googleTasksRefreshToken ||
+      providers.googleCalendarRefreshToken,
   );
 }
 

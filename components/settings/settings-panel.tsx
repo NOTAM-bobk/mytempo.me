@@ -102,32 +102,25 @@ const CONNECTIONS: readonly ConnectionMeta[] = [
     iconClass: "bg-secondary-container text-on-secondary-container",
   },
   {
+    id: "googleTasks",
+    name: "Google Tasks",
+    summary: "Add Google Tasks and show them on your calendar",
+    icon: ListChecks,
+    iconClass: "bg-secondary-container text-on-secondary-container",
+  },
+  {
+    id: "googleCalendar",
+    name: "Google Calendar",
+    summary: "Two-way sync with your Google Calendar",
+    icon: CalendarDays,
+    iconClass: "bg-data-soft text-data",
+  },
+  {
     id: "ai",
     name: "AI Coach",
     summary: "Chat to plan and create workouts",
     icon: Sparkles,
     iconClass: "bg-tertiary-container text-on-tertiary-container",
-  },
-];
-
-/** Connections that are not open yet. Shown greyed out in the list. */
-const COMING_SOON_CONNECTIONS: readonly {
-  id: string;
-  name: string;
-  summary: string;
-  icon: LucideIcon;
-}[] = [
-  {
-    id: "google-tasks",
-    name: "Google Tasks",
-    summary: "Bring your Google Tasks into the calendar",
-    icon: ListChecks,
-  },
-  {
-    id: "google-calendar",
-    name: "Google Calendar",
-    summary: "Two-way sync with your Google Calendar",
-    icon: CalendarDays,
   },
 ];
 
@@ -180,6 +173,9 @@ export function SettingsPanel({
   stravaNotice = null,
   stravaConfigured = false,
   stravaAthleteName = null,
+  googleConfigured = false,
+  googleTasksNotice = null,
+  googleCalendarNotice = null,
   account = null,
   welcome = false,
   keyStorage = "account",
@@ -192,6 +188,9 @@ export function SettingsPanel({
   stravaNotice?: { tone: "success" | "error"; message: string } | null;
   stravaConfigured?: boolean;
   stravaAthleteName?: string | null;
+  googleConfigured?: boolean;
+  googleTasksNotice?: { tone: "success" | "error"; message: string } | null;
+  googleCalendarNotice?: { tone: "success" | "error"; message: string } | null;
   account?: AccountInfo | null;
   welcome?: boolean;
   keyStorage?: "account" | "local";
@@ -517,6 +516,190 @@ export function SettingsPanel({
       );
     }
 
+    if (id === "googleTasks") {
+      if (!providers.googleTasks) {
+        return (
+          <>
+            <p className="max-w-xl text-sm leading-relaxed text-muted">
+              Connect Google Tasks to add tasks from your calendar. Tasks with
+              a due date show on the calendar as read-only entries.
+            </p>
+            {!account ? (
+              accountGate
+            ) : googleConfigured ? (
+              <a
+                href="/api/google/oauth/start?kind=tasks&returnTo=/settings"
+                className={buttonClassName({ className: "mt-4" })}
+              >
+                <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+                Connect Google
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={1.9}
+                />
+              </a>
+            ) : (
+              <InlineAlert tone="info" className="mt-4">
+                <span>
+                  Google Tasks is not set up on this server yet. Add{" "}
+                  <code className="font-mono text-[0.9em]">
+                    GOOGLE_CLIENT_ID
+                  </code>{" "}
+                  and{" "}
+                  <code className="font-mono text-[0.9em]">
+                    GOOGLE_CLIENT_SECRET
+                  </code>
+                  , then register the callback URL{" "}
+                  <code className="font-mono text-[0.9em]">
+                    /api/google/oauth/callback
+                  </code>{" "}
+                  in your Google Cloud OAuth client.
+                </span>
+              </InlineAlert>
+            )}
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              Google sign-in opens on accounts.google.com. zone2.fyi asks for
+              permission to read and add tasks. Tokens stay in the encrypted
+              session cookie.
+            </p>
+          </>
+        );
+      }
+      return (
+        <>
+          <p className="max-w-xl text-sm leading-relaxed text-muted">
+            Google Tasks is connected. Tasks with a due date show on your
+            calendar as read-only entries. Add a task from the calendar with
+            Add task.
+          </p>
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-outline bg-surface px-4 py-3">
+            <div className="min-w-0">
+              <p
+                id="google-tasks-calendar-label"
+                className="text-sm font-medium text-on-surface"
+              >
+                Show Google Tasks on calendar
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                Turn this off to hide tasks without removing the connection.
+              </p>
+            </div>
+            <ToggleSwitch
+              labelledBy="google-tasks-calendar-label"
+              checked={preferences.calendarShowGoogleTasks}
+              onChange={(value) =>
+                setPreference({ calendarShowGoogleTasks: value })
+              }
+            />
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link
+              href="/calendar"
+              className={buttonClassName({ variant: "outline", size: "sm" })}
+            >
+              Open calendar
+            </Link>
+            <RemoveConnectionButton provider="googleTasks" />
+          </div>
+        </>
+      );
+    }
+
+    if (id === "googleCalendar") {
+      if (!providers.googleCalendar) {
+        return (
+          <>
+            <p className="max-w-xl text-sm leading-relaxed text-muted">
+              Connect Google Calendar to see your Google events on the
+              calendar and copy planned training from zone2.fyi to Google
+              Calendar. Google sign-in asks for permission to read and edit
+              events on your primary calendar.
+            </p>
+            {!account ? (
+              accountGate
+            ) : googleConfigured ? (
+              <a
+                href="/api/google/oauth/start?kind=calendar&returnTo=/settings"
+                className={buttonClassName({ className: "mt-4" })}
+              >
+                <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+                Connect Google
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={1.9}
+                />
+              </a>
+            ) : (
+              <InlineAlert tone="info" className="mt-4">
+                <span>
+                  Google Calendar is not set up on this server yet. Add{" "}
+                  <code className="font-mono text-[0.9em]">
+                    GOOGLE_CLIENT_ID
+                  </code>{" "}
+                  and{" "}
+                  <code className="font-mono text-[0.9em]">
+                    GOOGLE_CLIENT_SECRET
+                  </code>
+                  , then register the callback URL{" "}
+                  <code className="font-mono text-[0.9em]">
+                    /api/google/oauth/callback
+                  </code>{" "}
+                  in your Google Cloud OAuth client.
+                </span>
+              </InlineAlert>
+            )}
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              Google sign-in opens on accounts.google.com. zone2.fyi never sees
+              your Google password, and the tokens stay in the encrypted
+              session cookie.
+            </p>
+          </>
+        );
+      }
+      return (
+        <>
+          <p className="max-w-xl text-sm leading-relaxed text-muted">
+            Google Calendar is connected. Events from your primary Google
+            Calendar show here as read-only entries, and planned training
+            (workouts and races) copies to Google Calendar for the dates you
+            view.
+          </p>
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-outline bg-surface px-4 py-3">
+            <div className="min-w-0">
+              <p
+                id="google-calendar-events-label"
+                className="text-sm font-medium text-on-surface"
+              >
+                Show Google Calendar events on calendar
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                Turn this off to hide Google events without removing the
+                connection. Planned training still syncs to Google Calendar.
+              </p>
+            </div>
+            <ToggleSwitch
+              labelledBy="google-calendar-events-label"
+              checked={preferences.calendarShowGoogleCalendar}
+              onChange={(value) =>
+                setPreference({ calendarShowGoogleCalendar: value })
+              }
+            />
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link
+              href="/calendar"
+              className={buttonClassName({ variant: "outline", size: "sm" })}
+            >
+              Open calendar
+            </Link>
+            <RemoveConnectionButton provider="googleCalendar" />
+          </div>
+        </>
+      );
+    }
+
     if (id === "garminMcp") {
       if (!providers.garminMcp) {
         return (
@@ -597,6 +780,18 @@ export function SettingsPanel({
         </InlineAlert>
       ) : null}
 
+      {googleTasksNotice ? (
+        <InlineAlert tone={googleTasksNotice.tone}>
+          {googleTasksNotice.message}
+        </InlineAlert>
+      ) : null}
+
+      {googleCalendarNotice ? (
+        <InlineAlert tone={googleCalendarNotice.tone}>
+          {googleCalendarNotice.message}
+        </InlineAlert>
+      ) : null}
+
       {account ? (
         <SettingsAccountSection account={account} showWelcome={welcome} />
       ) : null}
@@ -626,9 +821,11 @@ export function SettingsPanel({
             Create a zone2 account before you connect a wearable. Pick a
             connection to see what it needs. Keys and tokens save to your
             account by default, so logging in on another device loads your
-            data. Only keys are saved, never activities or fitness data. Strava
-            lets automations update new activities, and Garmin MCP adds workout
-            write access when the server offers it.
+            data. Only keys are saved, never activities or fitness data. Google
+            Tasks and Google Calendar read and write live in Google; their
+            tokens save like other keys. Strava lets automations update new
+            activities, and Garmin MCP adds workout write access when the server
+            offers it.
           </p>
           {account ? (
             <div className="mt-4">
@@ -704,34 +901,6 @@ export function SettingsPanel({
                     {renderConnectionBody(connection.id)}
                   </div>
                 ) : null}
-              </li>
-            );
-          })}
-          {COMING_SOON_CONNECTIONS.map((connection) => {
-            const Icon = connection.icon;
-            return (
-              <li key={connection.id}>
-                <div className="flex w-full cursor-not-allowed items-center gap-3 px-5 py-3.5 opacity-55 sm:px-6">
-                  <span
-                    aria-hidden="true"
-                    className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-muted text-muted"
-                  >
-                    <Icon className="size-4" strokeWidth={1.85} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-sm font-medium text-on-surface">
-                        {connection.name}
-                      </span>
-                      <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.68rem] font-medium text-muted">
-                        Coming soon
-                      </span>
-                    </span>
-                    <span className="mt-0.5 block text-sm text-muted">
-                      {connection.summary}
-                    </span>
-                  </span>
-                </div>
               </li>
             );
           })}

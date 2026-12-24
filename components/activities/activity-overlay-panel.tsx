@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Layers, LoaderCircle } from "lucide-react";
+import { Layers, LoaderCircle } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -12,6 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { ActivitySourcePicker } from "@/components/activities/activity-source-picker";
 import { ChartTooltipCard } from "@/components/fitness/chart-tooltip";
 import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -23,6 +24,8 @@ import {
   useActivityFileStreamsMany,
   useActivityFilesOverview,
 } from "@/hooks/use-activity-files";
+import { useActivitySourceEntries } from "@/hooks/use-activity-sources";
+import { useProviderActivityStreamsMany } from "@/hooks/use-activity-streams";
 import { cleanActivityStreams } from "@/lib/activity-files/clean";
 import {
   OVERLAY_MAX_TRACES,
@@ -37,24 +40,16 @@ import {
   type OverlayXMode,
 } from "@/lib/activity-files/overlay";
 import type { ActivityFileSummary } from "@/lib/activity-files/types";
+import {
+  activityFileSourceMeta,
+  activityOverlayTrace,
+  activitySourceKey,
+  toActivitySourceOptions,
+  type ActivitySourceChoice,
+  type ActivitySourceOption,
+} from "@/lib/activity-sources";
 import type { ActivityDetail, ActivityStreams } from "@/lib/intervals/types";
-import { getSportLabel } from "@/lib/sports";
-import { formatDistance, formatDuration, type UnitSystem } from "@/lib/units";
-import { cn } from "@/lib/utils";
-
-function fileMeta(file: ActivityFileSummary, unitSystem: UnitSystem): string {
-  return [
-    file.sport ? getSportLabel(file.sport) : null,
-    file.distanceMeters !== null
-      ? formatDistance(file.distanceMeters, unitSystem)
-      : null,
-    file.movingTimeSeconds !== null
-      ? formatDuration(file.movingTimeSeconds)
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
+import type { UnitSystem } from "@/lib/units";
 
 function OverlayTooltip({
   active,
@@ -86,20 +81,31 @@ function OverlayTooltip({
 
 /**
  * Overlay chart on the activity detail page: the open activity is always the
- * first trace, and ready files from the activity file library can be added to
- * compare up to four workouts on one chart.
+ * first trace, and other activities, saved activities, or ready files can be
+ * added to compare up to four workouts on one chart.
  */
 export function ActivityOverlayPanel({
   activity,
   streams,
   unitSystem,
+  activitiesEnabled = true,
 }: {
   activity: ActivityDetail;
   streams: ActivityStreams;
   unitSystem: UnitSystem;
+  /** False when no provider is connected, so only the open activity and files can load. */
+  activitiesEnabled?: boolean;
 }) {
   const overviewQuery = useActivityFilesOverview();
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const {
+    activities: activityEntries,
+    saved: savedEntries,
+    activitiesPending,
+    activitiesError,
+    activitiesRetrying,
+    activitiesRefetch,
+  } = useActivitySourceEntries(activitiesEnabled);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [metric, setMetric] = useState<OverlayMetricId>("heartrate");
   const [xMode, setXMode] = useState<OverlayXMode>("elapsed");
 
@@ -112,6 +118,33 @@ export function ActivityOverlayPanel({
         : [],
     [overview],
   );
+  const fileSources = useMemo<ActivitySourceChoice[]>(
+    () =>
+      readyFiles.map((file) => ({
+        key: activitySourceKey("file", file.id),
+        kind: "file",
+        id: file.id,
+        title: file.title,
+        meta: activityFileSourceMeta(file, unitSystem),
+        file,
+      })),
+    [readyFiles, unitSystem],
+  );
+  // The open activity is already the first trace, so it is left out of the lists.
+  const otherEntries = useMemo(
+    () =>
+      [...activityEntries, ...savedEntries].filter(
+        (source) => source.id !== activity.id,
+      ),
+    [activityEntries, savedEntries, activity.id],
+  );
+  const sourcesByKey = useMemo(() => {
+    const map = new Map<string, ActivitySourceChoice>();
+    for (const source of [...otherEntries, ...fileSources]) {
+      map.set(source.key, source);
+    }
+    return map;
+  }, [otherEntries, fileSources]);
 
   const currentTrace = useMemo<OverlayTrace | null>(() => {
     const cleaned = cleanActivityStreams(streams, {
@@ -139,50 +172,92 @@ export function ActivityOverlayPanel({
     0,
     OVERLAY_MAX_TRACES - (currentTrace ? 1 : 0),
   );
-  const activeIds = useMemo(
+  const selectedSources = useMemo(
     () =>
-      selectedIds
-        .filter(
-          (id) =>
-            readyFiles.some((file) => file.id === id) &&
-            id !== `current:${activity.id}`,
-        )
+      selectedKeys
+        .flatMap((key) => {
+          const source = sourcesByKey.get(key);
+          return source ? [source] : [];
+        })
         .slice(0, maxOthers),
-    [selectedIds, readyFiles, activity.id, maxOthers],
+    [selectedKeys, sourcesByKey, maxOthers],
   );
-  const streamsQueries = useActivityFileStreamsMany(
-    activeIds,
-    libraryAvailable && activeIds.length > 0,
+  const activeKeys = useMemo(
+    () => selectedSources.map((source) => source.key),
+    [selectedSources],
+  );
+  const selectedFileIds = useMemo(
+    () =>
+      selectedSources
+        .filter((source) => source.kind === "file" && source.file)
+        .map((source) => source.id),
+    [selectedSources],
+  );
+  const selectedActivityIds = useMemo(
+    () =>
+      selectedSources
+        .filter((source) => source.kind !== "file" && source.activity)
+        .map((source) => source.id),
+    [selectedSources],
+  );
+  const fileStreams = useActivityFileStreamsMany(
+    selectedFileIds,
+    libraryAvailable && selectedFileIds.length > 0,
+  );
+  const activityStreams = useProviderActivityStreamsMany(
+    selectedActivityIds,
+    activitiesEnabled && selectedActivityIds.length > 0,
   );
 
   const traces = useMemo<OverlayTrace[]>(() => {
-    const library: OverlayTrace[] = [];
-    activeIds.forEach((id, index) => {
-      const file = readyFiles.find((item) => item.id === id);
-      const payload = streamsQueries.data[index];
-      if (!file || !payload) return;
-      const cleaned = cleanActivityStreams(payload.streams, {
-        fixZeros: true,
-        smoothSpikes: true,
-        excludeStoppedTime: false,
-      });
-      library.push({
-        id: file.id,
-        label: file.title,
-        source: "library",
-        sport: file.sport,
-        startedAt: file.startedAt,
-        durationSeconds: file.movingTimeSeconds ?? file.durationSeconds,
-        distanceMeters: file.distanceMeters,
-        averageHeartRate: file.averageHeartRate,
-        averagePowerWatts: file.averagePowerWatts,
-        streams: cleaned.streams,
-      });
-    });
-    return currentTrace ? [currentTrace, ...library] : library;
-  }, [activeIds, readyFiles, streamsQueries.data, currentTrace]);
+    const picked: OverlayTrace[] = [];
+    let fileIndex = 0;
+    let activityIndex = 0;
+    for (const source of selectedSources) {
+      if (source.kind === "file") {
+        const payload = fileStreams.data[fileIndex];
+        fileIndex += 1;
+        if (!source.file || !payload) continue;
+        const cleaned = cleanActivityStreams(payload.streams, {
+          fixZeros: true,
+          smoothSpikes: true,
+          excludeStoppedTime: false,
+        });
+        picked.push({
+          id: source.key,
+          label: source.file.title,
+          source: "library",
+          sport: source.file.sport,
+          startedAt: source.file.startedAt,
+          durationSeconds:
+            source.file.movingTimeSeconds ?? source.file.durationSeconds,
+          distanceMeters: source.file.distanceMeters,
+          averageHeartRate: source.file.averageHeartRate,
+          averagePowerWatts: source.file.averagePowerWatts,
+          streams: cleaned.streams,
+        });
+      } else {
+        const payload = activityStreams.data[activityIndex];
+        activityIndex += 1;
+        if (!source.activity || !payload) continue;
+        const cleaned = cleanActivityStreams(payload, {
+          fixZeros: true,
+          smoothSpikes: true,
+          excludeStoppedTime: false,
+        });
+        picked.push(
+          activityOverlayTrace(source.key, source.activity, cleaned.streams),
+        );
+      }
+    }
+    return currentTrace ? [currentTrace, ...picked] : picked;
+  }, [
+    selectedSources,
+    fileStreams.data,
+    activityStreams.data,
+    currentTrace,
+  ]);
 
-  const atLimit = activeIds.length >= maxOthers;
   const supportsDistance = overlaySupportsDistance(traces);
   const effectiveXMode: OverlayXMode =
     xMode === "distance" && !supportsDistance ? "elapsed" : xMode;
@@ -204,15 +279,54 @@ export function ActivityOverlayPanel({
       value: item.id,
       label: item.id === "percent" ? "% of total" : item.label,
     }));
+  const activityOptions = useMemo<ActivitySourceOption[]>(
+    () =>
+      toActivitySourceOptions(
+        otherEntries.filter((source) => source.kind === "activity"),
+      ),
+    [otherEntries],
+  );
+  const savedOptions = useMemo(
+    () =>
+      toActivitySourceOptions(
+        otherEntries.filter((source) => source.kind === "saved"),
+      ),
+    [otherEntries],
+  );
+  const fileOptions = useMemo(
+    () => toActivitySourceOptions(fileSources),
+    [fileSources],
+  );
 
-  function toggleFile(fileId: string) {
-    setSelectedIds((current) => {
-      if (current.includes(fileId)) {
-        return current.filter((id) => id !== fileId);
-      }
-      if (activeIds.length >= maxOthers) return current;
-      return [...current, fileId];
+  function toggleSource(key: string) {
+    setSelectedKeys((current) => {
+      if (current.includes(key)) return current.filter((item) => item !== key);
+      const active = current
+        .filter((item) => sourcesByKey.has(item))
+        .slice(0, maxOthers);
+      if (active.length >= maxOthers) return current;
+      const next = sourcesByKey.get(key);
+      if (!next) return current;
+      // The same provider activity can be listed as both recent and saved.
+      const withoutSameActivity =
+        next.kind === "file"
+          ? active
+          : active.filter((item) => {
+              const source = sourcesByKey.get(item);
+              return !source || source.kind === "file" || source.id !== next.id;
+            });
+      return [...withoutSameActivity, key];
     });
+  }
+
+  function traceColor(key: string): string | null {
+    const traceIndex = traces.findIndex((trace) => trace.id === key);
+    if (traceIndex >= 0) return overlayColorVar(traceIndex);
+    const sourceIndex = selectedSources.findIndex(
+      (source) => source.key === key,
+    );
+    if (sourceIndex < 0) return null;
+    return overlayColorVar(sourceIndex + (currentTrace ? 1 : 0));
   }
 
   return (
@@ -229,9 +343,9 @@ export function ActivityOverlayPanel({
             Overlay
           </h2>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
-            Compare this activity with ready files from your library on one
-            chart. Zero readings, dropouts, and spikes are corrected before
-            drawing.
+            Compare this activity with your other activities, saved
+            activities, or ready files from your library on one chart. Zero
+            readings, dropouts, and spikes are corrected before drawing.
           </p>
         </div>
         <Link
@@ -244,13 +358,13 @@ export function ActivityOverlayPanel({
 
       {overviewQuery.isError ? (
         <InlineAlert tone="error" className="mt-3">
-          The activity file library could not load. You can still see this
-          activity on the chart.
+          The activity file library could not load. You can still compare your
+          activities on the chart.
         </InlineAlert>
       ) : overview?.available === false ? (
         <InlineAlert tone="info" className="mt-3">
-          {overview.message} Only this activity is shown. Upload files to the
-          library to compare more.
+          {overview.message} Compare with your other activities, or upload
+          files to the library to compare more.
         </InlineAlert>
       ) : null}
 
@@ -289,13 +403,15 @@ export function ActivityOverlayPanel({
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
         <div className="min-w-0">
-          {streamsQueries.isError ? (
+          {fileStreams.isError || activityStreams.isError ? (
             <InlineAlert tone="error" className="mb-3">
               One or more workout streams could not load. Try again or remove
-              the file.
+              the workout.
             </InlineAlert>
           ) : null}
-          {streamsQueries.isPending && activeIds.length > 0 ? (
+          {((fileStreams.isPending && selectedFileIds.length > 0) ||
+            (activityStreams.isPending && selectedActivityIds.length > 0)) &&
+          selectedSources.length > 0 ? (
             <div
               role="status"
               className="flex h-[280px] items-center justify-center gap-2 rounded-2xl border border-dashed border-outline text-sm text-muted sm:h-[320px]"
@@ -314,7 +430,7 @@ export function ActivityOverlayPanel({
                 overlay yet
               </p>
               <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted">
-                Pick another metric, or add a ready file from your library.
+                Pick another metric, or add another activity or file.
               </p>
             </div>
           ) : (
@@ -410,10 +526,11 @@ export function ActivityOverlayPanel({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-on-surface">
-                Add from library
+                Add workouts
               </h3>
               <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                Pick up to {maxOthers} ready {maxOthers === 1 ? "file" : "files"}.
+                Pick up to {maxOthers} more{" "}
+                {maxOthers === 1 ? "workout" : "workouts"} to compare.
               </p>
             </div>
             <span className="tnum shrink-0 rounded-lg border border-outline bg-surface-muted px-2 py-1 text-[0.68rem] font-medium text-muted">
@@ -421,67 +538,37 @@ export function ActivityOverlayPanel({
             </span>
           </div>
 
-          {!libraryAvailable ? (
-            <p className="mt-3 rounded-2xl border border-dashed border-outline px-4 py-4 text-xs leading-relaxed text-muted">
-              Activity files from the library appear here when the library is
-              available.
-            </p>
-          ) : readyFiles.length === 0 ? (
-            <p className="mt-3 rounded-2xl border border-dashed border-outline px-4 py-4 text-xs leading-relaxed text-muted">
-              No ready activity files yet.{" "}
-              <Link
-                href="/activities/files"
-                className="font-medium text-secondary underline-offset-4 hover:underline"
-              >
-                Upload a file
-              </Link>{" "}
-              to compare it with this activity.
-            </p>
-          ) : (
-            <ul className="mt-3 max-h-[18rem] space-y-1.5 overflow-y-auto pr-1">
-              {readyFiles.map((file) => {
-                const selected = activeIds.includes(file.id);
-                return (
-                  <li key={file.id}>
-                    <button
-                      type="button"
-                      onClick={() => toggleFile(file.id)}
-                      aria-pressed={selected}
-                      disabled={!selected && atLimit}
-                      className={cn(
-                        "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
-                        selected
-                          ? "border-primary/40 bg-surface-muted"
-                          : "border-outline bg-surface hover:bg-surface-muted/60",
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "grid size-5 shrink-0 place-items-center rounded-md border",
-                          selected
-                            ? "border-primary bg-primary text-on-primary"
-                            : "border-outline-strong",
-                        )}
-                      >
-                        {selected ? (
-                          <Check className="size-3.5" strokeWidth={2.5} />
-                        ) : null}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-on-surface">
-                          {file.title}
-                        </span>
-                        <span className="mt-0.5 block truncate text-xs text-muted">
-                          {fileMeta(file, unitSystem)}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <div className="mt-3">
+            <span id="activity-overlay-pick-label" className="sr-only">
+              Workout source
+            </span>
+            <ActivitySourcePicker
+              idPrefix="activity-overlay-source"
+              labelledBy="activity-overlay-pick-label"
+              activities={activityOptions}
+              saved={savedOptions}
+              files={fileOptions}
+              selectedKeys={activeKeys}
+              onToggle={toggleSource}
+              limit={maxOthers}
+              activitiesEnabled={activitiesEnabled}
+              savedEnabled={activitiesEnabled}
+              activitiesPending={activitiesPending}
+              activitiesError={
+                activitiesError ? activitiesError.message : null
+              }
+              activitiesRetrying={activitiesRetrying}
+              onRetryActivities={activitiesRefetch}
+              filesPending={overviewQuery.isPending}
+              filesAvailable={libraryAvailable}
+              filesUnavailableMessage={
+                overview?.available === false
+                  ? overview.message
+                  : "Your activity file library is not available on this deployment."
+              }
+              selectedColor={traceColor}
+            />
+          </div>
         </div>
       </div>
     </section>

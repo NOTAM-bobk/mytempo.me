@@ -40,7 +40,9 @@ export function CalendarSearchDialog({
     if (!dialog.open) dialog.showModal();
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
-    inputRef.current?.focus();
+    if (window.matchMedia("(pointer: fine)").matches) {
+      inputRef.current?.focus();
+    }
     return () => {
       if (dialog.open) dialog.close();
       document.documentElement.style.overflow = previousOverflow;
@@ -68,12 +70,12 @@ export function CalendarSearchDialog({
     >
       {/* Centered, then lifted by 8vh so it sits a little above the middle. */}
       <div
-        className="pointer-events-none flex h-full w-full items-end justify-center pb-[8vh] sm:items-center sm:px-6"
+        className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:px-6 sm:pb-[8vh]"
         onClick={(event) => {
           if (event.target === event.currentTarget) onClose();
         }}
       >
-        <div className="sheet-panel pointer-events-auto flex max-h-[78dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl surface-3d text-on-surface shadow-panel sm:max-h-[72dvh] sm:rounded-xl">
+        <div className="sheet-panel pointer-events-auto flex max-h-[82dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl surface-3d text-on-surface shadow-panel sm:max-h-[72dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
               <h2

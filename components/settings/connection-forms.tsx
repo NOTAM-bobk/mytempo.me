@@ -52,8 +52,11 @@ type FieldName =
   | "todoistToken";
 type FieldErrors = Partial<Record<FieldName, string>>;
 
-/** Strava connects with browser sign-in, so it has no key form here. */
-type AddableProviderId = Exclude<ProviderId, "strava">;
+/** Strava and the Google connections use browser sign-in, so they have no key form here. */
+type AddableProviderId = Exclude<
+  ProviderId,
+  "strava" | "googleTasks" | "googleCalendar"
+>;
 
 const PROVIDER_LABELS: Record<AddableProviderId, string> = {
   intervals: "intervals.icu",

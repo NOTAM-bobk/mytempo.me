@@ -15,9 +15,11 @@ import { getMonthGridDays } from "@/lib/calendar";
 import {
   formatDayLong,
   formatDayNumber,
+  formatEventCategory,
   getEventTimeLabel,
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
+import { isExternalCalendarCategory } from "@/lib/external-calendar";
 import type { DateKey } from "@/lib/date-keys";
 import type { DayMetrics } from "@/lib/day-metrics";
 import type {
@@ -140,6 +142,10 @@ function MonthEventBar({
 }) {
   const isNote = event.category === "NOTE";
   const isImported = event.category === "IMPORTED";
+  const isExternal = isExternalCalendarCategory(event.category);
+  const externalLabel = isImported
+    ? "Imported"
+    : formatEventCategory(event.category);
   const group = getSportGroup(event.type);
   const time = getEventTimeLabel(event.startDateLocal);
   const state = compliance?.state ?? "upcoming";
@@ -153,9 +159,11 @@ function MonthEventBar({
     ? (time ?? "")
     : isImported
       ? "Imported"
-      : [time ?? "All day", duration].filter(Boolean).join(", ");
+      : isExternal
+        ? externalLabel
+        : [time ?? "All day", duration].filter(Boolean).join(", ");
   const stateText =
-    isNote || isImported
+    isNote || isExternal
       ? ""
       : `, ${stateLabel.toLowerCase()}${
           percent !== null && state !== "upcoming" ? ` ${percent} percent` : ""
@@ -167,17 +175,19 @@ function MonthEventBar({
     coachLabel ? `, ${coachLabel}` : ""
   }${metaText ? `, ${metaText}` : ""}. Open day insights`;
   const color =
-    isNote || isImported ? "var(--sport-other)" : SPORT_COLORS[group];
-  const dot = isNote || isImported ? null : STATE_DOT[state];
+    isNote || isExternal ? "var(--sport-other)" : SPORT_COLORS[group];
+  const dot = isNote || isExternal ? null : STATE_DOT[state];
   // A note already shows its own name in the title. Do not repeat "Note"
   // underneath it, or the cell reads "Note / Note".
   const shortMeta = isNote
     ? time
     : isImported
       ? (time ?? "Imported")
-      : [time ?? "All day", event.fromCoach ? `Coach ${event.fromCoach.name}` : null]
-          .filter(Boolean)
-          .join(" · ");
+      : isExternal
+        ? externalLabel
+        : [time ?? "All day", event.fromCoach ? `Coach ${event.fromCoach.name}` : null]
+            .filter(Boolean)
+            .join(" · ");
 
   return (
     <button
@@ -301,7 +311,7 @@ function MonthDayCell({
           {/* Phones: quiet dots keep each day cell readable. Tap opens the day. */}
           <div
             aria-hidden="true"
-            className="pointer-events-none relative z-0 mt-1 flex min-w-0 flex-wrap content-start items-center gap-1 px-1.5 pb-1.5 sm:hidden"
+            className="pointer-events-none relative z-0 mt-1 flex min-w-0 flex-wrap content-start items-center gap-1 px-1.5 pb-2 sm:hidden"
           >
             {mobileDots.map((item) => {
               if (item.kind === "activity") {
@@ -318,13 +328,15 @@ function MonthDayCell({
                 );
               }
               const isNote = item.event.category === "NOTE";
-              const isImported = item.event.category === "IMPORTED";
+              const isExternal = isExternalCalendarCategory(
+                item.event.category,
+              );
               const group = getSportGroup(item.event.type);
               return (
                 <span
                   key={`event-${item.event.id}`}
                   style={sportStyle(
-                    isNote || isImported
+                    isNote || isExternal
                       ? "var(--sport-other)"
                       : SPORT_COLORS[group],
                   )}
@@ -431,12 +443,14 @@ export function MonthView({
   const pull = usePullToRefresh(scrollRef, onRefresh);
 
   // Open the month with today in view, centered in the scroll area, so the
-  // current date never sits below the fold.
+  // current date never sits below the fold. Keep it centered while late
+  // content settles, until the person scrolls on their own.
   useEffect(() => {
     const container = scrollRef.current;
     if (!container) return;
-    const frame = window.requestAnimationFrame(() => {
-      if (!container.isConnected) return;
+    let stopped = false;
+    const centerToday = () => {
+      if (stopped || !container.isConnected) return;
       const cell = container.querySelector<HTMLElement>(
         `[data-calendar-day="${todayKey}"]`,
       );
@@ -447,9 +461,31 @@ export function MonthView({
         container.scrollTop;
       const centered =
         cellTop - Math.max(0, (container.clientHeight - cell.offsetHeight) / 2);
-      container.scrollTop = Math.max(0, centered);
-    });
-    return () => window.cancelAnimationFrame(frame);
+      const target = Math.max(0, centered);
+      if (Math.abs(container.scrollTop - target) < 1) return;
+      container.scrollTop = target;
+    };
+    const stop = () => {
+      stopped = true;
+    };
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(centerToday)
+        : null;
+    if (observer && container.lastElementChild) {
+      observer.observe(container.lastElementChild);
+    }
+    container.addEventListener("pointerdown", stop, { passive: true });
+    container.addEventListener("wheel", stop, { passive: true });
+    container.addEventListener("touchstart", stop, { passive: true });
+    const frame = window.requestAnimationFrame(centerToday);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      container.removeEventListener("pointerdown", stop);
+      container.removeEventListener("wheel", stop);
+      container.removeEventListener("touchstart", stop);
+    };
   }, [anchorKey, todayKey, weekStartsOn]);
 
   const anchorMonth = anchorKey.slice(0, 7);

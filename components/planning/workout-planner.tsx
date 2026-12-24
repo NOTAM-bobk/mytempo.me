@@ -159,7 +159,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
       <div
         role="tablist"
         aria-label="Planning tools"
-        className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-2 lg:grid-cols-4"
       >
         {PLANNING_MODES.map((item) => {
           const active = item.id === mode;
@@ -179,7 +179,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
               onClick={() => selectMode(item.id)}
               onKeyDown={handleTabKeyDown}
               className={cn(
-                "flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                "flex min-h-[3.25rem] items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:gap-3 sm:px-3.5 sm:py-3",
                 active
                   ? "border-primary bg-primary-container/25 shadow-panel"
                   : "border-outline bg-surface hover:border-outline-strong hover:bg-surface-muted/60",
@@ -188,19 +188,19 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
               <span
                 aria-hidden="true"
                 className={cn(
-                  "grid size-9 shrink-0 place-items-center rounded-xl transition-colors duration-150",
+                  "grid size-8 shrink-0 place-items-center rounded-xl transition-colors duration-150 sm:size-9",
                   active
                     ? "bg-primary text-on-primary"
                     : "bg-surface-container text-muted",
                 )}
               >
-                <Icon className="size-4.5" strokeWidth={1.9} />
+                <Icon className="size-4 sm:size-4.5" strokeWidth={1.9} />
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-semibold text-on-surface">
+                <span className="block text-[0.8125rem] font-semibold leading-tight text-on-surface sm:text-sm">
                   {item.label}
                 </span>
-                <span className="mt-0.5 block text-xs leading-snug text-muted">
+                <span className="mt-0.5 hidden text-xs leading-snug text-muted sm:block">
                   {item.description}
                 </span>
               </span>

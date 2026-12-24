@@ -592,6 +592,8 @@ describe("account profile, sync data, and sessions", () => {
       garminMcp: false,
 
       todoist: false,
+      googleTasks: false,
+      googleCalendar: false,
       ai: false,
     });
     expect(sessionHomePath(providersFromSession(session ?? {}), true)).toBe("/settings");

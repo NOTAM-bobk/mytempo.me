@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { serverAiConfig } from "@/lib/ai/config";
+import { isGoogleConnectionsConfigured } from "@/lib/google/config";
+import {
+  buildGoogleCalendarNotice,
+  buildGoogleTasksNotice,
+} from "@/lib/google/notices";
 import { providersFromSession } from "@/lib/providers";
 import { requireSession } from "@/lib/session-server";
 import { isStravaConfigured } from "@/lib/strava/config";
@@ -62,6 +67,8 @@ export default async function SettingsPage({
     garminMcp?: string | string[];
     reason?: string | string[];
     strava?: string | string[];
+    googleTasks?: string | string[];
+    googleCalendar?: string | string[];
     welcome?: string | string[];
   }>;
 }) {
@@ -82,6 +89,8 @@ export default async function SettingsPage({
       providers.strava ||
       providers.garminMcp ||
       providers.todoist ||
+      providers.googleTasks ||
+      providers.googleCalendar ||
       session.aiApiKey,
   );
   return (
@@ -94,6 +103,9 @@ export default async function SettingsPage({
       stravaNotice={buildStravaNotice(params)}
       stravaConfigured={isStravaConfigured()}
       stravaAthleteName={session.stravaAthleteName ?? null}
+      googleConfigured={isGoogleConnectionsConfigured()}
+      googleTasksNotice={buildGoogleTasksNotice(params)}
+      googleCalendarNotice={buildGoogleCalendarNotice(params)}
       account={session.account ?? null}
       welcome={welcome}
       readOnly={Boolean(session.demo)}

@@ -180,6 +180,8 @@ export function getEventCategoryLabel(category: string): string {
   if (category === "GOAL") return "Goal";
   if (category === "NOTE") return "Note";
   if (category === "TODOIST") return "Todoist task";
+  if (category === "GOOGLE_TASK") return "Google Task";
+  if (category === "GOOGLE_CALENDAR") return "Google Calendar";
   if (category.startsWith("RACE")) return "Race";
   return category
     .toLowerCase()

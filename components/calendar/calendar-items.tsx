@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { CalendarDays, StickyNote } from "lucide-react";
+import {
+  CalendarDays,
+  ListChecks,
+  ListTodo,
+  StickyNote,
+} from "lucide-react";
 import { ComplianceBadge } from "@/components/calendar/compliance-badge";
 import { LimitedBadge } from "@/components/ui/limited-badge";
 import { SPORT_TONES } from "@/components/ui/sport-mark";
@@ -22,6 +27,11 @@ import {
   formatDurationShort,
   type UnitSystem,
 } from "@/lib/units";
+import {
+  GOOGLE_CALENDAR_EVENT_CATEGORY,
+  GOOGLE_TASK_EVENT_CATEGORY,
+  TODOIST_EVENT_CATEGORY,
+} from "@/lib/external-calendar";
 import { cn } from "@/lib/utils";
 
 export type DayItem =
@@ -151,6 +161,10 @@ export function PlannedEventChip({
 }) {
   const isNote = event.category === "NOTE";
   const isImported = event.category === "IMPORTED";
+  const isGoogleTask = event.category === GOOGLE_TASK_EVENT_CATEGORY;
+  const isGoogleCalendar = event.category === GOOGLE_CALENDAR_EVENT_CATEGORY;
+  const isTodoist = event.category === TODOIST_EVENT_CATEGORY;
+  const isExternal = isImported || isGoogleTask || isGoogleCalendar || isTodoist;
   const group = getSportGroup(event.type);
   const time = getEventTimeLabel(event.startDateLocal);
   const state = compliance?.state ?? "upcoming";
@@ -175,9 +189,15 @@ export function PlannedEventChip({
     ? "note"
     : isImported
       ? "imported calendar"
-      : percent !== null && state !== "upcoming"
-        ? `${stateLabel.toLowerCase()} ${percent} percent`
-        : stateLabel.toLowerCase();
+      : isGoogleTask
+        ? "google task"
+        : isGoogleCalendar
+          ? "google calendar"
+          : isTodoist
+            ? "todoist task"
+            : percent !== null && state !== "upcoming"
+              ? `${stateLabel.toLowerCase()} ${percent} percent`
+              : stateLabel.toLowerCase();
   const coachLabel = event.fromCoach
     ? `From coach ${event.fromCoach.name}`
     : null;
@@ -189,7 +209,7 @@ export function PlannedEventChip({
       aria-label={`${event.name}, ${ariaState}${
         coachLabel ? `, ${coachLabel}` : ""
       }${meta.length ? `, ${meta.join(", ")}` : ""}${
-        isNote || isImported ? "" : `, load ${load}`
+        isNote || isExternal ? "" : `, load ${load}`
       }. Open day insights`}
       className={cn(
         "flex w-full items-stretch overflow-hidden rounded-lg border border-dashed border-outline-strong bg-transparent text-left transition-colors duration-150 hover:bg-surface-muted/50",
@@ -216,13 +236,23 @@ export function PlannedEventChip({
                 aria-hidden="true"
                 className="size-3.5 shrink-0 text-muted"
               />
-            ) : isImported ? (
+            ) : isImported || isGoogleCalendar ? (
               <CalendarDays
                 aria-hidden="true"
                 className="size-3.5 shrink-0 text-muted"
               />
+            ) : isGoogleTask ? (
+              <ListChecks
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted"
+              />
+            ) : isTodoist ? (
+              <ListTodo
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted"
+              />
             ) : null}
-            {isImported ? null : (
+            {isExternal ? null : (
               <ComplianceBadge note={isNote} state={state} percent={percent} />
             )}
             {coachLabel ? (
@@ -242,13 +272,13 @@ export function PlannedEventChip({
               ))}
             </span>
           ) : null}
-          {isImported && event.description ? (
+          {isExternal && !isNote && event.description ? (
             <span className="mt-1 line-clamp-2 whitespace-pre-line text-[0.72rem] leading-relaxed text-muted">
               {event.description}
             </span>
           ) : null}
         </span>
-        {!isNote && !isImported ? (
+        {!isNote && !isExternal ? (
           <span className="shrink-0 text-right">
             <span className="block text-[0.62rem] text-muted">Load</span>
             <span className="tnum block text-[0.85rem] font-medium text-on-surface">

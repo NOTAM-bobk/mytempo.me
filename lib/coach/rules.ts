@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizePublicId, PUBLIC_ID_PATTERN } from "@/lib/account/rules";
+import { isValidDateKey } from "@/lib/date-keys";
 import { eventWriteSchema } from "@/lib/planning";
 import { workoutFormSchema } from "@/lib/workout-library";
 
@@ -107,5 +108,46 @@ export const coachWorkoutSaveSchema = z
   .object({
     id: coachLinkIdSchema.optional(),
     form: workoutFormSchema,
+  })
+  .strict();
+
+/** Max activity summaries one athlete shares with their coach in one request. */
+export const COACH_ACTIVITY_SHARE_LIMIT = 120;
+
+const optionalNumber = (max: number) =>
+  z.number().finite().nonnegative().max(max).nullable().optional();
+
+/** One activity summary an athlete shares with their accepted coaches. */
+export const coachActivityShareItemSchema = z
+  .object({
+    activityId: z.string().trim().min(1).max(120),
+    name: z.string().trim().max(200),
+    type: z.string().trim().max(80).nullable().optional(),
+    startDateLocal: z
+      .string()
+      .trim()
+      .min(10)
+      .max(40)
+      .refine(
+        (value) => isValidDateKey(value.slice(0, 10)),
+        "Send a valid activity date.",
+      ),
+    distanceMeters: optionalNumber(1_000_000),
+    movingTimeSeconds: optionalNumber(1_000_000),
+    averageHeartRate: optionalNumber(400),
+    trainingLoad: optionalNumber(10_000),
+  })
+  .strict();
+
+export type CoachActivityShareItem = z.infer<
+  typeof coachActivityShareItemSchema
+>;
+
+/** Body of POST /api/coach/activities: the athlete's activity summaries. */
+export const coachActivityShareSchema = z
+  .object({
+    activities: z
+      .array(coachActivityShareItemSchema)
+      .max(COACH_ACTIVITY_SHARE_LIMIT),
   })
   .strict();

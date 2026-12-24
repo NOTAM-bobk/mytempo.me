@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { ActivityRow } from "@/components/activities/activity-row";
@@ -118,6 +119,10 @@ export function ActivitiesView({
   const [selectedSports, setSelectedSports] = useState<Set<SportGroupId>>(
     () => new Set(),
   );
+  // On phones the date and sport controls fold behind one button so the
+  // session list starts higher on the screen. Tablets and desktops always
+  // show them.
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const range = useMemo<ActivityDateRange | null>(() => {
     if (!todayKey) return null;
@@ -200,6 +205,8 @@ export function ActivitiesView({
 
   const hasSearch = search.trim().length > 0;
   const hasSearchOrSport = hasSearch || selectedSports.size > 0;
+  const extraFilterCount =
+    (dateMode !== "3m" ? 1 : 0) + selectedSports.size;
   const hasActiveFilters =
     hasSearchOrSport || dateMode !== "3m" || sort !== "date-desc";
   // The filter controls render in the server HTML; only the list waits for data.
@@ -316,14 +323,14 @@ export function ActivitiesView({
                 placeholder="Search by activity name"
                 aria-label="Search activities by name"
                 autoComplete="off"
-                className="h-9 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-9 text-sm text-on-surface placeholder:text-muted transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="h-11 w-full rounded-lg border border-outline-strong bg-surface pl-9 pr-10 text-sm text-on-surface placeholder:text-muted transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9 sm:pr-9"
               />
               {search ? (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
                   aria-label="Clear search"
-                  className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+                  className="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-surface-muted hover:text-on-surface sm:right-1 sm:size-7"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>
@@ -339,7 +346,7 @@ export function ActivitiesView({
               <select
                 value={sort}
                 onChange={(event) => setSort(parseSort(event.target.value))}
-                className="h-9 w-full appearance-none rounded-lg border border-outline-strong bg-surface pl-9 pr-8 text-[0.8125rem] font-medium text-on-surface transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="h-11 w-full appearance-none rounded-lg border border-outline-strong bg-surface pl-9 pr-8 text-[0.8125rem] font-medium text-on-surface transition-colors hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
               >
                 {ACTIVITY_SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -360,6 +367,43 @@ export function ActivitiesView({
             />
           </div>
 
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((value) => !value)}
+            aria-expanded={filtersOpen}
+            aria-controls="activity-more-filters"
+            className="flex h-11 items-center justify-between gap-3 rounded-xl border border-outline-strong bg-surface px-3.5 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:hidden"
+          >
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <SlidersHorizontal
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted"
+                strokeWidth={1.75}
+              />
+              Date and sport
+              {extraFilterCount > 0 ? (
+                <span className="tnum shrink-0 text-xs font-semibold text-primary">
+                  {extraFilterCount} active
+                </span>
+              ) : null}
+            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                "size-4 shrink-0 text-muted transition-transform duration-150",
+                filtersOpen && "rotate-180",
+              )}
+              strokeWidth={1.75}
+            />
+          </button>
+
+          <div
+            id="activity-more-filters"
+            className={cn(
+              "flex-col gap-3 sm:flex",
+              filtersOpen ? "flex" : "hidden",
+            )}
+          >
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <p
@@ -384,7 +428,7 @@ export function ActivitiesView({
                     aria-pressed={active}
                     onClick={() => selectRangeMode(option.value)}
                     className={cn(
-                      "inline-flex h-8 items-center rounded-lg border px-2.5 text-xs transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "inline-flex h-9 items-center rounded-lg border px-3 text-xs transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-2.5",
                       active
                         ? "border-transparent bg-on-surface font-semibold text-surface shadow-panel"
                         : "border-outline bg-transparent font-medium text-muted hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface",
@@ -408,7 +452,7 @@ export function ActivitiesView({
                     min={MIN_DATE_KEY}
                     max={todayKey ?? undefined}
                     onChange={(event) => handleCustomFrom(event.target.value)}
-                    className="tnum h-9 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="tnum h-11 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
                   />
                 </label>
                 <label className="block min-w-0">
@@ -421,7 +465,7 @@ export function ActivitiesView({
                     min={MIN_DATE_KEY}
                     max={todayKey ?? undefined}
                     onChange={(event) => handleCustomTo(event.target.value)}
-                    className="tnum h-9 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="tnum h-11 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
                   />
                 </label>
               </div>
@@ -445,6 +489,7 @@ export function ActivitiesView({
               />
             </div>
           ) : null}
+          </div>
         </div>
       </section>
       </div>
