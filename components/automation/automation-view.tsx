@@ -751,7 +751,7 @@ export function AutomationView({
             type="button"
             disabled
             aria-disabled="true"
-            title="Add STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET to enable Strava"
+            title="Strava is not set up on this server yet"
             className={buttonClassName({
               variant: "outline",
               size: "md",
@@ -760,7 +760,7 @@ export function AutomationView({
           >
             <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
             Connect with Strava
-            <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-muted">
+            <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.65rem] font-medium text-muted">
               Setup needed
             </span>
           </button>
@@ -791,10 +791,8 @@ export function AutomationView({
       {!stravaConnected && !stravaConfigured ? (
         <InlineAlert tone="info">
           <span>
-            Strava is not set up on this server yet. Add{" "}
-            <code className="font-mono text-[0.9em]">STRAVA_CLIENT_ID</code> and{" "}
-            <code className="font-mono text-[0.9em]">STRAVA_CLIENT_SECRET</code>{" "}
-            in your hosting settings, then reload this page.
+            Strava is not set up on this server yet. Ask the owner to finish
+            the setup, then reload this page.
           </span>
         </InlineAlert>
       ) : null}
@@ -895,7 +893,7 @@ export function AutomationView({
           {lastResults.length > 0 ? (
             <div className="mt-4 border-t border-outline pt-3.5">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                <p className="text-xs font-medium text-muted">
                   Last run
                 </p>
                 <span className="text-xs text-muted">
@@ -950,7 +948,7 @@ export function AutomationView({
                         </div>
                         <span
                           className={cn(
-                            "rounded-full px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide",
+                            "rounded-full px-2 py-0.5 text-[0.68rem] font-medium",
                             result.status === "updated"
                               ? "bg-secondary-container/60 text-on-secondary-container"
                               : result.status === "failed"
@@ -1186,7 +1184,7 @@ export function AutomationView({
                         </h3>
                         <span
                           className={cn(
-                            "rounded-full px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide",
+                            "rounded-full px-2 py-0.5 text-[0.68rem] font-medium",
                             rule.enabled
                               ? "bg-secondary-container/60 text-on-secondary-container"
                               : "bg-surface-container text-muted",
@@ -1439,7 +1437,7 @@ export function AutomationView({
                           className="mt-4 space-y-2.5 border-t border-outline pt-3.5"
                         >
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                            <p className="text-xs font-medium text-muted">
                               AI preview
                             </p>
                             {testState.result.demo ? (

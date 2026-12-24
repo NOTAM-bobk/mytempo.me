@@ -152,11 +152,9 @@
   gap: 8px;
   margin: 0;
   color: var(--auth-petrol);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
+  font-size: 12px;
+  font-weight: 500;
   line-height: 1;
-  text-transform: uppercase;
 }
 
 .auth-kicker::before {

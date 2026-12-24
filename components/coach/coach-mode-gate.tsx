@@ -35,7 +35,7 @@ export function CoachModeGate({
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-outline bg-surface-muted/40 px-5 py-10 text-center">
         <MascotBadge pose="rest" size={64} className="mx-auto" />
-        <p className="mt-4 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+        <p className="mt-4 text-[0.7rem] font-medium text-muted">
           Coach mode
         </p>
         <h2 className="display-title mt-1 text-2xl text-on-surface">

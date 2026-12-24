@@ -16,7 +16,10 @@ import { buildDemoProxyPayload, demoTodayKey } from "@/lib/demo/data";
 import { garminProxyFailure } from "@/lib/garmin/errors";
 import { buildGarminProxyPayload } from "@/lib/garmin/proxy";
 import { jsonError } from "@/lib/http";
-import type { CalendarEventSummary } from "@/lib/intervals/types";
+import type {
+  AthleteCurve,
+  CalendarEventSummary,
+} from "@/lib/intervals/types";
 import { proxyFailure } from "@/lib/intervals/errors";
 import {
   clearIntervalsSessionCache,
@@ -452,14 +455,28 @@ export async function GET(request: NextRequest, context: RouteContext) {
       intervalsGet(target.upstreamPath, session.apiKey, {
         query: target.query,
       });
-    const raw = isServerCacheEnabled()
-      ? await intervalsResponseCache.getOrLoad(
-          intervalsCacheKey(session.sid, target.upstreamPath, target.query),
-          intervalsCacheTtlMs(target.resource),
-          loadUpstream,
-          { bypass: wantsFreshData(request) },
-        )
-      : await loadUpstream();
+    let upstreamError: unknown = null;
+    let raw: unknown = null;
+    try {
+      raw = isServerCacheEnabled()
+        ? await intervalsResponseCache.getOrLoad(
+            intervalsCacheKey(session.sid, target.upstreamPath, target.query),
+            intervalsCacheTtlMs(target.resource),
+            loadUpstream,
+            { bypass: wantsFreshData(request) },
+          )
+        : await loadUpstream();
+    } catch (error) {
+      // Curves can also come from Garmin streams, so an intervals.icu failure
+      // does not fail the request when Garmin is connected too.
+      if (
+        target.resource !== "athleteCurves" ||
+        !session.garminApiKey
+      ) {
+        throw error;
+      }
+      upstreamError = error;
+    }
 
     let payload: Record<string, unknown>;
     switch (target.resource) {
@@ -512,8 +529,29 @@ export async function GET(request: NextRequest, context: RouteContext) {
         if (curveKind !== "power" && curveKind !== "pace") {
           throw new IntervalsRequestError("invalid_response");
         }
-        const curves = toPublicAthleteCurves(raw, curveKind);
+        let curves = upstreamError
+          ? []
+          : toPublicAthleteCurves(raw, curveKind);
         if (!curves) throw new IntervalsRequestError("invalid_response");
+        // Garmin can compute the curve from its own streams. Use it when
+        // intervals.icu has no curve for the period or cannot be reached.
+        if (curves.length === 0 && session.garminApiKey) {
+          try {
+            const garmin = await buildGarminProxyPayload(
+              target,
+              path,
+              { apiKey: session.garminApiKey },
+              { signal: request.signal },
+            );
+            const computed = garmin?.curves;
+            if (Array.isArray(computed) && computed.length > 0) {
+              curves = computed as AthleteCurve[];
+            }
+          } catch {
+            // Fall through to the intervals.icu result or error.
+          }
+        }
+        if (curves.length === 0 && upstreamError) throw upstreamError;
         payload = { curves };
         break;
       }

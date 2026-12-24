@@ -407,12 +407,12 @@ export function AppShell({
         )}
       >
         <div className="relative flex shrink-0 items-center gap-2 pb-3 pl-3.5 pr-2 pt-8">
-          {!collapsed ? (
+          {!collapsed && !isCoachMode ? (
             <Mascot
               bare
               pose="run"
-              size={64}
-              className="pointer-events-none absolute -top-1 left-1 z-0 -rotate-6 opacity-85"
+              size={44}
+              className="pointer-events-none absolute right-2 top-2 z-0 -rotate-6 opacity-90"
             />
           ) : null}
           <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2">

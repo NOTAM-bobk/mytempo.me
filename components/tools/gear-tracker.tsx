@@ -287,7 +287,7 @@ export function GearTracker() {
             if (items.length === 0) return null;
             return (
               <div key={kind} className="space-y-2.5">
-                <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.09em] text-muted">
+                <h3 className="flex items-center gap-2 text-xs font-medium text-muted">
                   <GearKindIcon kind={kind} className="size-3.5" />
                   {gearKindLabel(kind)}
                 </h3>

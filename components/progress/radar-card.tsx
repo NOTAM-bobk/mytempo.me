@@ -19,7 +19,7 @@ export function RadarCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+          <p className="text-[0.7rem] font-medium text-muted">
             Athlete profile
           </p>
           <h2
