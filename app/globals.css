@@ -920,6 +920,36 @@
     animation-name: calendar-period-previous;
   }
 
+  /* Light frosted edge on the calendar panel: a soft blur fades in from the
+     top and bottom edges without hiding the content. */
+  .calendar-edge-blur {
+    position: relative;
+  }
+
+  .calendar-edge-blur::before,
+  .calendar-edge-blur::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    height: 22px;
+    z-index: 30;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+
+  .calendar-edge-blur::before {
+    top: 0;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  }
+
+  .calendar-edge-blur::after {
+    bottom: 0;
+    -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 100%);
+    mask-image: linear-gradient(to top, #000 0%, transparent 100%);
+  }
+
   .skeleton {
     position: relative;
     overflow: hidden;

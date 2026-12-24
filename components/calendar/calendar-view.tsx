@@ -715,7 +715,7 @@ export function CalendarView({
       <>
           <section
             aria-label="Training calendar"
-            className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
+            className="calendar-edge-blur flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
           >
             {todayKey && anchorKey && calendarWindow ? (
               <CalendarToolbar
