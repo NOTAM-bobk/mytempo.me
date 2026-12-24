@@ -215,7 +215,7 @@ export function BadgeShopPanel({
         <div className="flex items-center gap-3 rounded-xl border border-outline bg-surface-muted/40 px-3.5 py-2.5">
           <AthleteAvatar size="lg" badgeId={equipped?.id ?? null} />
           <div className="min-w-0">
-            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted">
+            <p className="text-[0.7rem] font-medium text-muted">
               Available XP
             </p>
             <p className="tnum display-title text-[1.3rem] leading-tight text-on-surface">
@@ -296,7 +296,7 @@ export function BadgeShopPanel({
                         </h5>
                         <span
                           className={cn(
-                            "rounded-full px-1.5 py-0.5 text-[0.6rem] font-bold uppercase leading-none tracking-[0.08em]",
+                            "rounded-full px-1.5 py-0.5 text-[0.62rem] font-semibold leading-none",
                             isWeekFreeze
                               ? "bg-freeze text-surface"
                               : "bg-surface text-muted ring-1 ring-outline",
@@ -435,7 +435,7 @@ export function BadgeShopPanel({
                     <p className="mt-0.5 text-xs leading-relaxed text-muted">
                       {badge.description}
                     </p>
-                    <p className="mt-1.5 text-[0.68rem] font-medium uppercase tracking-[0.1em] text-faint">
+                    <p className="mt-1.5 text-[0.7rem] font-medium text-faint">
                       {ringTier.name}
                     </p>
                   </div>

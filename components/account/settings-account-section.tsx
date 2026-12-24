@@ -348,7 +348,7 @@ export function SettingsAccountSection({
         </form>
 
         <div className="px-5 py-3.5 sm:px-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+          <p className="text-xs font-medium text-muted">
             Backend sync
           </p>
           <div className="mt-1.5">

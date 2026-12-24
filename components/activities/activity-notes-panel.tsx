@@ -180,7 +180,7 @@ export function ActivityNotesPanel({
                       />
                       {coachNote.coachName}
                       {coachNote.readAt ? null : (
-                        <span className="rounded-full bg-primary px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase leading-none tracking-wide text-on-primary">
+                        <span className="rounded-full bg-primary px-1.5 py-0.5 text-[0.62rem] font-medium leading-none text-on-primary">
                           New
                         </span>
                       )}

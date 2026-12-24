@@ -449,7 +449,7 @@ export function AthleteDetail({ athletePublicId }: { athletePublicId: string }) 
       <div className="space-y-4">
         {backLink()}
         <PageHeading title={athlete.name}>
-          <span className="inline-flex items-center gap-1 rounded-full border border-outline bg-surface-muted px-2.5 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-muted">
+          <span className="inline-flex items-center gap-1 rounded-full border border-outline bg-surface-muted px-2.5 py-1 text-[0.7rem] font-medium text-muted">
             <Clock aria-hidden="true" className="size-3.5" strokeWidth={2} />
             Pending
           </span>
@@ -546,7 +546,7 @@ export function AthleteDetail({ athletePublicId }: { athletePublicId: string }) 
             <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem] font-semibold tracking-wide text-on-surface">
               {athlete.publicId}
             </code>
-            <span className="inline-flex items-center rounded-full border border-[color-mix(in_oklab,var(--data)_35%,transparent)] bg-data-soft px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.06em] text-on-surface">
+            <span className="inline-flex items-center rounded-full border border-[color-mix(in_oklab,var(--data)_35%,transparent)] bg-data-soft px-2 py-0.5 text-[0.68rem] font-medium text-on-surface">
               Accepted
             </span>
           </p>

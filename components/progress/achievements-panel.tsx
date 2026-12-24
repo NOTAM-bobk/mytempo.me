@@ -112,7 +112,7 @@ export function AchievementsPanel({
                 </div>
               )}
 
-              <p className="mt-2.5 text-[0.68rem] font-medium uppercase tracking-[0.12em] text-muted">
+              <p className="mt-2.5 text-[0.7rem] font-medium text-muted">
                 {CATEGORY_LABEL[achievement.category]}
               </p>
             </li>

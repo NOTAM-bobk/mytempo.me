@@ -85,11 +85,11 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
         </p>
       </div>
 
-      <ul className="mt-3 flex flex-col gap-2">
+      <ul className="mt-4 flex flex-col divide-y divide-outline border-t border-outline">
         {tips.map((tip) => (
           <li
             key={tip.id}
-            className="flex min-w-0 flex-col gap-2 rounded-lg border border-outline bg-surface-muted/60 px-4 py-3 sm:flex-row sm:items-start sm:gap-4"
+            className="flex min-w-0 flex-col gap-2 py-4 sm:flex-row sm:items-start sm:gap-4"
           >
             <div className="shrink-0 sm:w-[5.5rem] sm:pt-0.5">
               <ToneMark tone={tip.tone} />

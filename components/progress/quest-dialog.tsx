@@ -117,7 +117,7 @@ export function QuestDialog({
         <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl surface-3d text-on-surface shadow-panel">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+              <p className="text-[0.7rem] font-medium text-muted">
                 Training quest
               </p>
               <h2

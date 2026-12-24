@@ -59,11 +59,11 @@ export function ActivityAnalytics({
       </div>
 
       {highlights.length > 0 ? (
-        <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-4">
           {highlights.map((item) => (
             <div
               key={item.id}
-              className="min-w-0 rounded-xl bg-surface-container/45 px-3.5 py-3"
+              className="min-w-0 border-t border-outline pt-3"
             >
               <dt className="truncate text-[0.68rem] font-semibold text-muted">
                 {item.label}
@@ -101,11 +101,11 @@ export function ActivityAnalytics({
               ))}
             </div>
           ) : (
-            <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
               {efforts.map((effort) => (
                 <div
                   key={effort.id}
-                  className="min-w-0 rounded-xl bg-surface-container/45 px-3.5 py-3"
+                  className="min-w-0 border-t border-outline pt-3"
                 >
                   <dt className="truncate text-[0.68rem] font-semibold text-muted">
                     {effort.label}

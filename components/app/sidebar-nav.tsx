@@ -207,7 +207,7 @@ export function SidebarNav({
                   </span>
                 ) : null}
                 {item.badge && !collapsed ? (
-                  <span className="shrink-0 rounded-full border border-outline px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase leading-none tracking-wide text-muted">
+                  <span className="shrink-0 rounded-full border border-outline px-1.5 py-0.5 text-[0.62rem] font-medium leading-none text-muted">
                     {item.badge}
                   </span>
                 ) : null}

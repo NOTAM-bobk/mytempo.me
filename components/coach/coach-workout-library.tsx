@@ -288,7 +288,7 @@ export function CoachWorkoutLibrary({ providers }: { providers: ProviderStatus }
                               {entry.name}
                             </h3>
                             {isEditing ? (
-                              <span className="rounded-full border border-outline bg-surface-muted px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-[0.06em] text-muted">
+                              <span className="rounded-full border border-outline bg-surface-muted px-2 py-0.5 text-[0.65rem] font-medium text-muted">
                                 Editing
                               </span>
                             ) : null}
