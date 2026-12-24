@@ -55,3 +55,12 @@ export type CoachCalendarEvent = CoachPlannedEvent & {
 
 /** Athlete that can receive a planned activity from a coach. */
 export type CoachAthleteOption = { publicId: string; name: string };
+
+/** Activity note an athlete chose to share with their coach. */
+export type CoachSharedActivityNote = {
+  activityId: string;
+  activityName: string;
+  activityDate: string;
+  note: string;
+  updatedAt: string;
+};

@@ -4,6 +4,10 @@ import {
   PUBLIC_ID_PATTERN,
   publicDisplayName,
 } from "@/lib/account/rules";
+import type {
+  ActivityNote,
+  ActivityNoteVisibility,
+} from "@/lib/activity-notes";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
 
 /**
@@ -650,6 +654,130 @@ export async function listAccountEvents(
   return events;
 }
 
+
+/* -------------------------------------------------------------------------- */
+/* Activity notes and Garmin activity edits                                   */
+/* -------------------------------------------------------------------------- */
+
+type ActivityNoteRow = {
+  activity_id?: unknown;
+  note?: unknown;
+  visibility?: unknown;
+  activity_name?: unknown;
+  activity_date?: unknown;
+  title?: unknown;
+  description?: unknown;
+  updated_at?: unknown;
+};
+
+const ACTIVITY_NOTE_COLUMNS =
+  "activity_id,note,visibility,activity_name,activity_date,title,description,updated_at";
+
+function toActivityNote(row: ActivityNoteRow | null | undefined): ActivityNote | null {
+  if (!row) return null;
+  const activityId = asString(row.activity_id, 80);
+  if (!activityId) return null;
+  return {
+    activityId,
+    note: typeof row.note === "string" ? row.note.slice(0, 4_000) : "",
+    visibility: row.visibility === "coach" ? "coach" : "self",
+    activityName: asString(row.activity_name, 160),
+    activityDate: asString(row.activity_date, 40),
+    updatedAt: typeof row.updated_at === "string" ? row.updated_at : "",
+  };
+}
+
+/** Saved note and visibility for one activity, or null when none exist yet. */
+export async function getActivityNote(
+  accountId: string,
+  activityId: string,
+): Promise<ActivityNote | null> {
+  const rows = await rest<ActivityNoteRow[]>("mytempo_activity_notes", {
+    query: {
+      select: ACTIVITY_NOTE_COLUMNS,
+      account_id: `eq.${accountId}`,
+      activity_id: `eq.${activityId}`,
+      limit: "1",
+    },
+  });
+  return toActivityNote(Array.isArray(rows) ? rows[0] : null);
+}
+
+/** Create or update the note for one activity without touching other fields. */
+export async function saveActivityNote(input: {
+  accountId: string;
+  activityId: string;
+  note: string;
+  visibility: ActivityNoteVisibility;
+  activityName: string;
+  activityDate: string;
+}): Promise<ActivityNote> {
+  const now = new Date().toISOString();
+  await rest<null>("mytempo_activity_notes", {
+    method: "POST",
+    query: { on_conflict: "account_id,activity_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: {
+      account_id: input.accountId,
+      activity_id: input.activityId,
+      note: input.note,
+      visibility: input.visibility,
+      activity_name: input.activityName,
+      activity_date: input.activityDate,
+      updated_at: now,
+    },
+  });
+  return {
+    activityId: input.activityId,
+    note: input.note,
+    visibility: input.visibility,
+    activityName: input.activityName,
+    activityDate: input.activityDate,
+    updatedAt: now,
+  };
+}
+
+/** Name and description edits for Garmin-only activities. */
+export async function saveActivityMeta(input: {
+  accountId: string;
+  activityId: string;
+  title: string;
+  description: string | null;
+}): Promise<void> {
+  await rest<null>("mytempo_activity_notes", {
+    method: "POST",
+    query: { on_conflict: "account_id,activity_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: {
+      account_id: input.accountId,
+      activity_id: input.activityId,
+      title: input.title,
+      description: input.description,
+      updated_at: new Date().toISOString(),
+    },
+  });
+}
+
+export async function getActivityMeta(
+  accountId: string,
+  activityId: string,
+): Promise<{ title: string | null; description: string | null } | null> {
+  const rows = await rest<ActivityNoteRow[]>("mytempo_activity_notes", {
+    query: {
+      select: "title,description",
+      account_id: `eq.${accountId}`,
+      activity_id: `eq.${activityId}`,
+      limit: "1",
+    },
+  });
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row) return null;
+  const title = typeof row.title === "string" && row.title.length > 0 ? row.title : null;
+  const description =
+    typeof row.description === "string" ? row.description : null;
+  if (title === null && description === null) return null;
+  return { title, description };
+}
 
 /* -------------------------------------------------------------------------- */
 /* Connection keys and account deletion                                       */

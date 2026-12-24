@@ -10,6 +10,7 @@ import type {
   CoachAthleteStatus,
   CoachCalendarEvent,
   CoachPlannedEvent,
+  CoachSharedActivityNote,
   IncomingCoachRequest,
 } from "@/lib/coach/types";
 import type { DateKey } from "@/lib/date-keys";
@@ -619,6 +620,45 @@ export async function listCoachEventsForAthlete(input: {
         a.event.startDateLocal.localeCompare(b.event.startDateLocal) ||
         a.createdAt.localeCompare(b.createdAt),
     );
+}
+
+/** Activity notes an accepted athlete marked as visible to their coach. */
+export async function listCoachSharedActivityNotes(input: {
+  coachAccountId: string;
+  athletePublicId: string;
+}): Promise<CoachSharedActivityNote[]> {
+  const athlete = await resolveAcceptedAthlete(input);
+  const rows = await rest<
+    {
+      activity_id?: unknown;
+      activity_name?: unknown;
+      activity_date?: unknown;
+      note?: unknown;
+      updated_at?: unknown;
+    }[]
+  >("mytempo_activity_notes", {
+    query: {
+      select: "activity_id,activity_name,activity_date,note,updated_at",
+      account_id: `eq.${athlete.id}`,
+      visibility: "eq.coach",
+      order: "updated_at.desc",
+      limit: "100",
+    },
+  });
+  const notes: CoachSharedActivityNote[] = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const note = asString(row.note, 4_000);
+    const activityId = asString(row.activity_id, 80);
+    if (!note || !activityId) continue;
+    notes.push({
+      activityId,
+      activityName: asString(row.activity_name, 160),
+      activityDate: asString(row.activity_date, 40),
+      note,
+      updatedAt: asTimestamp(row.updated_at) ?? "",
+    });
+  }
+  return notes;
 }
 
 /**

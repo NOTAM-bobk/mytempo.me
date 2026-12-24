@@ -13,6 +13,7 @@ import type {
   CoachCalendarEvent,
   CoachOverview,
   CoachPlannedEvent,
+  CoachSharedActivityNote,
 } from "@/lib/coach/types";
 import type { EventWriteInput } from "@/lib/planning";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
@@ -25,6 +26,8 @@ export const coachKeys = {
   overview: ["coach", "overview"] as const,
   events: (athletePublicId: string) =>
     ["coach", "events", athletePublicId] as const,
+  activityNotes: (athletePublicId: string) =>
+    ["coach", "activity-notes", athletePublicId] as const,
   calendar: (from: string, to: string) =>
     ["coach", "calendar", from, to] as const,
   plan: (from: string, to: string) => ["coach", "plan", from, to] as const,
@@ -61,6 +64,29 @@ export function useCoachEvents(athletePublicId: string | null) {
     queryFn: () => {
       if (!athletePublicId) return [];
       return fetchCoachEvents(athletePublicId);
+    },
+    enabled: athletePublicId !== null,
+    staleTime: 15_000,
+    retry: shouldRetryApiQuery,
+    retryDelay: apiRetryDelay,
+  });
+}
+
+/** Activity notes an accepted athlete shared with this coach. */
+export function useCoachActivityNotes(athletePublicId: string | null) {
+  return useQuery<CoachSharedActivityNote[], Error>({
+    queryKey: athletePublicId
+      ? coachKeys.activityNotes(athletePublicId)
+      : (["coach", "activity-notes", "idle"] as const),
+    queryFn: async () => {
+      if (!athletePublicId) return [];
+      const data = await apiJson<{
+        ok: true;
+        notes: CoachSharedActivityNote[];
+      }>(
+        `/api/coach/activity-notes?athlete=${encodeURIComponent(athletePublicId)}`,
+      );
+      return data.notes;
     },
     enabled: athletePublicId !== null,
     staleTime: 15_000,

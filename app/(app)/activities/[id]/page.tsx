@@ -18,5 +18,11 @@ export default async function ActivityDetailPage({
   if (!session) return <ConnectRequired title="Activity" provider="wearable" />;
   const { id } = await params;
   if (!isValidActivityId(id)) notFound();
-  return <ActivityDetailView key={id} activityId={id} />;
+  return (
+    <ActivityDetailView
+      key={id}
+      activityId={id}
+      readOnly={Boolean(session.demo)}
+    />
+  );
 }
