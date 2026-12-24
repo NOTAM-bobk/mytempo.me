@@ -21,12 +21,11 @@ import {
 } from "lucide-react";
 import { CalendarDisplayMenu } from "@/components/calendar/calendar-display-menu";
 import { CalendarMobileMenu } from "@/components/calendar/calendar-mobile-menu";
-import { formatMonthShort } from "@/lib/calendar-format";
-import { SportDropdown } from "@/components/calendar/sport-dropdown";
 import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
+import { formatMonthShort } from "@/lib/calendar-format";
 import { MAX_DATE_KEY, MIN_DATE_KEY, type DateKey } from "@/lib/date-keys";
 import type { CalendarView as CalendarViewMode } from "@/lib/prefs";
 import type { SportGroupId } from "@/lib/sports";
@@ -60,7 +59,7 @@ const ICON_CHIP_CLASS =
   "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-medium text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 const ADD_CHIP_CLASS =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-on-primary transition-[background-color,color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-on-surface px-2.5 text-xs font-medium text-surface transition-[background-color,color,transform] duration-150 hover:bg-on-surface/90 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 const TASK_CHIP_CLASS =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-outline-strong bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
@@ -73,7 +72,7 @@ const MOBILE_STEP_CLASS =
   "inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40";
 
 const MOBILE_ADD_CLASS =
-  "inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-3.5 text-[0.8125rem] font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-hover active:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
+  "inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-full bg-on-surface px-3.5 text-[0.8125rem] font-semibold text-surface transition-colors duration-150 hover:bg-on-surface/90 active:bg-on-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 const MOBILE_MENU_CLASS =
   "inline-flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface transition-colors duration-150 hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -281,7 +280,7 @@ function MonthSwitcher({
 /**
  * One row above the calendar: Add event, the month picker, upload, search,
  * and sync on the left; the Week / Month / Agenda view switcher and the
- * sport filter on the right.
+ * calendar settings menu (with the sport filter inside) on the right.
  */
 export function CalendarToolbar({
   periodTitle,
@@ -549,14 +548,11 @@ export function CalendarToolbar({
             onChange={onViewChange}
             size="md"
           />
-          {sportGroups.length > 0 ? (
-            <SportDropdown
-              groups={sportGroups}
-              selected={selectedSports}
-              onChange={onSportsChange}
-            />
-          ) : null}
-          <CalendarDisplayMenu />
+          <CalendarDisplayMenu
+            sportGroups={sportGroups}
+            selectedSports={selectedSports}
+            onSportsChange={onSportsChange}
+          />
         </div>
       </div>
 

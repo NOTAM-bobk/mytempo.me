@@ -1,15 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
-import {
-  Check,
-  FileUp,
-  Layers,
-  LoaderCircle,
-  Plus,
-  X,
-} from "lucide-react";
+import { FileUp, Layers, LoaderCircle, Plus, X } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -20,9 +12,10 @@ import {
   YAxis,
 } from "recharts";
 import { ActivityFilesTabs } from "@/components/activities/activity-files-tabs";
+import { ActivitySourcePicker } from "@/components/activities/activity-source-picker";
 import { DataError } from "@/components/app/data-error";
 import { ChartTooltipCard } from "@/components/fitness/chart-tooltip";
-import { Button, buttonClassName } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
 import {
@@ -34,6 +27,8 @@ import {
   useActivityFilesOverview,
   useActivityFileStreamsMany,
 } from "@/hooks/use-activity-files";
+import { useActivitySourceEntries } from "@/hooks/use-activity-sources";
+import { useProviderActivityStreamsMany } from "@/hooks/use-activity-streams";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { cleanActivityStreams } from "@/lib/activity-files/clean";
 import {
@@ -54,29 +49,19 @@ import {
   validateActivityFileLibraryFile,
 } from "@/lib/activity-files/upload-rules";
 import type { ActivityFileSummary } from "@/lib/activity-files/types";
+import {
+  activityFileSourceMeta,
+  activityOverlayTrace,
+  activitySourceKey,
+  toActivitySourceOptions,
+  type ActivitySourceChoice,
+  type ActivitySourceOption,
+} from "@/lib/activity-sources";
 import { apiJson } from "@/lib/api-client";
-import { formatDayLong } from "@/lib/calendar-format";
-import { isValidDateKey } from "@/lib/date-keys";
 import { getSportLabel } from "@/lib/sports";
-import { formatDistance, formatDuration, type UnitSystem } from "@/lib/units";
-import { cn } from "@/lib/utils";
+import { formatDistance, formatDuration } from "@/lib/units";
 
 const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-
-function fileMeta(file: ActivityFileSummary, unitSystem: UnitSystem): string {
-  const day = file.startedAtLocal ? file.startedAtLocal.slice(0, 10) : null;
-  const parts = [
-    file.sport ? getSportLabel(file.sport) : null,
-    day && isValidDateKey(day) ? formatDayLong(day) : null,
-    file.distanceMeters !== null
-      ? formatDistance(file.distanceMeters, unitSystem)
-      : null,
-    file.movingTimeSeconds !== null
-      ? formatDuration(file.movingTimeSeconds)
-      : null,
-  ].filter(Boolean);
-  return parts.join(" · ");
-}
 
 type OverlayTooltipProps = {
   active?: boolean;
@@ -122,11 +107,24 @@ function OverlaySkeleton() {
   );
 }
 
-export function ActivityOverlayView() {
+export function ActivityOverlayView({
+  activitiesEnabled = false,
+}: {
+  /** True when intervals.icu or Garmin is connected (both show as true in demo). */
+  activitiesEnabled?: boolean;
+}) {
   const unitSystem = useUnitSystem(false);
   const overviewQuery = useActivityFilesOverview();
+  const {
+    activities: activityEntries,
+    saved: savedEntries,
+    activitiesPending,
+    activitiesError,
+    activitiesRetrying,
+    activitiesRefetch,
+  } = useActivitySourceEntries(activitiesEnabled);
 
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [uploaded, setUploaded] = useState<OverlayTrace[]>([]);
   const [metric, setMetric] = useState<OverlayMetricId>("heartrate");
   const [xMode, setXMode] = useState<OverlayXMode>("elapsed");
@@ -145,44 +143,106 @@ export function ActivityOverlayView() {
         : [],
     [overview],
   );
-  const activeIds = useMemo(
-    () => selectedIds.filter((id) => readyFiles.some((file) => file.id === id)),
-    [selectedIds, readyFiles],
+  const fileSources = useMemo<ActivitySourceChoice[]>(
+    () =>
+      readyFiles.map((file) => ({
+        key: activitySourceKey("file", file.id),
+        kind: "file",
+        id: file.id,
+        title: file.title,
+        meta: activityFileSourceMeta(file, unitSystem),
+        file,
+      })),
+    [readyFiles, unitSystem],
   );
-  const streamsQueries = useActivityFileStreamsMany(
-    activeIds,
-    libraryAvailable && readyFiles.length > 0,
+  const sourcesByKey = useMemo(() => {
+    const map = new Map<string, ActivitySourceChoice>();
+    for (const source of [...activityEntries, ...savedEntries, ...fileSources]) {
+      map.set(source.key, source);
+    }
+    return map;
+  }, [activityEntries, savedEntries, fileSources]);
+  const selectedSources = useMemo(
+    () =>
+      selectedKeys.flatMap((key) => {
+        const source = sourcesByKey.get(key);
+        return source ? [source] : [];
+      }),
+    [selectedKeys, sourcesByKey],
+  );
+  const activeSourceKeys = useMemo(
+    () => selectedSources.map((source) => source.key),
+    [selectedSources],
+  );
+  const selectedFileIds = useMemo(
+    () =>
+      selectedSources
+        .filter((source) => source.kind === "file" && source.file)
+        .map((source) => source.id),
+    [selectedSources],
+  );
+  const selectedActivityIds = useMemo(
+    () =>
+      selectedSources
+        .filter((source) => source.kind !== "file" && source.activity)
+        .map((source) => source.id),
+    [selectedSources],
+  );
+  const fileStreams = useActivityFileStreamsMany(
+    selectedFileIds,
+    libraryAvailable && selectedFileIds.length > 0,
+  );
+  const activityStreams = useProviderActivityStreamsMany(
+    selectedActivityIds,
+    activitiesEnabled && selectedActivityIds.length > 0,
   );
 
   const traces = useMemo<OverlayTrace[]>(() => {
-    const library: OverlayTrace[] = [];
-    activeIds.forEach((id, index) => {
-      const file = readyFiles.find((item) => item.id === id);
-      const payload = streamsQueries.data[index];
-      if (!file || !payload) return;
-      // Smooth spikes and fix drops automatically so overlaid lines are clean.
-      const cleaned = cleanActivityStreams(payload.streams, {
-        fixZeros: true,
-        smoothSpikes: true,
-        excludeStoppedTime: false,
-      });
-      library.push({
-        id: file.id,
-        label: file.title,
-        source: "library",
-        sport: file.sport,
-        startedAt: file.startedAt,
-        durationSeconds: file.movingTimeSeconds ?? file.durationSeconds,
-        distanceMeters: file.distanceMeters,
-        averageHeartRate: file.averageHeartRate,
-        averagePowerWatts: file.averagePowerWatts,
-        streams: cleaned.streams,
-      });
-    });
-    return [...library, ...uploaded].slice(0, OVERLAY_MAX_TRACES);
-  }, [activeIds, readyFiles, streamsQueries.data, uploaded]);
+    const picked: OverlayTrace[] = [];
+    let fileIndex = 0;
+    let activityIndex = 0;
+    for (const source of selectedSources) {
+      if (source.kind === "file") {
+        const payload = fileStreams.data[fileIndex];
+        fileIndex += 1;
+        if (!source.file || !payload) continue;
+        // Smooth spikes and fix drops automatically so overlaid lines are clean.
+        const cleaned = cleanActivityStreams(payload.streams, {
+          fixZeros: true,
+          smoothSpikes: true,
+          excludeStoppedTime: false,
+        });
+        picked.push({
+          id: source.key,
+          label: source.file.title,
+          source: "library",
+          sport: source.file.sport,
+          startedAt: source.file.startedAt,
+          durationSeconds:
+            source.file.movingTimeSeconds ?? source.file.durationSeconds,
+          distanceMeters: source.file.distanceMeters,
+          averageHeartRate: source.file.averageHeartRate,
+          averagePowerWatts: source.file.averagePowerWatts,
+          streams: cleaned.streams,
+        });
+      } else {
+        const payload = activityStreams.data[activityIndex];
+        activityIndex += 1;
+        if (!source.activity || !payload) continue;
+        const cleaned = cleanActivityStreams(payload, {
+          fixZeros: true,
+          smoothSpikes: true,
+          excludeStoppedTime: false,
+        });
+        picked.push(
+          activityOverlayTrace(source.key, source.activity, cleaned.streams),
+        );
+      }
+    }
+    return [...picked, ...uploaded].slice(0, OVERLAY_MAX_TRACES);
+  }, [selectedSources, fileStreams.data, activityStreams.data, uploaded]);
 
-  const totalSelected = activeIds.length + uploaded.length;
+  const totalSelected = selectedSources.length + uploaded.length;
   const atLimit = totalSelected >= OVERLAY_MAX_TRACES;
   const supportsDistance = overlaySupportsDistance(traces);
   const effectiveXMode: OverlayXMode =
@@ -206,23 +266,53 @@ export function ActivityOverlayView() {
       label: item.id === "percent" ? "% of total" : item.label,
     }),
   );
+  const activityOptions = useMemo<ActivitySourceOption[]>(
+    () => toActivitySourceOptions(activityEntries),
+    [activityEntries],
+  );
+  const savedOptions = useMemo(
+    () => toActivitySourceOptions(savedEntries),
+    [savedEntries],
+  );
+  const fileOptions = useMemo(
+    () => toActivitySourceOptions(fileSources),
+    [fileSources],
+  );
 
-  function toggleFile(fileId: string) {
-    setSelectedIds((current) => {
-      if (current.includes(fileId)) {
-        return current.filter((id) => id !== fileId);
-      }
-      if (totalSelected >= OVERLAY_MAX_TRACES) return current;
-      return [...current, fileId];
+  function toggleSource(key: string) {
+    setSelectedKeys((current) => {
+      if (current.includes(key)) return current.filter((item) => item !== key);
+      const active = current.filter((item) => sourcesByKey.has(item));
+      if (active.length + uploaded.length >= OVERLAY_MAX_TRACES) return current;
+      const next = sourcesByKey.get(key);
+      if (!next) return current;
+      // The same provider activity can be listed as both recent and saved.
+      const withoutSameActivity =
+        next.kind === "file"
+          ? active
+          : active.filter((item) => {
+              const source = sourcesByKey.get(item);
+              return !source || source.kind === "file" || source.id !== next.id;
+            });
+      return [...withoutSameActivity, key];
     });
   }
 
   function removeTrace(trace: OverlayTrace) {
-    if (trace.source === "library") {
-      setSelectedIds((current) => current.filter((id) => id !== trace.id));
-    } else {
+    if (trace.source === "upload") {
       setUploaded((current) => current.filter((item) => item.id !== trace.id));
+    } else {
+      setSelectedKeys((current) => current.filter((key) => key !== trace.id));
     }
+  }
+
+  function traceColor(key: string): string | null {
+    const traceIndex = traces.findIndex((trace) => trace.id === key);
+    if (traceIndex >= 0) return overlayColorVar(traceIndex);
+    const sourceIndex = selectedSources.findIndex(
+      (source) => source.key === key,
+    );
+    return sourceIndex >= 0 ? overlayColorVar(sourceIndex) : null;
   }
 
   async function handleUpload(event: FormEvent<HTMLFormElement>) {
@@ -330,17 +420,17 @@ export function ActivityOverlayView() {
           {overview?.available === false
             ? `${overview.message} `
             : "Your activity file library is not available on this deployment. "}
-          You can still compare a file from another athlete below.
+          You can still overlay your activities and compare a file from
+          another athlete below.
         </InlineAlert>
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)]">
         <div className="space-y-5">
-          {libraryAvailable ? (
-            <section
-              aria-labelledby="overlay-pick-heading"
-              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
-            >
+          <section
+            aria-labelledby="overlay-pick-heading"
+            className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+          >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2
@@ -350,8 +440,8 @@ export function ActivityOverlayView() {
                     Workouts
                   </h2>
                   <p className="mt-1 text-xs leading-relaxed text-muted">
-                    Pick up to {OVERLAY_MAX_TRACES} ready files from your
-                    library.
+                    Pick up to {OVERLAY_MAX_TRACES} activities, saved
+                    activities, or ready files.
                   </p>
                 </div>
                 <span className="tnum shrink-0 rounded-lg border border-outline bg-surface-muted px-2 py-1 text-[0.68rem] font-medium text-muted">
@@ -359,90 +449,38 @@ export function ActivityOverlayView() {
                 </span>
               </div>
 
-              {readyFiles.length === 0 ? (
-                <div className="mt-4 rounded-2xl border border-dashed border-outline-strong bg-surface-container/35 px-4 py-5 text-center">
-                  <p className="text-sm font-semibold text-on-surface">
-                    No ready activity files yet
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted">
-                    Upload a FIT, GPX, or TCX file to the library, then come
-                    back to overlay it.
-                  </p>
-                  <Link
-                    href="/activities/files"
-                    className={buttonClassName({
-                      variant: "outline",
-                      size: "sm",
-                      className: "mt-3",
-                    })}
-                  >
-                    <FileUp aria-hidden="true" className="size-4" />
-                    Upload a file
-                  </Link>
-                </div>
-              ) : (
-                <ul className="mt-4 max-h-[22rem] space-y-1.5 overflow-y-auto pr-1">
-                  {readyFiles.map((file) => {
-                    const selected = activeIds.includes(file.id);
-                    const traceIndex = traces.findIndex(
-                      (trace) => trace.id === file.id,
-                    );
-                    const colorIndex =
-                      traceIndex >= 0 ? traceIndex : activeIds.indexOf(file.id);
-                    return (
-                      <li key={file.id}>
-                        <button
-                          type="button"
-                          onClick={() => toggleFile(file.id)}
-                          aria-pressed={selected}
-                          disabled={!selected && atLimit}
-                          className={cn(
-                            "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
-                            selected
-                              ? "border-primary/40 bg-surface-muted"
-                              : "border-outline bg-surface hover:bg-surface-muted/60",
-                          )}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              "grid size-5 shrink-0 place-items-center rounded-md border",
-                              selected
-                                ? "border-primary bg-primary text-on-primary"
-                                : "border-outline-strong",
-                            )}
-                          >
-                            {selected ? (
-                              <Check className="size-3.5" strokeWidth={2.5} />
-                            ) : null}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium text-on-surface">
-                              {file.title}
-                            </span>
-                            <span className="mt-0.5 block truncate text-xs text-muted">
-                              {fileMeta(file, unitSystem)}
-                            </span>
-                          </span>
-                          {selected ? (
-                            <span
-                              aria-hidden="true"
-                              className="size-2.5 shrink-0 rounded-full"
-                              style={{
-                                backgroundColor: overlayColorVar(
-                                  Math.max(0, colorIndex),
-                                ),
-                              }}
-                            />
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+              <div className="mt-3">
+                <span id="overlay-pick-label" className="sr-only">
+                  Workout source
+                </span>
+                <ActivitySourcePicker
+                  idPrefix="overlay-source"
+                  labelledBy="overlay-pick-label"
+                  activities={activityOptions}
+                  saved={savedOptions}
+                  files={fileOptions}
+                  selectedKeys={activeSourceKeys}
+                  onToggle={toggleSource}
+                  limit={Math.max(0, OVERLAY_MAX_TRACES - uploaded.length)}
+                  activitiesEnabled={activitiesEnabled}
+                  savedEnabled={activitiesEnabled}
+                  activitiesPending={activitiesPending}
+                  activitiesError={
+                    activitiesError ? activitiesError.message : null
+                  }
+                  activitiesRetrying={activitiesRetrying}
+                  onRetryActivities={activitiesRefetch}
+                  filesPending={overviewQuery.isPending}
+                  filesAvailable={libraryAvailable}
+                  filesUnavailableMessage={
+                    overview?.available === false
+                      ? overview.message
+                      : "Your activity file library is not available on this deployment."
+                  }
+                  selectedColor={traceColor}
+                />
+              </div>
             </section>
-          ) : null}
 
           <section
             aria-labelledby="overlay-compare-heading"
@@ -586,12 +624,14 @@ export function ActivityOverlayView() {
               ) : null}
             </div>
 
-            {streamsQueries.isError ? (
+            {fileStreams.isError || activityStreams.isError ? (
               <InlineAlert tone="error" className="mt-4">
                 One or more workout streams could not load. Try again or remove
                 the workout.
               </InlineAlert>
-            ) : streamsQueries.isPending && activeIds.length > 0 ? (
+            ) : ((fileStreams.isPending && selectedFileIds.length > 0) ||
+                (activityStreams.isPending && selectedActivityIds.length > 0)) &&
+              selectedSources.length > 0 ? (
               <div
                 role="status"
                 className="mt-4 flex h-[300px] items-center justify-center gap-2 rounded-2xl border border-dashed border-outline text-sm text-muted sm:h-[360px]"
@@ -609,8 +649,9 @@ export function ActivityOverlayView() {
                   Nothing to overlay yet
                 </p>
                 <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted">
-                  Choose at least two workouts from your library, or add a file
-                  from another athlete, to see their traces on one chart.
+                  Choose at least two workouts from your activities, saved
+                  activities, or files, or add a file from another athlete, to
+                  see their traces on one chart.
                 </p>
               </div>
             ) : !chart.hasData ? (

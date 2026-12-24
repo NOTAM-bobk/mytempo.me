@@ -37,7 +37,9 @@ type MenuAction = {
 /**
  * Phone calendar options sheet. The top bar keeps only the period controls,
  * Add, and this button; view, quick actions, sport filter, and display
- * switches live here so the calendar keeps its space.
+ * switches live here so the calendar keeps its space. The sport chips on a
+ * phone are separate from the desktop settings list inside
+ * CalendarDisplayControls.
  */
 export function CalendarMobileMenu({
   view,

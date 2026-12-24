@@ -23,8 +23,10 @@ export default function SecurityPage() {
       intro={
         <>
           zone2.fyi is built to hold as little as possible. Keys stay on the
-          server, and browser storage is limited to encrypted session cookies,
-          display preferences, and an optional read-only offline snapshot.
+          server, encrypted in httpOnly cookies and your account connection
+          store. Browser storage holds display preferences, a few device-only
+          lists like saved activities, and an optional read-only offline
+          snapshot, never provider keys.
         </>
       }
     >
@@ -38,9 +40,13 @@ export default function SecurityPage() {
           data. Activity files you upload yourself in Activity files are kept
           privately and removed with the file or your account. You can choose
           this-device-only storage, delete saved keys, or delete your account
-          in Settings. Inside the API routes, the server decrypts
-          keys only as needed to call intervals.icu, Garmin, your Garmin MCP
-          server, or your AI provider.
+          in Settings. Inside the API routes, the server decrypts keys only as
+          needed to call intervals.icu, Garmin, Strava, Google (Tasks and
+          Calendar), Todoist, your Garmin MCP server, or your AI provider.
+          Google Tasks and Google Calendar events and Todoist tasks are read
+          live and are not copied to Supabase. Planned training copied to
+          Google Calendar carries private zone2.fyi markers so other calendar
+          apps are not changed.
         </p>
       </LegalSection>
 
@@ -58,15 +64,26 @@ export default function SecurityPage() {
           right away; another browser that still holds a cached session can
           stay signed in for up to 12 hours until the cache expires. The{" "}
           <code className="font-mono text-[0.9em]">splitline_session</code>{" "}
-          cookie that holds wearable credentials is encrypted with AES-256-GCM
-          and marked httpOnly, SameSite=Lax, and Secure in production. It
-          expires after 30 days or when you sign out. The short-lived{" "}
-          <code className="font-mono text-[0.9em]">splitline_mcp_oauth</code>{" "}
-          cookie uses the same encryption and flags, expires after 10 minutes,
-          and is scoped to the Garmin MCP OAuth routes. In production,
-          encryption and signing use secrets of at least 32 characters.
-          Changing a secret invalidates existing sessions, so you will need to
-          sign in or reconnect again.
+          cookie that holds provider credentials (intervals.icu, Garmin, Garmin
+          MCP, Strava, Google Tasks and Google Calendar, Todoist, and AI
+          settings) is encrypted with AES-256-GCM and marked httpOnly,
+          SameSite=Lax, and Secure in production. It expires after 30 days or
+          when you sign out. Connection keys are saved to your zone2 account by
+          default, encrypted with AES-256-GCM, in{" "}
+          <code className="font-mono text-[0.9em]">
+            mytempo_account_connections
+          </code>
+          ; &ldquo;Only this device&rdquo; in Settings removes the account
+          copy. The short-lived{" "}
+          <code className="font-mono text-[0.9em]">splitline_mcp_oauth</code>,{" "}
+          <code className="font-mono text-[0.9em]">splitline_strava_oauth</code>
+          , and{" "}
+          <code className="font-mono text-[0.9em]">splitline_google_oauth</code>{" "}
+          cookies use the same encryption and flags, expire after 10 minutes,
+          and are scoped to their sign-in routes. In production, encryption and
+          signing use secrets of at least 32 characters. Changing a secret
+          invalidates existing sessions, so you will need to sign in or
+          reconnect again.
         </p>
       </LegalSection>
 
@@ -74,13 +91,19 @@ export default function SecurityPage() {
         <p>
           Edits to planned events go through zone2.fyi&apos;s same-origin proxy
           with strict request schemas, rate limits, and a 16 KB body limit.
-          Responses are sanitized with the same allowlist used for reads. When
-          you connect Garmin, the server exchanges your Garmin Personal API key
-          for a short-lived access token and calls Garmin Connect directly;
-          that token is kept in memory only and is not stored. When the AI
-          assistant prepares a workout change, nothing is sent until you
-          confirm the action in the chat. Confirmed actions go through a
-          same-origin route with the same request limits.
+          Responses are sanitized with the same allowlist used for reads. Write
+          requests for account data, activity notes, Garmin activity edits,
+          activity files, auth keys, and automation runs use same-origin routes
+          with schema checks, and many have their own rate limits; bodies must
+          be JSON of at most 16 KB and unknown fields are rejected. When you
+          connect Garmin, the server exchanges your Garmin Personal API key for
+          a short-lived access token and calls Garmin Connect directly; that
+          token is kept in memory only and is not stored. When the AI Coach
+          prepares a workout change, nothing is sent until you confirm the
+          action in the chat. Confirmed actions go through a same-origin route
+          with the same request limits. Activity notes and Garmin edits need a
+          signed-in zone2 account, and coach actions need an accepted coaching
+          link.
         </p>
       </LegalSection>
 
@@ -105,9 +128,11 @@ export default function SecurityPage() {
           <code className="font-mono text-[0.9em]">mytempo_accounts</code> (email,
           public ID, optional display name and name-search setting), synced
           settings, Progress, Athlete Brain, Automation, copies of calendar
-          events you add or edit, Zone2 Group chat, and any activity files you
-          upload in Activity files (original file and stream blob in the
-          private Supabase Storage bucket{" "}
+          events you add or edit, activity notes and Garmin activity edits,
+          Zone2 Group chat, coaching links, coach-planned activities, coach
+          workouts, direct messages, and any activity files you upload in
+          Activity files (original file and stream blob in the private Supabase
+          Storage bucket{" "}
           <code className="font-mono text-[0.9em]">mytempo-activity-files</code>,
           summary and daily fitness rows in Postgres). Those tables have
           row-level security with no public policies and are reached only by
@@ -118,10 +143,31 @@ export default function SecurityPage() {
           </code>{" "}
           (or stay only in the encrypted cookie when this-device-only storage
           is chosen), and provider activity and wellness history is not copied
-          to the account. If you turn on background automation, an encrypted
+          to the account. Saved activities, custom metrics for activity files,
+          imported .ics calendar dates, and the device workout library stay in
+          this browser only. If you turn on background automation, an encrypted
           session copy is stored with your automation rules. There are no
           analytics, trackers, ads, or third-party scripts. Passwords, API
           keys, credentials, and health data are not logged.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Hourly checks and webhooks">
+        <p>
+          Background automation runs through narrow, protected endpoints.
+          Vercel Cron or the Cloudflare Workers Cron Trigger ({" "}
+          <code className="font-mono text-[0.9em]">0 * * * *</code>) calls{" "}
+          <code className="font-mono text-[0.9em]">/api/automations/cron</code>{" "}
+          every hour with a Bearer secret set in{" "}
+          <code className="font-mono text-[0.9em]">CRON_SECRET</code>. The
+          handler checks that secret and processes only rules stored for
+          signed-in accounts. A Strava push subscription sends new uploads to{" "}
+          <code className="font-mono text-[0.9em]">/api/strava/webhook</code>;
+          the subscription is verified with a private verify token, and the
+          handler only wakes rules for the matching athlete. Activity file jobs
+          use the same secret on{" "}
+          <code className="font-mono text-[0.9em]">/api/activity-files/cron</code>
+          . Without Supabase or the secret, these routes refuse the request.
         </p>
       </LegalSection>
 
@@ -129,11 +175,18 @@ export default function SecurityPage() {
         <p>
           intervals.icu and Garmin data are requested separately. Route maps
           load tile images directly from OpenStreetMap&apos;s tile server, which
-          sees your IP address and the map area. If you use the optional AI
-          assistant, your messages and a training snapshot go to the AI
-          provider and base URL you configure. If you add a Garmin MCP server,
-          requests go to that server. Each service has its own privacy and
-          security practices.
+          sees your IP address and the map area. Activity weather requests go
+          from zone2.fyi&apos;s server to Open-Meteo with the activity start
+          point and time. Default avatars load from the DiceBear API with a
+          hashed seed, which sees your IP address. If you use the optional AI
+          Coach, your messages and a training snapshot go to the AI provider
+          and base URL you configure, and a server backup provider such as Groq
+          when the primary provider fails and a backup key is set. If the
+          server has a web search key, short search queries go to the chosen
+          search provider without your training data. If you add a Garmin MCP
+          server, requests go to that server. Google (Tasks and Calendar) and
+          Todoist receive only the requests needed for the connections you set
+          up. Each service has its own privacy and security practices.
         </p>
       </LegalSection>
 

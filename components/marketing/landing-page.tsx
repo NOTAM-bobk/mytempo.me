@@ -6,15 +6,21 @@ import {
   CalendarCheck,
   CalendarDays,
   CalendarRange,
+  CalendarSync,
   Check,
+  Dumbbell,
   ExternalLink,
   FileUp,
   Footprints,
   HeartPulse,
   MessageSquareText,
+  NotebookPen,
   TrendingUp,
   Trophy,
+  Users,
   Watch,
+  WifiOff,
+  Workflow,
   type LucideIcon,
 } from "lucide-react";
 import { DemoButton } from "@/components/marketing/demo-button";
@@ -25,6 +31,7 @@ import {
   type LandingLink,
 } from "@/components/marketing/landing-links";
 import { LandingNav } from "@/components/marketing/landing-nav";
+import { OwnerDetails } from "@/components/marketing/owner-details";
 import {
   AppWindow,
   PhoneShot,
@@ -121,26 +128,31 @@ const SOURCES: readonly {
   icon: LucideIcon;
   name: string;
   detail: string;
+  href: string;
 }[] = [
   {
     icon: Watch,
     name: "Garmin Connect",
     detail: "Sleep, HRV, resting heart rate, readiness",
+    href: "/integrations/garmin-connect",
   },
   {
     icon: CalendarCheck,
     name: "intervals.icu",
     detail: "Calendar, activities, fitness, chats",
+    href: "/integrations/intervals-icu",
   },
   {
     icon: Footprints,
     name: "Strava",
     detail: "Automations for names, notes, and gear",
+    href: "/integrations/strava",
   },
   {
     icon: FileUp,
     name: "Activity files",
     detail: "Upload FIT, TCX, GPX, or ZIP",
+    href: "/integrations/activity-files",
   },
 ];
 
@@ -168,6 +180,8 @@ type FeatureRow = {
   facts: readonly string[];
   label: string;
   shot: Shot;
+  href: string;
+  more: string;
   flip?: boolean;
 };
 
@@ -185,6 +199,8 @@ const ROWS: readonly FeatureRow[] = [
     ],
     label: "zone2.fyi / activities / morning run",
     shot: SHOTS.activities,
+    href: "/features/activity-analysis",
+    more: "activity analysis",
   },
   {
     id: "plan",
@@ -199,6 +215,8 @@ const ROWS: readonly FeatureRow[] = [
     ],
     label: "zone2.fyi / planning",
     shot: SHOTS.planning,
+    href: "/features/training-plans",
+    more: "training plans",
     flip: true,
   },
   {
@@ -214,6 +232,8 @@ const ROWS: readonly FeatureRow[] = [
     ],
     label: "zone2.fyi / fitness",
     shot: SHOTS.fitness,
+    href: "/features/fitness-fatigue-form",
+    more: "fitness and form",
   },
 ];
 
@@ -225,6 +245,8 @@ type FeatureTile = {
   body: string;
   label: string;
   shot: Shot;
+  href: string;
+  more: string;
 };
 
 const TILES: readonly FeatureTile[] = [
@@ -236,6 +258,8 @@ const TILES: readonly FeatureTile[] = [
     body: "Garmin sleep, HRV, resting heart rate, body battery, and stress sit beside your training load. A hard week reads differently next to a short night.",
     label: "zone2.fyi / fitness / recovery",
     shot: SHOTS.recovery,
+    href: "/features/recovery-tracking",
+    more: "recovery tracking",
   },
   {
     id: "progress",
@@ -245,6 +269,8 @@ const TILES: readonly FeatureTile[] = [
     body: "Ranks, XP, badges, and a daily streak reward the weeks you show up. Two streak freezes arrive every Monday, so one missed day does not erase the block.",
     label: "zone2.fyi / progress",
     shot: SHOTS.progress,
+    href: "/features/progress",
+    more: "progress",
   },
   {
     id: "ai",
@@ -254,6 +280,8 @@ const TILES: readonly FeatureTile[] = [
     body: "Connect your own AI provider and ask how the week went. It reads activities, wellness, and planned events, and can prepare calendar changes; nothing changes until you confirm.",
     label: "zone2.fyi / ai",
     shot: SHOTS.ai,
+    href: "/features/ai-coach",
+    more: "AI Coach",
   },
 ];
 
@@ -264,6 +292,8 @@ type MiniFeature = {
   body: string;
   label: string;
   shot: Shot;
+  href: string;
+  more: string;
 };
 
 const MINIS: readonly MiniFeature[] = [
@@ -274,6 +304,8 @@ const MINIS: readonly MiniFeature[] = [
     body: "Facts from your activities, lessons from the AI, and details you add live on one private canvas. The assistant reads them before it answers.",
     label: "zone2.fyi / athlete-brain",
     shot: SHOTS.brain,
+    href: "/features/athlete-brain",
+    more: "Athlete Brain",
   },
   {
     id: "messages",
@@ -282,6 +314,8 @@ const MINIS: readonly MiniFeature[] = [
     body: "Group chats hosted by zone2.fyi, or your existing intervals.icu chats. Find people by public ID, or by display name when name search is on.",
     label: "zone2.fyi / messages",
     shot: SHOTS.messages,
+    href: "/features/messages",
+    more: "Messages",
   },
   {
     id: "tools",
@@ -290,6 +324,75 @@ const MINIS: readonly MiniFeature[] = [
     body: "Zones by sport, power and pace curves against the previous period, and race predictions from 5K to a marathon, built from recent best efforts.",
     label: "zone2.fyi / tools",
     shot: SHOTS.tools,
+    href: "/features/training-tools",
+    more: "training tools",
+  },
+];
+
+type ExtraFeature = {
+  id: string;
+  kicker: string;
+  icon: LucideIcon;
+  title: string;
+  body: string;
+  href: string;
+  more: string;
+};
+
+const EXTRAS: readonly ExtraFeature[] = [
+  {
+    id: "automation",
+    kicker: "Automation",
+    icon: Workflow,
+    title: "Rules that tidy every session.",
+    body: "Rename new activities, set gear and flags, and add planned workouts on a schedule. Rules run right after an upload and in the background, for Strava and intervals.icu.",
+    href: "/features/automation",
+    more: "automation",
+  },
+  {
+    id: "coach",
+    kicker: "Coach mode",
+    icon: Users,
+    title: "Plan the week for the athletes you coach.",
+    body: "Add athletes by public ID, plan sessions on their calendar after they accept, keep a shared workout library, and message them from Contacts.",
+    href: "/features/coach-mode",
+    more: "Coach mode",
+  },
+  {
+    id: "workouts",
+    kicker: "Workout builder",
+    icon: Dumbbell,
+    title: "Build a session once, send it anywhere.",
+    body: "Set a warm-up, intervals, recovery, and cool-down with heart-rate or pace targets, or type a workout as short text. Save it to your library, export .zwo, or send it to intervals.icu or Garmin Connect.",
+    href: "/features/workout-builder",
+    more: "the workout builder",
+  },
+  {
+    id: "calendar-sync",
+    kicker: "Calendar sync",
+    icon: CalendarSync,
+    title: "Your other calendars, on the same week.",
+    body: "Show Google Calendar events, Google Tasks, and Todoist tasks beside your training. Planned workouts can sync to Google Calendar, and an .ics file brings in race dates.",
+    href: "/features/calendar-connections",
+    more: "calendar sync",
+  },
+  {
+    id: "offline",
+    kicker: "Installable app",
+    icon: WifiOff,
+    title: "The week, even without a signal.",
+    body: "Add zone2.fyi to your home screen. An optional read-only offline snapshot keeps your latest calendar, recent activities, and fitness summary on the device.",
+    href: "/features/offline-app",
+    more: "the offline app",
+  },
+  {
+    id: "activity-notes",
+    kicker: "Notes and saved sessions",
+    icon: NotebookPen,
+    title: "Notes that stay with the session.",
+    body: "Write a private note on any activity or share it with your coach. Save sessions to find them again, and tidy the name and description of Garmin activities.",
+    href: "/features/activity-notes",
+    more: "activity notes",
   },
 ];
 
@@ -327,12 +430,12 @@ const PRIVACY_POINTS = [
     body: "No analytics scripts, third-party pixels, or ad slots. Display preferences stay in your browser.",
   },
   {
-    title: "Keys stay with this browser",
-    body: "Garmin, intervals.icu, Strava, and AI keys live in an AES-encrypted, httpOnly cookie. They never enter your synced account data.",
+    title: "Keys stay encrypted",
+    body: "Garmin, intervals.icu, Strava, Google, Todoist, and AI keys stay on the server, encrypted with AES-256-GCM. Saved keys are encrypted in your account by default; choose this device only or delete them in Settings.",
   },
   {
     title: "Saved behind row-level security",
-    body: "Sign in with Gmail, or email and password. Progress, notes, settings, and added events sync to Supabase under row-level security. Passwords are stored only as scrypt hashes.",
+    body: "Sign in with Gmail, or email and password. Settings, Progress, Athlete Brain, notes, and added events sync to Supabase under row-level security. Passwords are stored only as scrypt hashes.",
   },
   {
     title: "Private by default",
@@ -340,11 +443,23 @@ const PRIVACY_POINTS = [
   },
 ] as const;
 
+const FOOTER_FEATURE_LINKS: readonly LandingLink[] = [
+  { href: "/features", label: "All features" },
+  { href: "/features/training-calendar", label: "Training calendar" },
+  { href: "/features/activity-analysis", label: "Activity analysis" },
+  { href: "/features/training-plans", label: "Training plans" },
+  { href: "/features/fitness-fatigue-form", label: "Fitness and form" },
+  { href: "/features/recovery-tracking", label: "Recovery tracking" },
+  { href: "/features/ai-coach", label: "AI Coach" },
+  { href: "/features/automation", label: "Automation" },
+  { href: "/features/coach-mode", label: "Coach mode" },
+  { href: "/features/messages", label: "Messages" },
+];
+
 const FOOTER_LEARN_LINKS: readonly LandingLink[] = [
-  { href: "/features", label: "Features" },
   { href: "/integrations", label: "Integrations" },
   { href: "/blog", label: "Training blog" },
-  { href: "/glossary", label: "Glossary" },
+  { href: "/glossary", label: "Training glossary" },
   { href: "/compare", label: "Compare tools" },
   { href: "/compare/intervals-icu", label: "vs intervals.icu" },
   { href: "/compare/trainingpeaks", label: "vs TrainingPeaks" },
@@ -447,7 +562,8 @@ export function LandingPage() {
                 <DemoButton className="lp-btn-outline" />
               </div>
               <p className="lp-hero-note">
-                The demo opens a read-only sample athlete. No account needed.
+                The demo opens a read-only sample athlete. No account needed.{" "}
+                <Link href="/features">See all features</Link>.
               </p>
             </div>
 
@@ -471,15 +587,17 @@ export function LandingPage() {
         <section className="lp-sources" aria-label="Data sources">
           <div className="lp-container">
             <ul className="lp-sources-list" role="list">
-              {SOURCES.map(({ icon: Icon, name, detail }) => (
-                <li key={name} className="lp-source">
-                  <span className="lp-source-icon" aria-hidden="true">
-                    <Icon strokeWidth={1.7} />
-                  </span>
-                  <div>
-                    <strong>{name}</strong>
-                    <span>{detail}</span>
-                  </div>
+              {SOURCES.map(({ icon: Icon, name, detail, href }) => (
+                <li key={name}>
+                  <Link href={href} className="lp-source">
+                    <span className="lp-source-icon" aria-hidden="true">
+                      <Icon strokeWidth={1.7} />
+                    </span>
+                    <div>
+                      <strong>{name}</strong>
+                      <span>{detail}</span>
+                    </div>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -528,11 +646,17 @@ export function LandingPage() {
               <h2 id="inside-heading" className="lp-display-2">
                 Everything the week asks for.
               </h2>
-              <p className="lp-section-lead">
-                Planning, session analysis, fitness and recovery trends, and the
-                tools around them share one quiet workspace for endurance
-                athletes.
-              </p>
+              <div className="lp-section-aside">
+                <p className="lp-section-lead">
+                  Planning, session analysis, fitness and recovery trends, and
+                  the tools around them share one quiet workspace for endurance
+                  athletes.
+                </p>
+                <Link href="/features" className="lp-more lp-section-more">
+                  Explore all features
+                  <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+                </Link>
+              </div>
             </header>
 
             <div className="lp-rows">
@@ -560,6 +684,10 @@ export function LandingPage() {
                         </li>
                       ))}
                     </ul>
+                    <Link href={row.href} className="lp-more lp-row-more">
+                      Explore {row.more}
+                      <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+                    </Link>
                   </div>
                   <div className="lp-row-visual">
                     <AppWindow shot={row.shot} label={row.label} />
@@ -582,6 +710,10 @@ export function LandingPage() {
                     {tile.title}
                   </h3>
                   <p className="lp-tile-body">{tile.body}</p>
+                  <Link href={tile.href} className="lp-more lp-tile-more">
+                    Explore {tile.more}
+                    <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+                  </Link>
                 </article>
               ))}
             </div>
@@ -600,11 +732,64 @@ export function LandingPage() {
                       {mini.title}
                     </h3>
                     <p className="lp-mini-body">{mini.body}</p>
+                    <Link href={mini.href} className="lp-more lp-mini-more">
+                      Explore {mini.more}
+                      <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+                    </Link>
                   </div>
                   <AppWindow shot={mini.shot} label={mini.label} />
                 </article>
               ))}
             </div>
+
+            <section
+              className="lp-more-section"
+              aria-labelledby="more-heading"
+            >
+              <header className="lp-subhead">
+                <h3 id="more-heading" className="lp-subhead-title">
+                  More of the week, covered.
+                </h3>
+                <p className="lp-section-lead">
+                  Automation, coaching, structured workouts, calendar sync,
+                  and offline tools keep the rest of the training week in
+                  order.
+                </p>
+              </header>
+              <div className="lp-extras">
+                {EXTRAS.map((extra) => (
+                  <article
+                    key={extra.id}
+                    id={extra.id}
+                    aria-labelledby={`${extra.id}-title`}
+                    className="lp-extra"
+                  >
+                    <Kicker icon={extra.icon}>{extra.kicker}</Kicker>
+                    <h4 id={`${extra.id}-title`} className="lp-extra-title">
+                      {extra.title}
+                    </h4>
+                    <p className="lp-extra-body">{extra.body}</p>
+                    <Link href={extra.href} className="lp-more lp-extra-more">
+                      Explore {extra.more}
+                      <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+                    </Link>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            <nav className="lp-explore" aria-label="Explore zone2.fyi">
+              <span className="lp-explore-label">Keep exploring</span>
+              <Link href="/features">All features</Link>
+              <Link href="/integrations">Integrations</Link>
+              <Link href="/for/runners">For runners</Link>
+              <Link href="/for/cyclists">For cyclists</Link>
+              <Link href="/for/triathletes">For triathletes</Link>
+              <Link href="/for/coaches">For coaches</Link>
+              <Link href="/glossary">Training glossary</Link>
+              <Link href="/compare">Compare tools</Link>
+              <Link href="/blog">Training blog</Link>
+            </nav>
           </div>
         </section>
 
@@ -621,9 +806,10 @@ export function LandingPage() {
               </h2>
               <p className="lp-connect-lead">
                 Sign up with Gmail, or email and password. Your account saves
-                Progress, Athlete Brain, Automation, settings, and added
-                calendar events. Wearable and AI keys stay in an encrypted
-                cookie for this browser, never in your synced account data.
+                settings, Progress, Athlete Brain, Automation, activity notes,
+                and added calendar events. Connection keys are encrypted and
+                saved to your account by default; you can keep them on this
+                device only or delete them in Settings.
               </p>
 
               <div className="lp-key-links">
@@ -655,7 +841,11 @@ export function LandingPage() {
 
               <p className="lp-note">
                 Keys and account data are covered in the{" "}
-                <Link href="/privacy">privacy note</Link>.
+                <Link href="/privacy">privacy note</Link>. Setup guides:{" "}
+                <Link href="/integrations/garmin-connect">Garmin Connect</Link>,{" "}
+                <Link href="/integrations/intervals-icu">intervals.icu</Link>,{" "}
+                <Link href="/integrations/strava">Strava</Link>, and{" "}
+                <Link href="/integrations/activity-files">activity files</Link>.
               </p>
             </div>
 
@@ -733,7 +923,8 @@ export function LandingPage() {
             </h2>
             <p className="lp-privacy-lead">
               No analytics, no ads, no data brokers. Your account keeps only
-              what the app needs to save your setup, progress, and events.
+              what the app needs to save your setup, progress, notes, and
+              events.
             </p>
 
             <div className="lp-privacy-grid">
@@ -748,6 +939,14 @@ export function LandingPage() {
             <div className="lp-privacy-foot">
               <Link href="/privacy" className="lp-btn lp-btn-outline">
                 Read the privacy note
+                <ArrowRight
+                  aria-hidden="true"
+                  className="lp-btn-icon"
+                  strokeWidth={1.75}
+                />
+              </Link>
+              <Link href="/security" className="lp-btn lp-btn-outline">
+                How keys are stored
                 <ArrowRight
                   aria-hidden="true"
                   className="lp-btn-icon"
@@ -818,6 +1017,7 @@ export function LandingPage() {
                 <span>zone2.fyi</span>
               </Link>
               <p>A calm, private home for the week behind every finish line.</p>
+              <OwnerDetails className="lp-owner" />
             </div>
 
             <nav aria-label="Footer" className="lp-footer-cols">
@@ -825,6 +1025,16 @@ export function LandingPage() {
                 <h2>Inside the app</h2>
                 <ul role="list">
                   {INSIDE_LINKS.map((link) => (
+                    <li key={link.href}>
+                      <FooterLinkItem {...link} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="lp-footer-col">
+                <h2>Features</h2>
+                <ul role="list">
+                  {FOOTER_FEATURE_LINKS.map((link) => (
                     <li key={link.href}>
                       <FooterLinkItem {...link} />
                     </li>
