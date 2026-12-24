@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ChevronRight,
   HeartPulse,
+  ListChecks,
   LoaderCircle,
   Pencil,
   Plus,
@@ -35,6 +36,7 @@ import {
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
 import type { DayMetrics } from "@/lib/day-metrics";
+import { isExternalCalendarCategory } from "@/lib/external-calendar";
 import type {
   ActivitySummary,
   CalendarEventSummary,
@@ -294,6 +296,7 @@ function SheetEventCard({
   onEdit?: () => void;
 }) {
   const isNote = event.category === "NOTE";
+  const isExternal = isExternalCalendarCategory(event.category);
   const group = getSportGroup(event.type);
   const time = getEventTimeLabel(event.startDateLocal);
   const complianceForEvent =
@@ -388,7 +391,7 @@ function SheetEventCard({
         <p className="mt-3 text-xs font-medium text-muted">
           Planned by your coach. Message {event.fromCoach.name} to change it.
         </p>
-      ) : event.canEdit === false ? (
+      ) : isExternal ? null : event.canEdit === false ? (
         <p className="mt-3 text-xs text-muted">
           Locked in intervals.icu. Edit it there.
         </p>
@@ -418,6 +421,7 @@ export function DaySheet({
   onClose,
   onEditEvent,
   onAddEvent,
+  onAddTask,
 }: {
   dateKey: string;
   activities: readonly ActivitySummary[];
@@ -428,6 +432,7 @@ export function DaySheet({
   onClose: () => void;
   onEditEvent?: (event: CalendarEventSummary) => void;
   onAddEvent?: (dateKey: string) => void;
+  onAddTask?: (dateKey: string) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const unitSystem = useUnitSystem();
@@ -655,15 +660,29 @@ export function DaySheet({
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-outline bg-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-6">
-            {onAddEvent ? (
-              <button
-                type="button"
-                onClick={() => onAddEvent(dateKey)}
-                className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted"
-              >
-                <Plus aria-hidden="true" className="size-4" />
-                Add event
-              </button>
+            {onAddEvent || onAddTask ? (
+              <div className="mr-auto flex flex-wrap items-center gap-2">
+                {onAddEvent ? (
+                  <button
+                    type="button"
+                    onClick={() => onAddEvent(dateKey)}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted"
+                  >
+                    <Plus aria-hidden="true" className="size-4" />
+                    Add event
+                  </button>
+                ) : null}
+                {onAddTask ? (
+                  <button
+                    type="button"
+                    onClick={() => onAddTask(dateKey)}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted"
+                  >
+                    <ListChecks aria-hidden="true" className="size-4" />
+                    Add task
+                  </button>
+                ) : null}
+              </div>
             ) : null}
             <Link
               href={`/activities?from=${encodeURIComponent(

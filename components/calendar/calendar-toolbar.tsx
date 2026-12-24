@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ListChecks,
   Plus,
   RefreshCw,
   Search,
@@ -57,6 +58,9 @@ const ICON_CHIP_CLASS =
 
 const ADD_CHIP_CLASS =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-on-primary transition-[background-color,color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
+
+const TASK_CHIP_CLASS =
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-outline-strong bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 const YEAR_BUTTON_CLASS =
   "grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40";
@@ -273,6 +277,8 @@ export function CalendarToolbar({
   onAddEvent,
   addEventButtonRef,
   showAddEvent,
+  onAddTask,
+  showAddTask,
   onUpload,
   showUpload,
   onSearch,
@@ -294,6 +300,8 @@ export function CalendarToolbar({
   onAddEvent: () => void;
   addEventButtonRef: RefObject<HTMLButtonElement | null>;
   showAddEvent: boolean;
+  onAddTask: () => void;
+  showAddTask: boolean;
   onUpload: () => void;
   showUpload: boolean;
   onSearch: () => void;
@@ -355,6 +363,23 @@ export function CalendarToolbar({
                 strokeWidth={2}
               />
               <span className="hidden lg:inline">Add event</span>
+            </button>
+          ) : null}
+
+          {showAddTask ? (
+            <button
+              type="button"
+              onClick={onAddTask}
+              aria-label="Add Google Task"
+              title="Add Google Task"
+              className={TASK_CHIP_CLASS}
+            >
+              <ListChecks
+                aria-hidden="true"
+                className="size-4 shrink-0"
+                strokeWidth={1.75}
+              />
+              <span className="hidden lg:inline">Add task</span>
             </button>
           ) : null}
 

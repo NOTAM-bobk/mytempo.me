@@ -25,11 +25,17 @@ import {
   EventEditor,
   type EventEditorTarget,
 } from "@/components/calendar/event-editor";
+import { GoogleTaskDialog } from "@/components/calendar/google-task-dialog";
 import { MonthView } from "@/components/calendar/month-view";
 import { WeekView } from "@/components/calendar/week-view";
 import { ProgressWeekPill } from "@/components/progress/progress-week-pill";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { useCalendarState } from "@/hooks/use-calendar-state";
+import {
+  useGoogleCalendarEvents,
+  useGoogleCalendarSync,
+  useGoogleTasks,
+} from "@/hooks/use-google-calendar";
 import { useImportedCalendar } from "@/hooks/use-imported-calendar";
 import { useTodoistTasks } from "@/hooks/use-todoist-tasks";
 import { toImportedCalendarEvent } from "@/lib/calendar-import";
@@ -70,6 +76,11 @@ import {
   type DateKey,
 } from "@/lib/date-keys";
 import {
+  GOOGLE_CALENDAR_EVENT_CATEGORY,
+  GOOGLE_TASK_EVENT_CATEGORY,
+} from "@/lib/external-calendar";
+import type { GoogleTask } from "@/lib/google/tasks";
+import {
   mergeDayMetrics,
   metricsFromGarmin,
   metricsFromWellness,
@@ -96,6 +107,8 @@ let resetAnchorOnLoad = false;
 // Stable empty list so memoized calendar props do not change every render.
 const NO_COACH_EVENTS: CalendarEventSummary[] = [];
 const NO_TODOIST_EVENTS: CalendarEventSummary[] = [];
+const NO_GOOGLE_TASK_EVENTS: CalendarEventSummary[] = [];
+const NO_GOOGLE_CALENDAR_EVENTS: CalendarEventSummary[] = [];
 
 // Drag is pointer and touch only; keyboard users reschedule in the event
 // editor. Keep dnd-kit's internal live region quiet so our status notice is
@@ -213,6 +226,7 @@ export function CalendarView({
     initialUploadOpen && providers.intervals,
   );
   const [searchOpen, setSearchOpen] = useState(false);
+  const [taskDialogDate, setTaskDialogDate] = useState<DateKey | null>(null);
   const [periodDirection, setPeriodDirection] = useState<
     "next" | "previous" | "fade"
   >("fade");
@@ -282,6 +296,22 @@ export function CalendarView({
   const { data: todoistEvents } = useTodoistTasks(
     range,
     providers.todoist && preferences.calendarShowTodoist,
+  );
+  // Google Tasks and Google Calendar events show as read-only entries. Each
+  // has its own visibility toggle in Settings.
+  const { data: googleTaskEvents } = useGoogleTasks(
+    range,
+    providers.googleTasks && preferences.calendarShowGoogleTasks,
+  );
+  const { data: googleCalendarEvents } = useGoogleCalendarEvents(
+    range,
+    providers.googleCalendar && preferences.calendarShowGoogleCalendar,
+  );
+  // Planned training is copied to Google Calendar for the visible range and
+  // again after each calendar edit.
+  const { syncNow: syncGoogleCalendar } = useGoogleCalendarSync(
+    range,
+    providers.googleCalendar,
   );
 
   // Day cards combine intervals wellness with Garmin daily totals (steps,
@@ -375,14 +405,26 @@ export function CalendarView({
   );
   const coachEvents = coachCalendarEvents ?? NO_COACH_EVENTS;
   const todoistCalendarEvents = todoistEvents ?? NO_TODOIST_EVENTS;
+  const googleTaskCalendarEvents = googleTaskEvents ?? NO_GOOGLE_TASK_EVENTS;
+  const googleCalendarCalendarEvents =
+    googleCalendarEvents ?? NO_GOOGLE_CALENDAR_EVENTS;
   const allEvents = useMemo(
     () => [
       ...(data?.events ?? []),
       ...coachEvents,
       ...importedEvents,
       ...todoistCalendarEvents,
+      ...googleTaskCalendarEvents,
+      ...googleCalendarCalendarEvents,
     ],
-    [data, coachEvents, importedEvents, todoistCalendarEvents],
+    [
+      data,
+      coachEvents,
+      importedEvents,
+      todoistCalendarEvents,
+      googleTaskCalendarEvents,
+      googleCalendarCalendarEvents,
+    ],
   );
 
   useEffect(() => {
@@ -419,10 +461,23 @@ export function CalendarView({
   // completed workouts still count as done even when activities are hidden.
   const displayEvents = useMemo(
     () =>
-      events.filter((event) =>
-        event.category === "NOTE" ? showNotes : showPlanned,
-      ),
-    [events, showNotes, showPlanned],
+      events.filter((event) => {
+        if (event.category === "NOTE") return showNotes;
+        if (event.category === GOOGLE_TASK_EVENT_CATEGORY) {
+          return preferences.calendarShowGoogleTasks;
+        }
+        if (event.category === GOOGLE_CALENDAR_EVENT_CATEGORY) {
+          return preferences.calendarShowGoogleCalendar;
+        }
+        return showPlanned;
+      }),
+    [
+      events,
+      preferences.calendarShowGoogleCalendar,
+      preferences.calendarShowGoogleTasks,
+      showNotes,
+      showPlanned,
+    ],
   );
 
   useEffect(() => {
@@ -567,13 +622,25 @@ export function CalendarView({
 
   function handleRefresh() {
     requestFreshData();
+    void syncGoogleCalendar();
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["calendar"] }),
       queryClient.invalidateQueries({ queryKey: ["coach", "calendar"] }),
       queryClient.invalidateQueries({ queryKey: ["garmin", "calendar"] }),
       queryClient.invalidateQueries({ queryKey: ["todoist"] }),
+      queryClient.invalidateQueries({ queryKey: ["google-tasks"] }),
+      queryClient.invalidateQueries({ queryKey: ["google-calendar"] }),
       queryClient.invalidateQueries({ queryKey: ["wellness"] }),
     ]);
+  }
+
+  function handleTaskCreated(task: GoogleTask) {
+    setTaskDialogDate(null);
+    showNotice("success", `Added "${task.title}" to Google Tasks.`);
+    void queryClient.invalidateQueries({ queryKey: ["google-tasks"] });
+    if (task.dueDate && task.dueDate !== anchorKey) {
+      moveToAnchor(task.dueDate);
+    }
   }
 
   function handleUploadDone(message: string) {
@@ -660,6 +727,7 @@ export function CalendarView({
             "success",
             `Moved "${response.event.name}" to ${targetLabel}.`,
           );
+          void syncGoogleCalendar();
         },
         onError: (error) => {
           const reason =
@@ -745,6 +813,8 @@ export function CalendarView({
                 onAddEvent={() => openCreateEditor(anchorKey)}
                 addEventButtonRef={addEventButtonRef}
                 showAddEvent={intervalsConnected}
+                onAddTask={() => setTaskDialogDate(anchorKey ?? todayKey)}
+                showAddTask={providers.googleTasks}
                 onUpload={() => setUploadOpen(true)}
                 showUpload={intervalsConnected}
                 onSearch={() => setSearchOpen(true)}
@@ -925,6 +995,16 @@ export function CalendarView({
                     }
                   : undefined
               }
+              onAddTask={
+                providers.googleTasks
+                  ? (date) => {
+                      if (isValidDateKey(date)) {
+                        setSelectedDay(null);
+                        setTaskDialogDate(date);
+                      }
+                    }
+                  : undefined
+              }
             />
           ) : null}
 
@@ -939,11 +1019,21 @@ export function CalendarView({
               onSaved={(_event, message) => {
                 setEditor(null);
                 showNotice("success", message);
+                void syncGoogleCalendar();
               }}
               onDeleted={(deleted) => {
                 setEditor(null);
                 showNotice("success", `Deleted "${deleted.name}".`);
+                void syncGoogleCalendar();
               }}
+            />
+          ) : null}
+
+          {taskDialogDate ? (
+            <GoogleTaskDialog
+              date={taskDialogDate}
+              onClose={() => setTaskDialogDate(null)}
+              onCreated={handleTaskCreated}
             />
           ) : null}
 

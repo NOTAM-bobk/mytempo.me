@@ -188,6 +188,8 @@ export const removeConnectionSchema = z.object({
     "strava",
     "garminMcp",
     "todoist",
+    "googleTasks",
+    "googleCalendar",
     "ai",
   ]),
 });

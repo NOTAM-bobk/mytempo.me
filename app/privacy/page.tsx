@@ -112,6 +112,20 @@ export default function PrivacyPage() {
             activity and wellness history is not copied into the account.
           </li>
           <li>
+            <strong>Google Tasks and Google Calendar connections.</strong>{" "}
+            When you connect Google Tasks or Google Calendar, the Google access
+            and refresh tokens are stored encrypted in your session cookie and,
+            when you keep keys on your account, in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_account_connections
+            </code>
+            . Tasks and Google Calendar events are requested live from Google
+            when you open the calendar and are not copied to Supabase. Planned
+            training that you sync is created in your Google Calendar with
+            private markers so later syncs can update or remove it. Removing the
+            connection deletes the stored tokens.
+          </li>
+          <li>
             <strong>Zone2 Group.</strong> Group names, member public IDs and
             display names, and messages are stored in the Supabase chat tables
             so every group member sees the same conversation. Legacy
@@ -179,10 +193,12 @@ export default function PrivacyPage() {
             holds the wearable and AI credentials you enter: your intervals.icu
             API key and athlete ID, your Garmin Personal API key, your Garmin
             MCP server URL and access token, your AI provider API key, base
-            URL, and model name, and, for Strava, the access and refresh
-            tokens, athlete ID and name, granted permissions, and connection
-            time. It also marks a read-only demo session. It expires after 30
-            days or when you sign out.
+            URL, and model name, for Strava the access and refresh tokens,
+            athlete ID and name, granted permissions, and connection time, and,
+            for Google Tasks and Google Calendar, each connection&apos;s
+            separate access and refresh tokens and connection time. It also
+            marks a read-only demo session. It expires after 30 days or when
+            you sign out.
           </li>
           <li>
             Wearable keys stay out of the database. Removing your last wearable
@@ -192,15 +208,19 @@ export default function PrivacyPage() {
             Short-lived encrypted cookies named{" "}
             <code className="font-mono text-[0.9em]">
               splitline_mcp_oauth
-            </code>{" "}
-            and{" "}
+            </code>
+            ,{" "}
             <code className="font-mono text-[0.9em]">
               splitline_strava_oauth
+            </code>
+            , and{" "}
+            <code className="font-mono text-[0.9em]">
+              splitline_google_oauth
             </code>{" "}
-            hold pending Garmin MCP and Strava browser sign-in state for up to
-            10 minutes. They are scoped to the matching sign-in routes. Gmail
-            sign-in keeps its pending OAuth state in a short-lived Better Auth
-            cookie in the same way.
+            hold pending Garmin MCP, Strava, and Google Tasks or Google Calendar
+            browser sign-in state for up to 10 minutes. They are scoped to the
+            matching sign-in routes. Gmail sign-in keeps its pending OAuth
+            state in a short-lived Better Auth cookie in the same way.
           </li>
           <li>
             Display preferences, Progress history, Athlete Brain notes,
@@ -284,6 +304,22 @@ export default function PrivacyPage() {
           a server-side copy of your Strava activities. COROS, WHOOP, and
           Apple Health are shown as coming soon. They are not connected yet,
           and this page will describe each one before it launches.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Google Tasks and Google Calendar (optional)">
+        <p>
+          When you connect Google Tasks, sign-in happens on Google&apos;s
+          pages and zone2.fyi never sees your Google password. zone2.fyi asks
+          for permission to read and add your tasks. When you connect Google
+          Calendar, it asks for permission to read and edit calendar events.
+          The server reads tasks with due dates and events from your primary
+          Google Calendar to show them on the calendar. It creates, updates,
+          and removes planned training events in your Google Calendar that
+          carry private zone2.fyi markers (visible only to the app), so your
+          other calendar apps are not changed. Google refresh tokens are stored
+          only in your encrypted session cookie and account connection store,
+          and Google&apos;s own privacy terms apply.
         </p>
       </LegalSection>
 

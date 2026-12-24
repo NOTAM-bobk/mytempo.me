@@ -25,6 +25,7 @@ const GARMIN_MCP_URL_PATTERN = /^https?:\/\/[\x21-\x7E]{1,290}$/;
 const GARMIN_MCP_TOKEN_PATTERN = /^[\x21-\x7E]{8,2048}$/;
 const AI_API_KEY_PATTERN = /^[\x21-\x7E]{8,300}$/;
 const TODOIST_TOKEN_PATTERN = /^[\x21-\x7E]{8,512}$/;
+const GOOGLE_TOKEN_PATTERN = /^[\x21-\x7E]{8,4096}$/;
 const AI_BASE_URL_PATTERN = /^https?:\/\/[\x21-\x7E]{1,190}$/;
 const AI_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,79}$/;
 const ATHLETE_ID_PATTERN = /^i\d{1,12}$/;
@@ -81,6 +82,14 @@ const sessionPayloadSchema = z
     aiBaseUrl: z.string().regex(AI_BASE_URL_PATTERN).optional(),
     aiModel: z.string().regex(AI_MODEL_PATTERN).optional(),
     todoistApiKey: z.string().regex(TODOIST_TOKEN_PATTERN).optional(),
+    googleTasksAccessToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
+    googleTasksRefreshToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
+    googleTasksExpiresAt: z.number().int().positive().optional(),
+    googleTasksConnectedAt: z.number().int().positive().optional(),
+    googleCalendarAccessToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
+    googleCalendarRefreshToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
+    googleCalendarExpiresAt: z.number().int().positive().optional(),
+    googleCalendarConnectedAt: z.number().int().positive().optional(),
     demo: z.literal(true).optional(),
     demoDate: z
       .string()
@@ -130,13 +139,64 @@ const sessionPayloadSchema = z
         message: "A demo session cannot include a Todoist connection.",
       });
     }
+    const googleTasksCore = [
+      value.googleTasksAccessToken,
+      value.googleTasksRefreshToken,
+      value.googleTasksExpiresAt,
+      value.googleTasksConnectedAt,
+    ];
+    const hasGoogleTasksAny = googleTasksCore.some(
+      (item) => item !== undefined,
+    );
+    if (hasGoogleTasksAny && !googleTasksCore.every((item) => item !== undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["googleTasksAccessToken"],
+        message: "Google Tasks connection details are incomplete.",
+      });
+    }
+    if (value.demo === true && hasGoogleTasksAny) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["googleTasksAccessToken"],
+        message: "A demo session cannot include a Google Tasks connection.",
+      });
+    }
+    const googleCalendarCore = [
+      value.googleCalendarAccessToken,
+      value.googleCalendarRefreshToken,
+      value.googleCalendarExpiresAt,
+      value.googleCalendarConnectedAt,
+    ];
+    const hasGoogleCalendarAny = googleCalendarCore.some(
+      (item) => item !== undefined,
+    );
+    if (
+      hasGoogleCalendarAny &&
+      !googleCalendarCore.every((item) => item !== undefined)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["googleCalendarAccessToken"],
+        message: "Google Calendar connection details are incomplete.",
+      });
+    }
+    if (value.demo === true && hasGoogleCalendarAny) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["googleCalendarAccessToken"],
+        message: "A demo session cannot include a Google Calendar connection.",
+      });
+    }
     if (
       value.demo !== true &&
       value.account === undefined &&
       !value.garminApiKey &&
       !(hasKey && hasAthlete) &&
       value.stravaRefreshToken === undefined &&
-      value.todoistApiKey === undefined
+      value.todoistApiKey === undefined &&
+      value.googleTasksRefreshToken === undefined &&
+      value.googleCalendarRefreshToken === undefined
     ) {
       ctx.addIssue({
         code: "custom",
@@ -206,6 +266,14 @@ export type SessionInput = {
   aiBaseUrl?: string;
   aiModel?: string;
   todoistApiKey?: string;
+  googleTasksAccessToken?: string;
+  googleTasksRefreshToken?: string;
+  googleTasksExpiresAt?: number;
+  googleTasksConnectedAt?: number;
+  googleCalendarAccessToken?: string;
+  googleCalendarRefreshToken?: string;
+  googleCalendarExpiresAt?: number;
+  googleCalendarConnectedAt?: number;
   /** Demo sessions need no credentials and are read-only. */
   demo?: true;
   /** Local date (YYYY-MM-DD) the demo viewer started on. */
@@ -239,6 +307,28 @@ export function sessionCredentials(session: SessionPayload): SessionInput {
     ...(session.aiModel ? { aiModel: session.aiModel } : {}),
     ...(session.todoistApiKey
       ? { todoistApiKey: session.todoistApiKey }
+      : {}),
+    ...(session.googleTasksAccessToken &&
+    session.googleTasksRefreshToken &&
+    session.googleTasksExpiresAt &&
+    session.googleTasksConnectedAt
+      ? {
+          googleTasksAccessToken: session.googleTasksAccessToken,
+          googleTasksRefreshToken: session.googleTasksRefreshToken,
+          googleTasksExpiresAt: session.googleTasksExpiresAt,
+          googleTasksConnectedAt: session.googleTasksConnectedAt,
+        }
+      : {}),
+    ...(session.googleCalendarAccessToken &&
+    session.googleCalendarRefreshToken &&
+    session.googleCalendarExpiresAt &&
+    session.googleCalendarConnectedAt
+      ? {
+          googleCalendarAccessToken: session.googleCalendarAccessToken,
+          googleCalendarRefreshToken: session.googleCalendarRefreshToken,
+          googleCalendarExpiresAt: session.googleCalendarExpiresAt,
+          googleCalendarConnectedAt: session.googleCalendarConnectedAt,
+        }
       : {}),
   };
 }
@@ -405,6 +495,54 @@ export async function createSessionToken(
       throw new Error("Cannot create a session from invalid credentials.");
     }
   }
+  const hasGoogleTasks =
+    input.googleTasksAccessToken !== undefined ||
+    input.googleTasksRefreshToken !== undefined ||
+    input.googleTasksExpiresAt !== undefined ||
+    input.googleTasksConnectedAt !== undefined;
+  if (hasGoogleTasks) {
+    if (isDemo) {
+      throw new Error("Cannot create a demo session with credentials.");
+    }
+    if (
+      input.googleTasksAccessToken === undefined ||
+      input.googleTasksRefreshToken === undefined ||
+      input.googleTasksExpiresAt === undefined ||
+      input.googleTasksConnectedAt === undefined ||
+      !GOOGLE_TOKEN_PATTERN.test(input.googleTasksAccessToken) ||
+      !GOOGLE_TOKEN_PATTERN.test(input.googleTasksRefreshToken) ||
+      !Number.isSafeInteger(input.googleTasksExpiresAt) ||
+      input.googleTasksExpiresAt <= 0 ||
+      !Number.isSafeInteger(input.googleTasksConnectedAt) ||
+      input.googleTasksConnectedAt <= 0
+    ) {
+      throw new Error("Cannot create a session from invalid credentials.");
+    }
+  }
+  const hasGoogleCalendar =
+    input.googleCalendarAccessToken !== undefined ||
+    input.googleCalendarRefreshToken !== undefined ||
+    input.googleCalendarExpiresAt !== undefined ||
+    input.googleCalendarConnectedAt !== undefined;
+  if (hasGoogleCalendar) {
+    if (isDemo) {
+      throw new Error("Cannot create a demo session with credentials.");
+    }
+    if (
+      input.googleCalendarAccessToken === undefined ||
+      input.googleCalendarRefreshToken === undefined ||
+      input.googleCalendarExpiresAt === undefined ||
+      input.googleCalendarConnectedAt === undefined ||
+      !GOOGLE_TOKEN_PATTERN.test(input.googleCalendarAccessToken) ||
+      !GOOGLE_TOKEN_PATTERN.test(input.googleCalendarRefreshToken) ||
+      !Number.isSafeInteger(input.googleCalendarExpiresAt) ||
+      input.googleCalendarExpiresAt <= 0 ||
+      !Number.isSafeInteger(input.googleCalendarConnectedAt) ||
+      input.googleCalendarConnectedAt <= 0
+    ) {
+      throw new Error("Cannot create a session from invalid credentials.");
+    }
+  }
   const hasStrava =
     input.stravaAccessToken !== undefined ||
     input.stravaRefreshToken !== undefined ||
@@ -444,7 +582,9 @@ export async function createSessionToken(
     !hasIntervals &&
     input.garminApiKey === undefined &&
     !hasStrava &&
-    input.todoistApiKey === undefined
+    input.todoistApiKey === undefined &&
+    !hasGoogleTasks &&
+    !hasGoogleCalendar
   ) {
     throw new Error("Cannot create a session without a connected account.");
   }
@@ -494,6 +634,22 @@ export async function createSessionToken(
     ...(!isDemo && input.aiModel !== undefined ? { aiModel: input.aiModel } : {}),
     ...(input.todoistApiKey !== undefined
       ? { todoistApiKey: input.todoistApiKey }
+      : {}),
+    ...(hasGoogleTasks
+      ? {
+          googleTasksAccessToken: input.googleTasksAccessToken,
+          googleTasksRefreshToken: input.googleTasksRefreshToken,
+          googleTasksExpiresAt: input.googleTasksExpiresAt,
+          googleTasksConnectedAt: input.googleTasksConnectedAt,
+        }
+      : {}),
+    ...(hasGoogleCalendar
+      ? {
+          googleCalendarAccessToken: input.googleCalendarAccessToken,
+          googleCalendarRefreshToken: input.googleCalendarRefreshToken,
+          googleCalendarExpiresAt: input.googleCalendarExpiresAt,
+          googleCalendarConnectedAt: input.googleCalendarConnectedAt,
+        }
       : {}),
     iat: issuedAt,
     exp: issuedAt + SESSION_TTL_SECONDS,
