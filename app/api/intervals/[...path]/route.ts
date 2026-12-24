@@ -2,9 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { ZodError } from "zod";
 import {
   deleteAccountEvent,
+  getActivityMeta,
   listAccountEvents,
   saveAccountEvent,
+  saveActivityMeta,
 } from "@/lib/account/supabase";
+import { isValidActivityId } from "@/lib/activity-id";
+import {
+  activityEditSchema,
+  normalizeActivityDescription,
+} from "@/lib/activity-notes";
 import { buildDemoProxyPayload, demoTodayKey } from "@/lib/demo/data";
 import { garminProxyFailure } from "@/lib/garmin/errors";
 import { buildGarminProxyPayload } from "@/lib/garmin/proxy";
@@ -314,6 +321,22 @@ async function garminRead(
       : await load();
     if (!payload) {
       return jsonError(404, "not_found", "Garmin has no data for this item.");
+    }
+    // Name and description edits on Garmin activities live in the account.
+    if (target.resource === "activityDetail" && session.account) {
+      const meta = await getActivityMeta(
+        session.account.id,
+        path[1] ?? "",
+      ).catch(() => null);
+      const activity = (
+        payload as { activity?: Record<string, unknown> }
+      ).activity;
+      if (meta && activity) {
+        if (meta.title !== null) activity.name = meta.title;
+        if (meta.description !== null) {
+          activity.description = meta.description;
+        }
+      }
     }
     const response = NextResponse.json(payload);
     response.headers.set(
@@ -753,6 +776,78 @@ async function readLimitedFormData(
   }
 }
 
+/** Rename an activity or change its description. */
+async function handleActivityUpdate(
+  request: NextRequest,
+  activityId: string,
+): Promise<NextResponse> {
+  if ([...request.nextUrl.searchParams.keys()].length > 0) {
+    return jsonError(404, "not_found", "This endpoint is not available.");
+  }
+  const authorized = await authorizeActivityWrite(request);
+  if ("response" in authorized) return authorized.response;
+  const { session } = authorized;
+  if (session.demo) return demoReadOnlyResponse();
+
+  const parsedBody = await readJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const parsed = activityEditSchema.safeParse(parsedBody.body);
+  if (!parsed.success) return validationFailure(parsed.error);
+
+  const name = parsed.data.name;
+  const description = normalizeActivityDescription(parsed.data.description);
+
+  if (session.garminOnly) {
+    if (!session.account) {
+      return jsonError(
+        409,
+        "account_required",
+        "Sign in to your zone2 account to edit Garmin activities.",
+      );
+    }
+    try {
+      await saveActivityMeta({
+        accountId: session.account.id,
+        activityId,
+        title: name,
+        description,
+      });
+      return noStoreJson({ ok: true, name, description });
+    } catch (error) {
+      return proxyErrorResponse(error);
+    }
+  }
+
+  try {
+    const raw = await intervalsWrite(
+      "PUT",
+      `/activity/${activityId}`,
+      session.apiKey,
+      {
+        body: { name, description: description ?? "" },
+        signal: request.signal,
+      },
+    );
+    if (isServerCacheEnabled()) clearIntervalsSessionCache(session.sid);
+    const activity = toPublicActivityDetail(raw, activityId);
+    return noStoreJson({
+      ok: true,
+      name: activity?.name ?? name,
+      description: activity ? activity.description : description,
+      ...(activity ? { activity } : {}),
+    });
+  } catch (error) {
+    if (error instanceof IntervalsRequestError && error.status === 400) {
+      return jsonError(
+        400,
+        "validation_error",
+        "intervals.icu did not accept this edit. Strava activities cannot be changed there.",
+      );
+    }
+    return proxyErrorResponse(error);
+  }
+}
+
 /**
  * Upload an activity file (FIT, TCX, GPX, or ZIP) for the session athlete.
  * The browser sends multipart form data; the file is forwarded to
@@ -919,6 +1014,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
 }
 
 export async function PUT(request: NextRequest, context: RouteContext) {
+  const { path } = await context.params;
+  if (path.length === 2 && path[0] === "activity" && isValidActivityId(path[1])) {
+    return handleActivityUpdate(request, path[1]);
+  }
   return handleEventMutation(request, context);
 }
 

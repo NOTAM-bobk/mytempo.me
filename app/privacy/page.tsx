@@ -152,6 +152,18 @@ export default function PrivacyPage() {
             stored objects and rows; deleting your account removes all of them.
           </li>
           <li>
+            <strong>Activity notes.</strong> A note you add on an activity page
+            and its visibility setting are stored in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_activity_notes
+            </code>
+            . Notes set to &quot;Only me&quot; are readable by your account
+            only. Notes set to &quot;My coach&quot; are also readable by coaches
+            whose request you accepted. Name and description edits for Garmin
+            activities are stored in the same row. Deleting your account
+            removes these rows.
+          </li>
+          <li>
             All of these account tables have row-level security enabled with no
             public policies. Only the server&apos;s service role key can read
             or write them, and that key never reaches the browser.

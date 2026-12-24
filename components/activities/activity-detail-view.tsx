@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
@@ -17,13 +17,16 @@ import {
   HeartPulse,
   Link2,
   LoaderCircle,
+  Pencil,
   RefreshCw,
+  StickyNote,
   TrendingUp,
   Watch,
   Zap,
   type LucideIcon,
 } from "lucide-react";
 import { ActivityCustomMetricsPanel } from "@/components/activities/activity-custom-metrics-panel";
+import { ActivityNotesPanel } from "@/components/activities/activity-notes-panel";
 import { ActivityIntervals } from "@/components/activities/activity-intervals";
 import { ActivityOverlayPanel } from "@/components/activities/activity-overlay-panel";
 import { ActivityGearCard } from "@/components/activities/activity-gear-card";
@@ -31,8 +34,10 @@ import { ActivitySplits } from "@/components/activities/activity-splits";
 import { ActivityWeatherCard } from "@/components/activities/activity-weather-card";
 import { ActivityZonesPace } from "@/components/activities/activity-zones";
 import { DataError } from "@/components/app/data-error";
-import { buttonClassName } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { InlineAlert } from "@/components/ui/inline-alert";
 import { LimitedBadge } from "@/components/ui/limited-badge";
+import { inputClassName } from "@/components/ui/secret-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SportTile } from "@/components/ui/sport-mark";
@@ -42,6 +47,7 @@ import {
   useActivityIntervals,
   useActivityStreams,
 } from "@/hooks/use-activity-detail";
+import { useUpdateActivity } from "@/hooks/use-activity-notes";
 import { useSavedActivities } from "@/hooks/use-saved-activities";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
@@ -69,6 +75,10 @@ import {
   formatDayLong,
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
+import {
+  ACTIVITY_DESCRIPTION_MAX_LENGTH,
+  ACTIVITY_NAME_MAX_LENGTH,
+} from "@/lib/activity-notes";
 import type { ActivityStreams, ActivitySummary } from "@/lib/intervals/types";
 import { toSavedActivityDraftFromDetail } from "@/lib/saved-activities";
 import { getSportGroup, getSportLabel } from "@/lib/sports";
@@ -380,10 +390,18 @@ function ActivityNavCard({
   );
 }
 
-export function ActivityDetailView({ activityId }: { activityId: string }) {
+export function ActivityDetailView({
+  activityId,
+  readOnly = false,
+}: {
+  activityId: string;
+  /** Demo sessions are read-only. */
+  readOnly?: boolean;
+}) {
   const unitSystem = useUnitSystem();
   const todayKey = useTodayKey();
   const detailQuery = useActivityDetail(activityId);
+  const updateActivity = useUpdateActivity(activityId);
   const aroundQuery = useActivitiesAround(activityId);
   const savedActivities = useSavedActivities();
   const detail = detailQuery.data;
@@ -398,6 +416,11 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   const [cursorIndex, setCursorIndex] = useState<number | null>(null);
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const copyTimerRef = useRef<number | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [descriptionDraft, setDescriptionDraft] = useState("");
+  const [editError, setEditError] = useState<string | null>(null);
 
   useEffect(
     () => () => {
@@ -540,6 +563,38 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
 
   function handleClearHighlight() {
     setSelectedIntervalIndex(null);
+  }
+
+  function openEdit() {
+    if (!detail) return;
+    setNameDraft(detail.name);
+    setDescriptionDraft(detail.description ?? "");
+    setEditError(null);
+    setEditing(true);
+  }
+
+  function cancelEdit() {
+    setEditing(false);
+    setEditError(null);
+  }
+
+  async function handleSaveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (updateActivity.isPending) return;
+    setEditError(null);
+    try {
+      await updateActivity.mutateAsync({
+        name: nameDraft,
+        description: descriptionDraft,
+      });
+      setEditing(false);
+    } catch (caught) {
+      setEditError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not save changes. Try again.",
+      );
+    }
   }
 
   if (detailQuery.isPending) {
@@ -711,6 +766,20 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                       : "Copy link"}
                 </span>
               </button>
+              <button
+                type="button"
+                onClick={() => setNotesOpen((open) => !open)}
+                aria-pressed={notesOpen}
+                aria-controls="activity-notes-panel"
+                className={buttonClassName({
+                  variant: notesOpen ? "tonal" : "outline",
+                  size: "sm",
+                })}
+              >
+                <StickyNote aria-hidden="true" className="size-4" />
+                <span className="hidden sm:inline">Notes</span>
+                <span className="sr-only sm:hidden">Notes</span>
+              </button>
             </div>
           </div>
 
@@ -744,58 +813,166 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                   </span>
                 ))}
               </div>
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-                {dateLabel ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <CalendarDays
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0"
+
+              {editing ? (
+                <form
+                  onSubmit={(event) => void handleSaveEdit(event)}
+                  noValidate
+                  aria-label="Edit activity name and description"
+                  className="mt-3 space-y-3"
+                >
+                  <div>
+                    <label
+                      htmlFor="activity-edit-name"
+                      className="block text-xs font-medium text-on-surface"
+                    >
+                      Activity name
+                    </label>
+                    <input
+                      id="activity-edit-name"
+                      type="text"
+                      value={nameDraft}
+                      onChange={(event) => setNameDraft(event.target.value)}
+                      maxLength={ACTIVITY_NAME_MAX_LENGTH}
+                      autoComplete="off"
+                      className={inputClassName(false, "mt-1.5 h-10 w-full text-sm")}
                     />
-                    <span className="tnum">{dateLabel}</span>
-                  </span>
-                ) : null}
-                {timeLabel ? (
-                  <span className="tnum inline-flex items-center gap-1.5">
-                    <Clock
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0"
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="activity-edit-description"
+                      className="block text-xs font-medium text-on-surface"
+                    >
+                      Description
+                    </label>
+                    <textarea
+                      id="activity-edit-description"
+                      value={descriptionDraft}
+                      onChange={(event) =>
+                        setDescriptionDraft(event.target.value)
+                      }
+                      maxLength={ACTIVITY_DESCRIPTION_MAX_LENGTH}
+                      rows={4}
+                      placeholder="Add a short description for this activity."
+                      className={inputClassName(
+                        false,
+                        "mt-1.5 min-h-24 w-full py-2 text-sm",
+                      )}
                     />
-                    {timeLabel}
-                  </span>
-                ) : null}
-                {detail.deviceName ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Watch
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0"
-                    />
-                    {detail.deviceName}
-                  </span>
-                ) : null}
-              </p>
+                  </div>
+                  {editError ? (
+                    <InlineAlert tone="error">{editError}</InlineAlert>
+                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={updateActivity.isPending}
+                    >
+                      {updateActivity.isPending ? "Saving..." : "Save changes"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={cancelEdit}
+                      disabled={updateActivity.isPending}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <div className="mt-1.5 flex flex-wrap items-start justify-between gap-2">
+                    <h1 className="display-title min-w-0 break-words text-[1.6rem] leading-tight text-on-surface sm:text-[1.9rem]">
+                      {detail.name}
+                    </h1>
+                    {!detail.limited ? (
+                      <button
+                        type="button"
+                        onClick={openEdit}
+                        disabled={readOnly}
+                        aria-label="Edit activity name and description"
+                        title={
+                          readOnly
+                            ? "Connect your account to edit activities."
+                            : "Edit name and description"
+                        }
+                        className={buttonClassName({
+                          variant: "outline",
+                          size: "sm",
+                        })}
+                      >
+                        <Pencil aria-hidden="true" className="size-3.5" />
+                        <span className="hidden sm:inline">Edit</span>
+                      </button>
+                    ) : null}
+                  </div>
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+                    {dateLabel ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <CalendarDays
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0"
+                        />
+                        <span className="tnum">{dateLabel}</span>
+                      </span>
+                    ) : null}
+                    {timeLabel ? (
+                      <span className="tnum inline-flex items-center gap-1.5">
+                        <Clock
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0"
+                        />
+                        {timeLabel}
+                      </span>
+                    ) : null}
+                    {detail.deviceName ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Watch
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0"
+                        />
+                        {detail.deviceName}
+                      </span>
+                    ) : null}
+                  </p>
+                  {detail.description ? (
+                    <p className="mt-3 whitespace-pre-line rounded-2xl bg-surface-container/45 px-4 py-3 text-sm leading-relaxed text-on-surface">
+                      {detail.description}
+                    </p>
+                  ) : null}
+                </>
+              )}
             </div>
           </div>
-
-          {detail.description ? (
-            <p className="whitespace-pre-line rounded-2xl bg-surface-container/45 px-4 py-3 text-sm leading-relaxed text-on-surface">
-              {detail.description}
-            </p>
-          ) : null}
         </div>
       </header>
 
-      {!detail.limited && weatherPoint && detail.startDate ? (
-        <ActivityWeatherCard
-          activityId={activityId}
-          latitude={weatherPoint.latitude}
-          longitude={weatherPoint.longitude}
-          at={detail.startDate}
-          unitSystem={unitSystem}
-        />
-      ) : null}
+      <div
+        className={cn(
+          "grid gap-6",
+          notesOpen &&
+            "xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_25rem] xl:items-start",
+        )}
+      >
+        {notesOpen ? (
+          <aside
+            id="activity-notes-panel"
+            className="order-first min-w-0 xl:order-last xl:sticky xl:top-6"
+          >
+            <ActivityNotesPanel
+              activityId={activityId}
+              activityName={detail.name}
+              activityDate={detail.startDateLocal ?? detail.startDate ?? ""}
+              readOnly={readOnly}
+              onClose={() => setNotesOpen(false)}
+            />
+          </aside>
+        ) : null}
 
-      {!detail.limited ? <ActivityGearCard activity={detail} /> : null}
-
+        <div className="min-w-0 space-y-6 sm:space-y-8">
       {detail.limited ? (
         <section
           aria-labelledby="limited-heading"
@@ -839,69 +1016,6 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                 </div>
               ))}
             </dl>
-          ) : null}
-
-          {statGroups.length > 0 ? (
-            <section
-              aria-labelledby="activity-stats-heading"
-              className="overflow-hidden rounded-2xl surface-3d shadow-panel"
-            >
-              <div className="px-5 pb-4 pt-5 sm:px-6">
-                <h2
-                  id="activity-stats-heading"
-                  className="display-title text-[1.35rem] text-on-surface"
-                >
-                  Stats
-                </h2>
-              </div>
-              <div className="divide-y divide-outline border-t border-outline">
-                {statGroups.map((statGroup) => {
-                  const Icon = GROUP_ICONS[statGroup.id];
-                  return (
-                    <section
-                      key={statGroup.id}
-                      aria-labelledby={`stat-group-${statGroup.id}`}
-                      className="px-5 py-5 sm:px-6"
-                    >
-                      <div className="flex items-center gap-2">
-                        <Icon
-                          aria-hidden="true"
-                          className="size-3.5 shrink-0 text-muted"
-                        />
-                        <h3
-                          id={`stat-group-${statGroup.id}`}
-                          className="text-sm font-semibold text-on-surface"
-                        >
-                          {statGroup.title}
-                        </h3>
-                      </div>
-                      <dl className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-                        {statGroup.items.map((item) => (
-                          <div
-                            key={item.label}
-                            className="min-w-0 rounded-2xl bg-surface-container/45 px-3.5 py-3"
-                          >
-                            <dt className="truncate text-[0.62rem] font-semibold text-muted">
-                              {item.label}
-                            </dt>
-                            <dd className="mt-1">
-                              <span className="tnum block truncate text-[0.95rem] font-semibold text-on-surface">
-                                {item.value}
-                              </span>
-                              {item.hint ? (
-                                <span className="mt-0.5 block truncate text-[0.68rem] text-muted">
-                                  {item.hint}
-                                </span>
-                              ) : null}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </section>
-                  );
-                })}
-              </div>
-            </section>
           ) : null}
 
           <ActivityAnalytics
@@ -1111,29 +1225,106 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
               <ActivitySplits splits={splits} unitSystem={unitSystem} />
             </section>
           ) : null}
+
+          {statGroups.length > 0 ? (
+            <section
+              aria-labelledby="activity-stats-heading"
+              className="overflow-hidden rounded-2xl surface-3d shadow-panel"
+            >
+              <div className="px-5 pb-4 pt-5 sm:px-6">
+                <h2
+                  id="activity-stats-heading"
+                  className="display-title text-[1.35rem] text-on-surface"
+                >
+                  Stats
+                </h2>
+              </div>
+              <div className="divide-y divide-outline border-t border-outline">
+                {statGroups.map((statGroup) => {
+                  const Icon = GROUP_ICONS[statGroup.id];
+                  return (
+                    <section
+                      key={statGroup.id}
+                      aria-labelledby={`stat-group-${statGroup.id}`}
+                      className="px-5 py-5 sm:px-6"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Icon
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 text-muted"
+                        />
+                        <h3
+                          id={`stat-group-${statGroup.id}`}
+                          className="text-sm font-semibold text-on-surface"
+                        >
+                          {statGroup.title}
+                        </h3>
+                      </div>
+                      <dl className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+                        {statGroup.items.map((item) => (
+                          <div
+                            key={item.label}
+                            className="min-w-0 rounded-2xl bg-surface-container/45 px-3.5 py-3"
+                          >
+                            <dt className="truncate text-[0.62rem] font-semibold text-muted">
+                              {item.label}
+                            </dt>
+                            <dd className="mt-1">
+                              <span className="tnum block truncate text-[0.95rem] font-semibold text-on-surface">
+                                {item.value}
+                              </span>
+                              {item.hint ? (
+                                <span className="mt-0.5 block truncate text-[0.68rem] text-muted">
+                                  {item.hint}
+                                </span>
+                              ) : null}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
+          {weatherPoint && detail.startDate ? (
+            <ActivityWeatherCard
+              activityId={activityId}
+              latitude={weatherPoint.latitude}
+              longitude={weatherPoint.longitude}
+              at={detail.startDate}
+              unitSystem={unitSystem}
+            />
+          ) : null}
+
+          <ActivityGearCard activity={detail} />
         </>
       )}
 
-      {adjacent.previous || adjacent.next ? (
-        <nav aria-label="Activity navigation" className="grid gap-3 sm:grid-cols-2">
-          {adjacent.previous ? (
-            <ActivityNavCard
-              activity={adjacent.previous}
-              direction="previous"
-              unitSystem={unitSystem}
-              todayKey={todayKey}
-            />
+          {adjacent.previous || adjacent.next ? (
+            <nav aria-label="Activity navigation" className="grid gap-3 sm:grid-cols-2">
+              {adjacent.previous ? (
+                <ActivityNavCard
+                  activity={adjacent.previous}
+                  direction="previous"
+                  unitSystem={unitSystem}
+                  todayKey={todayKey}
+                />
+              ) : null}
+              {adjacent.next ? (
+                <ActivityNavCard
+                  activity={adjacent.next}
+                  direction="next"
+                  unitSystem={unitSystem}
+                  todayKey={todayKey}
+                />
+              ) : null}
+            </nav>
           ) : null}
-          {adjacent.next ? (
-            <ActivityNavCard
-              activity={adjacent.next}
-              direction="next"
-              unitSystem={unitSystem}
-              todayKey={todayKey}
-            />
-          ) : null}
-        </nav>
-      ) : null}
+        </div>
+      </div>
     </div>
   );
 }

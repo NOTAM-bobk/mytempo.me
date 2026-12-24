@@ -21,6 +21,7 @@ import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
 import {
+  useCoachActivityNotes,
   useCoachEvents,
   useCoachOverview,
   useCoachRemoveAthlete,
@@ -189,6 +190,7 @@ export function AthleteDetail({ athletePublicId }: { athletePublicId: string }) 
     overview?.athletes.find((item) => item.publicId === athletePublicId) ?? null;
   const accepted = athlete?.status === "accepted";
   const eventsQuery = useCoachEvents(accepted ? athletePublicId : null);
+  const notesQuery = useCoachActivityNotes(accepted ? athletePublicId : null);
   const removeAthlete = useCoachRemoveAthlete();
   const deleteEvent = useDeleteCoachEvent();
 
@@ -203,6 +205,7 @@ export function AthleteDetail({ athletePublicId }: { athletePublicId: string }) 
   const [actionError, setActionError] = useState<string | null>(null);
 
   const events = eventsQuery.data ?? [];
+  const sharedNotes = notesQuery.data ?? [];
   const removing = removeAthlete.isPending;
   const deleting = deleteEvent.isPending;
 
@@ -493,6 +496,59 @@ export function AthleteDetail({ athletePublicId }: { athletePublicId: string }) 
           </div>
         </div>
       ) : null}
+
+      <section aria-labelledby="shared-notes-heading" className="space-y-3">
+        <div className="flex items-center gap-2">
+          <h2
+            id="shared-notes-heading"
+            className="display-title text-[1.25rem] text-on-surface"
+          >
+            Shared activity notes
+          </h2>
+          <span className="tnum rounded-full bg-surface-container px-2.5 py-1 text-xs font-semibold text-muted">
+            {sharedNotes.length}
+          </span>
+        </div>
+        {notesQuery.isPending ? (
+          <div aria-busy="true" aria-label="Loading shared notes" className="space-y-2.5">
+            <span className="skeleton block h-20 w-full rounded-2xl" />
+          </div>
+        ) : notesQuery.isError ? (
+          <p className="text-xs leading-relaxed text-muted">
+            Shared activity notes could not load. Try again later.
+          </p>
+        ) : sharedNotes.length > 0 ? (
+          <ul className="space-y-2.5">
+            {sharedNotes.map((note) => (
+              <li
+                key={note.activityId}
+                className="rounded-2xl surface-3d p-4 shadow-panel"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <Link
+                    href={`/activities/${encodeURIComponent(note.activityId)}`}
+                    className="min-w-0 break-words text-sm font-semibold text-on-surface underline-offset-4 hover:underline"
+                  >
+                    {note.activityName || "Activity"}
+                  </Link>
+                  {note.activityDate ? (
+                    <span className="tnum shrink-0 text-xs text-muted">
+                      {note.activityDate.slice(0, 10)}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted">
+                  {note.note}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-xl border border-dashed border-outline bg-surface-muted/40 px-4 py-4 text-xs leading-relaxed text-muted">
+            {athlete.name} has not shared any activity notes with you yet.
+          </p>
+        )}
+      </section>
 
       <section aria-labelledby="planned-activities-heading" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
