@@ -912,6 +912,108 @@
     transform-origin: top right;
   }
 
+  /* AI coach composer: the plus menu drops up from the button, the voice mark
+     moves out beside Send when text appears, and the welcome hare swaps pose. */
+  .composer-menu-enter {
+    animation: composer-menu-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: bottom left;
+  }
+
+  .composer-menu-item {
+    animation: composer-item-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .composer-menu-item:nth-child(2) {
+    animation-delay: 25ms;
+  }
+
+  .composer-menu-item:nth-child(3) {
+    animation-delay: 50ms;
+  }
+
+  .composer-menu-item:nth-child(4) {
+    animation-delay: 75ms;
+  }
+
+  .composer-menu-item:nth-child(5) {
+    animation-delay: 100ms;
+  }
+
+  .composer-menu-item:nth-child(n + 6) {
+    animation-delay: 125ms;
+  }
+
+  .composer-tool-enter {
+    animation: composer-tool-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .pose-enter {
+    animation: pose-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Voice transcriber mark: five up and down lines in a 20px box. */
+  .voice-wave {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2.5px;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .voice-wave-bar {
+    width: 2px;
+    border-radius: 999px;
+    background: currentColor;
+    transform-origin: center;
+  }
+
+  .voice-wave-bar:nth-child(1),
+  .voice-wave-bar:nth-child(5) {
+    height: 8px;
+  }
+
+  .voice-wave-bar:nth-child(2),
+  .voice-wave-bar:nth-child(4) {
+    height: 14px;
+  }
+
+  .voice-wave-bar:nth-child(3) {
+    height: 20px;
+  }
+
+  .voice-wave.is-active .voice-wave-bar {
+    animation: voice-wave-bounce 0.9s ease-in-out infinite;
+  }
+
+  .voice-wave.is-active .voice-wave-bar:nth-child(2) {
+    animation-delay: 110ms;
+  }
+
+  .voice-wave.is-active .voice-wave-bar:nth-child(3) {
+    animation-delay: 220ms;
+  }
+
+  .voice-wave.is-active .voice-wave-bar:nth-child(4) {
+    animation-delay: 330ms;
+  }
+
+  .voice-wave.is-active .voice-wave-bar:nth-child(5) {
+    animation-delay: 440ms;
+  }
+
+  .voice-listening-aura {
+    position: absolute;
+    inset: 1px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--primary) 26%, transparent) 0%,
+      transparent 72%
+    );
+    animation: voice-aura 1.5s ease-in-out infinite;
+  }
+
   .backdrop-enter {
     animation: sheet-fade 0.2s ease-out both;
   }
@@ -1124,6 +1226,72 @@
   }
 }
 
+@keyframes composer-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes composer-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes composer-tool-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes pose-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes voice-wave-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes voice-aura {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
 @keyframes calendar-period-enter {
   from {
     opacity: 0;
@@ -1195,6 +1363,12 @@
   .row-enter,
   .stagger > *,
   .menu-enter,
+  .composer-menu-enter,
+  .composer-menu-item,
+  .composer-tool-enter,
+  .pose-enter,
+  .voice-wave.is-active .voice-wave-bar,
+  .voice-listening-aura,
   .backdrop-enter,
   .toast-enter,
   .calendar-period-enter,
