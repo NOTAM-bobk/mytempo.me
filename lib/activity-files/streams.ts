@@ -212,15 +212,17 @@ export async function decodeStreamsBlob(
   return payload;
 }
 
+/** Raw sample count, stored time, and index-aligned series without metadata. */
+export type ThinnedActivityStreams = Omit<ActivityStreams, "originalLength">;
+
 /**
- * Thin streams evenly for charting. The first and last samples are always
+ * Thin index-aligned streams evenly. The first and last samples are always
  * kept so the time axis spans the whole activity.
  */
-export function toChartStreams(
-  payload: ActivityFileStreamsPayload,
+export function thinActivityStreams(
+  stored: ActivityFileStreams,
   maxPoints: number = CHART_MAX_POINTS,
-): ActivityStreams {
-  const stored: ActivityFileStreams = payload.streams;
+): ThinnedActivityStreams {
   const count = stored.time.length;
   const limit = Math.max(2, Math.floor(maxPoints));
   const indices: number[] = [];
@@ -240,7 +242,6 @@ export function toChartStreams(
     indices.map((index) => values[index] ?? null);
 
   return {
-    originalLength: Math.max(payload.originalLength, count),
     time: indices.map((index) => stored.time[index]!),
     distance: pick(stored.distance),
     watts: pick(stored.watts),
@@ -251,5 +252,16 @@ export function toChartStreams(
     temp: pick(stored.temp),
     latitude: pick(stored.latitude),
     longitude: pick(stored.longitude),
+  };
+}
+
+/** Thin a stored a payload to chart-ready streams. */
+export function toChartStreams(
+  payload: ActivityFileStreamsPayload,
+  maxPoints: number = CHART_MAX_POINTS,
+): ActivityStreams {
+  return {
+    originalLength: Math.max(payload.originalLength, payload.streams.time.length),
+    ...thinActivityStreams(payload.streams, maxPoints),
   };
 }
