@@ -1022,7 +1022,7 @@ export function EventEditor({
                 <button
                   type="submit"
                   disabled={isBusy}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-on-surface px-5 text-sm font-semibold text-surface transition-colors hover:bg-on-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
                 >
                   {isBusy ? (
                     <LoaderCircle

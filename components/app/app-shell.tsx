@@ -37,7 +37,6 @@ import {
   SidebarNav,
 } from "@/components/app/sidebar-nav";
 import { usePreferences } from "@/components/providers/preferences-provider";
-import { BrandMark } from "@/components/ui/brand";
 import { Mascot } from "@/components/ui/mascot";
 import { PullRefreshIndicator } from "@/components/ui/pull-refresh-indicator";
 import { athleteQueryKey, useAthleteProfile } from "@/hooks/use-athlete";
@@ -388,17 +387,16 @@ export function AppShell({
             <Mascot
               bare
               pose="run"
-              size={100}
-              className="pointer-events-none absolute -top-2 left-12 z-0 -rotate-6 opacity-85"
+              size={64}
+              className="pointer-events-none absolute -top-1 left-7 z-0 -rotate-6 opacity-85"
             />
           ) : null}
           <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2">
             <Link
               href={homeHref}
               aria-label="zone2.fyi home"
-              className="inline-flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              className="inline-flex shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
-              <BrandMark size={28} />
               <span
                 className={cn(
                   "wordmark whitespace-nowrap text-[1.15rem] leading-none text-on-surface transition-opacity duration-200 ease-out motion-reduce:transition-none",

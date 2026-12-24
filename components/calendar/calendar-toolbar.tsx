@@ -19,7 +19,6 @@ import {
   Upload,
 } from "lucide-react";
 import { CalendarDisplayMenu } from "@/components/calendar/calendar-display-menu";
-import { SportDropdown } from "@/components/calendar/sport-dropdown";
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -57,7 +56,7 @@ const ICON_CHIP_CLASS =
   "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-medium text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 const ADD_CHIP_CLASS =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-medium text-on-primary transition-[background-color,color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-on-surface px-2.5 text-xs font-medium text-surface transition-[background-color,color,transform] duration-150 hover:bg-on-surface/90 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 const TASK_CHIP_CLASS =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-outline-strong bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
@@ -265,7 +264,7 @@ function MonthSwitcher({
 /**
  * One row above the calendar: Add event, the month picker, upload, search,
  * and sync on the left; the Week / Month / Agenda view switcher and the
- * sport filter on the right.
+ * calendar settings menu (with the sport filter inside) on the right.
  */
 export function CalendarToolbar({
   periodTitle,
@@ -456,14 +455,11 @@ export function CalendarToolbar({
             onChange={onViewChange}
             size="md"
           />
-          {sportGroups.length > 0 ? (
-            <SportDropdown
-              groups={sportGroups}
-              selected={selectedSports}
-              onChange={onSportsChange}
-            />
-          ) : null}
-          <CalendarDisplayMenu />
+          <CalendarDisplayMenu
+            sportGroups={sportGroups}
+            selectedSports={selectedSports}
+            onSportsChange={onSportsChange}
+          />
         </div>
       </div>
     </div>

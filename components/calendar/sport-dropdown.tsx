@@ -10,8 +10,128 @@ const ROW_CLASS =
   "flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9";
 
 /**
- * Compact sport picker for the calendar toolbar. No selected sports means
- * "All sports"; each sport toggles on or off inside the dropdown.
+ * Inline sport filter rows: "All sports" plus one toggle per sport group.
+ * No selected sports means "All sports". Used by the sport dropdown and
+ * inside the calendar settings menu.
+ */
+export function SportFilterOptions({
+  groups,
+  selected,
+  onChange,
+  onDone,
+  className,
+}: {
+  groups: readonly SportGroupId[];
+  selected: ReadonlySet<SportGroupId>;
+  onChange: (next: Set<SportGroupId>) => void;
+  /** Called after an action that closes a popover ("All sports", clear). */
+  onDone?: () => void;
+  className?: string;
+}) {
+  function toggle(group: SportGroupId) {
+    const next = new Set(selected);
+    if (next.has(group)) next.delete(group);
+    else next.add(group);
+    onChange(next);
+  }
+
+  return (
+    <div className={className}>
+      <button
+        type="button"
+        aria-pressed={selected.size === 0}
+        onClick={() => {
+          onChange(new Set());
+          onDone?.();
+        }}
+        className={cn(
+          ROW_CLASS,
+          selected.size === 0
+            ? "bg-surface-muted text-on-surface"
+            : "text-on-surface",
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className="grid size-6 shrink-0 place-items-center rounded-md bg-surface-muted text-muted"
+        >
+          <Check
+            className={cn(
+              "size-4 text-primary",
+              selected.size === 0 ? "opacity-100" : "opacity-0",
+            )}
+            strokeWidth={2}
+          />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-left">All sports</span>
+      </button>
+
+      <div className="my-1 h-px bg-outline" />
+
+      <ul>
+        {groups.map((group) => {
+          const active = selected.has(group);
+          const Icon = SPORT_ICONS[group];
+          return (
+            <li key={group}>
+              <button
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggle(group)}
+                className={cn(
+                  ROW_CLASS,
+                  active ? "bg-surface-muted text-on-surface" : "text-on-surface",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "grid size-6 shrink-0 place-items-center rounded-md",
+                    active
+                      ? SPORT_TONES[group].tile
+                      : "bg-surface-muted text-muted",
+                  )}
+                >
+                  <Icon className="size-3.5" strokeWidth={1.75} />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-left">
+                  {SPORT_GROUPS[group].label}
+                </span>
+                <Check
+                  aria-hidden="true"
+                  className={cn(
+                    "size-4 shrink-0 text-primary",
+                    active ? "opacity-100" : "opacity-0",
+                  )}
+                  strokeWidth={2}
+                />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {selected.size > 0 ? (
+        <div className="mt-1 border-t border-outline pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              onChange(new Set());
+              onDone?.();
+            }}
+            className="flex h-8 w-full items-center rounded-lg px-2 text-xs font-medium text-secondary transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Clear sports
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Compact sport picker. No selected sports means "All sports"; each sport
+ * toggles on or off inside the dropdown.
  */
 export function SportDropdown({
   groups,
@@ -56,13 +176,6 @@ export function SportDropdown({
         ? SPORT_GROUPS[firstActive].label
         : `${SPORT_GROUPS[firstActive].label} +${activeGroups.length - 1}`;
 
-  function toggle(group: SportGroupId) {
-    const next = new Set(selected);
-    if (next.has(group)) next.delete(group);
-    else next.add(group);
-    onChange(next);
-  }
-
   return (
     <div ref={rootRef} className={cn("relative shrink-0", className)}>
       <button
@@ -99,94 +212,12 @@ export function SportDropdown({
           aria-label="Filter by sport"
           className="menu-enter absolute right-0 top-[calc(100%+0.375rem)] z-50 w-56 max-w-[calc(100vw-1.5rem)] rounded-xl border border-outline bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-1.5 shadow-panel backdrop-blur-xl"
         >
-          <button
-            type="button"
-            aria-pressed={selected.size === 0}
-            onClick={() => {
-              onChange(new Set());
-              setOpen(false);
-            }}
-            className={cn(
-              ROW_CLASS,
-              selected.size === 0
-                ? "bg-surface-muted text-on-surface"
-                : "text-on-surface",
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className="grid size-6 shrink-0 place-items-center rounded-md bg-surface-muted text-muted"
-            >
-              <Check
-                className={cn(
-                  "size-4 text-primary",
-                  selected.size === 0 ? "opacity-100" : "opacity-0",
-                )}
-                strokeWidth={2}
-              />
-            </span>
-            <span className="min-w-0 flex-1 truncate text-left">All sports</span>
-          </button>
-
-          <div className="my-1 h-px bg-outline" />
-
-          <ul>
-            {groups.map((group) => {
-              const active = selected.has(group);
-              const Icon = SPORT_ICONS[group];
-              return (
-                <li key={group}>
-                  <button
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggle(group)}
-                    className={cn(
-                      ROW_CLASS,
-                      active ? "bg-surface-muted text-on-surface" : "text-on-surface",
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "grid size-6 shrink-0 place-items-center rounded-md",
-                        active
-                          ? SPORT_TONES[group].tile
-                          : "bg-surface-muted text-muted",
-                      )}
-                    >
-                      <Icon className="size-3.5" strokeWidth={1.75} />
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-left">
-                      {SPORT_GROUPS[group].label}
-                    </span>
-                    <Check
-                      aria-hidden="true"
-                      className={cn(
-                        "size-4 shrink-0 text-primary",
-                        active ? "opacity-100" : "opacity-0",
-                      )}
-                      strokeWidth={2}
-                    />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          {selected.size > 0 ? (
-            <div className="mt-1 border-t border-outline pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  onChange(new Set());
-                  setOpen(false);
-                }}
-                className="flex h-8 w-full items-center rounded-lg px-2 text-xs font-medium text-secondary transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                Clear sports
-              </button>
-            </div>
-          ) : null}
+          <SportFilterOptions
+            groups={groups}
+            selected={selected}
+            onChange={onChange}
+            onDone={() => setOpen(false)}
+          />
         </div>
       ) : null}
     </div>
