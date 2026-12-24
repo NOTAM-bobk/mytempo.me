@@ -65,7 +65,7 @@ export function ActivityFilesTabs() {
       )}
     >
       <nav aria-label="Activity views" className="min-h-0 overflow-hidden">
-        <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-2xl surface-3d p-1 shadow-panel">
+        <div className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible">
         {TABS.map((tab) => {
           const active = tab.isActive(path);
           return (
@@ -74,7 +74,7 @@ export function ActivityFilesTabs() {
               href={tab.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "inline-flex h-8 items-center rounded-lg px-3 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                "inline-flex h-9 shrink-0 items-center rounded-lg px-3 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8",
                 active
                   ? "bg-on-surface font-semibold text-surface"
                   : "text-muted hover:bg-surface-muted hover:text-on-surface",

@@ -311,7 +311,7 @@ function MonthDayCell({
           {/* Phones: quiet dots keep each day cell readable. Tap opens the day. */}
           <div
             aria-hidden="true"
-            className="pointer-events-none relative z-0 mt-1 flex min-w-0 flex-wrap content-start items-center gap-1 px-1.5 pb-1.5 sm:hidden"
+            className="pointer-events-none relative z-0 mt-1 flex min-w-0 flex-wrap content-start items-center gap-1 px-1.5 pb-2 sm:hidden"
           >
             {mobileDots.map((item) => {
               if (item.kind === "activity") {
@@ -443,12 +443,14 @@ export function MonthView({
   const pull = usePullToRefresh(scrollRef, onRefresh);
 
   // Open the month with today in view, centered in the scroll area, so the
-  // current date never sits below the fold.
+  // current date never sits below the fold. Keep it centered while late
+  // content settles, until the person scrolls on their own.
   useEffect(() => {
     const container = scrollRef.current;
     if (!container) return;
-    const frame = window.requestAnimationFrame(() => {
-      if (!container.isConnected) return;
+    let stopped = false;
+    const centerToday = () => {
+      if (stopped || !container.isConnected) return;
       const cell = container.querySelector<HTMLElement>(
         `[data-calendar-day="${todayKey}"]`,
       );
@@ -459,9 +461,31 @@ export function MonthView({
         container.scrollTop;
       const centered =
         cellTop - Math.max(0, (container.clientHeight - cell.offsetHeight) / 2);
-      container.scrollTop = Math.max(0, centered);
-    });
-    return () => window.cancelAnimationFrame(frame);
+      const target = Math.max(0, centered);
+      if (Math.abs(container.scrollTop - target) < 1) return;
+      container.scrollTop = target;
+    };
+    const stop = () => {
+      stopped = true;
+    };
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(centerToday)
+        : null;
+    if (observer && container.lastElementChild) {
+      observer.observe(container.lastElementChild);
+    }
+    container.addEventListener("pointerdown", stop, { passive: true });
+    container.addEventListener("wheel", stop, { passive: true });
+    container.addEventListener("touchstart", stop, { passive: true });
+    const frame = window.requestAnimationFrame(centerToday);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      container.removeEventListener("pointerdown", stop);
+      container.removeEventListener("wheel", stop);
+      container.removeEventListener("touchstart", stop);
+    };
   }, [anchorKey, todayKey, weekStartsOn]);
 
   const anchorMonth = anchorKey.slice(0, 7);

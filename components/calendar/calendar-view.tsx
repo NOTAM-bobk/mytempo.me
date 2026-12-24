@@ -523,7 +523,10 @@ export function CalendarView({
         return;
       }
     }
-    addEventButtonRef.current?.focus();
+    const visibleAdd = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-calendar-add]"),
+    ).find((element) => element.getClientRects().length > 0);
+    (visibleAdd ?? addEventButtonRef.current)?.focus();
   }, [editor]);
 
   const visibleActivities = useMemo(
@@ -777,7 +780,7 @@ export function CalendarView({
   }
 
   function handleTouchStart(event: React.TouchEvent<HTMLDivElement>) {
-    if (view !== "week" || event.touches.length !== 1) {
+    if (event.touches.length !== 1) {
       touchStartRef.current = null;
       return;
     }
@@ -794,12 +797,17 @@ export function CalendarView({
   function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (view !== "week" || !start) return;
+    if (!start) return;
     const touch = event.changedTouches[0];
     if (!touch) return;
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
     if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      // A swipe moves the period. Ignore the click it may leave behind on a day.
+      suppressDayClickRef.current = true;
+      window.setTimeout(() => {
+        suppressDayClickRef.current = false;
+      }, 300);
       const forward = dx < 0;
       shiftPeriod(inverted ? (forward ? -1 : 1) : forward ? 1 : -1);
     }
@@ -844,6 +852,7 @@ export function CalendarView({
                 todayKey={todayKey}
                 onSelectMonth={handlePickMonth}
                 onToday={goToToday}
+                onShiftPeriod={shiftPeriod}
                 onAddEvent={() => openCreateEditor(anchorKey)}
                 addEventButtonRef={addEventButtonRef}
                 showAddEvent={intervalsConnected}
@@ -957,10 +966,7 @@ export function CalendarView({
                 <div
                   onTouchStart={handleTouchStart}
                   onTouchEnd={handleTouchEnd}
-                  className={cn(
-                    "flex min-h-0 flex-1 flex-col",
-                    view === "week" && "touch-pan-y",
-                  )}
+                  className="flex min-h-0 flex-1 touch-pan-y flex-col"
                 >
                   <div
                     key={`${view}:${anchorKey}`}

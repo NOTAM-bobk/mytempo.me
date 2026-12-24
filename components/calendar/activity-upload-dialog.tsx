@@ -241,7 +241,9 @@ export function ActivityUploadDialog({
     if (!dialog.open) dialog.showModal();
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
-    fileInputRef.current?.focus();
+    if (window.matchMedia("(pointer: fine)").matches) {
+      fileInputRef.current?.focus();
+    }
     return () => {
       if (dialog.open) dialog.close();
       document.documentElement.style.overflow = previousOverflow;
@@ -517,7 +519,7 @@ export function ActivityUploadDialog({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[620px] flex-col overflow-hidden rounded-2xl surface-3d text-on-surface shadow-panel sm:max-h-[88dvh] sm:rounded-xl">
+        <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[620px] flex-col overflow-hidden rounded-t-2xl surface-3d text-on-surface shadow-panel sm:max-h-[88dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
               <p className="text-xs font-medium text-muted">

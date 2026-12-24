@@ -183,7 +183,10 @@ export function EventEditor({
     if (!dialog.open) dialog.showModal();
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
-    nameInputRef.current?.focus();
+    // Skip the automatic keyboard on phones; it would cover half the form.
+    if (window.matchMedia("(pointer: fine)").matches) {
+      nameInputRef.current?.focus();
+    }
     return () => {
       // Close the native dialog before React removes it so focus and the
       // top-layer stack unwind cleanly. The parent then focuses its trigger.

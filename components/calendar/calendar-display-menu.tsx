@@ -16,39 +16,17 @@ const WEEK_START_OPTIONS: readonly SegmentedOption<"1" | "0">[] = [
 ];
 
 /**
- * Calendar display settings in the toolbar. The button sits at the far right
- * and opens a dropdown so the calendar can be changed without leaving it.
+ * Switches for what the calendar shows and which weekday starts the week.
+ * Shared by the desktop display dropdown and the phone calendar options
+ * sheet so both stay in sync.
  */
-export function CalendarDisplayMenu({ className }: { className?: string }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const panelId = useId();
+export function CalendarDisplayControls({
+  className,
+}: {
+  className?: string;
+}) {
   const idBase = useId();
   const { preferences, setPreference } = usePreferences();
-
-  useEffect(() => {
-    if (!open) return;
-    // Move keyboard focus into the panel so Tab reaches the controls first.
-    panelRef.current
-      ?.querySelector<HTMLElement>('[role="switch"]')
-      ?.focus({ preventScroll: true });
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      buttonRef.current?.focus();
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
 
   const toggles = [
     {
@@ -86,6 +64,86 @@ export function CalendarDisplayMenu({ className }: { className?: string }) {
   const weekStartLabelId = `${idBase}-week-start`;
 
   return (
+    <div className={className}>
+      <ul>
+        {toggles.map((toggle) => {
+          const labelId = `${idBase}-${toggle.key}`;
+          return (
+            <li
+              key={toggle.key}
+              className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 py-1.5 md:min-h-0"
+            >
+              <span
+                id={labelId}
+                className="min-w-0 text-[0.8125rem] font-medium text-on-surface"
+              >
+                {toggle.label}
+              </span>
+              <ToggleSwitch
+                labelledBy={labelId}
+                checked={toggle.checked}
+                onChange={toggle.onChange}
+              />
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="mt-1 flex items-center justify-between gap-3 border-t border-outline px-2 pb-0.5 pt-2.5">
+        <span
+          id={weekStartLabelId}
+          className="text-[0.8125rem] font-medium text-on-surface"
+        >
+          First day of week
+        </span>
+        <SegmentedControl
+          name={idBase}
+          labelledBy={weekStartLabelId}
+          value={preferences.firstDayOfWeek === 1 ? "1" : "0"}
+          options={WEEK_START_OPTIONS}
+          onChange={(value) =>
+            setPreference({ firstDayOfWeek: value === "1" ? 1 : 0 })
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Calendar display settings in the toolbar. The button sits at the far right
+ * and opens a dropdown so the calendar can be changed without leaving it.
+ */
+export function CalendarDisplayMenu({ className }: { className?: string }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    // Move keyboard focus into the panel so Tab reaches the controls first.
+    panelRef.current
+      ?.querySelector<HTMLElement>('[role="switch"]')
+      ?.focus({ preventScroll: true });
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
     <div ref={rootRef} className={cn("relative shrink-0", className)}>
       <button
         ref={buttonRef}
@@ -121,48 +179,7 @@ export function CalendarDisplayMenu({ className }: { className?: string }) {
           <p className="px-2 pb-1 pt-0.5 text-xs font-semibold text-on-surface">
             Calendar display
           </p>
-
-          <ul>
-            {toggles.map((toggle) => {
-              const labelId = `${idBase}-${toggle.key}`;
-              return (
-                <li
-                  key={toggle.key}
-                  className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5"
-                >
-                  <span
-                    id={labelId}
-                    className="min-w-0 text-[0.8125rem] font-medium text-on-surface"
-                  >
-                    {toggle.label}
-                  </span>
-                  <ToggleSwitch
-                    labelledBy={labelId}
-                    checked={toggle.checked}
-                    onChange={toggle.onChange}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-
-          <div className="mt-1 flex items-center justify-between gap-3 border-t border-outline px-2 pb-0.5 pt-2.5">
-            <span
-              id={weekStartLabelId}
-              className="text-[0.8125rem] font-medium text-on-surface"
-            >
-              First day of week
-            </span>
-            <SegmentedControl
-              name="calendar-week-start"
-              labelledBy={weekStartLabelId}
-              value={preferences.firstDayOfWeek === 1 ? "1" : "0"}
-              options={WEEK_START_OPTIONS}
-              onChange={(value) =>
-                setPreference({ firstDayOfWeek: value === "1" ? 1 : 0 })
-              }
-            />
-          </div>
+          <CalendarDisplayControls />
         </div>
       ) : null}
     </div>

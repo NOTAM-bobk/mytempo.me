@@ -380,8 +380,18 @@
   button,
   a,
   input,
-  summary {
+  select,
+  summary,
+  textarea {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Remove the double-tap zoom delay on phones for controls and links. */
+  button,
+  a,
+  [role="button"],
+  summary {
+    touch-action: manipulation;
   }
 
   summary {
@@ -1204,6 +1214,17 @@
   .sheet-panel,
   .sheet-dialog::backdrop {
     animation: none;
+  }
+}
+
+/* iOS Safari zooms the page in when a form control below 16px is focused.
+   Keep controls at 16px on touch screens so the layout stays put. This rule
+   sits outside the layers so it wins over the smaller utility text sizes. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
   }
 }
 

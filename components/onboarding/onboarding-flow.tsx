@@ -299,7 +299,7 @@ export function OnboardingFlow({
     WEARABLES.find((item) => item.id === activeWearable) ?? WEARABLES[0]!;
 
   return (
-    <main className="min-h-dvh bg-background px-3 py-3 sm:px-6 sm:py-6 lg:grid lg:place-items-center lg:px-8 lg:py-8">
+    <main className="min-h-dvh bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pt-[calc(1.5rem+env(safe-area-inset-top))] lg:grid lg:place-items-center lg:px-8">
       <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-[1.75rem] bg-surface shadow-panel lg:grid-cols-[19rem_minmax(0,1fr)]">
         <aside className="relative flex flex-col justify-between overflow-hidden bg-[#0b2428] px-5 py-5 text-[#eef5f2] sm:px-7 sm:py-7 lg:min-h-[42rem] lg:px-8 lg:py-9">
           <div>

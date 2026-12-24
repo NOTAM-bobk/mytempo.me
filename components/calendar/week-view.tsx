@@ -877,12 +877,15 @@ export function WeekView({
     container.scrollTop = (startMinutes / 60) * HOUR_HEIGHT;
   }, [anchorKey, weekStartsOn, earliestStart]);
 
-  // The phone list opens on today when today is part of this week.
+  // The phone list opens on today when today is part of this week. Late data
+  // can still change heights after the first paint, so keep the list aligned
+  // until the person scrolls on their own.
   useEffect(() => {
     const container = mobileScrollRef.current;
     if (!container) return;
-    const frame = window.requestAnimationFrame(() => {
-      if (!container.isConnected) return;
+    let stopped = false;
+    const scrollToToday = () => {
+      if (stopped || !container.isConnected) return;
       const target = container.querySelector<HTMLElement>(
         `[data-week-day="${todayKey}"]`,
       );
@@ -891,9 +894,30 @@ export function WeekView({
         target.getBoundingClientRect().top -
         container.getBoundingClientRect().top +
         container.scrollTop;
+      if (Math.abs(container.scrollTop - top) < 1) return;
       container.scrollTop = Math.max(0, top);
-    });
-    return () => window.cancelAnimationFrame(frame);
+    };
+    const stop = () => {
+      stopped = true;
+    };
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(scrollToToday)
+        : null;
+    if (observer && container.lastElementChild) {
+      observer.observe(container.lastElementChild);
+    }
+    container.addEventListener("pointerdown", stop, { passive: true });
+    container.addEventListener("wheel", stop, { passive: true });
+    container.addEventListener("touchstart", stop, { passive: true });
+    const frame = window.requestAnimationFrame(scrollToToday);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      container.removeEventListener("pointerdown", stop);
+      container.removeEventListener("wheel", stop);
+      container.removeEventListener("touchstart", stop);
+    };
   }, [anchorKey, todayKey, weekStartsOn]);
 
   return (
