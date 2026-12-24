@@ -10,6 +10,7 @@ import {
   type ButtonVariant,
 } from "@/components/ui/button";
 import { clearAccountLocalData } from "@/lib/account/local";
+import { clearAccountModeCookie } from "@/lib/account-mode";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import { clearOfflineSnapshot } from "@/lib/offline-snapshot";
 import { cn } from "@/lib/utils";
@@ -62,6 +63,7 @@ export function SignOutButton({
       // Do not leave one account's progress, brain, automation, or settings
       // behind for the next person who signs in on this device.
       clearAccountLocalData();
+      clearAccountModeCookie();
       queryClient.clear();
       router.replace("/");
       router.refresh();

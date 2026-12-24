@@ -1,6 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { JsonLd } from "@/components/content/json-ld";
+import {
+  ACCOUNT_MODE_COOKIE,
+  parseAccountModeCookie,
+} from "@/lib/account-mode";
 import { LandingPage } from "@/components/marketing/landing-page";
 import { siteGraphSchema } from "@/lib/content/schema";
 import { shareMetadata } from "@/lib/content/site";
@@ -34,8 +39,15 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const session = await readSessionFromCookies();
   if (session) {
+    const accountMode = parseAccountModeCookie(
+      (await cookies()).get(ACCOUNT_MODE_COOKIE)?.value,
+    );
     redirect(
-      sessionHomePath(providersFromSession(session), Boolean(session.account)),
+      sessionHomePath(
+        providersFromSession(session),
+        Boolean(session.account),
+        accountMode,
+      ),
     );
   }
 

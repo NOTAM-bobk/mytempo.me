@@ -36,7 +36,7 @@ import {
   SidebarNav,
 } from "@/components/app/sidebar-nav";
 import { usePreferences } from "@/components/providers/preferences-provider";
-import { Brand } from "@/components/ui/brand";
+import { BrandMark } from "@/components/ui/brand";
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import type { AccountInfo } from "@/lib/account/rules";
 import { isNavItemHidden } from "@/lib/nav";
@@ -357,42 +357,44 @@ export function AppShell({
         aria-label="Sidebar"
         inert={moreOpen || undefined}
         className={cn(
-          "surface-3d fixed inset-y-2 left-2 z-40 hidden flex-col overflow-visible rounded-3xl transition-[width] duration-200 ease-out md:flex",
-          collapsed ? "w-[4.5rem]" : "w-56",
+          "surface-3d fixed inset-y-2 left-2 z-40 hidden flex-col overflow-visible rounded-3xl transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex",
+          collapsed ? "w-14" : "w-56",
         )}
       >
-        <div
-          className={cn(
-            "flex shrink-0 items-center pb-1 pt-4",
-            collapsed ? "justify-center px-2" : "justify-between gap-2 px-5",
-          )}
-        >
-          <Brand href={homeHref} size={28} compact={collapsed} />
-          {isCoachMode && !collapsed ? (
+        <div className="flex shrink-0 items-center gap-2 overflow-hidden pb-1 pl-3.5 pr-2 pt-4">
+          <Link
+            href={homeHref}
+            aria-label="zone2.fyi home"
+            className="inline-flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
+            <BrandMark size={28} />
+            <span
+              className={cn(
+                "wordmark whitespace-nowrap text-[1.15rem] leading-none text-on-surface transition-opacity duration-200 ease-out motion-reduce:transition-none",
+                collapsed ? "opacity-0" : "opacity-100",
+              )}
+            >
+              zone2.fyi
+            </span>
+          </Link>
+          {isCoachMode ? (
             <span
               title="Coach mode"
-              className="inline-flex h-6 shrink-0 items-center rounded-full bg-primary-container px-2.5 text-[0.7rem] font-semibold leading-none text-on-primary-container"
+              className={cn(
+                "ml-auto inline-flex h-6 shrink-0 items-center rounded-full bg-primary-container px-2.5 text-[0.7rem] font-semibold leading-none text-on-primary-container transition-opacity duration-200 ease-out motion-reduce:transition-none",
+                collapsed ? "opacity-0" : "opacity-100",
+              )}
             >
               Coach
             </span>
           ) : null}
         </div>
 
-        <div
-          className={cn(
-            "min-h-0 flex-1 overflow-y-auto pb-3 pt-2",
-            collapsed ? "px-2" : "px-3",
-          )}
-        >
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1.5 pb-3 pt-2">
           <SidebarNav items={sidebarItems} collapsed={collapsed} />
         </div>
 
-        <div
-          className={cn(
-            "shrink-0 border-t border-[var(--bevel-ring)]",
-            collapsed ? "p-2" : "p-3",
-          )}
-        >
+        <div className="shrink-0 border-t border-[var(--bevel-ring)] p-1">
           <div className="flex flex-col gap-1">
             <AccountMenu
               providers={providers}
@@ -408,14 +410,8 @@ export function AppShell({
               aria-expanded={!collapsed}
               aria-controls="app-sidebar"
               title={collapsed ? "Open sidebar" : "Close sidebar"}
-              className={cn(
-                "flex h-11 w-full items-center rounded-xl font-medium text-muted transition-colors duration-150 hover:bg-[var(--chip)] hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                collapsed
-                  ? "justify-center px-0"
-                  : "justify-between gap-2 px-3 text-sm",
-              )}
+              className="flex h-11 w-full items-center gap-2 overflow-hidden rounded-xl px-3.5 text-sm font-medium text-muted transition-colors duration-150 hover:bg-[var(--chip)] hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {collapsed ? null : <span>Close sidebar</span>}
               {collapsed ? (
                 <PanelLeftOpen
                   aria-hidden="true"
@@ -429,6 +425,15 @@ export function AppShell({
                   strokeWidth={1.75}
                 />
               )}
+              <span
+                aria-hidden={collapsed || undefined}
+                className={cn(
+                  "min-w-0 whitespace-nowrap text-left transition-opacity duration-200 ease-out motion-reduce:transition-none",
+                  collapsed ? "opacity-0" : "opacity-100",
+                )}
+              >
+                Close sidebar
+              </span>
             </button>
           </div>
         </div>
@@ -438,7 +443,7 @@ export function AppShell({
         inert={moreOpen || undefined}
         className={cn(
           "flex min-h-dvh flex-col transition-[padding-left] duration-200 ease-out",
-          collapsed ? "md:pl-[5.5rem]" : "md:pl-[15rem]",
+          collapsed ? "md:pl-[4.5rem]" : "md:pl-[15rem]",
         )}
       >
         <main

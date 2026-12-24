@@ -6,6 +6,7 @@ import { ArrowRightLeft, Users } from "lucide-react";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { MascotBadge } from "@/components/ui/mascot";
+import { writeAccountModeCookie } from "@/lib/account-mode";
 import type { AccountInfo } from "@/lib/account/rules";
 
 function subscribeNoop() {
@@ -86,7 +87,12 @@ export function CoachModeGate({
           open the coach workout library.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <Button onClick={() => setPreference({ accountMode: "coach" })}>
+          <Button
+            onClick={() => {
+              setPreference({ accountMode: "coach" });
+              writeAccountModeCookie("coach");
+            }}
+          >
             <ArrowRightLeft
               aria-hidden="true"
               className="size-4"

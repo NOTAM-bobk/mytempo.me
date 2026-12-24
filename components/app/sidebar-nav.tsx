@@ -156,8 +156,7 @@ export function SidebarNav({
                     : undefined
                 }
                 className={cn(
-                  "group flex h-11 items-center gap-3 rounded-xl font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  collapsed ? "justify-center px-0" : "px-3 text-sm",
+                  "group flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   active
                     ? "chip-3d rounded-xl text-on-surface"
                     : "text-muted hover:bg-[var(--chip)] hover:text-on-surface",
@@ -171,9 +170,15 @@ export function SidebarNav({
                   )}
                   strokeWidth={active ? 2 : 1.75}
                 />
-                {collapsed ? null : (
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                )}
+                <span
+                  aria-hidden={collapsed || undefined}
+                  className={cn(
+                    "min-w-0 flex-1 overflow-hidden whitespace-nowrap text-left transition-opacity duration-200 ease-out motion-reduce:transition-none",
+                    collapsed ? "opacity-0" : "opacity-100",
+                  )}
+                >
+                  {item.label}
+                </span>
                 {item.badge && !collapsed ? (
                   <span className="shrink-0 rounded-full border border-outline px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase leading-none tracking-wide text-muted">
                     {item.badge}
@@ -218,21 +223,22 @@ export function SidebarSoonNav({
                     : undefined
                 }
                 onPointerLeave={collapsed ? hideTooltip : undefined}
-                className={cn(
-                  "group flex h-11 cursor-default items-center gap-3 rounded-xl font-medium text-faint",
-                  collapsed ? "justify-center px-0" : "px-3 text-sm",
-                )}
+                className="group flex h-11 cursor-default items-center gap-3 rounded-xl px-3 text-sm font-medium text-faint"
               >
                 <Icon
                   aria-hidden="true"
                   className="size-5 shrink-0"
                   strokeWidth={1.75}
                 />
-                {collapsed ? (
-                  <span className="sr-only">{label}</span>
-                ) : (
-                  <span className="min-w-0 truncate">{item.label}</span>
-                )}
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 overflow-hidden whitespace-nowrap text-left transition-opacity duration-200 ease-out motion-reduce:transition-none",
+                    collapsed ? "opacity-0" : "opacity-100",
+                  )}
+                >
+                  {item.label}
+                </span>
+                {collapsed ? <span className="sr-only">{label}</span> : null}
               </span>
             </li>
           );

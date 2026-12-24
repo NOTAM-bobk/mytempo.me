@@ -1,4 +1,5 @@
 import { hasServerAiKey } from "@/lib/ai/providers";
+import type { AccountMode } from "@/lib/prefs";
 
 export type ProviderId =
   | "intervals"
@@ -43,7 +44,9 @@ export function providersFromSession(
 export function sessionHomePath(
   providers: ProviderStatus,
   hasAccount = false,
+  accountMode: AccountMode | null = null,
 ): string {
+  if (accountMode === "coach" && hasAccount) return "/coach";
   if (providers.intervals) return "/calendar";
   if (providers.garmin) return "/fitness";
   if (providers.strava) return "/automation";
