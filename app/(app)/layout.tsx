@@ -8,8 +8,11 @@ import { readSessionFromCookies } from "@/lib/session-server";
 
 export default async function AppLayout({
   children,
+  modal,
 }: {
   children: React.ReactNode;
+  /** Settings popup (app/(app)/@modal), or nothing. */
+  modal: React.ReactNode;
 }) {
   const session = await readSessionFromCookies();
   if (!session) redirect("/");
@@ -48,6 +51,7 @@ export default async function AppLayout({
       >
         {children}
       </AppShell>
+      {modal}
     </AppProviders>
   );
 }

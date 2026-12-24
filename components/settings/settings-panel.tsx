@@ -1,10 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   ArrowRight,
+  Bell,
+  CircleUserRound,
+  LifeBuoy,
+  Palette,
+  Search,
+  ShieldCheck,
+  Trophy,
+  X,
   CalendarDays,
   ChevronDown,
   Code2,
@@ -26,7 +34,6 @@ import { SignOutButton } from "@/components/app/sign-out-button";
 import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { AppSupportSettings } from "@/components/settings/app-support-settings";
-import { CollapsibleSection } from "@/components/settings/collapsible-section";
 import { ConnectionKeySettings } from "@/components/settings/connection-key-settings";
 import {
   AddConnectionForm,
@@ -41,6 +48,8 @@ import { ImportCalendarSettings } from "@/components/settings/import-calendar-se
 import { NotificationSettings } from "@/components/settings/notification-settings";
 import { ProfileIconSettings } from "@/components/settings/profile-icon-settings";
 import { SettingRow } from "@/components/settings/setting-row";
+import { useSettingsModal } from "@/components/settings/settings-modal";
+import { SettingsGroup } from "@/components/settings/collapsible-section";
 import { AccentPicker } from "@/components/ui/accent-picker";
 import { BackgroundPicker } from "@/components/ui/background-picker";
 import { buttonClassName } from "@/components/ui/button";
@@ -150,6 +159,125 @@ const VIEW_OPTIONS: readonly SegmentedOption<CalendarView>[] = [
   { value: "agenda", label: "Agenda" },
 ];
 
+
+type SectionId =
+  | "account"
+  | "connections"
+  | "notifications"
+  | "appearance"
+  | "calendar"
+  | "progress"
+  | "zones"
+  | "offline"
+  | "help"
+  | "about";
+
+type NavEntry = {
+  id: SectionId;
+  label: string;
+  icon: LucideIcon;
+  /** Extra words the settings search matches. */
+  keywords: string;
+};
+
+const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
+  {
+    label: "Account",
+    items: [
+      {
+        id: "account",
+        label: "Account",
+        icon: CircleUserRound,
+        keywords:
+          "profile picture icon avatar display name email public id messages backend sync delete sign out",
+      },
+      {
+        id: "connections",
+        label: "Connections",
+        icon: Link2,
+        keywords:
+          "intervals.icu garmin connect strava mcp todoist google tasks calendar ai coach key token upload add activity sources wearable",
+      },
+      {
+        id: "notifications",
+        label: "Notifications",
+        icon: Bell,
+        keywords: "browser alerts reminders planned sessions new activities notes",
+      },
+    ],
+  },
+  {
+    label: "Preferences",
+    items: [
+      {
+        id: "appearance",
+        label: "Appearance",
+        icon: Palette,
+        keywords:
+          "units metric imperial theme dark light system accent color background tint",
+      },
+      {
+        id: "calendar",
+        label: "Calendar",
+        icon: CalendarDays,
+        keywords:
+          "schedule first day week monday sunday default view agenda month show completed planned events notes daily metrics invert import ics",
+      },
+      {
+        id: "progress",
+        label: "Progress & sidebar",
+        icon: Trophy,
+        keywords:
+          "xp badges quests achievements streak inline sidebar navigation menu pages bottom bar",
+      },
+      {
+        id: "zones",
+        label: "Training zones",
+        icon: HeartPulse,
+        keywords: "heart rate hr zones bpm sport",
+      },
+      {
+        id: "offline",
+        label: "Offline & privacy",
+        icon: ShieldCheck,
+        keywords: "offline snapshot privacy data device",
+      },
+    ],
+  },
+  {
+    label: "Other",
+    items: [
+      {
+        id: "help",
+        label: "Updates & support",
+        icon: LifeBuoy,
+        keywords: "update version new build support help contact issue bug feature",
+      },
+      {
+        id: "about",
+        label: "About",
+        icon: Code2,
+        keywords: "source code github open source",
+      },
+    ],
+  },
+];
+
+const ALL_NAV: readonly NavEntry[] = NAV_GROUPS.flatMap((group) => group.items);
+
+/** Old in-page anchors that other screens still link to. */
+const HASH_SECTIONS: Record<string, SectionId> = {
+  "connections-heading": "connections",
+  "account-heading": "account",
+};
+
+function matchesQuery(entry: NavEntry, query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const haystack = `${entry.label} ${entry.keywords}`.toLowerCase();
+  return q.split(/\s+/).every((word) => haystack.includes(word));
+}
+
 function ProviderStatusPill({ connected }: { connected: boolean }) {
   return (
     <span
@@ -216,6 +344,40 @@ export function SettingsPanel({
   const [openConnection, setOpenConnection] = useState<ProviderId | null>(
     null,
   );
+  const modal = useSettingsModal();
+  const hasNotice = Boolean(
+    garminMcpNotice || stravaNotice || googleTasksNotice || googleCalendarNotice,
+  );
+  const [section, setSection] = useState<SectionId>(
+    hasNotice ? "connections" : "account",
+  );
+  const [query, setQuery] = useState("");
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // Links like /settings#connections-heading open the matching page.
+  useEffect(() => {
+    const hash = window.location.hash.replace(/^#/, "");
+    if (!hash) return;
+    const target =
+      HASH_SECTIONS[hash] ?? ALL_NAV.find((entry) => entry.id === hash)?.id;
+    if (!target) return;
+    const timer = window.setTimeout(() => setSection(target), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  function selectSection(id: SectionId) {
+    setSection(id);
+    contentRef.current?.scrollTo({ top: 0 });
+  }
+
+  function handleSearch(value: string) {
+    setQuery(value);
+    const matches = ALL_NAV.filter((entry) => matchesQuery(entry, value));
+    const first = matches[0];
+    if (first && !matches.some((entry) => entry.id === section)) {
+      selectSection(first.id);
+    }
+  }
 
   async function retryProfile() {
     setRetrying(true);
@@ -689,576 +851,676 @@ export function SettingsPanel({
     );
   }
 
-  return (
-    <div className="space-y-6">
+
+  const notices = (
+    <>
       {garminMcpNotice ? (
         <InlineAlert tone={garminMcpNotice.tone}>
           {garminMcpNotice.message}
         </InlineAlert>
       ) : null}
-
       {stravaNotice ? (
-        <InlineAlert tone={stravaNotice.tone}>
-          {stravaNotice.message}
-        </InlineAlert>
+        <InlineAlert tone={stravaNotice.tone}>{stravaNotice.message}</InlineAlert>
       ) : null}
-
       {googleTasksNotice ? (
         <InlineAlert tone={googleTasksNotice.tone}>
           {googleTasksNotice.message}
         </InlineAlert>
       ) : null}
-
       {googleCalendarNotice ? (
         <InlineAlert tone={googleCalendarNotice.tone}>
           {googleCalendarNotice.message}
         </InlineAlert>
       ) : null}
+    </>
+  );
 
-      {account ? (
-        <SettingsAccountSection account={account} showWelcome={welcome} />
-      ) : null}
+  function renderSection(id: SectionId): ReactNode {
+    switch (id) {
+      case "account":
+        return (
+          <>
+            <SettingsGroup
+              title="Profile"
+              description="Make the account yours. Your profile icon saves to your zone2 account when you are signed in."
+            >
+              <ProfileIconSettings
+                name={athlete?.name}
+                seed={account?.publicId ?? athlete?.name}
+              />
+            </SettingsGroup>
 
-      <CollapsibleSection
-        title="Profile"
-        description="Make the account yours. Your profile icon saves to your zone2 account when you are signed in."
-      >
-        <ProfileIconSettings
-          name={athlete?.name}
-          seed={account?.publicId ?? athlete?.name}
-        />
-      </CollapsibleSection>
+            {account ? (
+              <SettingsAccountSection account={account} showWelcome={welcome} />
+            ) : null}
 
-      <section
-        aria-labelledby="connections-heading"
-        className="overflow-hidden rounded-2xl surface-3d shadow-panel"
-      >
-        <div className="px-5 pt-5 sm:px-6 sm:pt-6">
-          <h2
-            id="connections-heading"
-            className="text-base font-semibold text-on-surface"
+            <SettingsGroup title="Sign out">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+                <p className="max-w-md text-sm leading-relaxed text-muted">
+                  Signing out removes connections and synced local data from
+                  this device.
+                </p>
+                <SignOutButton size="sm" variant="outline" />
+              </div>
+            </SettingsGroup>
+          </>
+        );
+
+      case "connections":
+        return (
+          <>
+            {notices}
+            <SettingsGroup
+              title="Your connections"
+              headingId="connections-heading"
+              description="Connect a wearable, calendar, or AI provider. Pick a connection to see what it needs. Keys and tokens are encrypted and saved to your account by default, so another device loads them when you sign in. Only keys are saved, never activities or fitness data."
+            >
+              <ul className="divide-y divide-outline">
+                {CONNECTIONS.map((connection) => {
+                  const open = openConnection === connection.id;
+                  const Icon = connection.icon;
+                  return (
+                    <li key={connection.id}>
+                      <button
+                        id={`connection-trigger-${connection.id}`}
+                        type="button"
+                        aria-expanded={open}
+                        aria-controls={`connection-panel-${connection.id}`}
+                        onClick={() => toggleConnection(connection.id)}
+                        className={cn(
+                          "group flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors duration-150 hover:bg-surface-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:px-6",
+                          open && "bg-surface-muted/40",
+                        )}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "grid size-9 shrink-0 place-items-center rounded-lg",
+                            connection.iconClass,
+                          )}
+                        >
+                          <Icon className="size-4" strokeWidth={1.85} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-sm font-medium text-on-surface">
+                              {connection.name}
+                            </span>
+                            <ProviderStatusPill
+                              connected={providers[connection.id]}
+                            />
+                            {connection.id === "ai" && aiSource === "server" ? (
+                              <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.68rem] font-medium text-muted">
+                                Set by server
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="mt-0.5 block text-sm text-muted">
+                            {connection.summary}
+                          </span>
+                        </span>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={cn(
+                            "size-4 shrink-0 text-muted transition-transform duration-200 group-hover:text-on-surface",
+                            open && "rotate-180 text-on-surface",
+                          )}
+                          strokeWidth={1.85}
+                        />
+                      </button>
+
+                      {open ? (
+                        <div
+                          id={`connection-panel-${connection.id}`}
+                          role="region"
+                          aria-labelledby={`connection-trigger-${connection.id}`}
+                          className="border-t border-outline bg-surface-muted/35 px-5 py-4 sm:px-6 sm:py-5"
+                        >
+                          {renderConnectionBody(connection.id)}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </SettingsGroup>
+
+            {account ? (
+              <SettingsGroup
+                title="Key storage"
+                description="Choose where your connection keys are kept."
+              >
+                <div className="px-5 py-4 sm:px-6">
+                  <ConnectionKeySettings
+                    storage={keyStorage}
+                    hasKeys={hasSavedKeys}
+                  />
+                </div>
+              </SettingsGroup>
+            ) : null}
+
+            {providers.intervals ? (
+              <SettingsGroup
+                title="Add activity"
+                description="Upload a FIT, TCX, GPX, or ZIP file to intervals.icu, or add a manual session. Garmin Connect files work here too."
+              >
+                <div className="px-5 py-4 sm:px-6">
+                  <Link
+                    href="/calendar?upload=1"
+                    className={buttonClassName({ variant: "outline", size: "sm" })}
+                  >
+                    Upload or add activity
+                  </Link>
+                </div>
+              </SettingsGroup>
+            ) : null}
+
+            <SettingsGroup title="More sources">
+              <div className="px-5 py-5 sm:px-6">
+                <ComingSoonSources
+                  id="settings-coming-soon"
+                  listClassName="lg:grid-cols-2"
+                />
+              </div>
+            </SettingsGroup>
+          </>
+        );
+
+      case "notifications":
+        return <NotificationSettings />;
+
+      case "appearance":
+        return (
+          <SettingsGroup
+            title="Display"
+            description="Units, theme, accent color, and page background. Backgrounds include extra dark-mode tints: Midnight, Forest, Dusk, Ember, Ocean, and Graphite."
           >
-            Connections
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            Connect a wearable, calendar, or AI provider. Pick a connection to
-            see what it needs. Keys and tokens are encrypted and saved to your
-            account by default, so another device loads them when you sign in.
-            Only keys are saved, never activities or fitness data.
-          </p>
-          {account ? (
-            <div className="mt-4">
-              <ConnectionKeySettings
-                storage={keyStorage}
-                hasKeys={hasSavedKeys}
+            <div className="divide-y divide-outline">
+              <SettingRow
+                labelId="units-label"
+                title="Units"
+                description="Distance, pace, elevation, and weight."
+                control={
+                  <div className="flex flex-col items-start gap-1.5 sm:items-end">
+                    <SegmentedControl
+                      name="units"
+                      labelledBy="units-label"
+                      value={unitSystem}
+                      options={UNIT_OPTIONS}
+                      onChange={(value) => setPreference({ units: value })}
+                    />
+                    {preferences.units !== null ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreference({ units: null })}
+                        className="rounded-md text-xs font-medium text-secondary underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline"
+                      >
+                        Use profile default
+                      </button>
+                    ) : (
+                      <span className="text-xs text-muted">Profile default</span>
+                    )}
+                  </div>
+                }
+              />
+              <SettingRow
+                labelId="theme-label"
+                title="Theme"
+                description="System follows your device."
+                control={
+                  <SegmentedControl
+                    name="theme"
+                    labelledBy="theme-label"
+                    value={preferences.theme}
+                    options={THEME_OPTIONS}
+                    onChange={(value) => setPreference({ theme: value })}
+                  />
+                }
+              />
+              <SettingRow
+                labelId="accent-label"
+                title="Accent color"
+                description="Buttons, highlights, and focus rings."
+                control={
+                  <AccentPicker
+                    name="accent"
+                    labelledBy="accent-label"
+                    value={preferences.accent}
+                    onChange={(value) => setPreference({ accent: value })}
+                  />
+                }
+              />
+              <SettingRow
+                labelId="background-label"
+                title="Background color"
+                description="Tint the page behind cards and charts."
+                control={
+                  <BackgroundPicker
+                    name="background"
+                    labelledBy="background-label"
+                    value={preferences.background}
+                    onChange={(value) => setPreference({ background: value })}
+                  />
+                }
               />
             </div>
-          ) : null}
-        </div>
+          </SettingsGroup>
+        );
 
-        <ul className="mt-4 divide-y divide-outline border-t border-outline">
-          {CONNECTIONS.map((connection) => {
-            const open = openConnection === connection.id;
-            const Icon = connection.icon;
-            return (
-              <li key={connection.id}>
-                <button
-                  id={`connection-trigger-${connection.id}`}
-                  type="button"
-                  aria-expanded={open}
-                  aria-controls={`connection-panel-${connection.id}`}
-                  onClick={() => toggleConnection(connection.id)}
-                  className={cn(
-                    "group flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors duration-150 hover:bg-surface-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:px-6",
-                    open && "bg-surface-muted/40",
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "grid size-9 shrink-0 place-items-center rounded-lg",
-                      connection.iconClass,
-                    )}
-                  >
-                    <Icon className="size-4" strokeWidth={1.85} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-sm font-medium text-on-surface">
-                        {connection.name}
-                      </span>
-                      <ProviderStatusPill
-                        connected={providers[connection.id]}
-                      />
-                      {connection.id === "ai" && aiSource === "server" ? (
-                        <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.68rem] font-medium text-muted">
-                          Set by server
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="mt-0.5 block text-sm text-muted">
-                      {connection.summary}
-                    </span>
-                  </span>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className={cn(
-                      "size-4 shrink-0 text-muted transition-transform duration-200 group-hover:text-on-surface",
-                      open && "rotate-180 text-on-surface",
-                    )}
-                    strokeWidth={1.85}
-                  />
-                </button>
+      case "calendar":
+        return (
+          <>
+            <SettingsGroup
+              title="Schedule"
+              description="Week start and the view that opens first."
+            >
+              <div className="divide-y divide-outline">
+                <SettingRow
+                  labelId="week-start-label"
+                  title="First day of week"
+                  description="First column in calendar views."
+                  control={
+                    <SegmentedControl
+                      name="firstDayOfWeek"
+                      labelledBy="week-start-label"
+                      value={preferences.firstDayOfWeek === 1 ? "1" : "0"}
+                      options={WEEK_START_OPTIONS}
+                      onChange={(value) =>
+                        setPreference({ firstDayOfWeek: value === "1" ? 1 : 0 })
+                      }
+                    />
+                  }
+                />
+                <SettingRow
+                  labelId="calendar-view-label"
+                  title="Default calendar view"
+                  description="The view that opens first."
+                  control={
+                    <SegmentedControl
+                      name="defaultCalendarView"
+                      labelledBy="calendar-view-label"
+                      value={preferences.defaultCalendarView}
+                      options={VIEW_OPTIONS}
+                      onChange={(value) =>
+                        setPreference({ defaultCalendarView: value })
+                      }
+                    />
+                  }
+                />
+              </div>
+            </SettingsGroup>
 
-                {open ? (
-                  <div
-                    id={`connection-panel-${connection.id}`}
-                    role="region"
-                    aria-labelledby={`connection-trigger-${connection.id}`}
-                    className="border-t border-outline bg-surface-muted/35 px-5 py-4 sm:px-6 sm:py-5"
-                  >
-                    {renderConnectionBody(connection.id)}
+            <SettingsGroup
+              title="Show on calendar"
+              description="Choose what the calendar shows. These settings apply to week, month, and agenda views."
+            >
+              <div className="divide-y divide-outline">
+                <SettingRow
+                  labelId="calendar-activities-label"
+                  title="Completed activities"
+                  description="Finished sessions from intervals.icu and Garmin."
+                  control={
+                    <ToggleSwitch
+                      labelledBy="calendar-activities-label"
+                      checked={preferences.calendarShowActivities}
+                      onChange={(value) =>
+                        setPreference({ calendarShowActivities: value })
+                      }
+                    />
+                  }
+                />
+                <SettingRow
+                  labelId="calendar-planned-label"
+                  title="Planned events"
+                  description="Planned workouts, races, and other events."
+                  control={
+                    <ToggleSwitch
+                      labelledBy="calendar-planned-label"
+                      checked={preferences.calendarShowPlanned}
+                      onChange={(value) =>
+                        setPreference({ calendarShowPlanned: value })
+                      }
+                    />
+                  }
+                />
+                <SettingRow
+                  labelId="calendar-notes-label"
+                  title="Notes"
+                  description="Calendar notes and reminders."
+                  control={
+                    <ToggleSwitch
+                      labelledBy="calendar-notes-label"
+                      checked={preferences.calendarShowNotes}
+                      onChange={(value) =>
+                        setPreference({ calendarShowNotes: value })
+                      }
+                    />
+                  }
+                />
+                <SettingRow
+                  labelId="calendar-metrics-label"
+                  title="Daily metrics"
+                  description="Sleep, HRV, resting heart rate, steps, and other daily numbers."
+                  control={
+                    <ToggleSwitch
+                      labelledBy="calendar-metrics-label"
+                      checked={preferences.calendarShowMetrics}
+                      onChange={(value) =>
+                        setPreference({ calendarShowMetrics: value })
+                      }
+                    />
+                  }
+                />
+                <SettingRow
+                  labelId="calendar-inverted-label"
+                  title="Invert calendar"
+                  description="Mirror the calendar so days run right to left, and list the latest days first in Agenda."
+                  control={
+                    <ToggleSwitch
+                      labelledBy="calendar-inverted-label"
+                      checked={preferences.calendarInverted}
+                      onChange={(value) =>
+                        setPreference({ calendarInverted: value })
+                      }
+                    />
+                  }
+                />
+              </div>
+            </SettingsGroup>
+
+            <ImportCalendarSettings />
+          </>
+        );
+
+      case "progress":
+        return (
+          <>
+            <SettingsGroup
+              title="Progress & achievements"
+              description="Turn consistent training and recovery into XP, badges, quests, and a private athlete profile. Progress saves to your zone2 account when backend sync is on, with a local copy on this device."
+            >
+              <div className="divide-y divide-outline">
+                <SettingRow
+                  labelId="progress-enabled-label"
+                  title="Enable Progress & Achievements"
+                  description="Show Progress in the sidebar and track weekly compliance, XP, badges, and quests. Existing history stays saved when off."
+                  control={
+                    <ToggleSwitch
+                      labelledBy="progress-enabled-label"
+                      checked={preferences.progressEnabled}
+                      onChange={(value) =>
+                        setPreference({ progressEnabled: value })
+                      }
+                    />
+                  }
+                />
+                <SettingRow
+                  labelId="progress-inline-label"
+                  title="Inline calendar badges"
+                  description="Show a small weekly score pill in the calendar toolbar."
+                  control={
+                    <ToggleSwitch
+                      labelledBy="progress-inline-label"
+                      checked={preferences.progressInlineBadges}
+                      disabled={!preferences.progressEnabled}
+                      onChange={(value) =>
+                        setPreference({ progressInlineBadges: value })
+                      }
+                    />
+                  }
+                />
+                <SettingRow
+                  labelId="streak-enabled-label"
+                  title="Activity streak"
+                  description="Show the streak card in Progress and the streak number on your profile. Your streak history stays on this device when off."
+                  control={
+                    <ToggleSwitch
+                      labelledBy="streak-enabled-label"
+                      checked={preferences.streakEnabled}
+                      disabled={!preferences.progressEnabled}
+                      onChange={(value) =>
+                        setPreference({ streakEnabled: value })
+                      }
+                    />
+                  }
+                />
+              </div>
+            </SettingsGroup>
+
+            <SettingsGroup
+              title="Sidebar navigation"
+              description="Choose which pages appear in the sidebar, mobile menu, and bottom bar. Hidden pages still open from direct links."
+            >
+              <div className="divide-y divide-outline">
+                {preferences.hiddenNavItems.length > 0 ? (
+                  <div className="flex justify-end px-5 py-2.5 sm:px-6">
+                    <button
+                      type="button"
+                      onClick={() => setPreference({ hiddenNavItems: [] })}
+                      className="rounded-md text-xs font-medium text-secondary underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      Show all
+                    </button>
                   </div>
                 ) : null}
-              </li>
-            );
-          })}
-        </ul>
-
-        {providers.intervals ? (
-          <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
-            <h3 className="text-sm font-semibold text-on-surface">
-              Add activity
-            </h3>
-            <p className="mt-0.5 max-w-xl text-sm leading-relaxed text-muted">
-              Upload a FIT, TCX, GPX, or ZIP file to intervals.icu, or add a
-              manual session. Garmin Connect files work here too.
-            </p>
-            <Link
-              href="/calendar?upload=1"
-              className={buttonClassName({
-                variant: "outline",
-                size: "sm",
-                className: "mt-3",
-              })}
-            >
-              Upload or add activity
-            </Link>
-          </div>
-        ) : null}
-
-        <div className="border-t border-outline bg-surface-muted/35 px-5 py-5 sm:px-6">
-          <ComingSoonSources
-            id="settings-coming-soon"
-            listClassName="lg:grid-cols-2"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline px-5 py-4 sm:px-6">
-          <p className="text-xs text-muted">
-            Signing out removes connections and synced local data from this
-            device.
-          </p>
-          <SignOutButton size="sm" variant="outline" />
-        </div>
-      </section>
-
-      <CollapsibleSection
-        title="Appearance"
-        description="Units, theme, accent color, and page background. Backgrounds include extra dark-mode tints: Midnight, Forest, Dusk, Ember, Ocean, and Graphite."
-        defaultOpen
-      >
-        <div className="divide-y divide-outline">
-          <SettingRow
-            labelId="units-label"
-            title="Units"
-            description="Distance, pace, elevation, and weight."
-            control={
-              <div className="flex flex-col items-start gap-1.5 sm:items-end">
-                <SegmentedControl
-                  name="units"
-                  labelledBy="units-label"
-                  value={unitSystem}
-                  options={UNIT_OPTIONS}
-                  onChange={(value) => setPreference({ units: value })}
-                />
-                {preferences.units !== null ? (
-                  <button
-                    type="button"
-                    onClick={() => setPreference({ units: null })}
-                    className="rounded-md text-xs font-medium text-secondary underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline"
-                  >
-                    Use profile default
-                  </button>
-                ) : (
-                  <span className="text-xs text-muted">Profile default</span>
-                )}
+                {NAV_ITEM_META.map((item) => {
+                  const unavailable = getNavUnavailableReason(
+                    item.id,
+                    providers,
+                    preferences,
+                    hasAccount,
+                  );
+                  return (
+                    <SettingRow
+                      key={item.id}
+                      labelId={`nav-${item.id}-label`}
+                      title={item.label}
+                      description={unavailable ?? item.description}
+                      control={
+                        <ToggleSwitch
+                          labelledBy={`nav-${item.id}-label`}
+                          checked={!preferences.hiddenNavItems.includes(item.id)}
+                          disabled={unavailable !== null}
+                          onChange={(value) => setNavItemVisible(item.id, value)}
+                        />
+                      }
+                    />
+                  );
+                })}
               </div>
-            }
-          />
+            </SettingsGroup>
+          </>
+        );
 
-          <SettingRow
-            labelId="theme-label"
-            title="Theme"
-            description="System follows your device."
-            control={
-              <SegmentedControl
-                name="theme"
-                labelledBy="theme-label"
-                value={preferences.theme}
-                options={THEME_OPTIONS}
-                onChange={(value) => setPreference({ theme: value })}
-              />
-            }
-          />
+      case "zones":
+        return <HrZonesSettings enabled={providers.intervals || providers.garmin} />;
 
-          <SettingRow
-            labelId="accent-label"
-            title="Accent color"
-            description="Buttons, highlights, and focus rings."
-            control={
-              <AccentPicker
-                name="accent"
-                labelledBy="accent-label"
-                value={preferences.accent}
-                onChange={(value) => setPreference({ accent: value })}
-              />
-            }
-          />
-
-          <SettingRow
-            labelId="background-label"
-            title="Background color"
-            description="Tint the page behind cards and charts."
-            control={
-              <BackgroundPicker
-                name="background"
-                labelledBy="background-label"
-                value={preferences.background}
-                onChange={(value) => setPreference({ background: value })}
-              />
-            }
-          />
-
-        </div>
-      </CollapsibleSection>
-
-      <CollapsibleSection
-        title="Calendar & schedule"
-        description="Week start, default view, and what shows on the calendar."
-      >
-        <div className="divide-y divide-outline">
-          <SettingRow
-            labelId="week-start-label"
-            title="First day of week"
-            description="First column in calendar views."
-            control={
-              <SegmentedControl
-                name="firstDayOfWeek"
-                labelledBy="week-start-label"
-                value={preferences.firstDayOfWeek === 1 ? "1" : "0"}
-                options={WEEK_START_OPTIONS}
-                onChange={(value) =>
-                  setPreference({ firstDayOfWeek: value === "1" ? 1 : 0 })
-                }
-              />
-            }
-          />
-
-          <SettingRow
-            labelId="calendar-view-label"
-            title="Default calendar view"
-            description="The view that opens first."
-            control={
-              <SegmentedControl
-                name="defaultCalendarView"
-                labelledBy="calendar-view-label"
-                value={preferences.defaultCalendarView}
-                options={VIEW_OPTIONS}
-                onChange={(value) =>
-                  setPreference({ defaultCalendarView: value })
-                }
-              />
-            }
-          />
-
-          <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
-            <h3 className="text-sm font-semibold text-on-surface">
-              Show on calendar
-            </h3>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted">
-              Choose what the calendar shows. These settings apply to week,
-              month, and agenda views.
-            </p>
-          </div>
-
-          <SettingRow
-            labelId="calendar-activities-label"
-            title="Completed activities"
-            description="Finished sessions from intervals.icu and Garmin."
-            control={
-              <ToggleSwitch
-                labelledBy="calendar-activities-label"
-                checked={preferences.calendarShowActivities}
-                onChange={(value) =>
-                  setPreference({ calendarShowActivities: value })
-                }
-              />
-            }
-          />
-
-          <SettingRow
-            labelId="calendar-planned-label"
-            title="Planned events"
-            description="Planned workouts, races, and other events."
-            control={
-              <ToggleSwitch
-                labelledBy="calendar-planned-label"
-                checked={preferences.calendarShowPlanned}
-                onChange={(value) =>
-                  setPreference({ calendarShowPlanned: value })
-                }
-              />
-            }
-          />
-
-          <SettingRow
-            labelId="calendar-notes-label"
-            title="Notes"
-            description="Calendar notes and reminders."
-            control={
-              <ToggleSwitch
-                labelledBy="calendar-notes-label"
-                checked={preferences.calendarShowNotes}
-                onChange={(value) =>
-                  setPreference({ calendarShowNotes: value })
-                }
-              />
-            }
-          />
-
-          <SettingRow
-            labelId="calendar-metrics-label"
-            title="Daily metrics"
-            description="Sleep, HRV, resting heart rate, steps, and other daily numbers."
-            control={
-              <ToggleSwitch
-                labelledBy="calendar-metrics-label"
-                checked={preferences.calendarShowMetrics}
-                onChange={(value) =>
-                  setPreference({ calendarShowMetrics: value })
-                }
-              />
-            }
-          />
-
-          <SettingRow
-            labelId="calendar-inverted-label"
-            title="Invert calendar"
-            description="Mirror the calendar so days run right to left, and list the latest days first in Agenda."
-            control={
-              <ToggleSwitch
-                labelledBy="calendar-inverted-label"
-                checked={preferences.calendarInverted}
-                onChange={(value) =>
-                  setPreference({ calendarInverted: value })
-                }
-              />
-            }
-          />
-
-        </div>
-      </CollapsibleSection>
-
-      <CollapsibleSection
-        title="Progress & sidebar"
-        description="XP, badges, quests, streak, and which pages show in the sidebar and menus."
-      >
-        <div className="divide-y divide-outline">
-          <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
-            <h3 className="text-sm font-semibold text-on-surface">
-              Progress & achievements
-            </h3>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted">
-              Turn consistent training and recovery into XP, badges, quests,
-              and a private athlete profile. Progress saves to your zone2
-              account when backend sync is on, with a local copy on this
-              device.
-            </p>
-          </div>
-
-          <SettingRow
-            labelId="progress-enabled-label"
-            title="Enable Progress & Achievements"
-            description="Show Progress in the sidebar and track weekly compliance, XP, badges, and quests. Existing history stays saved when off."
-            control={
-              <ToggleSwitch
-                labelledBy="progress-enabled-label"
-                checked={preferences.progressEnabled}
-                onChange={(value) =>
-                  setPreference({ progressEnabled: value })
-                }
-              />
-            }
-          />
-
-          <SettingRow
-            labelId="progress-inline-label"
-            title="Inline calendar badges"
-            description="Show a small weekly score pill in the calendar toolbar."
-            control={
-              <ToggleSwitch
-                labelledBy="progress-inline-label"
-                checked={preferences.progressInlineBadges}
-                disabled={!preferences.progressEnabled}
-                onChange={(value) =>
-                  setPreference({ progressInlineBadges: value })
-                }
-              />
-            }
-          />
-
-          <SettingRow
-            labelId="streak-enabled-label"
-            title="Activity streak"
-            description="Show the streak card in Progress and the streak number on your profile. Your streak history stays on this device when off."
-            control={
-              <ToggleSwitch
-                labelledBy="streak-enabled-label"
-                checked={preferences.streakEnabled}
-                disabled={!preferences.progressEnabled}
-                onChange={(value) =>
-                  setPreference({ streakEnabled: value })
-                }
-              />
-            }
-          />
-
-          <div className="bg-surface-muted/35 px-5 py-3.5 sm:px-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-on-surface">
-                Sidebar navigation
-              </h3>
-              {preferences.hiddenNavItems.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setPreference({ hiddenNavItems: [] })}
-                  className="rounded-md text-xs font-medium text-secondary underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  Show all
-                </button>
-              ) : null}
-            </div>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted">
-              Choose which pages appear in the sidebar, mobile menu, and bottom
-              bar. Hidden pages still open from direct links.
-            </p>
-          </div>
-
-          {NAV_ITEM_META.map((item) => {
-            const unavailable = getNavUnavailableReason(
-              item.id,
-              providers,
-              preferences,
-              hasAccount,
-            );
-            return (
+      case "offline":
+        return (
+          <>
+            <SettingsGroup
+              title="Offline"
+              description="Keep a read-only calendar and fitness summary on this device when you are offline."
+            >
               <SettingRow
-                key={item.id}
-                labelId={`nav-${item.id}-label`}
-                title={item.label}
-                description={unavailable ?? item.description}
+                labelId="offline-snapshot-label"
+                title="Offline snapshot"
+                description="Save a read-only copy of your latest calendar and fitness summary on this device. When you are offline, the app shows this snapshot. It is off by default, and signing out clears it."
                 control={
                   <ToggleSwitch
-                    labelledBy={`nav-${item.id}-label`}
-                    checked={!preferences.hiddenNavItems.includes(item.id)}
-                    disabled={unavailable !== null}
-                    onChange={(value) => setNavItemVisible(item.id, value)}
+                    labelledBy="offline-snapshot-label"
+                    checked={preferences.offlineSnapshot}
+                    onChange={(value) => setPreference({ offlineSnapshot: value })}
                   />
                 }
               />
-            );
-          })}
+            </SettingsGroup>
 
-        </div>
-      </CollapsibleSection>
+            <SettingsGroup title="Privacy">
+              <p className="px-5 py-4 text-sm leading-relaxed text-muted sm:px-6">
+                Progress, Athlete Brain, Automation, settings, and your profile
+                icon save to your zone2 account when backend sync is on.
+                Wearable keys stay on this device.{" "}
+                <Link
+                  href="/privacy"
+                  className="font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary"
+                >
+                  Privacy note
+                </Link>
+              </p>
+            </SettingsGroup>
+          </>
+        );
 
-      <CollapsibleSection
-        title="Offline & privacy"
-        description="Keep a read-only calendar and fitness summary on this device when you are offline."
-      >
-        <div className="divide-y divide-outline">
-          <SettingRow
-            labelId="offline-snapshot-label"
-            title="Offline snapshot"
-            description="Save a read-only copy of your latest calendar and fitness summary on this device. When you are offline, the app shows this snapshot. It is off by default, and signing out clears it."
-            control={
-              <ToggleSwitch
-                labelledBy="offline-snapshot-label"
-                checked={preferences.offlineSnapshot}
-                onChange={(value) =>
-                  setPreference({ offlineSnapshot: value })
-                }
-              />
-            }
-          />
-        </div>
-      </CollapsibleSection>
+      case "help":
+        return <AppSupportSettings readOnly={readOnly} />;
 
-      <NotificationSettings />
+      case "about":
+        return (
+          <SettingsGroup title="Source code" headingId="source-code-heading">
+            <div className="px-5 py-4 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-6">
+              <p className="max-w-xl text-sm leading-relaxed text-muted">
+                zone2.fyi is open source. Browse the code, report an issue, or
+                run your own copy from GitHub.
+              </p>
+              <a
+                href={SOURCE_CODE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonClassName({
+                  variant: "outline",
+                  className: "mt-3.5 w-fit shrink-0 sm:mt-0",
+                })}
+              >
+                <Code2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                View source code
+                <ExternalLink
+                  aria-hidden="true"
+                  className="size-3.5"
+                  strokeWidth={1.75}
+                />
+              </a>
+            </div>
+          </SettingsGroup>
+        );
+    }
+  }
 
-      <HrZonesSettings enabled={providers.intervals || providers.garmin} />
+  const activeEntry = ALL_NAV.find((entry) => entry.id === section) ?? ALL_NAV[0]!;
+  const visibleGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((entry) => matchesQuery(entry, query)),
+  })).filter((group) => group.items.length > 0);
+  const inDialog = Boolean(modal);
 
-      <ImportCalendarSettings />
-
-      <p className="px-1 text-xs leading-relaxed text-muted">
-        Progress, Athlete Brain, Automation, settings, and your profile icon
-        save to your zone2 account when backend sync is on. Wearable keys stay
-        on this device.{" "}
-        <Link
-          href="/privacy"
-          className="font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary"
+  return (
+    <div
+      className={cn(
+        "relative flex min-h-0 w-full flex-col text-on-surface md:flex-row",
+        inDialog
+          ? "h-full bg-surface"
+          : "overflow-hidden rounded-[1.75rem] surface-3d shadow-panel md:h-[min(52rem,calc(100dvh-8rem))]",
+      )}
+    >
+      {modal ? (
+        <button
+          type="button"
+          onClick={modal.close}
+          aria-label="Close settings"
+          className="absolute right-4 top-4 z-10 grid size-10 place-items-center rounded-full border border-outline bg-surface text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:right-5 md:top-5"
         >
-          Privacy note
-        </Link>
-      </p>
+          <X aria-hidden="true" className="size-4.5" strokeWidth={1.9} />
+        </button>
+      ) : null}
 
-      <AppSupportSettings readOnly={readOnly} />
-
-      <section
-        aria-labelledby="source-code-heading"
-        className="rounded-2xl surface-3d p-5 shadow-panel sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-6"
-      >
-        <div className="min-w-0">
-          <h2
-            id="source-code-heading"
-            className="text-base font-semibold text-on-surface"
+      <aside className="flex shrink-0 flex-col border-b border-outline md:w-64 md:border-b-0 md:border-r lg:w-72">
+        <div className="px-4 pb-3 pt-4 md:px-4 md:pt-5">
+          <p
+            id="settings-dialog-title"
+            className="mb-3 pr-14 text-lg font-semibold text-on-surface md:sr-only"
           >
-            Source code
-          </h2>
-          <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
-            zone2.fyi is open source. Browse the code, report an issue, or run
-            your own copy from GitHub.
+            Settings
           </p>
+          <label className="relative block">
+            <span className="sr-only">Search settings</span>
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+              strokeWidth={1.85}
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => handleSearch(event.target.value)}
+              placeholder="Search settings"
+              className="h-11 w-full rounded-xl border border-outline bg-surface pl-10 pr-3 text-sm text-on-surface placeholder:text-muted focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            />
+          </label>
         </div>
-        <a
-          href={SOURCE_CODE_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonClassName({
-            variant: "outline",
-            className: "mt-3.5 w-fit shrink-0 sm:mt-0",
-          })}
+
+        <nav
+          aria-label="Settings sections"
+          className="flex gap-1 overflow-x-auto px-3 pb-3 md:block md:flex-1 md:space-y-5 md:overflow-y-auto md:pb-5"
         >
-          <Code2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
-          View source code
-          <ExternalLink
-            aria-hidden="true"
-            className="size-3.5"
-            strokeWidth={1.75}
-          />
-        </a>
-      </section>
+          {visibleGroups.length === 0 ? (
+            <p className="px-2 py-2 text-sm text-muted">
+              No settings match &ldquo;{query.trim()}&rdquo;.
+            </p>
+          ) : null}
+          {visibleGroups.map((group) => (
+            <div key={group.label} className="flex gap-1 md:block">
+              <p className="hidden px-3 pb-1.5 pt-1 text-xs font-medium text-muted md:block">
+                {group.label}
+              </p>
+              <ul className="flex gap-1 md:block md:space-y-0.5">
+                {group.items.map((entry) => {
+                  const Icon = entry.icon;
+                  const active = entry.id === section;
+                  return (
+                    <li key={entry.id}>
+                      <button
+                        type="button"
+                        onClick={() => selectSection(entry.id)}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex h-10 w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 text-left text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+                          active
+                            ? "bg-surface-strong text-on-surface"
+                            : "text-on-surface/80 hover:bg-surface-muted hover:text-on-surface",
+                        )}
+                      >
+                        <Icon
+                          aria-hidden="true"
+                          className={cn(
+                            "size-4 shrink-0",
+                            active ? "text-on-surface" : "text-muted",
+                          )}
+                          strokeWidth={1.85}
+                        />
+                        {entry.label}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </aside>
+
+      <div
+        ref={contentRef}
+        className="min-h-0 min-w-0 flex-1 md:overflow-y-auto"
+      >
+        <div className="mx-auto max-w-3xl px-4 pb-10 pt-6 sm:px-6 md:px-10 md:pt-9">
+          <h2 className="mb-7 pr-14 text-2xl font-semibold tracking-tight text-on-surface">
+            {activeEntry.label}
+          </h2>
+          <div key={section} className="space-y-8">
+            {renderSection(section)}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
