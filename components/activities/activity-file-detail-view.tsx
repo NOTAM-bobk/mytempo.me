@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ActivityChart } from "@/components/activities/activity-chart";
+import { ActivityCorrectionPanel } from "@/components/activities/activity-correction-panel";
 import { ActivityMap } from "@/components/activities/activity-map";
 import { ActivitySplits } from "@/components/activities/activity-splits";
 import { DataError } from "@/components/app/data-error";
@@ -42,6 +43,11 @@ import {
   getRoutePoints,
   hasStreamData,
 } from "@/lib/activity-analysis";
+import {
+  DEFAULT_ACTIVITY_CLEAN_OPTIONS,
+  cleanActivityStreams,
+  type ActivityCleanOptions,
+} from "@/lib/activity-files/clean";
 import {
   activityFileFormatLabel,
   activityFileStatusLabel,
@@ -277,15 +283,23 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
 
   const [cursorIndex, setCursorIndex] = useState<number | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [cleanOptions, setCleanOptions] = useState<ActivityCleanOptions>(
+    DEFAULT_ACTIVITY_CLEAN_OPTIONS,
+  );
 
   const file = summaryQuery.data ?? null;
   const streamsPayload = streamsQuery.data ?? null;
   const streams = streamsPayload?.streams ?? null;
-  const splits = useMemo(
-    () => buildSplits(streams, unitSystem),
-    [streams, unitSystem],
+  const cleaned = useMemo(
+    () => (streams ? cleanActivityStreams(streams, cleanOptions) : null),
+    [streams, cleanOptions],
   );
-  const routePoints = useMemo(() => getRoutePoints(streams), [streams]);
+  const chartStreams = cleaned?.streams ?? streams;
+  const splits = useMemo(
+    () => buildSplits(chartStreams, unitSystem),
+    [chartStreams, unitSystem],
+  );
+  const routePoints = useMemo(() => getRoutePoints(chartStreams), [chartStreams]);
   const hasStreams = hasStreamData(streams);
   const hasRoute = routePoints.length >= 2;
 
@@ -659,8 +673,17 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
             </button>
           </div>
         </section>
-      ) : hasStreams && streams && streamsPayload ? (
+      ) : hasStreams && chartStreams && streamsPayload ? (
         <>
+          {cleaned ? (
+            <ActivityCorrectionPanel
+              report={cleaned.report}
+              options={cleanOptions}
+              onChange={setCleanOptions}
+              unitSystem={unitSystem}
+            />
+          ) : null}
+
           <section
             aria-labelledby="file-streams-heading"
             className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
@@ -688,7 +711,7 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
               </span>
             </div>
             <ActivityChart
-              streams={streams}
+              streams={chartStreams}
               group={group}
               unitSystem={unitSystem}
               syncKey={`activity-file-streams-${fileId}`}
@@ -710,7 +733,7 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
                 Route
               </h2>
               <ActivityMap
-                streams={streams}
+                streams={chartStreams}
                 cursorIndex={cursorIndex}
                 highlightRange={null}
               />

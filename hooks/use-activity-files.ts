@@ -1,6 +1,11 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { apiJson } from "@/lib/api-client";
 import type {
   ActivityFileDetailResponse,
@@ -86,6 +91,34 @@ export function useActivityFileStreams(fileId: string, enabled = true) {
     gcTime: STREAMS_STALE_MS,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,
+  });
+}
+
+/**
+ * Streams for several files at once (overlay and custom metrics). Results
+ * keep the order of the requested ids. Queries are only enabled for ready
+ * files.
+ */
+export function useActivityFileStreamsMany(fileIds: readonly string[], enabled = true) {
+  return useQueries({
+    queries: fileIds.map((fileId) => ({
+      queryKey: activityFileStreamsQueryKey(fileId),
+      queryFn: () =>
+        apiJson<ActivityFileStreamsResponse>(
+          `/api/activity-files/${encodeURIComponent(fileId)}/streams`,
+        ),
+      enabled: enabled && fileId.length > 0,
+      staleTime: STREAMS_STALE_MS,
+      gcTime: STREAMS_STALE_MS,
+      retry: shouldRetryApiQuery,
+      retryDelay: apiRetryDelay,
+    })),
+    combine: (results) => ({
+      isPending: results.some((result) => result.isPending),
+      isError: results.some((result) => result.isError),
+      data: results.map((result) => result.data ?? null),
+      refetch: () => Promise.all(results.map((result) => result.refetch())),
+    }),
   });
 }
 

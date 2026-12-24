@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   BookmarkPlus,
@@ -50,6 +50,12 @@ import {
   buildZwoWorkout,
   workoutExportFilename,
 } from "@/lib/workout-planning";
+import {
+  WORKOUT_TEXT_EXAMPLE,
+  buildWorkoutPlanFromText,
+  workoutPlanToForm,
+  type WorkoutTextLineError,
+} from "@/lib/workout-text";
 import { cn } from "@/lib/utils";
 
 /**
@@ -57,6 +63,27 @@ import { cn } from "@/lib/utils";
  * up, main set, cool down, with a live preview beside the form.
  */
 type PlanTarget = "calendar" | "garmin";
+type BuildMode = "form" | "text";
+
+type BuiltPreview =
+  | {
+      ok: true;
+      plan: GarminWorkoutPlan;
+      errors: WorkoutFormErrors;
+      lineErrors: WorkoutTextLineError[];
+      planErrors: string[];
+    }
+  | {
+      ok: false;
+      errors: WorkoutFormErrors;
+      lineErrors: WorkoutTextLineError[];
+      planErrors: string[];
+    };
+
+const BUILD_MODE_OPTIONS: readonly SegmentedOption<BuildMode>[] = [
+  { value: "form", label: "Form" },
+  { value: "text", label: "Text" },
+];
 
 const TARGET_DESTINATION_OPTIONS: readonly SegmentedOption<PlanTarget>[] = [
   { value: "calendar", label: "intervals.icu calendar" },
@@ -181,10 +208,47 @@ export function WorkoutBuilder({
   );
   const [lastPlan, setLastPlan] = useState<GarminWorkoutPlan | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [buildMode, setBuildMode] = useState<BuildMode>("form");
+  const [workoutText, setWorkoutText] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
 
-  const preview = buildGarminWorkoutPlan(form, unitSystem);
+  const preview = useMemo<BuiltPreview>(() => {
+    if (buildMode === "text") {
+      const result = buildWorkoutPlanFromText(form, workoutText);
+      if (result.ok) {
+        return {
+          ok: true,
+          plan: result.plan,
+          errors: {},
+          lineErrors: [],
+          planErrors: [],
+        };
+      }
+      return result;
+    }
+    const result = buildGarminWorkoutPlan(form, unitSystem);
+    if (result.ok) {
+      return {
+        ok: true,
+        plan: result.plan,
+        errors: {},
+        lineErrors: [],
+        planErrors: [],
+      };
+    }
+    return {
+      ok: false,
+      errors: result.errors,
+      lineErrors: [],
+      planErrors: [],
+    };
+  }, [buildMode, form, unitSystem, workoutText]);
   const shownPlan = preview.ok ? preview.plan : lastPlan;
+  const showTextErrors = buildMode === "text" && workoutText.trim().length > 0;
+  const textLineErrors =
+    showTextErrors && !preview.ok ? preview.lineErrors : [];
+  const textPlanErrors =
+    showTextErrors && !preview.ok ? preview.planErrors : [];
 
   function errorId(field: WorkoutFormField): string {
     return `workout-${field}-error`;
@@ -246,14 +310,49 @@ export function WorkoutBuilder({
     }
   }
 
+  function handleBuildModeChange(mode: BuildMode) {
+    setBuildMode(mode);
+    setErrors({});
+    setResult(null);
+    setLastPlan(null);
+  }
+
+  /** Text-built workouts map to a form before they go into a workout library. */
+  function libraryFormFor(plan: GarminWorkoutPlan): WorkoutFormValues | null {
+    if (buildMode !== "text") return form;
+    const converted = workoutPlanToForm(plan, form, unitSystem);
+    if (!converted.ok) {
+      setResult({ tone: "error", message: converted.message });
+      return null;
+    }
+    return converted.form;
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isBusy || (!target && !libraryMode)) return;
     setResult(null);
 
-    const built = buildGarminWorkoutPlan(form, unitSystem);
+    const built = preview;
     if (!built.ok) {
       setErrors(built.errors);
+      if (
+        buildMode === "text" &&
+        (built.lineErrors.length > 0 || built.planErrors.length > 0)
+      ) {
+        const firstLine = built.lineErrors[0];
+        setResult({
+          tone: "error",
+          message: firstLine
+            ? `Line ${firstLine.line}: ${firstLine.message}`
+            : (built.planErrors[0] ??
+              "Check the workout text and try again."),
+        });
+        window.requestAnimationFrame(() => {
+          document.getElementById("workout-text")?.focus();
+        });
+        return;
+      }
       const firstField = FORM_FIELDS.find((field) => built.errors[field]);
       if (firstField) focusField(firstField);
       return;
@@ -263,9 +362,11 @@ export function WorkoutBuilder({
 
     if (libraryMode) {
       if (!onSaveToLibrary) return;
+      const savedForm = libraryFormFor(built.plan);
+      if (!savedForm) return;
       setIsBusy(true);
       try {
-        await onSaveToLibrary(form);
+        await onSaveToLibrary(savedForm);
         setLastPlan(built.plan);
         setResult({
           tone: "success",
@@ -489,6 +590,31 @@ export function WorkoutBuilder({
                 </Link>
               </div>
             ) : null}
+
+            <div className="flex flex-col gap-3 rounded-xl bg-surface-muted/50 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p
+                  id="workout-build-mode-label"
+                  className="text-sm font-semibold text-on-surface"
+                >
+                  Build method
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                  {buildMode === "text"
+                    ? "Type steps in plain text and export or send them right away."
+                    : "Fill in the form, or switch to text for fast workout creation."}
+                </p>
+              </div>
+              <SegmentedControl
+                name="workoutBuildMode"
+                labelledBy="workout-build-mode-label"
+                value={buildMode}
+                options={BUILD_MODE_OPTIONS}
+                onChange={handleBuildModeChange}
+                disabled={isBusy}
+                className="shrink-0"
+              />
+            </div>
 
             {!libraryMode && target && availableTargets.length > 1 ? (
                 <div className="flex flex-col gap-3 rounded-xl bg-surface-muted/50 px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between">
@@ -747,6 +873,8 @@ export function WorkoutBuilder({
                     </div>
                   </PlanningStep>
 
+                  {buildMode === "form" ? (
+                    <>
                   <PlanningStep
                     step={2}
                     title="Warm up"
@@ -1391,6 +1519,129 @@ export function WorkoutBuilder({
                       </PlanningField>
                     </div>
                   </PlanningStep>
+                    </>
+                  ) : (
+                    <PlanningStep
+                      step={2}
+                      title="Steps"
+                      className="border-t border-outline pt-5"
+                    >
+                      <div className="space-y-3">
+                        <div>
+                          <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                            <label
+                              htmlFor="workout-text"
+                              className="text-xs font-semibold text-on-surface"
+                            >
+                              Workout text
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setWorkoutText(WORKOUT_TEXT_EXAMPLE);
+                                setErrors({});
+                                setResult(null);
+                                setLastPlan(null);
+                              }}
+                              disabled={isBusy}
+                              className="text-xs font-medium text-primary underline-offset-2 transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                            >
+                              Use example
+                            </button>
+                          </div>
+                          <textarea
+                            id="workout-text"
+                            name="workoutText"
+                            rows={6}
+                            value={workoutText}
+                            onChange={(event) => {
+                              setWorkoutText(event.target.value);
+                              setResult(null);
+                              setLastPlan(null);
+                            }}
+                            disabled={isBusy}
+                            spellCheck={false}
+                            autoCapitalize="off"
+                            autoCorrect="off"
+                            placeholder={"- 10m 60%\n5x 3m 105% 2m 50%\n- 10m 50%"}
+                            aria-invalid={textLineErrors.length > 0 || undefined}
+                            aria-describedby="workout-text-help"
+                            className={cn(
+                              "min-h-36 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 font-mono text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
+                              textLineErrors.length > 0
+                                ? "border-error"
+                                : "border-outline",
+                            )}
+                          />
+                        </div>
+
+                        {textLineErrors.length > 0 ||
+                        textPlanErrors.length > 0 ? (
+                          <ul
+                            id="workout-text-errors"
+                            role="alert"
+                            className="space-y-1 rounded-xl border border-error bg-error-surface/60 px-3 py-2.5 text-xs font-medium leading-relaxed text-error"
+                          >
+                            {textLineErrors.map((error) => (
+                              <li key={`${error.line}-${error.message}`}>
+                                Line {error.line}: {error.message}
+                              </li>
+                            ))}
+                            {textPlanErrors.map((error) => (
+                              <li key={error}>{error}</li>
+                            ))}
+                          </ul>
+                        ) : null}
+
+                        <div
+                          id="workout-text-help"
+                          className="rounded-xl bg-surface-muted/50 px-3.5 py-3 text-xs leading-relaxed text-muted"
+                        >
+                          <p className="font-medium text-on-surface">
+                            How to write steps
+                          </p>
+                          <ul className="mt-1.5 space-y-1">
+                            <li>
+                              <code className="font-mono text-on-surface">
+                                10m 60%
+                              </code>{" "}
+                              — time and effort. Use s, m, or h for time,
+                              and mtr, km, or mi for distance.
+                            </li>
+                            <li>
+                              <code className="font-mono text-on-surface">
+                                5x 3m 105% 2m 50%
+                              </code>{" "}
+                              — repeat the steps after 5x. Or put 5x on its
+                              own line, list the steps below, and leave a
+                              blank line after them.
+                            </li>
+                            <li>
+                              <code className="font-mono text-on-surface">
+                                30s Z4
+                              </code>{" "}
+                              or{" "}
+                              <code className="font-mono text-on-surface">
+                                1km 4:30-4:45/km
+                              </code>{" "}
+                              — heart-rate zone or pace target.
+                            </li>
+                          </ul>
+                          <p className="mt-2">
+                            Percentages map to heart-rate zones: under 56%
+                            Z1, 56–75% Z2, 76–87% Z3, 88–100% Z4, over 100%
+                            Z5.
+                          </p>
+                          <p className="mt-1.5">
+                            Export .zwo, copy steps, or send to your calendar
+                            or Garmin from any text. Saving to a workout
+                            library works when the text has one warm-up, one
+                            repeat set, and one cool-down.
+                          </p>
+                        </div>
+                      </div>
+                    </PlanningStep>
+                  )}
 
                   <div className="flex flex-wrap items-center justify-end gap-3 border-t border-outline pt-5">
                     {libraryMode || target ? (
@@ -1509,7 +1760,9 @@ export function WorkoutBuilder({
                               disabled={!preview.ok}
                               onClick={() => {
                                 if (!preview.ok) return;
-                                onSaveToLibrary(form);
+                                const savedForm = libraryFormFor(preview.plan);
+                                if (!savedForm) return;
+                                onSaveToLibrary(savedForm);
                                 setResult({
                                   tone: "success",
                                   message: `Saved "${preview.plan.name}" to your workout library.`,

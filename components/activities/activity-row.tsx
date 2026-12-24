@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { X } from "lucide-react";
 import { LimitedBadge } from "@/components/ui/limited-badge";
 import { SportTile } from "@/components/ui/sport-mark";
 import { getSecondaryMetric } from "@/lib/activities";
@@ -21,11 +22,13 @@ export function ActivityRow({
   unitSystem,
   todayKey,
   index = 0,
+  onRemove,
 }: {
   activity: ActivitySummary;
   unitSystem: UnitSystem;
   todayKey: string;
   index?: number;
+  onRemove?: () => void;
 }) {
   const group = getSportGroup(activity.type);
   const limited = activity.limited;
@@ -111,6 +114,17 @@ export function ActivityRow({
             <span className="tnum block text-base font-semibold leading-tight text-on-surface">
               {loadLabel}
             </span>
+            {onRemove ? (
+              <button
+                type="button"
+                onClick={onRemove}
+                aria-label={`Remove ${activity.name} from saved activities`}
+                className="mt-1.5 inline-flex items-center gap-1 rounded-md px-1 text-[0.68rem] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+                Remove
+              </button>
+            ) : null}
           </div>
         </div>
 

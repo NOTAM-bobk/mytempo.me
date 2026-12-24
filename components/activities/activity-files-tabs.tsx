@@ -8,7 +8,19 @@ const TABS = [
   {
     href: "/activities",
     label: "All activities",
-    isActive: (path: string) => !path.startsWith("/activities/files"),
+    isActive: (path: string) =>
+      path === "/activities" ||
+      (path.startsWith("/activities/") &&
+        !path.startsWith("/activities/files") &&
+        !path.startsWith("/activities/saved") &&
+        !path.startsWith("/activities/overlay") &&
+        !path.startsWith("/activities/metrics")),
+  },
+  {
+    href: "/activities/saved",
+    label: "Saved activities",
+    isActive: (path: string) =>
+      path === "/activities/saved" || path.startsWith("/activities/saved/"),
   },
   {
     href: "/activities/files",
@@ -16,9 +28,21 @@ const TABS = [
     isActive: (path: string) =>
       path === "/activities/files" || path.startsWith("/activities/files/"),
   },
+  {
+    href: "/activities/overlay",
+    label: "Overlay",
+    isActive: (path: string) =>
+      path === "/activities/overlay" || path.startsWith("/activities/overlay/"),
+  },
+  {
+    href: "/activities/metrics",
+    label: "Custom metrics",
+    isActive: (path: string) =>
+      path === "/activities/metrics" || path.startsWith("/activities/metrics/"),
+  },
 ] as const;
 
-/** Switch between provider activities and the uploaded activity file library. */
+/** Switch between provider activities, saved activities, the file library, overlay, and custom metrics. */
 export function ActivityFilesTabs() {
   const pathname = usePathname();
   const path =

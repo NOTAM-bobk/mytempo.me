@@ -8,6 +8,7 @@ import {
   useMemo,
   useSyncExternalStore,
 } from "react";
+import { writeAccountModeCookie } from "@/lib/account-mode";
 import { clearOfflineSnapshot } from "@/lib/offline-snapshot";
 import {
   DEFAULT_PREFERENCES,
@@ -122,6 +123,19 @@ export function PreferencesProvider({
   const setPreference = useCallback((patch: Partial<Preferences>) => {
     writePreferences({ ...getSnapshot(), ...patch });
   }, []);
+
+  // Keep the mode cookie in step with the mode saved on this device, so a
+  // returning coach lands on the coach view.
+  useEffect(() => {
+    try {
+      const stored = parsePreferences(
+        window.localStorage.getItem(PREFERENCES_STORAGE_KEY),
+      );
+      writeAccountModeCookie(stored.accountMode);
+    } catch {
+      writeAccountModeCookie(preferences.accountMode);
+    }
+  }, [preferences.accountMode]);
 
   useEffect(() => {
     if (preferences.offlineSnapshot) return;

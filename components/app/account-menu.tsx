@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/segmented-control";
 import { useEquippedBadge } from "@/hooks/use-progress-state";
 import { useUnitSystem } from "@/hooks/use-unit-system";
+import { writeAccountModeCookie } from "@/lib/account-mode";
 import type { AccountInfo } from "@/lib/account/rules";
 import type { AccountMode, ThemePreference } from "@/lib/prefs";
 import { getBadgeRingTier } from "@/lib/progress/shop";
@@ -136,6 +137,7 @@ export function AccountMenu({
   function handleAccountModeChange(accountMode: AccountMode) {
     if (accountMode === preferences.accountMode) return;
     setPreference({ accountMode });
+    writeAccountModeCookie(accountMode);
     window.location.assign(accountMode === "coach" ? "/coach" : "/calendar");
   }
 
@@ -297,9 +299,8 @@ export function AccountMenu({
         title={iconOnly ? accountName || "Account menu" : undefined}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "flex w-full items-center rounded-xl text-left transition-colors duration-150 hover:bg-[var(--chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-          iconOnly ? "h-11 justify-center px-0" : "gap-2.5 px-2",
-          inSheet ? "py-2" : "min-h-11 py-1.5",
+          "flex w-full items-center gap-2.5 overflow-hidden rounded-xl px-2 text-left transition-colors duration-150 hover:bg-[var(--chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          iconOnly ? "h-11" : inSheet ? "py-2" : "min-h-11 py-1.5",
           open && "bg-[var(--chip)]",
         )}
       >
@@ -315,10 +316,15 @@ export function AccountMenu({
             />
           )}
         </span>
-        {iconOnly ? null : (
-          <>
-            <span className="min-w-0 flex-1">
-              {pending ? (
+        <>
+          <span
+            aria-hidden={iconOnly || undefined}
+            className={cn(
+              "min-w-0 flex-1 overflow-hidden whitespace-nowrap transition-opacity duration-200 ease-out motion-reduce:transition-none",
+              iconOnly ? "opacity-0" : "opacity-100",
+            )}
+          >
+            {pending ? (
                 <>
                   <span className="skeleton block h-3.5 w-24 rounded-full" />
                   <span className="skeleton mt-1.5 block h-2.5 w-14 rounded-full" />
@@ -343,27 +349,26 @@ export function AccountMenu({
                 </>
               )}
             </span>
-            {inSheet ? (
-              <ChevronDown
-                aria-hidden="true"
-                className={cn(
-                  "size-4 shrink-0 text-muted transition-transform duration-150",
-                  open && "rotate-180",
-                )}
-                strokeWidth={1.75}
-              />
-            ) : (
-              <ChevronUp
-                aria-hidden="true"
-                className={cn(
-                  "size-4 shrink-0 text-muted transition-transform duration-150",
-                  open && "rotate-180",
-                )}
-                strokeWidth={1.75}
-              />
-            )}
-          </>
-        )}
+          {iconOnly ? null : inSheet ? (
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                "size-4 shrink-0 text-muted transition-transform duration-150",
+                open && "rotate-180",
+              )}
+              strokeWidth={1.75}
+            />
+          ) : (
+            <ChevronUp
+              aria-hidden="true"
+              className={cn(
+                "size-4 shrink-0 text-muted transition-transform duration-150",
+                open && "rotate-180",
+              )}
+              strokeWidth={1.75}
+            />
+          )}
+        </>
       </button>
 
       {open ? panel : null}

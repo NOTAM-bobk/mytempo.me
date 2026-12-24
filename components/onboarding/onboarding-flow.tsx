@@ -8,8 +8,10 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  Footprints,
   HeartPulse,
   LoaderCircle,
+  Users,
 } from "lucide-react";
 import { CopyPublicIdButton } from "@/components/account/copy-public-id";
 import { usePreferences } from "@/components/providers/preferences-provider";
@@ -33,6 +35,7 @@ import {
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import {
   ACCENT_OPTIONS,
+  type AccountMode,
   type CalendarView,
   type ThemePreference,
 } from "@/lib/prefs";
@@ -47,6 +50,11 @@ const STEPS = [
     id: "profile",
     label: "Add your name",
     description: "Your account name and who can find you.",
+  },
+  {
+    id: "mode",
+    label: "Choose your mode",
+    description: "Athlete trains and plans. Coach manages athletes.",
   },
   {
     id: "wearable",
@@ -64,6 +72,37 @@ const STEPS = [
     description: "Check your setup and start training.",
   },
 ] as const;
+
+const ACCOUNT_MODE_OPTIONS: readonly {
+  value: AccountMode;
+  label: string;
+  summary: string;
+  points: readonly string[];
+  icon: typeof Activity;
+}[] = [
+  {
+    value: "athlete",
+    label: "Athlete",
+    summary: "Train, plan, and follow your fitness.",
+    points: [
+      "Calendar, activities, and planning",
+      "Fitness, wellness, and progress",
+      "AI coach and athlete brain",
+    ],
+    icon: Footprints,
+  },
+  {
+    value: "coach",
+    label: "Coach",
+    summary: "Manage athletes, workouts, and messages.",
+    points: [
+      "Today view and coach calendar",
+      "Athletes and workout library",
+      "Messages with your athletes",
+    ],
+    icon: Users,
+  },
+];
 
 const WEARABLES: readonly {
   id: WearableProvider;
@@ -143,16 +182,22 @@ export function OnboardingFlow({
   };
   const unitSystem = useUnitSystem(connected.intervals);
   const hasWearable = connected.intervals || connected.garmin;
-  const homeHref = connected.intervals
-    ? "/calendar"
-    : connected.garmin
-      ? "/fitness"
-      : "/settings";
-  const homeLabel = connected.intervals
-    ? "Open calendar"
-    : connected.garmin
-      ? "Open Recovery"
-      : "Open Settings";
+  const isCoachMode = preferences.accountMode === "coach";
+  const homeHref = isCoachMode
+    ? "/coach"
+    : connected.intervals
+      ? "/calendar"
+      : connected.garmin
+        ? "/fitness"
+        : "/settings";
+  const homeLabel = isCoachMode
+    ? "Open Coach home"
+    : connected.intervals
+      ? "Open calendar"
+      : connected.garmin
+        ? "Open Recovery"
+        : "Open Settings";
+  const modeLabel = isCoachMode ? "Coach" : "Athlete";
 
   const accentLabel =
     ACCENT_OPTIONS.find((option) => option.value === preferences.accent)
@@ -478,6 +523,114 @@ export function OnboardingFlow({
                 tabIndex={-1}
                 className="display-title text-[1.7rem] leading-[1.08] text-on-surface focus:outline-none sm:text-[2.05rem]"
               >
+                Will you use zone2.fyi as an athlete or a coach?
+              </h1>
+              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted">
+                This sets your sidebar and home page. You can switch modes any
+                time from the account menu.
+              </p>
+
+              <div
+                role="radiogroup"
+                aria-label="Account mode"
+                className="mt-5 grid gap-3 sm:grid-cols-2"
+              >
+                {ACCOUNT_MODE_OPTIONS.map((option) => {
+                  const Icon = option.icon;
+                  const selected = preferences.accountMode === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() =>
+                        setPreference({ accountMode: option.value })
+                      }
+                      className={cn(
+                        "flex flex-col rounded-xl border p-4 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        selected
+                          ? "border-primary bg-primary-container/45"
+                          : "border-outline bg-surface-muted/35 hover:bg-surface-muted",
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "grid size-9 place-items-center rounded-lg",
+                            selected
+                              ? "bg-primary text-on-primary"
+                              : "bg-surface-muted text-muted",
+                          )}
+                        >
+                          <Icon className="size-4" strokeWidth={1.85} />
+                        </span>
+                        {selected ? (
+                          <CheckCircle2
+                            aria-hidden="true"
+                            className="size-4 text-secondary"
+                            strokeWidth={2}
+                          />
+                        ) : null}
+                      </div>
+                      <p className="mt-3 text-sm font-semibold text-on-surface">
+                        {option.label}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted">
+                        {option.summary}
+                      </p>
+                      <ul className="mt-3 space-y-1">
+                        {option.points.map((point) => (
+                          <li
+                            key={point}
+                            className="flex items-start gap-1.5 text-xs leading-relaxed text-muted"
+                          >
+                            <Check
+                              aria-hidden="true"
+                              className="mt-0.5 size-3 shrink-0 text-secondary"
+                              strokeWidth={2.4}
+                            />
+                            {point}
+                          </li>
+                        ))}
+                      </ul>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5">
+                <Button variant="outline" size="lg" onClick={() => goToStep(0)}>
+                  <ArrowLeft
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={1.9}
+                  />
+                  Back
+                </Button>
+                <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
+                  You picked {modeLabel.toLowerCase()} mode.
+                </p>
+                <Button size="lg" onClick={() => goToStep(2)}>
+                  Continue
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={1.9}
+                  />
+                </Button>
+              </div>
+            </>
+          ) : null}
+
+          {stepIndex === 2 ? (
+            <>
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="display-title text-[1.7rem] leading-[1.08] text-on-surface focus:outline-none sm:text-[2.05rem]"
+              >
                 Connect your wearable
               </h1>
               <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted">
@@ -587,17 +740,27 @@ export function OnboardingFlow({
               </div>
 
               <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5">
-                <button
-                  type="button"
-                  onClick={() => goToStep(2)}
-                  className="rounded-md text-sm font-medium text-muted underline-offset-4 transition-colors hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  I&apos;ll connect later
-                </button>
+                <div className="flex flex-wrap items-center gap-4">
+                  <Button variant="outline" size="lg" onClick={() => goToStep(1)}>
+                    <ArrowLeft
+                      aria-hidden="true"
+                      className="size-4"
+                      strokeWidth={1.9}
+                    />
+                    Back
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => goToStep(3)}
+                    className="rounded-md text-sm font-medium text-muted underline-offset-4 transition-colors hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    I&apos;ll connect later
+                  </button>
+                </div>
                 <Button
                   size="lg"
                   disabled={!hasWearable}
-                  onClick={() => goToStep(2)}
+                  onClick={() => goToStep(3)}
                 >
                   Continue
                   <ArrowRight
@@ -610,7 +773,7 @@ export function OnboardingFlow({
             </>
           ) : null}
 
-          {stepIndex === 2 ? (
+          {stepIndex === 3 ? (
             <>
               <h1
                 ref={headingRef}
@@ -743,7 +906,7 @@ export function OnboardingFlow({
               </div>
 
               <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5">
-                <Button variant="outline" size="lg" onClick={() => goToStep(1)}>
+                <Button variant="outline" size="lg" onClick={() => goToStep(2)}>
                   <ArrowLeft
                     aria-hidden="true"
                     className="size-4"
@@ -754,7 +917,7 @@ export function OnboardingFlow({
                 <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
                   Changes save automatically.
                 </p>
-                <Button size="lg" onClick={() => goToStep(3)}>
+                <Button size="lg" onClick={() => goToStep(4)}>
                   Continue
                   <ArrowRight
                     aria-hidden="true"
@@ -766,7 +929,7 @@ export function OnboardingFlow({
             </>
           ) : null}
 
-          {stepIndex === 3 ? (
+          {stepIndex === 4 ? (
             <>
               <h1
                 ref={headingRef}
@@ -804,13 +967,27 @@ export function OnboardingFlow({
 
                 <dl className="divide-y divide-outline">
                   <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                    <dt className="text-xs font-medium text-muted">Mode</dt>
+                    <dd className="text-sm font-medium text-on-surface">
+                      {modeLabel}
+                    </dd>
+                    <button
+                      type="button"
+                      onClick={() => goToStep(1)}
+                      aria-label="Change account mode"
+                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      Change
+                    </button>
+                  </div>
+                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
                     <dt className="text-xs font-medium text-muted">Wearable</dt>
                     <dd className="text-sm font-medium text-on-surface">
                       {wearableSummary}
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(1)}
+                      onClick={() => goToStep(2)}
                       aria-label="Change wearable"
                       className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
@@ -824,7 +1001,7 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(2)}
+                      onClick={() => goToStep(3)}
                       aria-label="Change units and appearance"
                       className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
@@ -840,7 +1017,7 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(2)}
+                      onClick={() => goToStep(3)}
                       aria-label="Change appearance"
                       className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
@@ -854,7 +1031,7 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(2)}
+                      onClick={() => goToStep(3)}
                       aria-label="Change calendar settings"
                       className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >

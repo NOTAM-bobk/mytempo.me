@@ -5,6 +5,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
   ArrowLeft,
+  Bookmark,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -22,7 +23,9 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { ActivityCustomMetricsPanel } from "@/components/activities/activity-custom-metrics-panel";
 import { ActivityIntervals } from "@/components/activities/activity-intervals";
+import { ActivityOverlayPanel } from "@/components/activities/activity-overlay-panel";
 import { ActivityGearCard } from "@/components/activities/activity-gear-card";
 import { ActivitySplits } from "@/components/activities/activity-splits";
 import { ActivityWeatherCard } from "@/components/activities/activity-weather-card";
@@ -39,6 +42,7 @@ import {
   useActivityIntervals,
   useActivityStreams,
 } from "@/hooks/use-activity-detail";
+import { useSavedActivities } from "@/hooks/use-saved-activities";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError } from "@/lib/api-client";
@@ -66,6 +70,7 @@ import {
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
 import type { ActivityStreams, ActivitySummary } from "@/lib/intervals/types";
+import { toSavedActivityDraftFromDetail } from "@/lib/saved-activities";
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import {
   formatDistanceShort,
@@ -380,6 +385,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   const todayKey = useTodayKey();
   const detailQuery = useActivityDetail(activityId);
   const aroundQuery = useActivitiesAround(activityId);
+  const savedActivities = useSavedActivities();
   const detail = detailQuery.data;
   const enabled = Boolean(detail && !detail.limited);
   const intervalsQuery = useActivityIntervals(activityId, enabled);
@@ -572,6 +578,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   const sportLabel = detail.limited
     ? "Strava"
     : getSportLabel(detail.type);
+  const isSaved = savedActivities.isSaved(detail.id);
 
   const badgeLabels: string[] = [];
   const subTypeLabel = formatIntervalType(detail.subType);
@@ -658,6 +665,29 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                   <ChevronRight aria-hidden="true" className="size-4" />
                 </span>
               )}
+              {!detail.limited ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    savedActivities.toggle(toSavedActivityDraftFromDetail(detail))
+                  }
+                  aria-pressed={isSaved}
+                  aria-label={
+                    isSaved
+                      ? "Remove from saved activities"
+                      : "Save this activity"
+                  }
+                  className={buttonClassName({ variant: "outline", size: "sm" })}
+                >
+                  <Bookmark
+                    aria-hidden="true"
+                    className={cn("size-4", isSaved && "fill-current")}
+                  />
+                  <span className="hidden sm:inline">
+                    {isSaved ? "Saved" : "Save"}
+                  </span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => void handleCopyLink()}
@@ -917,28 +947,31 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
               />
             </section>
           ) : hasStreams && streams ? (
-            <section
-              aria-labelledby="streams-heading"
-              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
-            >
-              <h2
-                id="streams-heading"
-                className="display-title mb-4 text-[1.35rem] text-on-surface"
+            <>
+              <section
+                aria-labelledby="streams-heading"
+                className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
               >
-                Stream charts
-              </h2>
-              <ActivityChart
-                streams={streams}
-                group={group}
-                unitSystem={unitSystem}
-                syncKey={`activity-streams-${activityId}`}
-                cursorIndex={cursorIndex}
-                onCursorIndexChange={setCursorIndex}
-                highlightRange={highlightRange}
-                highlightLabel={highlightLabel}
-                onClearHighlight={handleClearHighlight}
-              />
-            </section>
+                <h2
+                  id="streams-heading"
+                  className="display-title mb-4 text-[1.35rem] text-on-surface"
+                >
+                  Stream charts
+                </h2>
+                <ActivityChart
+                  streams={streams}
+                  group={group}
+                  unitSystem={unitSystem}
+                  syncKey={`activity-streams-${activityId}`}
+                  cursorIndex={cursorIndex}
+                  onCursorIndexChange={setCursorIndex}
+                  highlightRange={highlightRange}
+                  highlightLabel={highlightLabel}
+                  onClearHighlight={handleClearHighlight}
+                />
+              </section>
+              <ActivityCustomMetricsPanel detail={detail} streams={streams} />
+            </>
           ) : enabled ? (
             <section
               aria-label="No stream data"
@@ -971,6 +1004,14 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
                 highlightRange={highlightRange}
               />
             </section>
+          ) : null}
+
+          {enabled && streams && hasStreams ? (
+            <ActivityOverlayPanel
+              activity={detail}
+              streams={streams}
+              unitSystem={unitSystem}
+            />
           ) : null}
 
           {showIntervalsSkeleton ? <IntervalsSkeleton /> : null}
