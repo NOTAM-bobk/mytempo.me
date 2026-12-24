@@ -25,6 +25,7 @@ import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { AppSupportSettings } from "@/components/settings/app-support-settings";
 import { CollapsibleSection } from "@/components/settings/collapsible-section";
 import { ConnectionKeySettings } from "@/components/settings/connection-key-settings";
 import {
@@ -179,6 +180,7 @@ export function SettingsPanel({
   welcome = false,
   keyStorage = "account",
   hasSavedKeys = false,
+  readOnly = false,
 }: {
   providers: ProviderStatus;
   aiSource: "session" | "server" | null;
@@ -193,6 +195,8 @@ export function SettingsPanel({
   welcome?: boolean;
   keyStorage?: "account" | "local";
   hasSavedKeys?: boolean;
+  /** Demo sessions are read-only, so the update action is off. */
+  readOnly?: boolean;
 }) {
   const { preferences, setPreference } = usePreferences();
   const unitSystem = useUnitSystem();
@@ -1288,6 +1292,8 @@ export function SettingsPanel({
           Privacy note
         </Link>
       </p>
+
+      <AppSupportSettings readOnly={readOnly} />
 
       <section
         aria-labelledby="source-code-heading"

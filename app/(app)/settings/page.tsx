@@ -108,6 +108,7 @@ export default async function SettingsPage({
       googleCalendarNotice={buildGoogleCalendarNotice(params)}
       account={session.account ?? null}
       welcome={welcome}
+      readOnly={Boolean(session.demo)}
     />
   );
 }

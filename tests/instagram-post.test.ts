@@ -3,10 +3,13 @@ import {
   buildInstagramPostData,
   DEFAULT_INSTA_OPTIONS,
   getInstagramPostFilename,
+  INSTA_BRANDING_OPTIONS,
+  INSTA_CUSTOM_DEFAULTS,
   INSTA_FORMATS,
   INSTA_MOODS,
   INSTA_STYLES,
   INSTA_TEXT_TOGGLES,
+  sanitizeOffsets,
 } from "@/lib/instagram-post";
 import type { ActivitySummary } from "@/lib/intervals/types";
 
@@ -122,23 +125,45 @@ describe("buildInstagramPostData", () => {
       "portrait",
       "story",
     ]);
-    expect(INSTA_STYLES.length).toBeGreaterThanOrEqual(5);
+    expect(INSTA_STYLES.length).toBeGreaterThanOrEqual(10);
+    expect(INSTA_STYLES.some((style) => style.id === "custom")).toBe(true);
     expect(INSTA_MOODS.length).toBeGreaterThanOrEqual(4);
     for (const format of INSTA_FORMATS) expect(format.width).toBe(1080);
   });
 
-  it("starts with every text block on and no custom text", () => {
+  it("starts with every text block on, zone2 branding, and no custom text", () => {
     expect(INSTA_TEXT_TOGGLES.map((toggle) => toggle.key)).toEqual([
       "showEyebrow",
       "showTitle",
       "showHero",
       "showStats",
-      "showBrand",
     ]);
     for (const toggle of INSTA_TEXT_TOGGLES) {
       expect(DEFAULT_INSTA_OPTIONS[toggle.key]).toBe(true);
     }
+    expect(DEFAULT_INSTA_OPTIONS.branding).toBe("zone2");
+    expect(INSTA_BRANDING_OPTIONS.map((option) => option.value)).toEqual([
+      "zone2",
+      "strava",
+      "both",
+      "none",
+    ]);
+    expect(DEFAULT_INSTA_OPTIONS.custom).toEqual(INSTA_CUSTOM_DEFAULTS);
+    expect(DEFAULT_INSTA_OPTIONS.offsets).toEqual({});
     expect(DEFAULT_INSTA_OPTIONS.customText).toBe("");
     expect(DEFAULT_INSTA_OPTIONS.backgroundShade).toBe(35);
+  });
+
+  it("keeps only valid block offsets and clamps them", () => {
+    expect(
+      sanitizeOffsets({
+        title: { x: 0.1, y: -0.2 },
+        stats: { x: 4, y: -4 },
+        brand: { x: Number.NaN, y: 0 },
+      }),
+    ).toEqual({
+      title: { x: 0.1, y: -0.2 },
+      stats: { x: 0.9, y: -0.9 },
+    });
   });
 });

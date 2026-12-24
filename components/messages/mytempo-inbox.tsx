@@ -214,19 +214,14 @@ function ListSkeleton() {
 }
 
 export function MyTempoInbox({
-  onBack,
   onSwitch,
   intervalsConnected = true,
   initialContact = null,
-  showRootBack = true,
 }: {
-  onBack: () => void;
   onSwitch: (source: MessageSource) => void;
   intervalsConnected?: boolean;
   /** Public ID of a coach or athlete to open on mount. */
   initialContact?: string | null;
-  /** False when Zone2 Group is the only source, so there is no screen behind it. */
-  showRootBack?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
@@ -602,14 +597,9 @@ export function MyTempoInbox({
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col">
       <MessagesTopBar
-        onBack={() => {
-          if (selected) openChat(null);
-          else onBack();
-        }}
-        hideBack={!selected && !showRootBack}
-        backLabel={
-          selected ? "Back to messages" : "Back to messaging options"
-        }
+        onBack={() => openChat(null)}
+        hideBack={!selected}
+        backLabel="Back to messages"
         title={selected ? selectedTitle : "Messages"}
         subtitle={
           selected

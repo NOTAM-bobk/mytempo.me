@@ -50,9 +50,9 @@ const WEEKDAY_NAMES = [
   "Sat",
 ] as const;
 
-/** Items shown in a month cell on wide screens; phones show dots. */
+/** Items shown in a month cell on wide screens; phones show compact chips. */
 const DESKTOP_VISIBLE_ITEMS = 4;
-const MOBILE_DOT_LIMIT = 4;
+const MOBILE_VISIBLE_ITEMS = 2;
 
 type SportStyle = CSSProperties & { "--sport": string };
 
@@ -255,7 +255,8 @@ function MonthDayCell({
   const open = () => onSelectDay(day);
   const shown = items.slice(0, DESKTOP_VISIBLE_ITEMS);
   const hiddenDesktop = items.length - shown.length;
-  const mobileDots = items.slice(0, MOBILE_DOT_LIMIT);
+  const mobileItems = items.slice(0, MOBILE_VISIBLE_ITEMS);
+  const hiddenMobile = items.length - mobileItems.length;
 
   return (
     <section
@@ -263,7 +264,7 @@ function MonthDayCell({
       data-calendar-day={day}
       aria-label={formatDayLong(day)}
       className={cn(
-        "relative flex min-h-[5rem] min-w-0 flex-col rounded-lg border transition-colors sm:min-h-[12.5rem]",
+        "relative flex min-h-16 min-w-0 flex-col rounded-[7px] border transition-colors sm:min-h-[12.5rem] sm:rounded-lg",
         inMonth
           ? isWeekend
             ? "border-outline bg-surface-muted/70"
@@ -271,7 +272,7 @@ function MonthDayCell({
           : "border-outline/60 bg-surface-muted/30",
         isToday &&
           inMonth &&
-          "border-ring bg-surface-container/60 ring-[3px] ring-inset ring-ring/25",
+          "border-ring bg-primary/[0.06] ring-2 ring-inset ring-ring/25 sm:bg-surface-container/60 sm:ring-[3px]",
         isOver &&
           "border-secondary/60 bg-secondary-container/30 ring-2 ring-inset ring-secondary/60",
       )}
@@ -282,11 +283,11 @@ function MonthDayCell({
         aria-label={ariaLabel}
         className="absolute inset-0 z-0 rounded-lg focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
       />
-      <div className="pointer-events-none relative z-0 flex items-center gap-1.5 px-1.5 pt-1.5 sm:px-2.5 sm:pt-2.5">
+      <div className="pointer-events-none relative z-0 flex items-start justify-between gap-1 px-1 pt-1 sm:items-center sm:gap-1.5 sm:px-2.5 sm:pt-2.5">
         <span
           aria-hidden="true"
           className={cn(
-            "tnum grid size-6 place-items-center rounded-full text-[0.74rem] leading-none sm:size-7 sm:text-[0.8rem]",
+            "tnum grid size-5 place-items-center rounded-full text-[0.68rem] leading-none sm:size-7 sm:text-[0.8rem]",
             isToday
               ? "bg-primary font-semibold text-on-primary"
               : inMonth
@@ -296,6 +297,14 @@ function MonthDayCell({
         >
           {formatDayNumber(day)}
         </span>
+        {hiddenMobile > 0 ? (
+          <span
+            aria-hidden="true"
+            className="tnum pr-0.5 pt-0.5 text-[0.56rem] font-semibold leading-none text-muted sm:hidden"
+          >
+            +{hiddenMobile}
+          </span>
+        ) : null}
         {isToday ? (
           <span
             aria-hidden="true"
@@ -308,12 +317,15 @@ function MonthDayCell({
 
       {items.length > 0 ? (
         <>
-          {/* Phones: quiet dots keep each day cell readable. Tap opens the day. */}
+          {/* Phones: compact named chips show what each day holds. Tap opens the day. */}
           <div
             aria-hidden="true"
-            className="pointer-events-none relative z-0 mt-1 flex min-w-0 flex-wrap content-start items-center gap-1 px-1.5 pb-2 sm:hidden"
+            className={cn(
+              "pointer-events-none relative z-0 mt-0.5 flex min-w-0 flex-col gap-[2px] px-[2px] pb-1 sm:hidden",
+              !inMonth && "opacity-60",
+            )}
           >
-            {mobileDots.map((item) => {
+            {mobileItems.map((item) => {
               if (item.kind === "activity") {
                 const group = getSportGroup(item.activity.type);
                 return (
@@ -321,10 +333,24 @@ function MonthDayCell({
                     key={`activity-${item.activity.id}`}
                     style={sportStyle(SPORT_COLORS[group])}
                     className={cn(
-                      "size-1.5 shrink-0 rounded-full bg-[color:var(--sport)]",
-                      item.activity.limited && "opacity-50",
+                      "flex min-w-0 overflow-hidden rounded-[3px]",
+                      item.activity.limited
+                        ? "border border-dashed border-[color:color-mix(in_oklab,var(--sport)_50%,transparent)] bg-transparent"
+                        : "bg-[color:color-mix(in_oklab,var(--sport)_16%,var(--surface))]",
                     )}
-                  />
+                  >
+                    <span
+                      className={cn(
+                        "w-[2px] shrink-0 self-stretch",
+                        item.activity.limited
+                          ? "bg-[color:color-mix(in_oklab,var(--sport)_50%,transparent)]"
+                          : "bg-[color:var(--sport)]",
+                      )}
+                    />
+                    <span className="block min-w-0 flex-1 truncate px-[2px] py-[1px] text-[0.58rem] font-semibold leading-[1.15] text-on-surface">
+                      {item.activity.name}
+                    </span>
+                  </span>
                 );
               }
               const isNote = item.event.category === "NOTE";
@@ -340,15 +366,15 @@ function MonthDayCell({
                       ? "var(--sport-other)"
                       : SPORT_COLORS[group],
                   )}
-                  className="size-1.5 shrink-0 rounded-full border border-dashed border-[color:var(--sport)]"
-                />
+                  className="flex min-w-0 overflow-hidden rounded-[3px] border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_8%,var(--surface))]"
+                >
+                  <span className="w-[2px] shrink-0 self-stretch bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
+                  <span className="block min-w-0 flex-1 truncate px-[2px] py-[1px] text-[0.58rem] font-medium leading-[1.15] text-on-surface">
+                    {item.event.name}
+                  </span>
+                </span>
               );
             })}
-            {items.length > mobileDots.length ? (
-              <span className="tnum text-[0.6rem] font-medium leading-none text-muted">
-                +{items.length - mobileDots.length}
-              </span>
-            ) : null}
           </div>
 
           <div className="pointer-events-none relative z-0 mt-1 hidden min-w-0 flex-1 flex-col gap-1.5 px-2 pb-2.5 sm:flex">
@@ -508,11 +534,11 @@ export function MonthView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid shrink-0 grid-cols-7 gap-1 px-1.5 pb-1 pt-1 sm:gap-1.5 sm:px-2 sm:pt-1.5">
+      <div className="grid shrink-0 grid-cols-7 gap-[3px] px-1 pb-1 pt-1 sm:gap-1.5 sm:px-2 sm:pt-1.5">
         {weekdayLabels.map((label) => (
           <span
             key={label}
-            className="py-1.5 text-center text-xs font-medium text-muted"
+            className="py-1 text-center text-[0.68rem] font-medium text-muted sm:py-1.5 sm:text-xs"
           >
             {label}
           </span>
@@ -520,7 +546,7 @@ export function MonthView({
       </div>
 
       {hasSportFilters && !hasAnyItems ? (
-        <div className="mx-1.5 mb-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-outline bg-surface-muted/60 px-3 py-1.5 text-xs text-muted sm:mx-2 sm:mb-2">
+        <div className="mx-1 mb-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-outline bg-surface-muted/60 px-3 py-1.5 text-xs text-muted sm:mx-2 sm:mb-2">
           <span>No sessions match these sports.</span>
           <button
             type="button"
@@ -535,12 +561,15 @@ export function MonthView({
       <div className="calendar-scroll-blur flex min-h-0 flex-1 flex-col">
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5 sm:px-2 sm:pb-2"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-1.5 sm:px-2 sm:pb-2"
       >
         <PullRefreshIndicator phase={pull.phase} distance={pull.distance} />
-        <div className="flex min-h-full flex-col gap-1 sm:gap-1.5">
+        <div className="flex min-h-full flex-col gap-[3px] sm:gap-1.5">
           {weeks.map((week) => (
-            <div key={week[0]} className="grid flex-1 grid-cols-7 gap-1 sm:gap-1.5">
+            <div
+              key={week[0]}
+              className="grid grid-cols-7 gap-[3px] sm:flex-1 sm:gap-1.5"
+            >
               {week.map((day) => {
                 const items = getDayItems(
                   activitiesByDate.get(day) ?? [],

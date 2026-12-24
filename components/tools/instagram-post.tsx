@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   Camera,
   Check,
@@ -8,6 +16,8 @@ import {
   Download,
   Image as ImageIcon,
   ImagePlus,
+  Move,
+  RotateCcw,
   Search,
   X,
 } from "lucide-react";
@@ -28,14 +38,21 @@ import {
   DEFAULT_INSTA_OPTIONS,
   getInstagramPostFilename,
   INSTA_ALIGN_OPTIONS,
+  INSTA_BRANDING_OPTIONS,
+  INSTA_CUSTOM_COLOR_FIELDS,
+  INSTA_CUSTOM_LAYOUT_OPTIONS,
   INSTA_FORMATS,
   INSTA_MOODS,
   INSTA_POSITION_OPTIONS,
   INSTA_STYLES,
   INSTA_TEXT_TOGGLES,
-  renderInstagramPost,
+  renderInstagramPostDetailed,
+  sanitizeOffsets,
   type InstaAlign,
   type InstaBackgroundImage,
+  type InstaBlockId,
+  type InstaBranding,
+  type InstaCustomLayout,
   type InstaFormatId,
   type InstaPosition,
   type InstaPostOptions,
@@ -48,9 +65,30 @@ import { cn } from "@/lib/utils";
 
 const RECENT_COUNT = 12;
 const MAX_BACKGROUND_BYTES = 12 * 1024 * 1024;
+const MAX_OFFSET = 0.9;
+
+const BLOCK_LABELS: Record<InstaBlockId, string> = {
+  eyebrow: "Sport & date",
+  title: "Title",
+  hero: "Main result",
+  stats: "Stats",
+  custom: "Custom text",
+  brand: "Branding",
+};
 
 type CustomBackground = {
   image: InstaBackgroundImage;
+};
+
+type DragState = {
+  id: InstaBlockId;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+  rectWidth: number;
+  rectHeight: number;
 };
 
 const CHECKER_STYLE = {
@@ -124,9 +162,12 @@ export function InstagramPost() {
   const [copied, setCopied] = useState(false);
   const [background, setBackground] = useState<CustomBackground | null>(null);
   const [backgroundError, setBackgroundError] = useState<string | null>(null);
+  const [brandMark, setBrandMark] = useState<HTMLImageElement | null>(null);
+  const [activeBlock, setActiveBlock] = useState<InstaBlockId | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const backgroundFileRef = useRef<HTMLInputElement>(null);
   const backgroundUrlRef = useRef<string | null>(null);
+  const dragRef = useRef<DragState | null>(null);
 
   const activities = useMemo(() => {
     const list = query.data ?? [];
@@ -168,6 +209,20 @@ export function InstagramPost() {
     [selected, unitSystem],
   );
 
+  // The drawn post and its block boxes are pure outputs of the options, so
+  // dragging only needs to change options and the preview redraws with them.
+  const rendered = useMemo(() => {
+    if (!postData || typeof document === "undefined") return null;
+    return renderInstagramPostDetailed(
+      postData,
+      options,
+      background ? background.image : null,
+      brandMark,
+    );
+  }, [postData, options, background, brandMark]);
+  const blocks = rendered?.blocks ?? [];
+  const offsets = useMemo(() => sanitizeOffsets(options.offsets), [options.offsets]);
+
   useEffect(
     () => () => {
       if (backgroundUrlRef.current) {
@@ -179,19 +234,27 @@ export function InstagramPost() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !postData) return;
-    const rendered = renderInstagramPost(
-      postData,
-      options,
-      background ? background.image : null,
-    );
-    canvas.width = rendered.width;
-    canvas.height = rendered.height;
+    if (!canvas || !rendered) return;
+    canvas.width = rendered.canvas.width;
+    canvas.height = rendered.canvas.height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(rendered, 0, 0);
-  }, [postData, options, background]);
+    ctx.drawImage(rendered.canvas, 0, 0);
+  }, [rendered]);
+
+  useEffect(() => {
+    let active = true;
+    const image = new Image();
+    image.onload = () => {
+      if (active) setBrandMark(image);
+    };
+    image.src = "/icons/brand-mark.png";
+    return () => {
+      active = false;
+      image.onload = null;
+    };
+  }, []);
 
   function updateOptions(patch: Partial<InstaPostOptions>) {
     setOptions((current) => ({ ...current, ...patch }));
@@ -201,6 +264,54 @@ export function InstagramPost() {
 
   function updateToggle(key: InstaTextToggleKey, value: boolean) {
     setOptions((current) => ({ ...current, [key]: value }));
+    setStatus(null);
+    setCopied(false);
+  }
+
+  function updateCustomField(
+    key:
+      | "backgroundTop"
+      | "backgroundBottom"
+      | "accent"
+      | "text"
+      | "muted"
+      | "panel",
+    value: string,
+  ) {
+    setOptions((current) => ({
+      ...current,
+      custom: { ...current.custom, [key]: value },
+    }));
+    setStatus(null);
+    setCopied(false);
+  }
+
+  function setBlockOffset(id: InstaBlockId, x: number, y: number) {
+    const nextX = Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, x));
+    const nextY = Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, y));
+    setOptions((current) => {
+      const nextOffsets = { ...current.offsets };
+      if (nextX === 0 && nextY === 0) delete nextOffsets[id];
+      else nextOffsets[id] = { x: nextX, y: nextY };
+      return { ...current, offsets: nextOffsets };
+    });
+    setStatus(null);
+    setCopied(false);
+  }
+
+  function resetBlock(id: InstaBlockId) {
+    setOptions((current) => {
+      const nextOffsets = { ...current.offsets };
+      delete nextOffsets[id];
+      return { ...current, offsets: nextOffsets };
+    });
+    setStatus(null);
+    setCopied(false);
+  }
+
+  function resetLayout() {
+    setOptions((current) => ({ ...current, offsets: {} }));
+    setActiveBlock(null);
     setStatus(null);
     setCopied(false);
   }
@@ -334,6 +445,102 @@ export function InstagramPost() {
     INSTA_FORMATS[0]!;
   const activeStyle =
     INSTA_STYLES.find((item) => item.id === options.style) ?? INSTA_STYLES[0]!;
+  const activeId =
+    activeBlock && blocks.some((box) => box.id === activeBlock)
+      ? activeBlock
+      : null;
+  const activeBox = activeId
+    ? (blocks.find((box) => box.id === activeId) ?? null)
+    : null;
+  const hasOffsets = Object.keys(offsets).length > 0;
+
+  function hitBlock(clientX: number, clientY: number) {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const x = ((clientX - rect.left) / rect.width) * formatDef.width;
+    const y = ((clientY - rect.top) / rect.height) * formatDef.height;
+    for (let index = blocks.length - 1; index >= 0; index -= 1) {
+      const box = blocks[index];
+      if (!box) continue;
+      if (
+        x >= box.x &&
+        x <= box.x + box.width &&
+        y >= box.y &&
+        y <= box.y + box.height
+      ) {
+        return { box, rect };
+      }
+    }
+    return null;
+  }
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    const hit = hitBlock(event.clientX, event.clientY);
+    if (!hit) {
+      setActiveBlock(null);
+      return;
+    }
+    event.preventDefault();
+    event.currentTarget.focus();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const origin = offsets[hit.box.id] ?? { x: 0, y: 0 };
+    dragRef.current = {
+      id: hit.box.id,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: origin.x,
+      originY: origin.y,
+      rectWidth: hit.rect.width,
+      rectHeight: hit.rect.height,
+    };
+    setActiveBlock(hit.box.id);
+  }
+
+  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = (event.clientX - drag.startX) / drag.rectWidth;
+    const dy = (event.clientY - drag.startY) / drag.rectHeight;
+    setBlockOffset(drag.id, drag.originX + dx, drag.originY + dy);
+  }
+
+  function endDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function handleDoubleClick(event: ReactMouseEvent<HTMLDivElement>) {
+    const hit = hitBlock(event.clientX, event.clientY);
+    if (!hit) return;
+    resetBlock(hit.box.id);
+    setActiveBlock(hit.box.id);
+  }
+
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (!activeId) return;
+    if (event.key === "Escape") {
+      setActiveBlock(null);
+      return;
+    }
+    const step = event.shiftKey ? 0.02 : 0.005;
+    let dx = 0;
+    let dy = 0;
+    if (event.key === "ArrowLeft") dx = -step;
+    else if (event.key === "ArrowRight") dx = step;
+    else if (event.key === "ArrowUp") dy = -step;
+    else if (event.key === "ArrowDown") dy = step;
+    else return;
+    event.preventDefault();
+    const origin = offsets[activeId] ?? { x: 0, y: 0 };
+    setBlockOffset(activeId, origin.x + dx, origin.y + dy);
+  }
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start lg:gap-5">
@@ -452,6 +659,14 @@ export function InstagramPost() {
             <div className="mt-2 grid grid-cols-2 gap-2">
               {INSTA_STYLES.map((style) => {
                 const active = style.id === options.style;
+                const swatch =
+                  style.id === "custom"
+                    ? ([
+                        options.custom.backgroundTop,
+                        options.custom.accent,
+                        options.custom.text,
+                      ] as const)
+                    : style.swatch;
                 return (
                   <button
                     key={style.id}
@@ -469,7 +684,7 @@ export function InstagramPost() {
                       aria-hidden="true"
                       className="flex h-7 w-full overflow-hidden rounded-md border border-outline"
                     >
-                      {style.swatch.map((color, index) => (
+                      {swatch.map((color, index) => (
                         <span
                           key={index}
                           className="flex-1"
@@ -488,6 +703,55 @@ export function InstagramPost() {
               })}
             </div>
           </fieldset>
+
+          {options.style === "custom" ? (
+            <div className="mt-4 rounded-xl border border-outline bg-surface-muted/35 p-3">
+              <span
+                id="insta-custom-layout-label"
+                className="block text-xs font-medium text-muted"
+              >
+                Custom layout
+              </span>
+              <SegmentedControl<InstaCustomLayout>
+                name="insta-custom-layout"
+                value={options.custom.layout}
+                options={INSTA_CUSTOM_LAYOUT_OPTIONS}
+                onChange={(layout) => updateOptions({
+                  custom: { ...options.custom, layout },
+                })}
+                labelledBy="insta-custom-layout-label"
+                className="mt-2"
+              />
+              <p className="mt-3 text-xs font-medium text-muted">
+                Custom colors
+              </p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                {INSTA_CUSTOM_COLOR_FIELDS.map((field) => (
+                  <label
+                    key={field.key}
+                    className="flex items-center gap-2.5 rounded-lg border border-outline bg-surface px-2.5 py-2"
+                  >
+                    <input
+                      type="color"
+                      value={options.custom[field.key]}
+                      onChange={(event) =>
+                        updateCustomField(field.key, event.target.value)
+                      }
+                      className="size-8 shrink-0 cursor-pointer rounded-md border border-outline bg-transparent p-0.5"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-xs font-medium text-on-surface">
+                        {field.label}
+                      </span>
+                      <span className="tnum block font-mono text-[0.65rem] uppercase text-muted">
+                        {options.custom[field.key]}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <div>
@@ -509,56 +773,59 @@ export function InstagramPost() {
                 className="mt-2"
               />
             </div>
-            <div>
-              <span
-                id="insta-mood-label"
-                className="block text-xs font-medium text-muted"
-              >
-                Accent
-              </span>
-              <div
-                role="radiogroup"
-                aria-labelledby="insta-mood-label"
-                className="mt-2 flex flex-wrap items-center gap-1.5"
-              >
-                {INSTA_MOODS.map((mood) => {
-                  const checked = mood.id === options.mood;
-                  return (
-                    <label
-                      key={mood.id}
-                      title={mood.label}
-                      className="relative cursor-pointer select-none"
-                    >
-                      <input
-                        type="radio"
-                        name="insta-mood"
-                        value={mood.id}
-                        checked={checked}
-                        onChange={() => updateOptions({ mood: mood.id })}
-                        className="peer sr-only"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "grid size-8 place-items-center rounded-full border-2 border-surface shadow-panel peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
-                          checked && "ring-2 ring-primary ring-offset-2 ring-offset-surface",
-                        )}
-                        style={{ backgroundColor: mood.accent }}
+            {options.style === "custom" ? null : (
+              <div>
+                <span
+                  id="insta-mood-label"
+                  className="block text-xs font-medium text-muted"
+                >
+                  Accent
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="insta-mood-label"
+                  className="mt-2 flex flex-wrap items-center gap-1.5"
+                >
+                  {INSTA_MOODS.map((mood) => {
+                    const checked = mood.id === options.mood;
+                    return (
+                      <label
+                        key={mood.id}
+                        title={mood.label}
+                        className="relative cursor-pointer select-none"
                       >
-                        {checked ? (
-                          <Check
-                            className="size-4"
-                            style={{ color: mood.onAccent }}
-                            strokeWidth={2.6}
-                          />
-                        ) : null}
-                      </span>
-                      <span className="sr-only">{mood.label}</span>
-                    </label>
-                  );
-                })}
+                        <input
+                          type="radio"
+                          name="insta-mood"
+                          value={mood.id}
+                          checked={checked}
+                          onChange={() => updateOptions({ mood: mood.id })}
+                          className="peer sr-only"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "grid size-8 place-items-center rounded-full border-2 border-surface shadow-panel peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
+                            checked &&
+                              "ring-2 ring-primary ring-offset-2 ring-offset-surface",
+                          )}
+                          style={{ backgroundColor: mood.accent }}
+                        >
+                          {checked ? (
+                            <Check
+                              className="size-4"
+                              style={{ color: mood.onAccent }}
+                              strokeWidth={2.6}
+                            />
+                          ) : null}
+                        </span>
+                        <span className="sr-only">{mood.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
             <div>
               <span
                 id="insta-position-label"
@@ -646,6 +913,27 @@ export function InstagramPost() {
               Up to 3 lines. Shown at the bottom of the post.
             </p>
           </fieldset>
+
+          <div className="mt-4 border-t border-outline pt-4">
+            <span
+              id="insta-branding-label"
+              className="block text-xs font-medium text-muted"
+            >
+              Branding
+            </span>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+              Add the zone2.fyi hare mark, a Strava badge, or both. Drag the
+              branding on the preview to move it.
+            </p>
+            <SegmentedControl<InstaBranding>
+              name="insta-branding"
+              value={options.branding}
+              options={INSTA_BRANDING_OPTIONS}
+              onChange={(branding) => updateOptions({ branding })}
+              labelledBy="insta-branding-label"
+              className="mt-2"
+            />
+          </div>
 
           <div className="mt-4 border-t border-outline pt-4">
             <div className="flex items-start justify-between gap-4">
@@ -767,13 +1055,91 @@ export function InstagramPost() {
           className="mt-4 flex min-h-[240px] items-center justify-center overflow-hidden rounded-xl border border-outline p-3 sm:p-5"
           style={CHECKER_STYLE}
         >
-          <canvas
-            ref={canvasRef}
-            role="img"
-            aria-label={`Instagram post preview for ${postData.title}: ${postData.sport}, ${postData.heroValue} ${postData.heroUnit} in the ${activeStyle.label} style`}
-            className="block h-auto max-h-[62vh] w-auto max-w-full rounded-lg shadow-panel"
-          />
+          <div className="relative inline-flex max-w-full">
+            <canvas
+              ref={canvasRef}
+              role="img"
+              aria-label={`Instagram post preview for ${postData.title}: ${postData.sport}, ${postData.heroValue} ${postData.heroUnit} in the ${activeStyle.label} style`}
+              className="block h-auto max-h-[62vh] w-auto max-w-full rounded-lg shadow-panel"
+            />
+            <div
+              role="group"
+              aria-label="Post preview canvas. Drag a block to move it, or pick a block below and use the arrow keys."
+              tabIndex={0}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onDoubleClick={handleDoubleClick}
+              onKeyDown={handleKeyDown}
+              className="absolute inset-0 cursor-grab touch-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:cursor-grabbing"
+            >
+              {activeBox ? (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute rounded-md border-2 border-dashed border-primary bg-primary/5"
+                  style={{
+                    left: `${(activeBox.x / formatDef.width) * 100}%`,
+                    top: `${(activeBox.y / formatDef.height) * 100}%`,
+                    width: `${(activeBox.width / formatDef.width) * 100}%`,
+                    height: `${(activeBox.height / formatDef.height) * 100}%`,
+                  }}
+                />
+              ) : null}
+            </div>
+          </div>
         </div>
+
+        {blocks.length > 0 ? (
+          <div className="mt-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {blocks.map((box) => {
+                const active = box.id === activeId;
+                return (
+                  <button
+                    key={box.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setActiveBlock(active ? null : box.id)
+                    }
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      active
+                        ? "border-primary bg-primary-container/30 text-on-surface"
+                        : "border-outline bg-surface text-muted hover:text-on-surface",
+                    )}
+                  >
+                    {BLOCK_LABELS[box.id]}
+                  </button>
+                );
+              })}
+              {hasOffsets ? (
+                <button
+                  type="button"
+                  onClick={resetLayout}
+                  className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <RotateCcw
+                    aria-hidden="true"
+                    className="size-3"
+                    strokeWidth={2}
+                  />
+                  Reset layout
+                </button>
+              ) : null}
+            </div>
+            <p className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-muted">
+              <Move
+                aria-hidden="true"
+                className="mt-0.5 size-3.5 shrink-0"
+                strokeWidth={1.8}
+              />
+              Drag a block on the preview to move it. Pick a block name, then
+              use the arrow keys to nudge it. Double-click a block to reset it.
+            </p>
+          </div>
+        ) : null}
 
         {status ? (
           <p
