@@ -123,30 +123,33 @@ export function MessagesView({
   }
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto">
-      <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col justify-center px-4 py-6 sm:px-6 sm:py-8">
-        <div className="flex flex-col items-start">
-          <MascotBadge pose="wave" size={56} />
-          <h1 className="display-title mt-4 text-2xl text-on-surface">
-            Pick where you chat
-          </h1>
-          <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">
-            Read messages, reply, and start new chats. Choose Zone2 Group or
-            your intervals.icu chats.
-          </p>
+    <div className="h-full min-h-0 overflow-y-auto bg-surface">
+      <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-4 py-7 sm:px-6 sm:py-10">
+        <div className="flex items-center gap-4">
+          <MascotBadge pose="wave" size={64} className="shrink-0" />
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted">Messages</p>
+            <h1 className="display-title mt-0.5 text-2xl text-on-surface sm:text-[1.75rem]">
+              Pick where you chat
+            </h1>
+            <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+              Read messages, reply, and start new chats. Choose Zone2 Group or
+              your intervals.icu chats.
+            </p>
+          </div>
         </div>
 
         {demo ? (
           <InlineAlert
             tone="info"
             role="note"
-            className="mt-4 w-full max-w-xl text-left text-xs"
+            className="mt-5 w-full text-left text-xs"
           >
             Demo mode is read-only. Sample chats are shown and sending is off.
           </InlineAlert>
         ) : null}
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div className="mt-6 grid gap-3.5 sm:grid-cols-2">
           {SOURCE_OPTIONS.map((option) => {
             const Icon = option.icon;
             return (
@@ -154,82 +157,84 @@ export function MessagesView({
                 key={option.id}
                 type="button"
                 onClick={() => goTo(option.id)}
-                className="flex h-full flex-col rounded-2xl surface-3d p-5 text-left transition-colors duration-150 hover:border-outline-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="group flex h-full flex-col rounded-2xl surface-3d p-5 text-left shadow-panel transition-[border-color,box-shadow] duration-150 hover:border-outline-strong hover:shadow-[0_10px_28px_-16px_rgb(0_0_0/0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <span className="flex items-center gap-3">
+                <span className="flex items-start gap-3">
                   <span
                     className={cn(
-                      "grid size-9 shrink-0 place-items-center rounded-lg",
+                      "grid size-11 shrink-0 place-items-center rounded-2xl",
                       option.iconClass,
                     )}
                   >
                     <Icon
                       aria-hidden="true"
-                      className="size-[1.125rem]"
+                      className="size-5"
                       strokeWidth={1.75}
                     />
                   </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-on-surface">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold leading-tight text-on-surface">
                       {option.title}
                     </span>
-                    <span className="block text-xs text-muted">
+                    <span className="mt-1 block text-xs font-medium leading-none text-muted">
                       {option.label}
                     </span>
                   </span>
+                  <span
+                    aria-hidden="true"
+                    className="grid size-8 shrink-0 place-items-center rounded-full border border-outline bg-surface text-muted transition-colors duration-150 group-hover:border-[color-mix(in_oklab,var(--primary)_35%,transparent)] group-hover:bg-primary-container group-hover:text-on-primary-container"
+                  >
+                    <ArrowRight
+                      className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                      strokeWidth={1.9}
+                    />
+                  </span>
                 </span>
 
-                <span className="mt-3 block text-sm leading-relaxed text-muted">
+                <span className="mt-3.5 block text-sm leading-relaxed text-muted sm:min-h-[4.25rem]">
                   {option.description}
                 </span>
 
-                <span className="mt-4 flex flex-1 flex-col">
-                  <span className="block text-xs font-medium text-muted">
-                    What you can do
-                  </span>
-                  <span className="mt-2 flex flex-1 flex-col gap-1.5">
-                    {option.points.map((point) => (
+                <span className="mt-4 block text-[0.7rem] font-semibold text-muted">
+                  What you can do
+                </span>
+                <span className="mt-2 flex flex-1 flex-col gap-2">
+                  {option.points.map((point) => (
+                    <span
+                      key={point}
+                      className="flex items-start gap-2.5 text-sm leading-snug text-on-surface"
+                    >
                       <span
-                        key={point}
-                        className="flex items-start gap-2 text-sm leading-snug text-on-surface"
+                        className={cn(
+                          "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full",
+                          option.iconClass,
+                        )}
                       >
-                        <span
-                          className={cn(
-                            "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full",
-                            option.iconClass,
-                          )}
-                        >
-                          <Check
-                            aria-hidden="true"
-                            className="size-2.5"
-                            strokeWidth={2.4}
-                          />
-                        </span>
-                        {point}
+                        <Check
+                          aria-hidden="true"
+                          className="size-2.5"
+                          strokeWidth={2.4}
+                        />
                       </span>
-                    ))}
-                  </span>
+                      {point}
+                    </span>
+                  ))}
                 </span>
 
                 <span
                   className={cn(
-                    "mt-4 inline-flex items-center gap-1.5 text-sm font-medium",
+                    "mt-5 inline-flex items-center gap-1.5 border-t border-outline pt-3.5 text-sm font-semibold",
                     option.actionClass,
                   )}
                 >
                   {option.action}
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={1.75}
-                  />
                 </span>
               </button>
             );
           })}
         </div>
 
-        <p className="mt-4 text-xs leading-relaxed text-muted">
+        <p className="mt-5 text-xs leading-relaxed text-muted">
           Zone2 Group uses a small chat database on the server. intervals.icu
           chats stay in your intervals.icu account.
         </p>
