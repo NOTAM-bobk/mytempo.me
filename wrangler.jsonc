@@ -7,6 +7,11 @@
   "main": "./worker.ts",
   "compatibility_date": "2026-12-18",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Keep variables added in the Cloudflare dashboard (Settings -> Variables
+  // and Secrets) on every deploy. Without this, each Workers Builds deploy
+  // removes dashboard text variables such as GEMINI_API_KEY or GROQ_API_KEY,
+  // because this file defines no "vars". Encrypted secrets are always kept.
+  "keep_vars": true,
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS",

@@ -85,4 +85,7 @@ export type CoachSharedActivityNote = {
   activityDate: string;
   note: string;
   updatedAt: string;
+  /** This coach's note on the same activity, when one exists. */
+  coachNote?: string | null;
+  coachNoteUpdatedAt?: string | null;
 };

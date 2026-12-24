@@ -133,6 +133,7 @@ export async function POST(request: NextRequest) {
       weekStartsOn,
       raceDate: parsed.data.raceDate ?? null,
       daysPerWeek: parsed.data.daysPerWeek ?? null,
+      goal: parsed.data.goal ?? null,
     });
     return noStoreJson({ plan, demo: true });
   }
@@ -145,6 +146,7 @@ export async function POST(request: NextRequest) {
       weekStartsOn,
       raceDate: parsed.data.raceDate ?? null,
       daysPerWeek: parsed.data.daysPerWeek ?? null,
+      goal: parsed.data.goal ?? null,
       session,
       signal: request.signal,
     });

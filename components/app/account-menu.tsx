@@ -207,7 +207,7 @@ export function AccountMenu({
 
       {account ? (
         <div className="border-t border-outline px-3.5 py-3">
-          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted">
+          <p className="text-[0.7rem] font-medium text-muted">
             Public ID
           </p>
           <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-outline bg-surface-muted/50 py-1 pl-2.5 pr-1">

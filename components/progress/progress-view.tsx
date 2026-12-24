@@ -467,7 +467,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
               <Award className="size-5" strokeWidth={1.9} />
             </span>
             <span className="min-w-0">
-              <span className="block text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted">
+              <span className="block text-[0.7rem] font-medium text-muted">
                 Current rank
               </span>
               <span className="display-title flex items-center gap-1 truncate text-[1.3rem] text-on-surface">

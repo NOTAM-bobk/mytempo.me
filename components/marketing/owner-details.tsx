@@ -14,15 +14,15 @@ export function OwnerDetails({ className }: { className?: string }) {
       </p>
       <ul className="lp-owner-links" role="list">
         <li>
-          <Mail aria-hidden="true" strokeWidth={1.7} />
+          <Mail aria-hidden="true" strokeWidth={1.75} />
           <a href={`mailto:${SITE_CONTACT.email}`}>{SITE_CONTACT.email}</a>
         </li>
         <li>
-          <Phone aria-hidden="true" strokeWidth={1.7} />
+          <Phone aria-hidden="true" strokeWidth={1.75} />
           <a href={SITE_CONTACT.phoneHref}>{SITE_CONTACT.phone}</a>
         </li>
         <li>
-          <MapPin aria-hidden="true" strokeWidth={1.7} />
+          <MapPin aria-hidden="true" strokeWidth={1.75} />
           <span>{SITE_CONTACT.location}</span>
         </li>
       </ul>

@@ -37,7 +37,7 @@ function TrailDay({
     >
       <span
         aria-hidden="true"
-        className="text-[0.6rem] font-semibold uppercase leading-none tracking-[0.08em] text-muted"
+        className="text-[0.62rem] font-medium leading-none text-muted"
       >
         {formatWeekdayShort(day).slice(0, 1)}
       </span>
@@ -110,7 +110,7 @@ export function ActivityStreakCard({
         <div className="flex flex-col justify-between gap-5 rounded-xl bg-streak-soft/70 p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-streak">
+              <p className="text-[0.72rem] font-medium text-streak">
                 Activity streak
               </p>
               <h2
@@ -204,8 +204,8 @@ export function ActivityStreakCard({
             </div>
           </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <div className="rounded-xl border border-outline bg-surface-muted/35 p-3">
+          <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+            <div className="border-t border-outline pt-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <span
@@ -223,7 +223,7 @@ export function ActivityStreakCard({
                     </p>
                   </div>
                 </div>
-                <span className="tnum shrink-0 rounded-full bg-surface px-2 py-0.5 text-sm font-semibold text-on-surface ring-1 ring-outline">
+                <span className="tnum shrink-0 text-sm font-semibold text-on-surface">
                   {streak.dayFreezes}
                 </span>
               </div>
@@ -234,10 +234,10 @@ export function ActivityStreakCard({
 
             <div
               className={cn(
-                "rounded-xl border p-3",
+                "border-t pt-3",
                 weekFreezeUntil
-                  ? "border-[color-mix(in_oklab,var(--freeze)_50%,transparent)] bg-freeze-soft/80"
-                  : "border-[color-mix(in_oklab,var(--freeze)_28%,var(--outline))] bg-freeze-soft/35",
+                  ? "border-[color-mix(in_oklab,var(--freeze)_60%,var(--outline))]"
+                  : "border-outline",
               )}
             >
               <div className="flex items-start justify-between gap-2">
@@ -253,7 +253,7 @@ export function ActivityStreakCard({
                       <p className="text-xs font-semibold text-on-surface">
                         Week Freeze
                       </p>
-                      <span className="rounded-full bg-freeze px-1.5 py-0.5 text-[0.58rem] font-bold uppercase leading-none tracking-[0.08em] text-surface">
+                      <span className="rounded-full bg-freeze px-1.5 py-0.5 text-[0.62rem] font-semibold leading-none text-surface">
                         7-day cover
                       </span>
                     </div>
@@ -262,7 +262,7 @@ export function ActivityStreakCard({
                     </p>
                   </div>
                 </div>
-                <span className="tnum shrink-0 rounded-full bg-surface px-2 py-0.5 text-sm font-semibold text-on-surface ring-1 ring-outline">
+                <span className="tnum shrink-0 text-sm font-semibold text-on-surface">
                   {streak.weekFreezes}
                 </span>
               </div>

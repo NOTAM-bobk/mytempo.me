@@ -52,6 +52,8 @@ export type PlanPreviewData = {
   title?: string;
   summary?: string | null;
   raceDate?: string | null;
+  /** Label for the final day in the overview strip. Defaults to "Race day". */
+  endDateLabel?: string;
   weeks: readonly PlanWeek[];
   notes?: readonly string[];
 };
@@ -211,7 +213,7 @@ export function PlanPreview({
             <div className="rounded-lg bg-surface-container/45 px-3.5 py-3">
               <dt className="flex items-center gap-1.5 text-[0.68rem] font-medium text-muted">
                 <Flag aria-hidden="true" className="size-3.5" />
-                {raceDate ? "Race day" : "Workouts"}
+                {raceDate ? (plan.endDateLabel ?? "Race day") : "Workouts"}
               </dt>
               <dd className="tnum mt-1 text-base font-semibold text-on-surface">
                 {raceDate

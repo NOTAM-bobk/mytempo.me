@@ -190,7 +190,7 @@ const ROWS: readonly FeatureRow[] = [
     id: "activities",
     kicker: "Activities",
     icon: Activity,
-    title: "Every session, opened up.",
+    title: "Every session, opened up",
     body: "Open any activity for power, heart rate, pace, cadence, and elevation charts beside the route, intervals, zones, and splits. Search the full list, check the weather at the start, or upload a FIT, TCX, GPX, or ZIP file.",
     facts: [
       "Stream charts, route, intervals, zones, and splits",
@@ -206,7 +206,7 @@ const ROWS: readonly FeatureRow[] = [
     id: "plan",
     kicker: "Planning",
     icon: CalendarRange,
-    title: "A race plan that fits real weeks.",
+    title: "A race plan that fits real weeks",
     body: "Pick a sport and distance for a week-by-week plan with key sessions, cutback weeks, and a taper to race day. Describe the goal to the AI planner instead, build one session at a time, or reuse workouts from your library.",
     facts: [
       "Race plans by sport and distance",
@@ -223,7 +223,7 @@ const ROWS: readonly FeatureRow[] = [
     id: "fitness",
     kicker: "Fitness & wellness",
     icon: TrendingUp,
-    title: "Fitness, fatigue, and form, in plain words.",
+    title: "Fitness, fatigue, and form, in plain words",
     body: "The performance chart tracks fitness (CTL), fatigue (ATL), and form (TSB) from six weeks to all time. Adaptive tips read your last four weeks of training and recovery, then say what to keep and what to change before the next block.",
     facts: [
       "6 weeks to all time",
@@ -344,7 +344,7 @@ const EXTRAS: readonly ExtraFeature[] = [
     id: "automation",
     kicker: "Automation",
     icon: Workflow,
-    title: "Rules that tidy every session.",
+    title: "Rules that tidy every session",
     body: "Rename new activities, set gear and flags, and add planned workouts on a schedule. Rules run right after an upload and in the background, for Strava and intervals.icu.",
     href: "/features/automation",
     more: "automation",
@@ -353,7 +353,7 @@ const EXTRAS: readonly ExtraFeature[] = [
     id: "coach",
     kicker: "Coach mode",
     icon: Users,
-    title: "Plan the week for the athletes you coach.",
+    title: "Plan the week for the athletes you coach",
     body: "Add athletes by public ID, plan sessions on their calendar after they accept, keep a shared workout library, and message them from Contacts.",
     href: "/features/coach-mode",
     more: "Coach mode",
@@ -362,16 +362,16 @@ const EXTRAS: readonly ExtraFeature[] = [
     id: "workouts",
     kicker: "Workout builder",
     icon: Dumbbell,
-    title: "Build a session once, send it anywhere.",
+    title: "Build a session once, send it anywhere",
     body: "Set a warm-up, intervals, recovery, and cool-down with heart-rate or pace targets, or type a workout as short text. Save it to your library, export .zwo, or send it to intervals.icu or Garmin Connect.",
     href: "/features/workout-builder",
-    more: "the workout builder",
+    more: "workout builder",
   },
   {
     id: "calendar-sync",
     kicker: "Calendar sync",
     icon: CalendarSync,
-    title: "Your other calendars, on the same week.",
+    title: "Your other calendars, on the same week",
     body: "Show Google Calendar events, Google Tasks, and Todoist tasks beside your training. Planned workouts can sync to Google Calendar, and an .ics file brings in race dates.",
     href: "/features/calendar-connections",
     more: "calendar sync",
@@ -380,16 +380,16 @@ const EXTRAS: readonly ExtraFeature[] = [
     id: "offline",
     kicker: "Installable app",
     icon: WifiOff,
-    title: "The week, even without a signal.",
+    title: "The week, even without a signal",
     body: "Add zone2.fyi to your home screen. An optional read-only offline snapshot keeps your latest calendar, recent activities, and fitness summary on the device.",
     href: "/features/offline-app",
-    more: "the offline app",
+    more: "offline app",
   },
   {
     id: "activity-notes",
     kicker: "Notes and saved sessions",
     icon: NotebookPen,
-    title: "Notes that stay with the session.",
+    title: "Notes that stay with the session",
     body: "Write a private note on any activity or share it with your coach. Save sessions to find them again, and tidy the name and description of Garmin activities.",
     href: "/features/activity-notes",
     more: "activity notes",
@@ -448,11 +448,9 @@ const FOOTER_FEATURE_LINKS: readonly LandingLink[] = [
   { href: "/features/training-calendar", label: "Training calendar" },
   { href: "/features/activity-analysis", label: "Activity analysis" },
   { href: "/features/training-plans", label: "Training plans" },
-  { href: "/features/fitness-fatigue-form", label: "Fitness and form" },
   { href: "/features/recovery-tracking", label: "Recovery tracking" },
   { href: "/features/ai-coach", label: "AI Coach" },
   { href: "/features/automation", label: "Automation" },
-  { href: "/features/coach-mode", label: "Coach mode" },
   { href: "/features/messages", label: "Messages" },
 ];
 
@@ -513,7 +511,7 @@ function Kicker({
 }) {
   return (
     <p className="lp-kicker">
-      <Icon aria-hidden="true" strokeWidth={1.7} />
+      <Icon aria-hidden="true" strokeWidth={1.75} />
       <span>{children}</span>
     </p>
   );
@@ -537,18 +535,14 @@ export function LandingPage() {
         >
           <div className="lp-container lp-hero-grid">
             <div className="lp-hero-copy">
-              <p className="lp-hero-badge">
-                <span className="lp-hero-badge-dot" aria-hidden="true" />
-                For runners, riders, and triathletes
-              </p>
               <h1 id="page-heading" className="lp-display">
                 Your training week, at your own tempo.
               </h1>
               <p className="lp-hero-lead">
-                zone2.fyi is a private training dashboard for endurance athletes.
-                It brings intervals.icu and Garmin Connect into one place, so you
-                can plan sessions, read every activity, and see fitness and
-                recovery together.
+                A private training dashboard for runners, riders, and
+                triathletes. It brings intervals.icu and Garmin Connect into one
+                place, so you can plan sessions, read every activity, and see
+                fitness and recovery together.
               </p>
               <div className="lp-actions">
                 <Link href="/signup" className="lp-btn lp-btn-primary">
@@ -591,7 +585,7 @@ export function LandingPage() {
                 <li key={name}>
                   <Link href={href} className="lp-source">
                     <span className="lp-source-icon" aria-hidden="true">
-                      <Icon strokeWidth={1.7} />
+                      <Icon strokeWidth={1.75} />
                     </span>
                     <div>
                       <strong>{name}</strong>
@@ -620,7 +614,7 @@ export function LandingPage() {
                 {POCKET_POINTS.map(({ icon: Icon, text }) => (
                   <li key={text}>
                     <span className="lp-point-icon" aria-hidden="true">
-                      <Icon strokeWidth={1.7} />
+                      <Icon strokeWidth={1.75} />
                     </span>
                     <span>{text}</span>
                   </li>
@@ -654,7 +648,7 @@ export function LandingPage() {
                 </p>
                 <Link href="/features" className="lp-more lp-section-more">
                   Explore all features
-                  <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+                  <ArrowRight aria-hidden="true" strokeWidth={1.75} />
                 </Link>
               </div>
             </header>
@@ -678,7 +672,7 @@ export function LandingPage() {
                         <li key={fact}>
                           <Check
                             aria-hidden="true"
-                            strokeWidth={2}
+                            strokeWidth={1.75}
                           />
                           <span>{fact}</span>
                         </li>
@@ -686,7 +680,7 @@ export function LandingPage() {
                     </ul>
                     <Link href={row.href} className="lp-more lp-row-more">
                       Explore {row.more}
-                      <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+                      <ArrowRight aria-hidden="true" strokeWidth={1.75} />
                     </Link>
                   </div>
                   <div className="lp-row-visual">
@@ -712,7 +706,7 @@ export function LandingPage() {
                   <p className="lp-tile-body">{tile.body}</p>
                   <Link href={tile.href} className="lp-more lp-tile-more">
                     Explore {tile.more}
-                    <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+                    <ArrowRight aria-hidden="true" strokeWidth={1.75} />
                   </Link>
                 </article>
               ))}
@@ -734,7 +728,7 @@ export function LandingPage() {
                     <p className="lp-mini-body">{mini.body}</p>
                     <Link href={mini.href} className="lp-more lp-mini-more">
                       Explore {mini.more}
-                      <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+                      <ArrowRight aria-hidden="true" strokeWidth={1.75} />
                     </Link>
                   </div>
                   <AppWindow shot={mini.shot} label={mini.label} />
@@ -771,7 +765,7 @@ export function LandingPage() {
                     <p className="lp-extra-body">{extra.body}</p>
                     <Link href={extra.href} className="lp-more lp-extra-more">
                       Explore {extra.more}
-                      <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+                      <ArrowRight aria-hidden="true" strokeWidth={1.75} />
                     </Link>
                   </article>
                 ))}
@@ -905,7 +899,6 @@ export function LandingPage() {
                   <strong>Works today:</strong> Garmin Connect, intervals.icu,
                   Strava automations, and activity upload.
                 </p>
-                <p>COROS, WHOOP, and Apple Health are on the way.</p>
               </div>
             </section>
           </div>

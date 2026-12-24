@@ -23,12 +23,15 @@ export function ActivityRow({
   todayKey,
   index = 0,
   onRemove,
+  hasUnreadNote = false,
 }: {
   activity: ActivitySummary;
   unitSystem: UnitSystem;
   todayKey: string;
   index?: number;
   onRemove?: () => void;
+  /** Shows a "Coach note" pill when a coach left an unread note. */
+  hasUnreadNote?: boolean;
 }) {
   const group = getSportGroup(activity.type);
   const limited = activity.limited;
@@ -91,6 +94,15 @@ export function ActivityRow({
                 {activity.name}
               </p>
               {limited ? <LimitedBadge /> : null}
+              {hasUnreadNote ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary-container px-2 py-0.5 text-[0.65rem] font-semibold leading-none text-on-primary-container">
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 shrink-0 rounded-full bg-primary"
+                  />
+                  Coach note
+                </span>
+              ) : null}
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
               {meta.map((part, index) => (
