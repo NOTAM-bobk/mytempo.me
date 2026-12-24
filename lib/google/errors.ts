@@ -20,6 +20,13 @@ export function googleProxyFailure(error: unknown): GoogleFailure {
           message:
             "Your Google connection is no longer valid. Connect Google again in Settings.",
         };
+      case "insufficient_scope":
+        return {
+          status: 401,
+          code: "reauth_required",
+          message:
+            "Your Google connection is missing a permission it needs. Connect Google again in Settings.",
+        };
       case "not_found":
         return {
           status: 404,

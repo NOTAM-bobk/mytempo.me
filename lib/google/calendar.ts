@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { addDays, isValidDateKey } from "@/lib/date-keys";
+import { addDays, isValidDateKey, type DateKey } from "@/lib/date-keys";
 import { GOOGLE_CALENDAR_EVENT_CATEGORY } from "@/lib/external-calendar";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
+import { normalizeGoogleTimeZone } from "./shared";
 
 export { GOOGLE_CALENDAR_EVENT_CATEGORY };
 
@@ -52,13 +53,87 @@ function wallDateTime(value: string): string | null {
   return `${day}T${match[2]}:${match[3]}:00`;
 }
 
+function hasExplicitOffset(value: string): boolean {
+  return /(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(value);
+}
+
+/**
+ * Format a Google dateTime for display. Timed values with an offset (or Z)
+ * are converted to the viewer's time zone when one is known. Values without
+ * an offset keep their wall-clock time.
+ */
+function displayDateTime(
+  value: string,
+  timeZone: string | null | undefined,
+): string | null {
+  const trimmed = value.trim();
+  const wall = wallDateTime(trimmed);
+  if (!wall) return null;
+  const zone = normalizeGoogleTimeZone(timeZone);
+  if (!zone || !hasExplicitOffset(trimmed)) return wall;
+  const parsedMs = Date.parse(trimmed.replace(" ", "T"));
+  if (!Number.isFinite(parsedMs)) return wall;
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(parsedMs));
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((item) => item.type === type)?.value ?? "";
+    const day = `${part("year")}-${part("month")}-${part("day")}`;
+    const hour = part("hour").padStart(2, "0");
+    const minute = part("minute").padStart(2, "0");
+    const second = part("second").padStart(2, "0");
+    if (!isValidDateKey(day) || !/^\d{2}$/.test(hour) || hour === "24") {
+      return wall;
+    }
+    return `${day}T${hour}:${minute}:${second}`;
+  } catch {
+    return wall;
+  }
+}
+
+/** Today's date key (YYYY-MM-DD) in a time zone, defaulting to UTC. */
+export function dateKeyInTimeZone(
+  nowMs: number,
+  timeZone: string | null | undefined,
+): DateKey {
+  const zone = normalizeGoogleTimeZone(timeZone) ?? "UTC";
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date(nowMs));
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((item) => item.type === type)?.value ?? "";
+    const key = `${part("year")}-${part("month")}-${part("day")}`;
+    if (isValidDateKey(key)) return key;
+  } catch {
+    // Fall through to UTC.
+  }
+  const date = new Date(nowMs);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(
+    date.getUTCDate(),
+  )}`;
+}
+
 /**
  * Map one Google Calendar event to a read-only calendar entry. Events that
  * zone2.fyi copied there from planned training are skipped so they do not
- * show twice.
+ * show twice. Timed events are shown in `options.timeZone` when provided.
  */
 export function parseGoogleCalendarEvent(
   raw: unknown,
+  options: { timeZone?: string | null } = {},
 ): CalendarEventSummary | null {
   const parsed = googleCalendarItemSchema.safeParse(raw);
   if (!parsed.success) return null;
@@ -79,10 +154,12 @@ export function parseGoogleCalendarEvent(
       endDateLocal = end.date;
     }
   } else if (start.dateTime) {
-    const startWall = wallDateTime(start.dateTime);
+    const startWall = displayDateTime(start.dateTime, options.timeZone);
     if (!startWall) return null;
     startDateLocal = startWall;
-    endDateLocal = end.dateTime ? wallDateTime(end.dateTime) : null;
+    endDateLocal = end.dateTime
+      ? displayDateTime(end.dateTime, options.timeZone)
+      : null;
     if (endDateLocal && endDateLocal <= startWall) endDateLocal = null;
   }
   if (!startDateLocal) return null;
@@ -111,6 +188,8 @@ export type GoogleTrainingEvent = {
   description: string;
   startKey: string;
   endKey: string;
+  /** Fingerprint of the copy when zone2.fyi last wrote it, when present. */
+  digest: string | null;
 };
 
 function eventPointKey(
@@ -147,6 +226,7 @@ export function parseGoogleTrainingEvent(
     description: item.description ?? "",
     startKey,
     endKey,
+    digest: priv.zone2Digest?.trim().slice(0, 80) || null,
   };
 }
 
@@ -157,16 +237,25 @@ export function googleTrainingCopyStartDay(
   return copy.startKey.slice(2, 12);
 }
 
+async function sha256Tag(input: string, byteLength: number): Promise<string> {
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(input),
+  );
+  return Array.from(new Uint8Array(bytes).slice(0, byteLength), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
 /** Stable, non-reversible owner tag so two zone2 accounts can share a Google
  * Calendar without deleting each other's synced training copies. */
 export async function googleOwnerKey(accountId: string): Promise<string> {
-  const bytes = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(`zone2.google.owner.v1:${accountId}`),
-  );
-  return Array.from(new Uint8Array(bytes).slice(0, 12), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
+  return sha256Tag(`zone2.google.owner.v1:${accountId}`, 12);
+}
+
+/** Stable, non-reversible plan key used in sync history (no plan text). */
+export async function googlePlanKey(planId: string): Promise<string> {
+  return sha256Tag(`zone2.google.plan.v1:${planId}`, 12);
 }
 
 export type GoogleEventDateTime =
@@ -183,6 +272,7 @@ export type GoogleEventBody = {
       zone2Source: typeof GOOGLE_TRAINING_SOURCE;
       zone2EventId: string;
       zone2Owner?: string;
+      zone2Digest?: string;
     };
   };
 };
@@ -263,8 +353,7 @@ export function siteEventToGoogleBody(
       endCandidate > maxExclusiveEnd ? maxExclusiveEnd : endCandidate;
   }
 
-  const summary =
-    clip(event.name, 160) ?? "Planned training";
+  const summary = clip(event.name, 160) ?? "Planned training";
   const detailLines: string[] = [];
   if (event.type) detailLines.push(`Sport: ${event.type}`);
   if (event.plannedTimeSeconds && event.plannedTimeSeconds > 0) {
@@ -350,6 +439,63 @@ function eventBodyKeys(body: GoogleEventBody): {
   return { startKey: key(body.start), endKey: key(body.end) };
 }
 
+function summaryDigestParts(parts: {
+  summary: string;
+  description: string | undefined;
+  startKey: string;
+  endKey: string;
+}): string {
+  return JSON.stringify([
+    parts.summary.trim(),
+    (parts.description ?? "").trim(),
+    parts.startKey,
+    parts.endKey,
+  ]);
+}
+
+/** Fingerprint of what zone2.fyi wants a Google copy to contain. */
+export async function googleDesiredDigest(
+  body: GoogleEventBody,
+): Promise<string> {
+  const keys = eventBodyKeys(body);
+  return sha256Tag(
+    summaryDigestParts({
+      summary: body.summary,
+      description: body.description,
+      ...keys,
+    }),
+    12,
+  );
+}
+
+/** Fingerprint of a Google copy's current content (ignores metadata). */
+export async function googleCopyDigest(
+  copy: Pick<GoogleTrainingEvent, "summary" | "description" | "startKey" | "endKey">,
+): Promise<string> {
+  return sha256Tag(
+    summaryDigestParts({
+      summary: copy.summary,
+      description: copy.description,
+      startKey: copy.startKey,
+      endKey: copy.endKey,
+    }),
+    12,
+  );
+}
+
+/** Return a copy of the event body with its content fingerprint attached. */
+export function withGoogleEventDigest(
+  body: GoogleEventBody,
+  digest: string,
+): GoogleEventBody {
+  return {
+    ...body,
+    extendedProperties: {
+      private: { ...body.extendedProperties.private, zone2Digest: digest },
+    },
+  };
+}
+
 /** True when a Google copy already matches the planned event we want there. */
 export function googleEventMatches(
   existing: GoogleTrainingEvent,
@@ -363,4 +509,3 @@ export function googleEventMatches(
     existing.endKey === keys.endKey
   );
 }
-

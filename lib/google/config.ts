@@ -12,13 +12,20 @@ export type GoogleConnectionConfig = {
 export const GOOGLE_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 export const GOOGLE_OAUTH_CALLBACK_PATH = "/api/google/oauth/callback";
 
+/** Read-only calendar list scope used to offer a calendar picker. */
+export const GOOGLE_CALENDAR_LIST_SCOPE =
+  "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
+
 /** Each connection asks only for the scope it needs. */
 export const GOOGLE_CONNECTION_SCOPES: Record<
   GoogleConnectionKind,
   readonly string[]
 > = {
   tasks: ["https://www.googleapis.com/auth/tasks"],
-  calendar: ["https://www.googleapis.com/auth/calendar.events"],
+  calendar: [
+    "https://www.googleapis.com/auth/calendar.events",
+    GOOGLE_CALENDAR_LIST_SCOPE,
+  ],
 };
 
 export function isGoogleConnectionKind(

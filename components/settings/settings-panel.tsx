@@ -32,6 +32,10 @@ import {
   AddConnectionForm,
   RemoveConnectionButton,
 } from "@/components/settings/connection-forms";
+import {
+  GoogleCalendarConnectionSettings,
+  GoogleTasksConnectionSettings,
+} from "@/components/settings/google-connection-settings";
 import { HrZonesSettings } from "@/components/settings/hr-zones-settings";
 import { ImportCalendarSettings } from "@/components/settings/import-calendar-settings";
 import { NotificationSettings } from "@/components/settings/notification-settings";
@@ -111,7 +115,7 @@ const CONNECTIONS: readonly ConnectionMeta[] = [
   {
     id: "googleCalendar",
     name: "Google Calendar",
-    summary: "Two-way sync with your Google Calendar",
+    summary: "Google events and planned training copies",
     icon: CalendarDays,
     iconClass: "bg-data-soft text-data",
   },
@@ -514,8 +518,9 @@ export function SettingsPanel({
         return (
           <>
             <p className="max-w-xl text-sm leading-relaxed text-muted">
-              Connect Google Tasks to add tasks from your calendar. Tasks with
-              a due date show on the calendar as read-only entries.
+              Connect Google Tasks to add tasks from your calendar. Tasks show
+              on the calendar on their due date. Open a task to complete,
+              rename, move, or delete it.
             </p>
             {!account ? (
               accountGate
@@ -553,50 +558,13 @@ export function SettingsPanel({
             )}
             <p className="mt-3 text-xs leading-relaxed text-muted">
               Google sign-in opens on accounts.google.com. zone2.fyi asks for
-              permission to read and add tasks. Tokens stay in the encrypted
-              session cookie.
+              permission to read and edit tasks. Tokens save like other
+              connection keys.
             </p>
           </>
         );
       }
-      return (
-        <>
-          <p className="max-w-xl text-sm leading-relaxed text-muted">
-            Google Tasks is connected. Tasks with a due date show on your
-            calendar as read-only entries. Add a task from the calendar with
-            Add task.
-          </p>
-          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-outline bg-surface px-4 py-3">
-            <div className="min-w-0">
-              <p
-                id="google-tasks-calendar-label"
-                className="text-sm font-medium text-on-surface"
-              >
-                Show Google Tasks on calendar
-              </p>
-              <p className="mt-0.5 text-xs text-muted">
-                Turn this off to hide tasks without removing the connection.
-              </p>
-            </div>
-            <ToggleSwitch
-              labelledBy="google-tasks-calendar-label"
-              checked={preferences.calendarShowGoogleTasks}
-              onChange={(value) =>
-                setPreference({ calendarShowGoogleTasks: value })
-              }
-            />
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Link
-              href="/calendar"
-              className={buttonClassName({ variant: "outline", size: "sm" })}
-            >
-              Open calendar
-            </Link>
-            <RemoveConnectionButton provider="googleTasks" />
-          </div>
-        </>
-      );
+      return <GoogleTasksConnectionSettings />;
     }
 
     if (id === "googleCalendar") {
@@ -606,8 +574,8 @@ export function SettingsPanel({
             <p className="max-w-xl text-sm leading-relaxed text-muted">
               Connect Google Calendar to see your Google events on the
               calendar and copy planned training from zone2.fyi to Google
-              Calendar. Google sign-in asks for permission to read and edit
-              events on your primary calendar.
+              Calendar. Pick the calendar in Settings, sync when you want, and
+              keep edits you make in Google Calendar.
             </p>
             {!account ? (
               accountGate
@@ -644,53 +612,15 @@ export function SettingsPanel({
               </InlineAlert>
             )}
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              Google sign-in opens on accounts.google.com. zone2.fyi never sees
-              your Google password, and the tokens stay in the encrypted
-              session cookie.
+              Google sign-in opens on accounts.google.com. zone2.fyi asks for
+              permission to read your calendar list and events, and to add and
+              edit events on your calendars. It never sees your Google
+              password, and tokens save like other connection keys.
             </p>
           </>
         );
       }
-      return (
-        <>
-          <p className="max-w-xl text-sm leading-relaxed text-muted">
-            Google Calendar is connected. Events from your primary Google
-            Calendar show here as read-only entries, and planned training
-            (workouts and races) copies to Google Calendar for the dates you
-            view.
-          </p>
-          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-outline bg-surface px-4 py-3">
-            <div className="min-w-0">
-              <p
-                id="google-calendar-events-label"
-                className="text-sm font-medium text-on-surface"
-              >
-                Show Google Calendar events on calendar
-              </p>
-              <p className="mt-0.5 text-xs text-muted">
-                Turn this off to hide Google events without removing the
-                connection. Planned training still syncs to Google Calendar.
-              </p>
-            </div>
-            <ToggleSwitch
-              labelledBy="google-calendar-events-label"
-              checked={preferences.calendarShowGoogleCalendar}
-              onChange={(value) =>
-                setPreference({ calendarShowGoogleCalendar: value })
-              }
-            />
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Link
-              href="/calendar"
-              className={buttonClassName({ variant: "outline", size: "sm" })}
-            >
-              Open calendar
-            </Link>
-            <RemoveConnectionButton provider="googleCalendar" />
-          </div>
-        </>
-      );
+      return <GoogleCalendarConnectionSettings keyStorage={keyStorage} />;
     }
 
     if (id === "garminMcp") {

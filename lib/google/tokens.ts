@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getGoogleConnectionConfig } from "./config";
 
 export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+export const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 
 export type GoogleTokenFailureKind =
   | "unauthorized"
@@ -131,4 +132,32 @@ export function refreshGoogleToken(
     { refresh_token: refreshToken, grant_type: "refresh_token" },
     options,
   );
+}
+
+/**
+ * Best-effort grant revocation when a Google connection is removed. Resolves
+ * true when Google accepted the revoke call; never throws.
+ */
+export async function revokeGoogleToken(
+  token: string,
+  options: { fetchImpl?: FetchLike; timeoutMs?: number } = {},
+): Promise<boolean> {
+  if (!token) return false;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  try {
+    const response = await fetchImpl(GOOGLE_REVOKE_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+      },
+      body: new URLSearchParams({ token }),
+      cache: "no-store",
+      redirect: "manual",
+      signal: AbortSignal.timeout(options.timeoutMs ?? 3_000),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }

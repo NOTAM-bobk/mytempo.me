@@ -8,6 +8,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiJson, ApiClientError } from "@/lib/api-client";
 import type { DateRange } from "@/lib/calendar";
+import { browserTimeZone } from "@/lib/google/shared";
+import type { GoogleSyncCounts } from "@/lib/google/sync-state";
 import {
   toGoogleTaskCalendarEvent,
   type GoogleTask,
@@ -21,8 +23,8 @@ export function googleTasksQueryKey(range: DateRange) {
 
 /**
  * Google Tasks with a due date inside the calendar window, mapped to
- * read-only calendar events. The error state lets the calendar show a short
- * notice while other entries keep working.
+ * calendar events. The error state lets the calendar show a short notice
+ * while other entries keep working.
  */
 export function useGoogleTasks(range: DateRange | null, enabled: boolean) {
   return useQuery<CalendarEventSummary[], Error>({
@@ -48,28 +50,39 @@ export function useGoogleTasks(range: DateRange | null, enabled: boolean) {
   });
 }
 
-export function googleCalendarEventsQueryKey(range: DateRange) {
-  return ["google-calendar", "events", range.from, range.to] as const;
+export function googleCalendarEventsQueryKey(
+  range: DateRange,
+  timeZone: string | null = null,
+) {
+  return [
+    "google-calendar",
+    "events",
+    range.from,
+    range.to,
+    timeZone ?? "",
+  ] as const;
 }
 
 /**
- * Events from the athlete's primary Google Calendar in the calendar window,
- * mapped to read-only entries.
+ * Events from the chosen Google Calendar in the calendar window, mapped to
+ * read-only entries. Timed events are requested in the viewer's time zone.
  */
 export function useGoogleCalendarEvents(
   range: DateRange | null,
   enabled: boolean,
 ) {
+  const timeZone = browserTimeZone();
   return useQuery<CalendarEventSummary[], Error>({
     queryKey: range
-      ? googleCalendarEventsQueryKey(range)
+      ? googleCalendarEventsQueryKey(range, timeZone)
       : (["google-calendar", "events", "idle"] as const),
     queryFn: async () => {
       if (!range) return [];
+      const tz = timeZone ? `&tz=${encodeURIComponent(timeZone)}` : "";
       const data = await apiJson<{ events: CalendarEventSummary[] }>(
         `/api/google/calendar/events?oldest=${encodeURIComponent(
           range.from,
-        )}&newest=${encodeURIComponent(range.to)}`,
+        )}&newest=${encodeURIComponent(range.to)}${tz}`,
       );
       return data.events;
     },
@@ -83,7 +96,6 @@ export function useGoogleCalendarEvents(
 
 const AUTO_SYNC_DEBOUNCE_MS = 900;
 const AUTO_SYNC_MIN_INTERVAL_MS = 60_000;
-const TIME_ZONE_PATTERN = /^[A-Za-z0-9_+\-/]{1,64}$/;
 
 function rangeKeyOf(range: DateRange): string {
   return `${range.from}:${range.to}`;
@@ -105,7 +117,7 @@ export function useGoogleCalendarSync(
   enabled: boolean,
 ) {
   const queryClient = useQueryClient();
-  const chainRef = useRef<Promise<void> | null>(null);
+  const chainRef = useRef<Promise<GoogleSyncCounts | null> | null>(null);
   const pendingRef = useRef(false);
   const rangeRef = useRef<DateRange | null>(range);
   const enabledRef = useRef(enabled);
@@ -119,36 +131,41 @@ export function useGoogleCalendarSync(
   }, [range, enabled]);
 
   const syncRange = useCallback(
-    async (target: DateRange): Promise<void> => {
-      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      await apiJson<{ ok: true }>("/api/google/calendar/sync", {
-        method: "POST",
-        body: JSON.stringify({
-          from: target.from,
-          to: target.to,
-          ...(timeZone && TIME_ZONE_PATTERN.test(timeZone) ? { timeZone } : {}),
-        }),
-      });
+    async (target: DateRange): Promise<GoogleSyncCounts | null> => {
+      const timeZone = browserTimeZone();
+      const data = await apiJson<{ ok: true; result: GoogleSyncCounts }>(
+        "/api/google/calendar/sync",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            from: target.from,
+            to: target.to,
+            ...(timeZone ? { timeZone } : {}),
+          }),
+        },
+      );
       await queryClient.invalidateQueries({
         queryKey: ["google-calendar", "events"],
       });
+      return data.result;
     },
     [queryClient],
   );
 
-  const syncNow = useCallback((): Promise<void> => {
-    if (!enabledRef.current || !rangeRef.current) return Promise.resolve();
+  const syncNow = useCallback((): Promise<GoogleSyncCounts | null> => {
+    if (!enabledRef.current || !rangeRef.current) return Promise.resolve(null);
     if (chainRef.current) {
       pendingRef.current = true;
       return chainRef.current;
     }
-    const run = (async () => {
+    const run = (async (): Promise<GoogleSyncCounts | null> => {
+      let lastResult: GoogleSyncCounts | null = null;
       try {
         for (;;) {
           const target = rangeRef.current;
           if (!target || !enabledRef.current) break;
           try {
-            await syncRange(target);
+            lastResult = await syncRange(target);
           } catch (err) {
             setError(syncErrorMessage(err));
             break;
@@ -162,6 +179,7 @@ export function useGoogleCalendarSync(
         pendingRef.current = false;
         chainRef.current = null;
       }
+      return lastResult;
     })();
     chainRef.current = run;
     return run;

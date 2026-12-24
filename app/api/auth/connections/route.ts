@@ -7,7 +7,17 @@ import { garminConnectFailure } from "@/lib/garmin/errors";
 import { validateGarminConnection } from "@/lib/garmin/server";
 import { garminMcpConnectFailure } from "@/lib/garmin-mcp/errors";
 import { validateGarminMcpConnection } from "@/lib/garmin-mcp/validate";
+import { addDays } from "@/lib/date-keys";
 import { jsonError } from "@/lib/http";
+import { dateKeyInTimeZone, googleOwnerKey } from "@/lib/google/calendar";
+import { deleteOwnerTrainingCopies } from "@/lib/google/server";
+import {
+  ensureGoogleAccessToken,
+  getGoogleCalendarId,
+} from "@/lib/google/session";
+import { normalizeGoogleTimeZone } from "@/lib/google/shared";
+import { clearGoogleSyncState } from "@/lib/google/sync-store";
+import { revokeGoogleToken } from "@/lib/google/tokens";
 import { connectFailure } from "@/lib/intervals/errors";
 import { validateAthleteConnection } from "@/lib/intervals/server";
 import { providersFromSession } from "@/lib/providers";
@@ -243,6 +253,43 @@ export async function DELETE(request: NextRequest) {
     );
   }
 
+  // Google Calendar: optionally remove planned training copies this account
+  // added before the Google grant is revoked.
+  let googleCleanup: { deletedCopies: number; deleteFailed: boolean } | null =
+    null;
+  const googleRevokeToken =
+    parsed.data.provider === "googleTasks"
+      ? (session.googleTasksRefreshToken ?? null)
+      : parsed.data.provider === "googleCalendar"
+        ? (session.googleCalendarRefreshToken ?? null)
+        : null;
+  if (parsed.data.provider === "googleCalendar") {
+    let deletedCopies = 0;
+    let deleteFailed = false;
+    if (parsed.data.deleteGoogleCopies === true) {
+      try {
+        const { accessToken } = await ensureGoogleAccessToken(
+          session,
+          "calendar",
+        );
+        const owner = await googleOwnerKey(session.account.id);
+        const timeZone =
+          normalizeGoogleTimeZone(session.googleTimeZone) ?? "UTC";
+        const today = dateKeyInTimeZone(Date.now(), timeZone);
+        const cleanup = await deleteOwnerTrainingCopies(accessToken, {
+          calendarId: getGoogleCalendarId(session),
+          owner,
+          range: { from: addDays(today, -7), to: addDays(today, 180) },
+        });
+        deletedCopies = cleanup.deleted;
+        deleteFailed = cleanup.failed || cleanup.remaining > 0;
+      } catch {
+        deleteFailed = true;
+      }
+    }
+    googleCleanup = { deletedCopies, deleteFailed };
+  }
+
   // Removing a provider stops its background automations too.
   if (parsed.data.provider === "strava") {
     await forgetStoredAutomation({ stravaAthleteId: session.stravaAthleteId });
@@ -274,11 +321,14 @@ export async function DELETE(request: NextRequest) {
     delete nextCredentials.googleTasksRefreshToken;
     delete nextCredentials.googleTasksExpiresAt;
     delete nextCredentials.googleTasksConnectedAt;
+    delete nextCredentials.googleTaskListId;
   } else if (parsed.data.provider === "googleCalendar") {
     delete nextCredentials.googleCalendarAccessToken;
     delete nextCredentials.googleCalendarRefreshToken;
     delete nextCredentials.googleCalendarExpiresAt;
     delete nextCredentials.googleCalendarConnectedAt;
+    delete nextCredentials.googleCalendarId;
+    delete nextCredentials.googleTimeZone;
   } else {
     delete nextCredentials.aiApiKey;
     delete nextCredentials.aiBaseUrl;
@@ -287,6 +337,14 @@ export async function DELETE(request: NextRequest) {
   // Keep the account's saved keys in step with the removal.
   const keyStorage = await persistConnectionKeys(session, nextCredentials);
   const providers = providersFromSession(nextCredentials);
+
+  if (parsed.data.provider === "googleCalendar") {
+    await clearGoogleSyncState(session.account.id).catch(() => undefined);
+  }
+  if (googleRevokeToken) {
+    // Best effort: Google may already have revoked the grant.
+    await revokeGoogleToken(googleRevokeToken).catch(() => false);
+  }
 
   if (
     !providers.intervals &&
@@ -297,7 +355,11 @@ export async function DELETE(request: NextRequest) {
     !providers.googleCalendar &&
     !session.account
   ) {
-    const response = NextResponse.json({ ok: true, providers });
+    const response = NextResponse.json({
+      ok: true,
+      providers,
+      ...(googleCleanup ? { googleCleanup } : {}),
+    });
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(SESSION_COOKIE_NAME, "", clearSessionCookieOptions());
     return response;
@@ -306,7 +368,12 @@ export async function DELETE(request: NextRequest) {
   try {
     // Account sessions stay signed in after their last wearable is removed.
     const token = await createSessionToken(nextCredentials);
-    const response = NextResponse.json({ ok: true, providers, keyStorage });
+    const response = NextResponse.json({
+      ok: true,
+      providers,
+      keyStorage,
+      ...(googleCleanup ? { googleCleanup } : {}),
+    });
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());
     return response;

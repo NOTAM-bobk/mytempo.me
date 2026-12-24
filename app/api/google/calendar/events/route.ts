@@ -4,8 +4,11 @@ import { googleProxyFailure } from "@/lib/google/errors";
 import { listGoogleCalendarEvents } from "@/lib/google/server";
 import {
   ensureGoogleAccessToken,
+  getGoogleCalendarId,
+  getGoogleTimeZone,
   setRefreshedGoogleSession,
 } from "@/lib/google/session";
+import { normalizeGoogleTimeZone } from "@/lib/google/shared";
 import { jsonError } from "@/lib/http";
 import { proxyRateLimiter } from "@/lib/security/rate-limit";
 import { readSessionFromCookies } from "@/lib/session-server";
@@ -52,10 +55,16 @@ export async function GET(request: NextRequest) {
       session,
       "calendar",
     );
+    const timeZone =
+      normalizeGoogleTimeZone(params.get("tz")) ?? getGoogleTimeZone(session);
     const events = await listGoogleCalendarEvents(
       accessToken,
       { from: oldest, to: newest },
-      { signal: request.signal },
+      {
+        calendarId: getGoogleCalendarId(session),
+        timeZone,
+        signal: request.signal,
+      },
     );
     const response = NextResponse.json({ events });
     response.headers.set("Cache-Control", "no-store");

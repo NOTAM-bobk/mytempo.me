@@ -1,42 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { readJsonBody } from "@/lib/account/route-helpers";
-import { listAccountEvents } from "@/lib/account/supabase";
 import { addDays, isValidDateKey } from "@/lib/date-keys";
-import {
-  googleEventMatches,
-  googleOwnerKey,
-  googleTrainingCopyStartDay,
-  MAX_GOOGLE_SYNC_EVENTS,
-  selectPlannedTrainingEvents,
-  siteEventToGoogleBody,
-  type GoogleTrainingEvent,
-} from "@/lib/google/calendar";
-import {
-  CoachStoreError,
-  isCoachStoreConfigured,
-  listCoachCalendarEvents,
-} from "@/lib/coach/supabase";
 import { googleProxyFailure } from "@/lib/google/errors";
 import {
-  createTrainingGoogleEvent,
-  deleteTrainingGoogleEvent,
-  GoogleApiError,
-  listTrainingGoogleEvents,
-  updateTrainingGoogleEvent,
-} from "@/lib/google/server";
-import {
+  applyRefreshedGoogleTokens,
   ensureGoogleAccessToken,
-  setRefreshedGoogleSession,
+  getGoogleCalendarId,
+  getGoogleTimeZone,
+  persistGoogleSession,
 } from "@/lib/google/session";
+import { normalizeGoogleTimeZone } from "@/lib/google/shared";
+import { recordGoogleSyncFailure, syncPlannedTrainingToGoogle } from "@/lib/google/sync";
+import { loadGoogleSyncSourceEvents } from "@/lib/google/sync-source";
 import { jsonError } from "@/lib/http";
 import { proxyFailure } from "@/lib/intervals/errors";
-import { toPublicEvents } from "@/lib/intervals/sanitize";
-import { intervalsGet, IntervalsRequestError } from "@/lib/intervals/server";
-import type { CalendarEventSummary } from "@/lib/intervals/types";
-import { eventTouchesRange } from "@/lib/planning";
+import { IntervalsRequestError } from "@/lib/intervals/server";
 import { googleWriteRateLimiter } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
+import { sessionCredentials } from "@/lib/session";
 import { readSessionFromCookies } from "@/lib/session-server";
 
 export const dynamic = "force-dynamic";
@@ -59,8 +41,8 @@ const syncBodySchema = z
       .trim()
       .min(1)
       .max(64)
-      .regex(
-        /^[A-Za-z0-9_+\-/]+$/,
+      .refine(
+        (value) => normalizeGoogleTimeZone(value) !== null,
         "Use a valid time zone name.",
       )
       .optional(),
@@ -84,11 +66,25 @@ function failureResponse(error: unknown): NextResponse {
   });
 }
 
+function syncFailureMessage(error: unknown): string {
+  if (error instanceof IntervalsRequestError) return proxyFailure(error).message;
+  if (
+    error instanceof Error &&
+    (error.name === "AccountStoreError" || error.name === "CoachStoreError")
+  ) {
+    return error.message;
+  }
+  const failure = googleProxyFailure(error);
+  return failure.code === "internal_error"
+    ? "Could not read planned training or reach Google. Try again."
+    : failure.message;
+}
+
 /**
- * Two-way sync, site to Google: copy planned training (workouts and races)
- * for the requested range to Google Calendar and remove copies for plans
- * that no longer exist. Google events are matched by private extended
- * properties, so no local mapping table is needed.
+ * Site to Google sync: copy planned training (workouts and races) for the
+ * requested range to the chosen Google Calendar and remove copies for plans
+ * that no longer exist. Edits and deletions made in Google Calendar are kept.
+ * The browser's time zone is stored on the account so background sync uses it.
  */
 export async function POST(request: NextRequest) {
   if (!isSameOriginRequest(request)) {
@@ -143,131 +139,65 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const calendarId = getGoogleCalendarId(session);
+  const storedTimeZone = getGoogleTimeZone(session);
+  const requestedTimeZone = normalizeGoogleTimeZone(timeZone);
+  const effectiveTimeZone = requestedTimeZone ?? storedTimeZone ?? undefined;
+
   try {
     const { accessToken, refreshed } = await ensureGoogleAccessToken(
       session,
       "calendar",
     );
 
-    // Read planned events from the same source the calendar shows: intervals.icu
-    // (when connected), account events, and coach-assigned activities. The
-    // source window is one local day wider on each side than the requested
-    // range, matching the padded Google listing.
+    // The source window is one local day wider on each side than the
+    // requested range, matching the padded Google listing.
     const sourceRange = { from: addDays(from, -1), to: addDays(to, 1) };
-    let sourceEvents: CalendarEventSummary[] = [];
-    if (session.apiKey && session.athleteId) {
-      const raw = await intervalsGet(
-        `/athlete/${encodeURIComponent(session.athleteId)}/events`,
-        session.apiKey,
-        {
-          query: { oldest: sourceRange.from, newest: sourceRange.to },
-          signal: request.signal,
-        },
-      );
-      const events = toPublicEvents(raw);
-      if (!events) throw new IntervalsRequestError("invalid_response");
-      sourceEvents = events;
-    } else {
-      const events = await listAccountEvents(session.account.id, 1_000);
-      sourceEvents = events.filter((event) => eventTouchesRange(event, sourceRange));
-    }
-    if (isCoachStoreConfigured()) {
-      try {
-        const coachEvents = await listCoachCalendarEvents({
-          athleteAccountId: session.account.id,
-          from: sourceRange.from,
-          to: sourceRange.to,
-        });
-        sourceEvents = [...sourceEvents, ...coachEvents];
-      } catch (error) {
-        // Do not delete copies when coach plans could not be read.
-        if (!(error instanceof CoachStoreError && error.code === "coach_not_ready")) {
-          throw error;
-        }
-      }
-    }
-    const planned = selectPlannedTrainingEvents(sourceEvents).slice(
-      0,
-      MAX_GOOGLE_SYNC_EVENTS,
+    const sourceEvents = await loadGoogleSyncSourceEvents(
+      {
+        accountId: session.account.id,
+        apiKey: session.apiKey,
+        athleteId: session.athleteId,
+      },
+      sourceRange,
+      request.signal,
     );
-    const plannedIds = new Set(planned.map((event) => event.id));
-    const owner = await googleOwnerKey(session.account.id);
+    const result = await syncPlannedTrainingToGoogle({
+      accountId: session.account.id,
+      accessToken,
+      calendarId,
+      range: { from, to },
+      timeZone: effectiveTimeZone,
+      sourceEvents,
+      trigger: "browser",
+      signal: request.signal,
+    });
 
-    const existing = (
-      await listTrainingGoogleEvents(accessToken, { from, to }, {
-        signal: request.signal,
-      })
-    ).filter((item) => item.owner === owner);
-    const byPlanId = new Map<string, GoogleTrainingEvent[]>();
-    for (const item of existing) {
-      const list = byPlanId.get(item.zone2EventId) ?? [];
-      list.push(item);
-      byPlanId.set(item.zone2EventId, list);
-    }
-
-    let pushed = 0;
-    let updated = 0;
-    let removed = 0;
-    let writes = 0;
-
-    // Remove copies for plans that are gone or duplicated. A copy outside the
-    // padded local source window belongs to another range (or time zone edge)
-    // and stays until that range is synced.
-    for (const [planId, copies] of byPlanId) {
-      const keepFirst = plannedIds.has(planId) ? 1 : 0;
-      for (const copy of copies.slice(keepFirst)) {
-        if (writes >= MAX_GOOGLE_SYNC_EVENTS) break;
-        if (!plannedIds.has(planId)) {
-          const startDay = googleTrainingCopyStartDay(copy);
-          if (startDay < sourceRange.from || startDay > sourceRange.to) continue;
-        }
-        await deleteTrainingGoogleEvent(accessToken, copy.id, {
-          signal: request.signal,
-        });
-        writes += 1;
-        removed += 1;
-      }
-    }
-
-    for (const event of planned) {
-      if (writes >= MAX_GOOGLE_SYNC_EVENTS) break;
-      const body = siteEventToGoogleBody(event, timeZone, owner);
-      if (!body) continue;
-      const copies = byPlanId.get(event.id);
-      const current = copies?.[0];
-      if (current) {
-        if (googleEventMatches(current, body)) continue;
-        try {
-          await updateTrainingGoogleEvent(accessToken, current.id, body, {
-            signal: request.signal,
-          });
-        } catch (error) {
-          if (error instanceof GoogleApiError && error.kind === "not_found") {
-            await createTrainingGoogleEvent(accessToken, body, {
-              signal: request.signal,
-            });
-          } else {
-            throw error;
-          }
-        }
-        writes += 1;
-        updated += 1;
-      } else {
-        await createTrainingGoogleEvent(accessToken, body, {
-          signal: request.signal,
-        });
-        writes += 1;
-        pushed += 1;
-      }
-    }
-
-    const response = NextResponse.json({ ok: true, pushed, updated, removed });
+    const response = NextResponse.json({
+      ok: true,
+      result,
+      lastSyncedAt: new Date().toISOString(),
+    });
     response.headers.set("Cache-Control", "no-store");
-    if (refreshed) {
-      await setRefreshedGoogleSession(response, session, "calendar", refreshed);
+
+    let next = sessionCredentials(session);
+    if (refreshed) next = applyRefreshedGoogleTokens(next, "calendar", refreshed);
+    const shouldStoreTimeZone =
+      requestedTimeZone !== null && requestedTimeZone !== storedTimeZone;
+    if (shouldStoreTimeZone) next.googleTimeZone = requestedTimeZone;
+    if (refreshed || shouldStoreTimeZone) {
+      try {
+        await persistGoogleSession(response, session, next);
+      } catch {
+        // Keep the sync result even if the session cannot be reissued.
+      }
     }
     return response;
   } catch (error) {
+    await recordGoogleSyncFailure(
+      session.account.id,
+      syncFailureMessage(error),
+    ).catch(() => undefined);
     return failureResponse(error);
   }
 }

@@ -7,13 +7,20 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { LoaderCircle, X } from "lucide-react";
+import { Check, LoaderCircle, Trash2, X } from "lucide-react";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import { isValidDateKey, type DateKey } from "@/lib/date-keys";
 import type { GoogleTask } from "@/lib/google/tasks";
 import { cn } from "@/lib/utils";
 
 type FieldErrors = Partial<Record<"title" | "dueDate" | "notes", string>>;
+
+export type GoogleTaskDialogResult = {
+  task: GoogleTask;
+  action: "created" | "updated" | "completed" | "deleted";
+};
+
+type PendingAction = "save" | "complete" | "delete" | null;
 
 function fieldClass(hasError: boolean): string {
   return cn(
@@ -24,23 +31,29 @@ function fieldClass(hasError: boolean): string {
 
 export function GoogleTaskDialog({
   date,
+  task,
   onClose,
-  onCreated,
+  onChanged,
 }: {
-  date: DateKey;
+  date?: DateKey;
+  task?: GoogleTask;
   onClose: () => void;
-  onCreated: (task: GoogleTask) => void;
+  onChanged: (result: GoogleTaskDialogResult) => void;
 }) {
+  const editing = task !== undefined;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const formId = useId();
 
-  const [title, setTitle] = useState("");
-  const [dueDate, setDueDate] = useState(date);
-  const [notes, setNotes] = useState("");
+  const [title, setTitle] = useState(task?.title ?? "");
+  const [dueDate, setDueDate] = useState(task?.dueDate ?? date ?? "");
+  const [notes, setNotes] = useState(task?.notes ?? "");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
-  const [isBusy, setIsBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const isBusy = pendingAction !== null;
+  const isCompleted = task?.completed === true;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -59,6 +72,27 @@ export function GoogleTaskDialog({
 
   function requestClose() {
     if (!isBusy) onClose();
+  }
+
+  function handleError(error: unknown, fallback: string) {
+    if (error instanceof ApiClientError) {
+      if (
+        error.field === "title" ||
+        error.field === "dueDate" ||
+        error.field === "notes"
+      ) {
+        setErrors({ [error.field]: error.message });
+        const element = document.querySelector<HTMLElement>(
+          `[data-task-field="${error.field}"]`,
+        );
+        element?.focus();
+      } else {
+        setServerError(error.message);
+      }
+    } else {
+      setServerError(fallback);
+    }
+    setPendingAction(null);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -92,36 +126,71 @@ export function GoogleTaskDialog({
     }
 
     setErrors({});
-    setIsBusy(true);
+    setPendingAction("save");
+    try {
+      if (editing && task) {
+        const data = await apiJson<{ task: GoogleTask }>("/api/google/tasks", {
+          method: "PATCH",
+          body: JSON.stringify({
+            taskId: task.id,
+            listId: task.listId,
+            title: cleanTitle,
+            dueDate,
+            notes: cleanNotes,
+          }),
+        });
+        onChanged({ task: data.task, action: "updated" });
+      } else {
+        const data = await apiJson<{ task: GoogleTask }>("/api/google/tasks", {
+          method: "POST",
+          body: JSON.stringify({
+            title: cleanTitle,
+            dueDate,
+            ...(cleanNotes ? { notes: cleanNotes } : {}),
+          }),
+        });
+        onChanged({ task: data.task, action: "created" });
+      }
+    } catch (error) {
+      handleError(error, "Could not save the task. Try again.");
+    }
+  }
+
+  async function handleComplete() {
+    if (!editing || !task || isBusy) return;
+    setServerError(null);
+    setPendingAction("complete");
     try {
       const data = await apiJson<{ task: GoogleTask }>("/api/google/tasks", {
-        method: "POST",
+        method: "PATCH",
         body: JSON.stringify({
-          title: cleanTitle,
-          dueDate,
-          ...(cleanNotes ? { notes: cleanNotes } : {}),
+          taskId: task.id,
+          listId: task.listId,
+          completed: true,
         }),
       });
-      onCreated(data.task);
+      onChanged({ task: data.task, action: "completed" });
     } catch (error) {
-      if (error instanceof ApiClientError) {
-        if (
-          error.field === "title" ||
-          error.field === "dueDate" ||
-          error.field === "notes"
-        ) {
-          setErrors({ [error.field]: error.message });
-          const element = document.querySelector<HTMLElement>(
-            `[data-task-field="${error.field}"]`,
-          );
-          element?.focus();
-        } else {
-          setServerError(error.message);
-        }
-      } else {
-        setServerError("Could not add the task. Try again.");
-      }
-      setIsBusy(false);
+      handleError(error, "Could not complete the task. Try again.");
+    }
+  }
+
+  async function handleDelete() {
+    if (!editing || !task || isBusy) return;
+    setServerError(null);
+    setPendingAction("delete");
+    try {
+      const params = new URLSearchParams({
+        taskId: task.id,
+        listId: task.listId,
+      });
+      await apiJson<{ ok: true }>(`/api/google/tasks?${params.toString()}`, {
+        method: "DELETE",
+      });
+      onChanged({ task, action: "deleted" });
+    } catch (error) {
+      setConfirmDelete(false);
+      handleError(error, "Could not delete the task. Try again.");
     }
   }
 
@@ -146,11 +215,12 @@ export function GoogleTaskDialog({
                 id={`${formId}-title`}
                 className="display-title text-[clamp(1.3rem,4.5vw,1.5rem)] text-on-surface"
               >
-                New Google Task
+                {editing ? "Edit Google Task" : "New Google Task"}
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-muted">
-                The task goes to Google Tasks and shows on this calendar on its
-                due date.
+                {editing
+                  ? "Changes save to Google Tasks. The task stays on the calendar on its due date."
+                  : "The task goes to Google Tasks and shows on this calendar on its due date."}
               </p>
             </div>
             <button
@@ -310,28 +380,94 @@ export function GoogleTaskDialog({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 border-t border-outline bg-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-6">
-              <button
-                type="button"
-                onClick={requestClose}
-                disabled={isBusy}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isBusy}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
-              >
-                {isBusy ? (
-                  <LoaderCircle
-                    aria-hidden="true"
-                    className="size-4 animate-spin"
-                  />
-                ) : null}
-                Add task
-              </button>
+            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-outline bg-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-6">
+              {editing && confirmDelete ? (
+                <>
+                  <p className="mr-auto text-sm font-medium text-on-surface">
+                    Delete this task in Google Tasks?
+                  </p>
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={() => setConfirmDelete(false)}
+                    disabled={isBusy}
+                    className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                  >
+                    Keep task
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDelete()}
+                    disabled={isBusy}
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-error/40 bg-surface px-4 text-sm font-medium text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                  >
+                    {pendingAction === "delete" ? (
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-4 animate-spin"
+                      />
+                    ) : (
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    )}
+                    Delete task
+                  </button>
+                </>
+              ) : (
+                <>
+                  {editing && task ? (
+                    <div className="mr-auto flex flex-wrap items-center gap-2">
+                      {!isCompleted ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleComplete()}
+                          disabled={isBusy}
+                          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                        >
+                          {pendingAction === "complete" ? (
+                            <LoaderCircle
+                              aria-hidden="true"
+                              className="size-4 animate-spin"
+                            />
+                          ) : (
+                            <Check aria-hidden="true" className="size-4" />
+                          )}
+                          Complete
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(true)}
+                        disabled={isBusy}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                      >
+                        <Trash2 aria-hidden="true" className="size-4" />
+                        Delete
+                      </button>
+                    </div>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={requestClose}
+                    disabled={isBusy}
+                    className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isBusy}
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                  >
+                    {pendingAction === "save" ? (
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-4 animate-spin"
+                      />
+                    ) : null}
+                    {editing ? "Save changes" : "Add task"}
+                  </button>
+                </>
+              )}
             </div>
           </form>
         </div>

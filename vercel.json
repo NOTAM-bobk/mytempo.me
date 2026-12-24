@@ -8,6 +8,10 @@
     {
       "path": "/api/activity-files/cron",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/google/cron",
+      "schedule": "0 * * * *"
     }
   ]
 }

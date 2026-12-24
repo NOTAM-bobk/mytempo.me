@@ -116,16 +116,26 @@ export default function PrivacyPage() {
           <li>
             <strong>Google Tasks and Google Calendar connections.</strong>{" "}
             When you connect Google Tasks or Google Calendar, the Google access
-            and refresh tokens are stored encrypted in your session cookie and,
-            when you keep keys on your account, in{" "}
+            and refresh tokens, your chosen Google calendar and task list IDs,
+            and your sync time zone are stored encrypted in your session cookie
+            and, when you keep keys on your account, in{" "}
             <code className="font-mono text-[0.9em]">
               mytempo_account_connections
             </code>
             . Tasks and Google Calendar events are requested live from Google
             when you open the calendar and are not copied to Supabase. Planned
             training that you sync is created in your Google Calendar with
-            private markers so later syncs can update or remove it. Removing the
-            connection deletes the stored tokens.
+            private markers so later syncs can update or remove it. Google
+            Calendar sync history is stored per account in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_google_sync
+            </code>
+            : the last sync result and error text, hashed plan keys, Google
+            event IDs, content fingerprints, and dates. Event titles, notes,
+            and training details are not stored there. Removing the connection
+            deletes the stored tokens and sync history, revokes the Google
+            grant, and, for Google Calendar, optionally removes the planned
+            training copies zone2.fyi added.
           </li>
           <li>
             <strong>Zone2 Group.</strong> Group names, member public IDs and
@@ -236,8 +246,9 @@ export default function PrivacyPage() {
             key, base URL, and model name, for Strava the access and refresh
             tokens, athlete ID and name, granted permissions, and connection
             time, for Google Tasks and Google Calendar each connection&apos;s
-            separate access and refresh tokens and connection time, and your
-            Todoist API token. It also marks a read-only demo session. It
+            separate access and refresh tokens and connection time plus the
+            chosen Google calendar ID, task list ID, and sync time zone, and
+            your Todoist API token. It also marks a read-only demo session. It
             expires after 30 days or when you sign out.
           </li>
           <li>
@@ -383,13 +394,17 @@ export default function PrivacyPage() {
         <p>
           When you connect Google Tasks, sign-in happens on Google&apos;s
           pages and zone2.fyi never sees your Google password. zone2.fyi asks
-          for permission to read and add your tasks. When you connect Google
-          Calendar, it asks for permission to read and edit calendar events.
-          The server reads tasks with due dates and events from your primary
-          Google Calendar to show them on the calendar. It creates, updates,
-          and removes planned training events in your Google Calendar that
-          carry private zone2.fyi markers (visible only to the app), so your
-          other calendar apps are not changed. Google refresh tokens are stored
+          for permission to read and edit your tasks. When you connect Google
+          Calendar, it asks for permission to read your calendar list and to
+          read and edit events on your calendars. The server reads tasks with
+          due dates and events from your chosen Google Calendar (the primary
+          calendar until you choose another) to show them on the calendar. It
+          creates, updates, and removes planned training events in your chosen
+          Google Calendar that carry private zone2.fyi markers (visible only to
+          the app), so your other calendar apps are not changed. Edits and
+          deletions you make to those copies in Google Calendar are kept. With
+          keys saved to your account, a daily background job syncs planned
+          training using the stored time zone. Google refresh tokens are stored
           only in your encrypted session cookie and account connection store,
           and Google&apos;s own privacy terms apply.
         </p>
