@@ -26,7 +26,7 @@ import { ActivityIntervals } from "@/components/activities/activity-intervals";
 import { ActivityGearCard } from "@/components/activities/activity-gear-card";
 import { ActivitySplits } from "@/components/activities/activity-splits";
 import { ActivityWeatherCard } from "@/components/activities/activity-weather-card";
-import { ActivityZones } from "@/components/activities/activity-zones";
+import { ActivityZonesPace } from "@/components/activities/activity-zones";
 import { DataError } from "@/components/app/data-error";
 import { buttonClassName } from "@/components/ui/button";
 import { LimitedBadge } from "@/components/ui/limited-badge";
@@ -581,11 +581,6 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   if (detail.commute) badgeLabels.push("Commute");
   const badges = [...new Set(badgeLabels)];
 
-  const hasZones = detail.zoneSets.some(
-    (set) =>
-      set.totalSeconds > 0 &&
-      set.buckets.some((bucket) => bucket.seconds > 0),
-  );
   const showStreamsSkeleton = enabled && streamsQuery.isPending;
   const showStreamsError = enabled && streamsQuery.isError;
   const showIntervalsSkeleton = enabled && intervalsQuery.isPending;
@@ -1052,23 +1047,13 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             </section>
           ) : null}
 
-          {enabled && hasZones ? (
-            <section
-              aria-labelledby="zones-heading"
-              className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
-            >
-              <h2
-                id="zones-heading"
-                className="display-title mb-4 text-[1.35rem] text-on-surface"
-              >
-                Time in zones
-              </h2>
-              <ActivityZones
-                zoneSets={detail.zoneSets}
-                unitSystem={unitSystem}
-                group={group}
-              />
-            </section>
+          {enabled ? (
+            <ActivityZonesPace
+              zoneSets={detail.zoneSets}
+              streams={streams}
+              unitSystem={unitSystem}
+              group={group}
+            />
           ) : null}
 
           {enabled && splits.length > 0 ? (
