@@ -24,6 +24,7 @@ const GARMIN_KEY_PATTERN = /^[\x21-\x7E]{8,512}$/;
 const GARMIN_MCP_URL_PATTERN = /^https?:\/\/[\x21-\x7E]{1,290}$/;
 const GARMIN_MCP_TOKEN_PATTERN = /^[\x21-\x7E]{8,2048}$/;
 const AI_API_KEY_PATTERN = /^[\x21-\x7E]{8,300}$/;
+const TODOIST_TOKEN_PATTERN = /^[\x21-\x7E]{8,512}$/;
 const AI_BASE_URL_PATTERN = /^https?:\/\/[\x21-\x7E]{1,190}$/;
 const AI_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,79}$/;
 const ATHLETE_ID_PATTERN = /^i\d{1,12}$/;
@@ -79,6 +80,7 @@ const sessionPayloadSchema = z
     aiApiKey: z.string().regex(AI_API_KEY_PATTERN).optional(),
     aiBaseUrl: z.string().regex(AI_BASE_URL_PATTERN).optional(),
     aiModel: z.string().regex(AI_MODEL_PATTERN).optional(),
+    todoistApiKey: z.string().regex(TODOIST_TOKEN_PATTERN).optional(),
     demo: z.literal(true).optional(),
     demoDate: z
       .string()
@@ -121,12 +123,20 @@ const sessionPayloadSchema = z
         message: "A demo session cannot include a zone2 account.",
       });
     }
+    if (value.demo === true && value.todoistApiKey !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["todoistApiKey"],
+        message: "A demo session cannot include a Todoist connection.",
+      });
+    }
     if (
       value.demo !== true &&
       value.account === undefined &&
       !value.garminApiKey &&
       !(hasKey && hasAthlete) &&
-      value.stravaRefreshToken === undefined
+      value.stravaRefreshToken === undefined &&
+      value.todoistApiKey === undefined
     ) {
       ctx.addIssue({
         code: "custom",
@@ -195,6 +205,7 @@ export type SessionInput = {
   aiApiKey?: string;
   aiBaseUrl?: string;
   aiModel?: string;
+  todoistApiKey?: string;
   /** Demo sessions need no credentials and are read-only. */
   demo?: true;
   /** Local date (YYYY-MM-DD) the demo viewer started on. */
@@ -226,6 +237,9 @@ export function sessionCredentials(session: SessionPayload): SessionInput {
     ...(session.aiApiKey ? { aiApiKey: session.aiApiKey } : {}),
     ...(session.aiBaseUrl ? { aiBaseUrl: session.aiBaseUrl } : {}),
     ...(session.aiModel ? { aiModel: session.aiModel } : {}),
+    ...(session.todoistApiKey
+      ? { todoistApiKey: session.todoistApiKey }
+      : {}),
   };
 }
 
@@ -383,6 +397,14 @@ export async function createSessionToken(
       throw new Error("Cannot create a session from invalid credentials.");
     }
   }
+  if (input.todoistApiKey !== undefined) {
+    if (isDemo) {
+      throw new Error("Cannot create a demo session with credentials.");
+    }
+    if (!TODOIST_TOKEN_PATTERN.test(input.todoistApiKey)) {
+      throw new Error("Cannot create a session from invalid credentials.");
+    }
+  }
   const hasStrava =
     input.stravaAccessToken !== undefined ||
     input.stravaRefreshToken !== undefined ||
@@ -421,7 +443,8 @@ export async function createSessionToken(
     !account &&
     !hasIntervals &&
     input.garminApiKey === undefined &&
-    !hasStrava
+    !hasStrava &&
+    input.todoistApiKey === undefined
   ) {
     throw new Error("Cannot create a session without a connected account.");
   }
@@ -469,6 +492,9 @@ export async function createSessionToken(
     ...(input.aiApiKey !== undefined ? { aiApiKey: input.aiApiKey } : {}),
     ...(input.aiBaseUrl !== undefined ? { aiBaseUrl: input.aiBaseUrl } : {}),
     ...(!isDemo && input.aiModel !== undefined ? { aiModel: input.aiModel } : {}),
+    ...(input.todoistApiKey !== undefined
+      ? { todoistApiKey: input.todoistApiKey }
+      : {}),
     iat: issuedAt,
     exp: issuedAt + SESSION_TTL_SECONDS,
   };

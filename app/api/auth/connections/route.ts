@@ -11,6 +11,8 @@ import { jsonError } from "@/lib/http";
 import { connectFailure } from "@/lib/intervals/errors";
 import { validateAthleteConnection } from "@/lib/intervals/server";
 import { providersFromSession } from "@/lib/providers";
+import { todoistConnectFailure } from "@/lib/todoist/errors";
+import { validateTodoistConnection } from "@/lib/todoist/server";
 import { connectRateLimiter } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import { readSessionFromCookies } from "@/lib/session-server";
@@ -162,6 +164,20 @@ export async function POST(request: NextRequest) {
     nextCredentials.garminMcpUrl = parsed.data.url;
     if (parsed.data.token) nextCredentials.garminMcpToken = parsed.data.token;
     else delete nextCredentials.garminMcpToken;
+  } else if (parsed.data.provider === "todoist") {
+    try {
+      await validateTodoistConnection(parsed.data.apiKey);
+    } catch (error) {
+      const failure = todoistConnectFailure(error);
+      return jsonError(failure.status, failure.code, failure.message, {
+        field: failure.field,
+        headers:
+          failure.retryAfterSeconds !== undefined
+            ? { "Retry-After": String(failure.retryAfterSeconds) }
+            : undefined,
+      });
+    }
+    nextCredentials.todoistApiKey = parsed.data.apiKey;
   } else {
     let validated: { baseUrl: string; model: string };
     try {
@@ -251,6 +267,8 @@ export async function DELETE(request: NextRequest) {
   } else if (parsed.data.provider === "garminMcp") {
     delete nextCredentials.garminMcpUrl;
     delete nextCredentials.garminMcpToken;
+  } else if (parsed.data.provider === "todoist") {
+    delete nextCredentials.todoistApiKey;
   } else {
     delete nextCredentials.aiApiKey;
     delete nextCredentials.aiBaseUrl;
@@ -260,7 +278,13 @@ export async function DELETE(request: NextRequest) {
   const keyStorage = await persistConnectionKeys(session, nextCredentials);
   const providers = providersFromSession(nextCredentials);
 
-  if (!providers.intervals && !providers.garmin && !providers.strava && !session.account) {
+  if (
+    !providers.intervals &&
+    !providers.garmin &&
+    !providers.strava &&
+    !providers.todoist &&
+    !session.account
+  ) {
     const response = NextResponse.json({ ok: true, providers });
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(SESSION_COOKIE_NAME, "", clearSessionCookieOptions());

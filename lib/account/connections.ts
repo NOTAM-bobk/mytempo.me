@@ -45,6 +45,7 @@ const STRAVA_TOKEN_PATTERN = /^[\x21-\x7E]{8,512}$/;
 const STRAVA_ATHLETE_ID_PATTERN = /^\d{1,20}$/;
 const STRAVA_ATHLETE_NAME_PATTERN = /^[\x20-\x7E]{1,120}$/;
 const STRAVA_SCOPE_PATTERN = /^[A-Za-z0-9_:, ]{0,200}$/;
+const TODOIST_TOKEN_PATTERN = /^[\x21-\x7E]{8,512}$/;
 
 export type ConnectionKeys = {
   apiKey?: string;
@@ -62,6 +63,7 @@ export type ConnectionKeys = {
   aiApiKey?: string;
   aiBaseUrl?: string;
   aiModel?: string;
+  todoistApiKey?: string;
 };
 
 const connectionKeysSchema = z
@@ -81,6 +83,7 @@ const connectionKeysSchema = z
     aiApiKey: z.string().regex(AI_API_KEY_PATTERN).optional(),
     aiBaseUrl: z.string().regex(AI_BASE_URL_PATTERN).optional(),
     aiModel: z.string().regex(AI_MODEL_PATTERN).optional(),
+    todoistApiKey: z.string().regex(TODOIST_TOKEN_PATTERN).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -144,6 +147,7 @@ const KEY_FIELDS = [
   "aiApiKey",
   "aiBaseUrl",
   "aiModel",
+  "todoistApiKey",
 ] as const satisfies readonly (keyof ConnectionKeys)[];
 
 /** Copy only provider keys and tokens out of a session-shaped object. */
@@ -179,13 +183,15 @@ export function hasConnectionKeys(keys: ConnectionKeys): boolean {
     garminMcpUrl?: string;
     aiApiKey?: string;
     stravaRefreshToken?: string;
+    todoistApiKey?: string;
   };
   return Boolean(
     (keys.apiKey && keys.athleteId) ||
       providers.garminApiKey ||
       providers.garminMcpUrl ||
       providers.aiApiKey ||
-      providers.stravaRefreshToken,
+      providers.stravaRefreshToken ||
+      providers.todoistApiKey,
   );
 }
 

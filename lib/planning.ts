@@ -179,6 +179,7 @@ export function getEventCategoryLabel(category: string): string {
   if (option) return option.label;
   if (category === "GOAL") return "Goal";
   if (category === "NOTE") return "Note";
+  if (category === "TODOIST") return "Todoist task";
   if (category.startsWith("RACE")) return "Race";
   return category
     .toLowerCase()

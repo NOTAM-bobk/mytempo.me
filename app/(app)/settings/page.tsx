@@ -81,6 +81,7 @@ export default async function SettingsPage({
       providers.garmin ||
       providers.strava ||
       providers.garminMcp ||
+      providers.todoist ||
       session.aiApiKey,
   );
   return (

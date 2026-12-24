@@ -5,12 +5,15 @@ import { useState } from "react";
 import {
   Activity,
   ArrowRight,
+  CalendarDays,
   ChevronDown,
   Code2,
   ExternalLink,
   Footprints,
   HeartPulse,
   Link2,
+  ListChecks,
+  ListTodo,
   LoaderCircle,
   RefreshCw,
   Server,
@@ -91,11 +94,39 @@ const CONNECTIONS: readonly ConnectionMeta[] = [
     iconClass: "bg-primary-container text-on-primary-container",
   },
   {
+    id: "todoist",
+    name: "Todoist",
+    summary: "Show tasks with a due date on your calendar",
+    icon: ListTodo,
+    iconClass: "bg-secondary-container text-on-secondary-container",
+  },
+  {
     id: "ai",
     name: "AI Coach",
     summary: "Chat to plan and create workouts",
     icon: Sparkles,
     iconClass: "bg-tertiary-container text-on-tertiary-container",
+  },
+];
+
+/** Connections that are not open yet. Shown greyed out in the list. */
+const COMING_SOON_CONNECTIONS: readonly {
+  id: string;
+  name: string;
+  summary: string;
+  icon: LucideIcon;
+}[] = [
+  {
+    id: "google-tasks",
+    name: "Google Tasks",
+    summary: "Bring your Google Tasks into the calendar",
+    icon: ListChecks,
+  },
+  {
+    id: "google-calendar",
+    name: "Google Calendar",
+    summary: "Two-way sync with your Google Calendar",
+    icon: CalendarDays,
   },
 ];
 
@@ -430,6 +461,58 @@ export function SettingsPanel({
       );
     }
 
+    if (id === "todoist") {
+      if (!providers.todoist) {
+        return (
+          <>
+            <p className="max-w-xl text-sm leading-relaxed text-muted">
+              Enter your Todoist API token to show tasks with a due date on
+              your calendar. Tasks stay in Todoist and show on the calendar as
+              read-only entries.
+            </p>
+            {account ? <AddConnectionForm provider="todoist" /> : accountGate}
+          </>
+        );
+      }
+      return (
+        <>
+          <p className="max-w-xl text-sm leading-relaxed text-muted">
+            Todoist is connected. Tasks with a due date show on your calendar
+            as read-only entries.
+          </p>
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-outline bg-surface px-4 py-3">
+            <div className="min-w-0">
+              <p
+                id="todoist-calendar-label"
+                className="text-sm font-medium text-on-surface"
+              >
+                Show Todoist tasks on calendar
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                Turn this off to hide tasks without removing the connection.
+              </p>
+            </div>
+            <ToggleSwitch
+              labelledBy="todoist-calendar-label"
+              checked={preferences.calendarShowTodoist}
+              onChange={(value) =>
+                setPreference({ calendarShowTodoist: value })
+              }
+            />
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link
+              href="/calendar"
+              className={buttonClassName({ variant: "outline", size: "sm" })}
+            >
+              Open calendar
+            </Link>
+            <RemoveConnectionButton provider="todoist" />
+          </div>
+        </>
+      );
+    }
+
     if (id === "garminMcp") {
       if (!providers.garminMcp) {
         return (
@@ -617,6 +700,34 @@ export function SettingsPanel({
                     {renderConnectionBody(connection.id)}
                   </div>
                 ) : null}
+              </li>
+            );
+          })}
+          {COMING_SOON_CONNECTIONS.map((connection) => {
+            const Icon = connection.icon;
+            return (
+              <li key={connection.id}>
+                <div className="flex w-full cursor-not-allowed items-center gap-3 px-5 py-3.5 opacity-55 sm:px-6">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-muted text-muted"
+                  >
+                    <Icon className="size-4" strokeWidth={1.85} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-sm font-medium text-on-surface">
+                        {connection.name}
+                      </span>
+                      <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.68rem] font-medium text-muted">
+                        Coming soon
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block text-sm text-muted">
+                      {connection.summary}
+                    </span>
+                  </span>
+                </div>
               </li>
             );
           })}

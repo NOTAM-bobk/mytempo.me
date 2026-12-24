@@ -80,6 +80,19 @@ export const garminMcpTokenSchema = z
   )
   .optional();
 
+export const todoistApiKeySchema = z
+  .string()
+  .trim()
+  .min(8, "Enter your Todoist API token.")
+  .max(
+    512,
+    "That Todoist API token is too long. Check that you copied only the token.",
+  )
+  .regex(
+    API_KEY_PATTERN,
+    "The Todoist API token can only contain letters, numbers, and symbols.",
+  );
+
 export const aiApiKeySchema = z
   .string()
   .trim()
@@ -155,6 +168,10 @@ export const addConnectionSchema = z.discriminatedUnion("provider", [
     token: garminMcpTokenSchema,
   }),
   z.object({
+    provider: z.literal("todoist"),
+    apiKey: todoistApiKeySchema,
+  }),
+  z.object({
     provider: z.literal("ai"),
     apiKey: aiApiKeySchema,
     baseUrl: aiBaseUrlSchema.optional(),
@@ -165,7 +182,14 @@ export const addConnectionSchema = z.discriminatedUnion("provider", [
 export type AddConnectionRequest = z.infer<typeof addConnectionSchema>;
 
 export const removeConnectionSchema = z.object({
-  provider: z.enum(["intervals", "garmin", "strava", "garminMcp", "ai"]),
+  provider: z.enum([
+    "intervals",
+    "garmin",
+    "strava",
+    "garminMcp",
+    "todoist",
+    "ai",
+  ]),
 });
 
 export function firstFieldError(error: z.ZodError, field: string): string | null {

@@ -28,6 +28,7 @@ describe("preferences", () => {
       calendarShowPlanned: true,
       calendarShowNotes: true,
       calendarShowMetrics: true,
+      calendarShowTodoist: true,
       calendarInverted: false,
       offlineSnapshot: false,
       progressEnabled: true,
@@ -58,6 +59,7 @@ describe("preferences", () => {
       calendarShowPlanned: true,
       calendarShowNotes: false,
       calendarShowMetrics: false,
+      calendarShowTodoist: true,
       calendarInverted: true,
       offlineSnapshot: true,
       progressEnabled: false,
@@ -87,6 +89,7 @@ describe("preferences", () => {
       calendarShowPlanned: true,
       calendarShowNotes: false,
       calendarShowMetrics: false,
+      calendarShowTodoist: true,
       calendarInverted: true,
       offlineSnapshot: true,
       progressEnabled: false,
@@ -125,6 +128,7 @@ describe("preferences", () => {
       calendarShowPlanned: true,
       calendarShowNotes: true,
       calendarShowMetrics: true,
+      calendarShowTodoist: true,
       calendarInverted: false,
       offlineSnapshot: false,
       progressEnabled: true,
@@ -227,6 +231,8 @@ describe("preferences", () => {
           garmin: false,
           strava: false,
           garminMcp: false,
+
+          todoist: false,
           ai: false,
         },
         DEFAULT_PREFERENCES,
@@ -246,6 +252,8 @@ describe("preferences", () => {
       garmin: false,
       strava: false,
       garminMcp: false,
+
+      todoist: false,
       ai: false,
     };
     expect(getNavUnavailableReason("calendar", providers, preferences)).toMatch(
@@ -257,7 +265,8 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "fitness",
-        { intervals: false, garmin: true, strava: false, garminMcp: false, ai: false },
+        { intervals: false, garmin: true, strava: false, garminMcp: false,
+ todoist: false, ai: false },
         preferences,
       ),
     ).toBeNull();
@@ -265,14 +274,16 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "progress",
-        { intervals: true, garmin: false, strava: false, garminMcp: false, ai: false },
+        { intervals: true, garmin: false, strava: false, garminMcp: false,
+ todoist: false, ai: false },
         { progressEnabled: false },
       ),
     ).toMatch(/Progress & Achievements/);
     expect(
       getNavUnavailableReason(
         "progress",
-        { intervals: true, garmin: false, strava: false, garminMcp: false, ai: false },
+        { intervals: true, garmin: false, strava: false, garminMcp: false,
+ todoist: false, ai: false },
         { progressEnabled: true },
       ),
     ).toBeNull();

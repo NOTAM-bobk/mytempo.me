@@ -128,6 +128,7 @@ export function formatEventCategory(category: string): string {
   if (category === "NOTE") return "Note";
   if (category.startsWith("RACE")) return "Race";
   if (category === "GOAL") return "Goal";
+  if (category === "TODOIST") return "Todoist task";
   if (!category || category === "OTHER") return "Event";
   return category
     .toLowerCase()

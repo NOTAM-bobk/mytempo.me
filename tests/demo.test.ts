@@ -56,6 +56,8 @@ describe("demo session", () => {
       garmin: true,
       strava: false,
       garminMcp: false,
+
+      todoist: false,
       ai: true,
     });
 

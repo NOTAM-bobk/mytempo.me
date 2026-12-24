@@ -31,6 +31,7 @@ import { ProgressWeekPill } from "@/components/progress/progress-week-pill";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { useCalendarState } from "@/hooks/use-calendar-state";
 import { useImportedCalendar } from "@/hooks/use-imported-calendar";
+import { useTodoistTasks } from "@/hooks/use-todoist-tasks";
 import { toImportedCalendarEvent } from "@/lib/calendar-import";
 import { saveCalendarOfflineSnapshot } from "@/lib/offline-snapshot";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -94,6 +95,7 @@ let resetAnchorOnLoad = false;
 
 // Stable empty list so memoized calendar props do not change every render.
 const NO_COACH_EVENTS: CalendarEventSummary[] = [];
+const NO_TODOIST_EVENTS: CalendarEventSummary[] = [];
 
 // Drag is pointer and touch only; keyboard users reschedule in the event
 // editor. Keep dnd-kit's internal live region quiet so our status notice is
@@ -275,6 +277,12 @@ export function CalendarView({
     range,
     coachEnabled,
   );
+  // Todoist tasks with a due date show as read-only events. The person can
+  // hide them in Settings without removing the connection.
+  const { data: todoistEvents } = useTodoistTasks(
+    range,
+    providers.todoist && preferences.calendarShowTodoist,
+  );
 
   // Day cards combine intervals wellness with Garmin daily totals (steps,
   // floors, burned calories) when Garmin is connected. The visible range, not
@@ -366,9 +374,15 @@ export function CalendarView({
     [importedCalendar],
   );
   const coachEvents = coachCalendarEvents ?? NO_COACH_EVENTS;
+  const todoistCalendarEvents = todoistEvents ?? NO_TODOIST_EVENTS;
   const allEvents = useMemo(
-    () => [...(data?.events ?? []), ...coachEvents, ...importedEvents],
-    [data, coachEvents, importedEvents],
+    () => [
+      ...(data?.events ?? []),
+      ...coachEvents,
+      ...importedEvents,
+      ...todoistCalendarEvents,
+    ],
+    [data, coachEvents, importedEvents, todoistCalendarEvents],
   );
 
   useEffect(() => {
@@ -557,6 +571,7 @@ export function CalendarView({
       queryClient.invalidateQueries({ queryKey: ["calendar"] }),
       queryClient.invalidateQueries({ queryKey: ["coach", "calendar"] }),
       queryClient.invalidateQueries({ queryKey: ["garmin", "calendar"] }),
+      queryClient.invalidateQueries({ queryKey: ["todoist"] }),
       queryClient.invalidateQueries({ queryKey: ["wellness"] }),
     ]);
   }

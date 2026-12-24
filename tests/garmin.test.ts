@@ -547,6 +547,8 @@ describe("Garmin session and validation support", () => {
       garmin: true,
       strava: false,
       garminMcp: false,
+
+      todoist: false,
       ai: false,
     });
     expect(sessionCredentials(garminSession)).toEqual({ garminApiKey: KEY });
@@ -568,6 +570,8 @@ describe("Garmin session and validation support", () => {
       garmin: true,
       strava: false,
       garminMcp: false,
+
+      todoist: false,
       ai: false,
     });
     expect(sessionCredentials(bothSession)).toEqual({
@@ -581,6 +585,8 @@ describe("Garmin session and validation support", () => {
       garmin: false,
       strava: false,
       garminMcp: false,
+
+      todoist: false,
       ai: false,
     });
     expect(sessionHomePath(providersFromSession(null))).toBe("/");

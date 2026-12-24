@@ -6,6 +6,7 @@ export type ProviderId =
   | "garmin"
   | "strava"
   | "garminMcp"
+  | "todoist"
   | "ai";
 
 export type ProviderStatus = Record<ProviderId, boolean>;
@@ -18,6 +19,7 @@ type SessionProviders = {
   stravaRefreshToken?: string;
   stravaAthleteId?: string;
   garminMcpUrl?: string;
+  todoistApiKey?: string;
   aiApiKey?: string;
   demo?: boolean;
 };
@@ -37,6 +39,7 @@ export function providersFromSession(
           session?.stravaAthleteId,
       ),
     garminMcp: !demo && Boolean(session?.garminMcpUrl),
+    todoist: !demo && Boolean(session?.todoistApiKey),
     ai: demo || Boolean(session?.aiApiKey || hasServerAiKey()),
   };
 }

@@ -34,6 +34,7 @@ import {
   garminApiKeySchema,
   garminMcpTokenSchema,
   garminMcpUrlSchema,
+  todoistApiKeySchema,
 } from "@/lib/validation";
 
 const DEFAULT_MCP_PRESET = getGarminMcpPreset("community");
@@ -47,7 +48,8 @@ type FieldName =
   | "token"
   | "aiApiKey"
   | "aiBaseUrl"
-  | "aiModel";
+  | "aiModel"
+  | "todoistToken";
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 /** Strava connects with browser sign-in, so it has no key form here. */
@@ -57,6 +59,7 @@ const PROVIDER_LABELS: Record<AddableProviderId, string> = {
   intervals: "intervals.icu",
   garmin: "Garmin",
   garminMcp: "Garmin MCP",
+  todoist: "Todoist",
   ai: "AI Coach",
 };
 
@@ -64,6 +67,7 @@ const SUBMIT_LABELS: Record<AddableProviderId, string> = {
   intervals: "Add intervals.icu",
   garmin: "Add Garmin",
   garminMcp: "Connect Garmin MCP",
+  todoist: "Add Todoist",
   ai: "Save AI key",
 };
 
@@ -71,6 +75,7 @@ const PENDING_LABELS: Record<AddableProviderId, string> = {
   intervals: "Checking key...",
   garmin: "Checking key...",
   garminMcp: "Checking server...",
+  todoist: "Checking token...",
   ai: "Checking key...",
 };
 
@@ -91,6 +96,9 @@ function serverFieldToLocal(
   }
   if (provider === "garmin") {
     return field === "garminApiKey" ? "garminApiKey" : null;
+  }
+  if (provider === "todoist") {
+    return field === "apiKey" ? "todoistToken" : null;
   }
   if (field === "apiKey" || field === "athleteId") return field;
   return null;
@@ -120,6 +128,7 @@ export function AddConnectionForm({
   const [aiApiKey, setAiApiKey] = useState("");
   const [aiBaseUrl, setAiBaseUrl] = useState("");
   const [aiModel, setAiModel] = useState("");
+  const [todoistToken, setTodoistToken] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -252,6 +261,15 @@ export function AddConnectionForm({
       }
       payload = { provider: "garminMcp", url: urlResult.data };
       if (showMcpToken && tokenResult.data) payload.token = tokenResult.data;
+    } else if (provider === "todoist") {
+      const tokenResult = todoistApiKeySchema.safeParse(todoistToken);
+      if (!tokenResult.success) {
+        nextErrors.todoistToken =
+          tokenResult.error.issues[0]?.message ?? "Check your Todoist API token.";
+        setFieldErrors(nextErrors);
+        return;
+      }
+      payload = { provider: "todoist", apiKey: tokenResult.data };
     } else {
       const keyResult = aiApiKeySchema.safeParse(aiApiKey);
       const isCustom = aiProvider === "custom";
@@ -460,6 +478,53 @@ export function AddConnectionForm({
               </p>
             )}
           </div>
+        </div>
+      ) : null}
+
+      {provider === "todoist" ? (
+        <div>
+          <label
+            htmlFor="addTodoistToken"
+            className="block text-sm font-medium text-on-surface"
+          >
+            Todoist API token
+          </label>
+          <SecretInput
+            id="addTodoistToken"
+            name="todoistToken"
+            value={todoistToken}
+            onChange={(value) => {
+              setTodoistToken(value);
+              clearError("todoistToken");
+            }}
+            placeholder="Paste your Todoist API token"
+            disabled={isSubmitting}
+            invalid={Boolean(fieldErrors.todoistToken)}
+            describedBy={
+              fieldErrors.todoistToken
+                ? "addTodoistToken-error"
+                : "addTodoistToken-hint"
+            }
+            className="mt-1.5"
+          />
+          {fieldErrors.todoistToken ? (
+            <p id="addTodoistToken-error" className="mt-1.5 text-sm text-error">
+              {fieldErrors.todoistToken}
+            </p>
+          ) : (
+            <p id="addTodoistToken-hint" className="mt-1.5 text-xs leading-relaxed text-muted">
+              Open Todoist, go to{" "}
+              <a
+                href="https://app.todoist.com/app/settings/integrations/developer"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-on-surface underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
+              >
+                Settings → Integrations → Developer
+              </a>
+              , and copy your API token.
+            </p>
+          )}
         </div>
       ) : null}
 

@@ -590,6 +590,8 @@ describe("account profile, sync data, and sessions", () => {
       garmin: false,
       strava: false,
       garminMcp: false,
+
+      todoist: false,
       ai: false,
     });
     expect(sessionHomePath(providersFromSession(session ?? {}), true)).toBe("/settings");
