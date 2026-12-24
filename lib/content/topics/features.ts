@@ -715,7 +715,7 @@ export const FEATURE_PAGES: readonly TopicPage[] = [
         blocks: [
           {
             type: "paragraph",
-            text: "Messages include group chats hosted by zone2.fyi and your existing intervals.icu chats. Clubs are coming soon.",
+            text: "Messages include group chats hosted by zone2.fyi and your existing intervals.icu chats. Clubs are a paid feature at $4 a month and are coming soon.",
           },
         ],
       },
@@ -728,7 +728,8 @@ export const FEATURE_PAGES: readonly TopicPage[] = [
       },
       {
         question: "Does zone2.fyi have clubs?",
-        answer: "Clubs are coming soon.",
+        answer:
+          "Not yet. Clubs are a paid feature at $4 a month and are coming soon.",
       },
     ],
     relatedTopics: ["/for/coaches", "/features/training-plans"],

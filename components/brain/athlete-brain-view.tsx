@@ -11,7 +11,6 @@ import {
 import { Plus, Save, Trash2, X } from "lucide-react";
 import { BrainCanvas } from "@/components/brain/brain-canvas";
 import { BRAIN_CATEGORY_LABELS } from "@/components/brain/brain-palette";
-import { MascotBadge } from "@/components/ui/mascot";
 import { Button } from "@/components/ui/button";
 import { useBrainNodes } from "@/hooks/use-athlete-brain";
 import {
@@ -352,10 +351,6 @@ export function AthleteBrainView({
   const activeDialog =
     dialog && (dialog.mode === "add" || editNode) ? dialog : null;
 
-  const factCount = nodes.filter((node) => node.source === "activity").length;
-  const aiCount = nodes.filter((node) => node.source === "ai").length;
-  const youCount = nodes.filter((node) => node.source === "you").length;
-
   function closeDialog() {
     setDialog(null);
     setSelectedId(null);
@@ -367,65 +362,28 @@ export function AthleteBrainView({
   }
 
   return (
-    <div className="space-y-5">
-      <header className="rounded-2xl surface-3d px-5 py-5 shadow-panel sm:px-6 sm:py-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 flex-1">
-            <h1 className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]">
-              Athlete Brain
-            </h1>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
-              Living notes about you: facts the site collects from your
-              activities, what the AI learns, and details you add. The AI reads
-              this brain in chat and can add or edit notes with your
-              confirmation. Notes save to your zone2 account when backend
-              sync is on, with a local copy on this device.
-            </p>
-            <p className="tnum mt-2 text-xs text-muted">
-              <span className="font-semibold text-on-surface">
-                {nodes.length}
-              </span>{" "}
-              {nodes.length === 1 ? "note" : "notes"} · {factCount} from
-              activities · {aiCount} from AI · {youCount} from you
-              {factsPending ? " · Loading activity facts..." : ""}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            <Button
-              type="button"
-              onClick={() => {
-                setSelectedId(null);
-                setDialog({ mode: "add" });
-              }}
-              className="h-10"
-            >
-              <Plus aria-hidden="true" className="size-4" />
-              Add detail
-            </Button>
-            <MascotBadge
-              pose="think"
-              size={52}
-              className="hidden shrink-0 sm:inline-grid"
-            />
-          </div>
-        </div>
-      </header>
+    <div className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-black">
+      <h1 className="sr-only">Athlete Brain</h1>
+      <BrainCanvas
+        nodes={nodes}
+        links={links}
+        selectedId={selectedId}
+        onSelect={handleSelect}
+        loading={factsPending}
+        fill
+      />
 
-      <div className="min-w-0">
-        <BrainCanvas
-          nodes={nodes}
-          links={links}
-          selectedId={selectedId}
-          onSelect={handleSelect}
-          loading={factsPending}
-        />
-        {!intervalsConnected ? (
-          <p className="mt-2 text-xs leading-relaxed text-muted">
-            Connect intervals.icu in Settings to let the site collect activity
-            facts automatically.
-          </p>
-        ) : null}
-      </div>
+      <Button
+        type="button"
+        onClick={() => {
+          setSelectedId(null);
+          setDialog({ mode: "add" });
+        }}
+        className="absolute left-3 top-3 z-[60] h-10 rounded-full bg-white text-neutral-950 shadow-[0_10px_30px_-10px_rgb(0_0_0/0.7)] hover:bg-white/90 focus-visible:outline-white sm:left-4 sm:top-4"
+      >
+        <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
+        Add detail
+      </Button>
 
       {activeDialog ? (
         <BrainEntryDialog

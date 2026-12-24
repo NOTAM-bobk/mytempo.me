@@ -188,7 +188,7 @@ const COACH_NAV: readonly ShellNavItem[] = [
     href: "/clubs",
     label: "Clubs",
     icon: UsersRound,
-    badge: "Soon",
+    badge: "Paid",
   },
   {
     id: "workout-library",
@@ -347,6 +347,7 @@ export function AppShell({
   const isCalendar = pathname === "/calendar";
   const isAi = pathname === "/ai";
   const isMessages = pathname === "/messages";
+  const isBrain = pathname === "/brain";
 
   return (
     <div className="stage-glow min-h-dvh">
@@ -388,7 +389,7 @@ export function AppShell({
               bare
               pose="run"
               size={64}
-              className="pointer-events-none absolute -top-1 left-7 z-0 -rotate-6 opacity-85"
+              className="pointer-events-none absolute -top-1 left-1 z-0 -rotate-6 opacity-85"
             />
           ) : null}
           <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2">
@@ -492,7 +493,8 @@ export function AppShell({
           tabIndex={-1}
           className={cn(
             "flex-1",
-            (isCalendar || isAi || isMessages) && "flex min-h-0 flex-col",
+            (isCalendar || isAi || isMessages || isBrain) &&
+              "flex min-h-0 flex-col",
           )}
         >
           <CoachRequestBanner enabled={Boolean(account) && !demo} />
@@ -503,7 +505,7 @@ export function AppShell({
             >
               {children}
             </div>
-          ) : isAi || isMessages ? (
+          ) : isAi || isMessages || isBrain ? (
             <div
               key={pathname}
               className="page-enter flex h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:mx-2 md:my-2 md:h-[calc(100dvh-1rem)] md:rounded-3xl md:bg-surface md:shadow-panel"
