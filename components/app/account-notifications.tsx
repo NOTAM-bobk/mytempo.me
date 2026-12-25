@@ -185,9 +185,6 @@ export function AccountNotifications({
           <h2 className="text-sm font-semibold text-on-surface">
             Notifications
           </h2>
-          <p className="text-[0.68rem] leading-snug text-muted">
-            Recent activity, messages, and updates
-          </p>
         </div>
       </div>
 

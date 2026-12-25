@@ -1235,6 +1235,10 @@ export function CalendarView({
               createEvent={createEvent}
               updateEvent={updateEvent}
               deleteEvent={deleteEvent}
+              syncTargets={{
+                googleCalendar: providers.googleCalendar,
+                intervals: intervalsConnected,
+              }}
               onClose={() => setEditor(null)}
               onSaved={(_event, message) => {
                 setEditor(null);

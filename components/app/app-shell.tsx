@@ -28,6 +28,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
 import { NotificationWatcher } from "@/components/app/notification-watcher";
+import { ScrollEdgeBlur } from "@/components/app/scroll-edge-blur";
 import { CoachRequestBanner } from "@/components/coach/coach-request-banner";
 import { PlannedAutomationWatcher } from "@/components/automation/planned-automation-watcher";
 import { StravaAutomationWatcher } from "@/components/automation/strava-automation-watcher";
@@ -555,12 +556,15 @@ export function AppShell({
               {children}
             </div>
           ) : (
-            <div
-              key={pathname}
-              className="page-enter mx-auto w-full max-w-[1160px] px-4 pb-24 pt-5 sm:px-6 sm:pt-6 md:px-8 md:pb-12 md:pt-7"
-            >
-              {children}
-            </div>
+            <>
+              <ScrollEdgeBlur key={pathname} />
+              <div
+                key={pathname}
+                className="page-enter mx-auto w-full max-w-[1160px] px-4 pb-24 pt-5 sm:px-6 sm:pt-6 md:px-8 md:pb-12 md:pt-7"
+              >
+                {children}
+              </div>
+            </>
           )}
         </main>
       </div>

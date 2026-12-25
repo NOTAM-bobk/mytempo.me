@@ -8,7 +8,15 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Library, LoaderCircle, Trash2, X } from "lucide-react";
+import {
+  Activity,
+  CalendarCheck,
+  Library,
+  LoaderCircle,
+  Trash2,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { EventLibraryPicker } from "@/components/calendar/event-library-picker";
 import { ApiClientError } from "@/lib/api-client";
 import {
@@ -51,6 +59,69 @@ import type { EventMutations } from "@/hooks/use-planning";
 export type EventEditorTarget =
   | { mode: "create"; date: DateKey; category?: PlannedEventCategory }
   | { mode: "edit"; event: CalendarEventSummary };
+
+export type EventSyncTargets = {
+  googleCalendar: boolean;
+  intervals: boolean;
+};
+
+const DEFAULT_SYNC_TARGETS: EventSyncTargets = {
+  googleCalendar: false,
+  intervals: false,
+};
+
+function SyncTargetRow({
+  icon: Icon,
+  label,
+  connected,
+  detail,
+  missingDetail,
+}: {
+  icon: LucideIcon;
+  label: string;
+  connected: boolean;
+  detail: string;
+  missingDetail: string;
+}) {
+  return (
+    <li className="flex items-start gap-3 px-3.5 py-3">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg",
+          connected
+            ? "bg-primary-container/40 text-primary"
+            : "bg-surface-muted text-muted",
+        )}
+      >
+        <Icon className="size-4" strokeWidth={1.8} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-sm font-medium text-on-surface">{label}</span>
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 text-[0.68rem] font-medium",
+              connected ? "text-secondary" : "text-muted",
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-1.5 rounded-full",
+                connected ? "bg-secondary" : "bg-outline-strong",
+              )}
+            />
+            {connected ? "Connected" : "Not connected"}
+          </span>
+        </span>
+        <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+          {connected ? detail : missingDetail}
+        </span>
+      </span>
+    </li>
+  );
+}
 
 const API_FIELD_TO_FORM: Record<string, EventFormField> = {
   category: "category",
@@ -150,6 +221,7 @@ export function EventEditor({
   onClose,
   onSaved,
   onDeleted,
+  syncTargets = DEFAULT_SYNC_TARGETS,
 }: {
   target: EventEditorTarget;
   unitSystem: UnitSystem;
@@ -159,6 +231,8 @@ export function EventEditor({
   onClose: () => void;
   onSaved: (event: CalendarEventSummary, message: string) => void;
   onDeleted: (event: CalendarEventSummary) => void;
+  /** Connected calendars that receive new events. */
+  syncTargets?: EventSyncTargets;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -965,6 +1039,36 @@ export function EventEditor({
                   />
                 </Field>
                 </FormSection>
+
+                {!isEdit ? (
+                  <section
+                    aria-labelledby={`${formId}-sync`}
+                    className="space-y-3"
+                  >
+                    <h3
+                      id={`${formId}-sync`}
+                      className="text-[0.72rem] font-medium text-muted"
+                    >
+                      Sync to
+                    </h3>
+                    <ul className="divide-y divide-outline overflow-hidden rounded-xl border border-outline bg-surface-muted/35">
+                      <SyncTargetRow
+                        icon={CalendarCheck}
+                        label="Google Calendar"
+                        connected={syncTargets.googleCalendar}
+                        detail="Planned workouts and races copy to your Google Calendar after you save."
+                        missingDetail="Connect Google Calendar in Settings to copy planned workouts and races."
+                      />
+                      <SyncTargetRow
+                        icon={Activity}
+                        label="intervals.icu calendar"
+                        connected={syncTargets.intervals}
+                        detail="New events save to your intervals.icu calendar."
+                        missingDetail="New events stay in your zone2 calendar."
+                      />
+                    </ul>
+                  </section>
+                ) : null}
               </div>
             </div>
 

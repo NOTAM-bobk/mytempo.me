@@ -8,10 +8,15 @@ import {
   createRuleFromTemplate,
   formatRepeatSchedule,
   formatRuleActions,
+  formatRuleIf,
+  formatRuleOutputs,
+  formatRuleSentence,
   formatRuleSports,
+  formatRuleThen,
   formatTrigger,
   parseAutomationAiResult,
   parseStoredRules,
+  ruleOutputIds,
   summarizeRule,
   type AutomationRule,
 } from "@/lib/automation";
@@ -475,5 +480,61 @@ describe("automation AI result parsing", () => {
     });
     expect(tagged.tag).toBe("intervals");
     expect(tagged.name).toBeNull();
+  });
+});
+
+describe("automation outputs and if/then summary", () => {
+  function ruleFrom(id: string): AutomationRule {
+    const rule = AUTOMATION_TEMPLATES.find((template) => template.id === id);
+    if (!rule) throw new Error(`Missing template ${id}`);
+    return createRuleFromTemplate(rule, id);
+  }
+
+  it("lists only the destinations a rule writes to", () => {
+    expect(ruleOutputIds(ruleFrom("name-runs"))).toEqual([
+      "strava",
+      "intervals",
+    ]);
+    expect(ruleOutputIds(ruleFrom("mark-commutes"))).toEqual([
+      "strava",
+      "intervals",
+    ]);
+    expect(ruleOutputIds(ruleFrom("weekly-recap"))).toEqual(["zone2"]);
+    expect(ruleOutputIds(ruleFrom("plan-tempo-run"))).toEqual([
+      "zone2",
+      "googleCalendar",
+      "intervals",
+    ]);
+    expect(formatRuleOutputs(ruleFrom("plan-tempo-run"))).toEqual([
+      "Zone2 calendar",
+      "Google Calendar",
+      "intervals.icu",
+    ]);
+  });
+
+  it("covers switch-type rules on Strava and intervals.icu", () => {
+    expect(formatRuleThen(ruleFrom("set-trail-type"))).toBe(
+      "set the type to Trail run",
+    );
+    expect(formatRuleOutputs(ruleFrom("set-trail-type"))).toEqual([
+      "Strava",
+      "intervals.icu",
+    ]);
+  });
+
+  it("builds a readable if/then sentence", () => {
+    expect(formatRuleIf(ruleFrom("name-runs"))).toBe(
+      "When a new run activity arrives",
+    );
+    expect(formatRuleThen(ruleFrom("name-runs"))).toBe("rename it with AI");
+    expect(formatRuleSentence(ruleFrom("name-runs"))).toBe(
+      "When a new run activity arrives, then rename it with AI.",
+    );
+    expect(formatRuleSentence(ruleFrom("weekly-recap"))).toBe(
+      "Every Monday at 07:00, then write an AI recap.",
+    );
+    expect(formatRuleThen(ruleFrom("plan-tempo-run"))).toBe(
+      "add a planned run called “Tempo run”",
+    );
   });
 });

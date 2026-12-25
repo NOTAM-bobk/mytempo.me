@@ -753,6 +753,169 @@ export function formatRuleSports(sports: readonly AutomationSport[]): string {
   return sports.map((sport) => SPORT_GROUPS[sport].label).join(", ");
 }
 
+function joinNatural(parts: readonly string[]): string {
+  if (parts.length === 0) return "";
+  if (parts.length === 1) return parts[0]!;
+  if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
+  return `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`;
+}
+
+/** One-line if part of a rule, used by the builder preview and rule cards. */
+export function formatRuleIf(rule: {
+  trigger: AutomationTrigger;
+  sports: readonly AutomationSport[];
+}): string {
+  if (rule.trigger.type === "repeat") return formatRepeatSchedule(rule.trigger);
+  if (rule.sports.length === 0) return "When a new activity arrives";
+  const sports = rule.sports.map((sport) =>
+    SPORT_GROUPS[sport].label.toLowerCase(),
+  );
+  return `When a new ${joinNatural(sports)} activity arrives`;
+}
+
+/** One-line then part of a rule. Reads as a sentence after "then". */
+export function formatRuleThen(rule: {
+  trigger: AutomationTrigger;
+  actions: AutomationActions;
+}): string {
+  const a = rule.actions;
+  const parts: string[] = [];
+  if (rule.trigger.type === "repeat") {
+    if (a.recap) parts.push("write an AI recap");
+    if (a.addPlanned) {
+      const sport = activityTypeLabel(a.planSport).toLowerCase();
+      parts.push(
+        a.planName
+          ? `add a planned ${sport} called “${a.planName}”`
+          : `add a planned ${sport} workout`,
+      );
+    }
+    return joinNatural(parts);
+  }
+  if (a.autoName) parts.push("rename it with AI");
+  if (a.autoDescription) parts.push("write a description with AI");
+  if (a.addTag) {
+    parts.push(a.tag ? `add the tag “${a.tag}”` : "add a tag");
+  }
+  if (a.autoShoe) {
+    const gear = a.shoeName || a.shoeId;
+    parts.push(gear ? `assign the gear “${gear}”` : "assign gear");
+  }
+  if (a.markCommute) parts.push("mark it as a commute");
+  if (a.markTrainer) parts.push("mark it as an indoor trainer");
+  if (a.changeType) {
+    parts.push(
+      a.sportType
+        ? `set the type to ${activityTypeLabel(a.sportType)}`
+        : "change the activity type",
+    );
+  }
+  return joinNatural(parts);
+}
+
+/** Readable if/then preview of a rule, e.g. for the builder and rule cards. */
+export function formatRuleSentence(rule: {
+  trigger: AutomationTrigger;
+  sports: readonly AutomationSport[];
+  actions: AutomationActions;
+}): string {
+  const thenText = formatRuleThen(rule);
+  return `${formatRuleIf(rule)}, then ${thenText || "choose at least one action"}.`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Output targets                                                             */
+/* -------------------------------------------------------------------------- */
+
+/** Where an automation can send its result, in display order. */
+export const AUTOMATION_OUTPUT_IDS = [
+  "zone2",
+  "strava",
+  "googleCalendar",
+  "intervals",
+] as const;
+
+export type AutomationOutputId = (typeof AUTOMATION_OUTPUT_IDS)[number];
+
+export const AUTOMATION_OUTPUT_OPTIONS: readonly {
+  id: AutomationOutputId;
+  label: string;
+  description: string;
+}[] = [
+  {
+    id: "zone2",
+    label: "Zone2 calendar",
+    description: "Recaps and planned sessions saved in zone2.",
+  },
+  {
+    id: "strava",
+    label: "Strava",
+    description: "Activity name, description, tags, flags, type, and gear.",
+  },
+  {
+    id: "googleCalendar",
+    label: "Google Calendar",
+    description: "Copies of planned workouts and races.",
+  },
+  {
+    id: "intervals",
+    label: "intervals.icu",
+    description: "Activity edits and planned workouts.",
+  },
+];
+
+export function automationOutputOption(id: AutomationOutputId): {
+  id: AutomationOutputId;
+  label: string;
+  description: string;
+} {
+  return AUTOMATION_OUTPUT_OPTIONS.find((option) => option.id === id)!;
+}
+
+/**
+ * Destinations this rule writes to, based on its trigger and actions.
+ * The editor shows each destination with its connection state.
+ */
+export function ruleOutputIds(rule: {
+  trigger: AutomationTrigger;
+  actions: AutomationActions;
+}): AutomationOutputId[] {
+  const a = rule.actions;
+  const activity = rule.trigger.type === "activity";
+  const repeat = rule.trigger.type === "repeat";
+  const ids: AutomationOutputId[] = [];
+  if (repeat && (a.recap || a.addPlanned)) ids.push("zone2");
+  if (
+    activity &&
+    (hasAiActions(a) ||
+      a.autoShoe ||
+      a.markCommute ||
+      a.markTrainer ||
+      a.changeType)
+  ) {
+    ids.push("strava");
+  }
+  if (repeat && a.addPlanned) ids.push("googleCalendar");
+  if (
+    (activity &&
+      (hasAiActions(a) || a.markCommute || a.markTrainer || a.changeType)) ||
+    (repeat && a.addPlanned)
+  ) {
+    ids.push("intervals");
+  }
+  return ids;
+}
+
+/** Display labels for the destinations a rule writes to. */
+export function formatRuleOutputs(rule: {
+  trigger: AutomationTrigger;
+  actions: AutomationActions;
+}): string[] {
+  return ruleOutputIds(rule).map(
+    (id) => automationOutputOption(id).label,
+  );
+}
+
 export function formatRuleActions(rule: {
   trigger: AutomationTrigger;
   actions: AutomationActions;

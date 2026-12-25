@@ -48,7 +48,9 @@ import {
   createRuleFromTemplate,
   createRuleId,
   activityTypeLabel,
+  defaultAutomationActions,
   formatRuleActions,
+  formatRuleOutputs,
   formatRuleSports,
   formatTrigger,
   hasAiActions,
@@ -1103,6 +1105,7 @@ export function AutomationView({
           error={editorError}
           stravaGear={ruleEditorGear}
           intervalsConnected={providers.intervals}
+          providers={providers}
           onChange={(next) => {
             setEditing(next);
             if (editorError) setEditorError(null);
@@ -1168,6 +1171,7 @@ export function AutomationView({
                 ? periodActivities.length === 0
                 : candidates.length === 0;
               const actionLines = formatRuleActions(rule);
+              const outputLabels = formatRuleOutputs(rule);
               return (
                 <li
                   key={rule.id}
@@ -1306,6 +1310,15 @@ export function AutomationView({
                         </li>
                       ))}
                     </ul>
+                  ) : null}
+
+                  {outputLabels.length > 0 ? (
+                    <p className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.7rem] text-muted">
+                      <span className="font-medium">Output:</span>
+                      <span className="text-on-surface">
+                        {outputLabels.join(" · ")}
+                      </span>
+                    </p>
                   ) : null}
 
                   {rule.instruction.trim().length > 0 ? (
@@ -1556,12 +1569,17 @@ export function AutomationView({
             Examples
           </h2>
           <p className="mt-1 text-sm text-muted">
-            Use an example, then change the trigger, sport, actions, or
+            Use an example, then change the if, then, repeat, output, or AI
             instruction.
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          {AUTOMATION_TEMPLATES.map((template) => (
+          {AUTOMATION_TEMPLATES.map((template) => {
+            const templateOutputs = formatRuleOutputs({
+              trigger: template.rule.trigger,
+              actions: defaultAutomationActions(template.rule.actions),
+            });
+            return (
             <article
               key={template.id}
               className="flex flex-col rounded-2xl surface-3d p-4 shadow-panel"
@@ -1593,6 +1611,14 @@ export function AutomationView({
                   ? WEEKDAY_SHORT[template.rule.trigger.weekday]
                   : formatRuleSports(template.rule.sports)}
               </div>
+              {templateOutputs.length > 0 ? (
+                <p className="mt-2 text-[0.7rem] text-muted">
+                  <span className="font-medium">Output:</span>{" "}
+                  <span className="text-on-surface">
+                    {templateOutputs.join(" · ")}
+                  </span>
+                </p>
+              ) : null}
               <div className="mt-4 pt-1">
                 <Button
                   variant="outline"
@@ -1603,7 +1629,8 @@ export function AutomationView({
                 </Button>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       </section>
     </div>

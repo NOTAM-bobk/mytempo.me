@@ -345,6 +345,10 @@
     /* Do not reload the whole page on a downward pull. The calendar and the
        sidebar handle pull-to-refresh inside their own scroll areas. */
     overscroll-behavior-y: none;
+    /* Clip sideways overflow (slide-in panels, off-canvas sheet edges) so the
+       page never scrolls left and right. `clip` keeps sticky and fixed
+       elements working, unlike `hidden`. */
+    overflow-x: clip;
   }
 
   body {
@@ -356,6 +360,7 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     overscroll-behavior-y: none;
+    overflow-x: clip;
   }
 
   ::placeholder {
@@ -1066,6 +1071,50 @@
     bottom: 0;
     -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 100%);
     mask-image: linear-gradient(to top, #000 0%, transparent 100%);
+  }
+
+  /* Frosted bands at the top and bottom of the window scroll area on standard
+     pages. They sit below the sidebar and phone tab bar and fade in through
+     ScrollEdgeBlur only when content continues past that edge. */
+  .page-edge-blur {
+    position: fixed;
+    inset-inline: 0;
+    z-index: 30;
+    height: 26px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 200ms ease;
+    background: color-mix(in oklab, var(--background) 45%, transparent);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+
+  .page-edge-blur[data-visible="true"] {
+    opacity: 1;
+  }
+
+  .page-edge-blur-top {
+    top: 0;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  }
+
+  .page-edge-blur-bottom {
+    bottom: 0;
+    -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 100%);
+    mask-image: linear-gradient(to top, #000 0%, transparent 100%);
+  }
+
+  @media (min-width: 768px) {
+    .page-edge-blur {
+      height: 32px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page-edge-blur {
+      transition: none;
+    }
   }
 
   .skeleton {
