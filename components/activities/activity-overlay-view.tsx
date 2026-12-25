@@ -329,7 +329,7 @@ export function ActivityOverlayView({
     }
     if (atLimit) {
       setUploadError(
-        `Remove a workout first. The overlay shows up to ${OVERLAY_MAX_TRACES} at once.`,
+        `Remove a workout first. The comparison shows up to ${OVERLAY_MAX_TRACES} at once.`,
       );
       return;
     }
@@ -369,14 +369,8 @@ export function ActivityOverlayView({
             id="overlay-heading"
             className="display-title text-[1.55rem] leading-tight text-on-surface sm:text-[1.85rem]"
           >
-            Workout overlay
+            Compare
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-            Stack up to {OVERLAY_MAX_TRACES} workouts on one chart to track
-            fitness progression, or add a file from another athlete to compare
-            traces. Lines are aligned by elapsed time, distance, or percent of
-            the total.
-          </p>
         </div>
         <MascotBadge
           pose="run"
@@ -420,8 +414,8 @@ export function ActivityOverlayView({
           {overview?.available === false
             ? `${overview.message} `
             : "Your activity file library is not available on this deployment. "}
-          You can still overlay your activities and compare a file from
-          another athlete below.
+          You can still compare your activities and add a file from another
+          athlete below.
         </InlineAlert>
       ) : null}
 
@@ -555,7 +549,7 @@ export function ActivityOverlayView({
                 ) : (
                   <Plus aria-hidden="true" className="size-4" />
                 )}
-                {uploading ? "Reading file..." : "Add to overlay"}
+                {uploading ? "Reading file..." : "Add to chart"}
               </Button>
               {uploadError ? (
                 <InlineAlert tone="error">{uploadError}</InlineAlert>
@@ -575,7 +569,7 @@ export function ActivityOverlayView({
                   id="overlay-chart-heading"
                   className="display-title text-[1.35rem] text-on-surface"
                 >
-                  Overlay chart
+                  Compare chart
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
                   Zero readings, dropouts, and spikes are corrected before
@@ -646,7 +640,7 @@ export function ActivityOverlayView({
               <div className="mt-4 flex flex-col items-center justify-center rounded-2xl border border-dashed border-outline px-5 py-10 text-center">
                 <Layers aria-hidden="true" className="size-6 text-muted" />
                 <p className="mt-3 text-sm font-semibold text-on-surface">
-                  Nothing to overlay yet
+                  Nothing to compare yet
                 </p>
                 <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted">
                   Choose at least two workouts from your activities, saved
@@ -671,7 +665,7 @@ export function ActivityOverlayView({
                       data={chart.rows}
                       margin={{ top: 12, right: 8, bottom: 0, left: -8 }}
                       accessibilityLayer
-                      aria-label={`Overlay chart of ${metric} for ${traces.length} workouts`}
+                      aria-label={`Compare chart of ${metric} for ${traces.length} workouts`}
                     >
                       <CartesianGrid
                         vertical={false}
@@ -744,7 +738,7 @@ export function ActivityOverlayView({
                 id="overlay-traces-heading"
                 className="display-title text-[1.35rem] text-on-surface"
               >
-                Workouts in this overlay
+                Workouts in this comparison
               </h2>
               <ul className="mt-3 divide-y divide-outline rounded-2xl border border-outline">
                 {traces.map((trace, index) => (
@@ -787,7 +781,7 @@ export function ActivityOverlayView({
                     <button
                       type="button"
                       onClick={() => removeTrace(trace)}
-                      aria-label={`Remove ${trace.label} from overlay`}
+                      aria-label={`Remove ${trace.label} from comparison`}
                       className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       <X aria-hidden="true" className="size-4" />

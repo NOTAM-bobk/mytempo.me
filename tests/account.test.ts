@@ -240,12 +240,38 @@ describe("account password, public ID, and validation rules", () => {
 
   it("normalizes account sections before saving", () => {
     const defaults = defaultAccountData();
-    expect(Object.keys(defaults).sort()).toEqual(["automation", "brain", "progress", "settings"]);
+    expect(Object.keys(defaults).sort()).toEqual([
+      "automation",
+      "brain",
+      "customMetrics",
+      "progress",
+      "settings",
+    ]);
     expect(defaults.automation).toEqual([]);
+    expect(defaults.customMetrics).toEqual([]);
     expect(() => normalizeAccountSection("progress", defaults.progress)).not.toThrow();
     expect(() => normalizeAccountSection("brain", defaults.brain)).not.toThrow();
     expect(() => normalizeAccountSection("settings", { ...DEFAULT_PREFERENCES, theme: "dark" })).not.toThrow();
     expect(() => normalizeAccountSection("automation", {})).toThrow(AccountDataValidationError);
+    expect(() => normalizeAccountSection("customMetrics", [])).not.toThrow();
+    expect(() =>
+      normalizeAccountSection("customMetrics", [
+        {
+          id: "m1",
+          name: "Efficiency factor",
+          description: "",
+          unit: "W/bpm",
+          code: "return 1;",
+          updatedAt: "2026-12-31T00:00:00.000Z",
+        },
+      ]),
+    ).not.toThrow();
+    expect(() => normalizeAccountSection("customMetrics", {})).toThrow(
+      AccountDataValidationError,
+    );
+    expect(() => normalizeAccountSection("customMetrics", [{ id: "bad" }])).toThrow(
+      AccountDataValidationError,
+    );
   });
 });
 

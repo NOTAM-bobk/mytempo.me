@@ -54,6 +54,10 @@ export async function GET() {
           progress: normalizeStoredSection("progress", row.progress),
           brain: normalizeStoredSection("brain", row.brain),
           automation: normalizeStoredSection("automation", row.automation),
+          customMetrics: normalizeStoredSection(
+            "customMetrics",
+            row.customMetrics,
+          ),
           updatedAt: row.updatedAt,
         }
       : emptyAccountDataSnapshot();
@@ -63,7 +67,7 @@ export async function GET() {
   }
 }
 
-/** Save one synced section: settings, progress, brain, or automation. */
+/** Save one synced section: settings, progress, brain, automation, or custom metrics. */
 export async function PUT(request: NextRequest) {
   if (!isSameOriginRequest(request)) {
     return jsonError(403, "forbidden", "This request came from another site.");

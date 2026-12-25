@@ -15,11 +15,13 @@ import {
   putStorageObject,
 } from "@/lib/activity-files/object-storage";
 import { parseActivityFile } from "@/lib/activity-files/parse";
-import { encodeStreamsBlob } from "@/lib/activity-files/streams";
+import { summaryFromStoredFile } from "@/lib/activity-files/service";
+import { encodeStreamsBlob, toChartStreams } from "@/lib/activity-files/streams";
 import {
   ACTIVITY_FILE_STREAMS_VERSION,
   type StoredActivityFile,
 } from "@/lib/activity-files/types";
+import { applySavedMetricsToActivityFile } from "@/lib/activity-metrics/run";
 
 /**
  * Background jobs for uploaded activity files.
@@ -126,6 +128,24 @@ export async function runClaimedActivityFileJob(
       return "skipped";
     }
     streamsWritten = false;
+
+    // New activities get the account's saved custom metrics automatically.
+    // A metric failure never fails the upload job; results can still be run
+    // on demand from the activity page.
+    try {
+      await applySavedMetricsToActivityFile({
+        accountId,
+        fileId: claimed.id,
+        summary: summaryFromStoredFile(updated),
+        streams: toChartStreams({
+          version: ACTIVITY_FILE_STREAMS_VERSION,
+          originalLength: parsed.streams.time.length,
+          streams: parsed.streams,
+        }),
+      });
+    } catch {
+      // Saved metrics catch up when the file is opened or run by hand.
+    }
 
     try {
       await recomputeDailyFitness(accountId);

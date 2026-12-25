@@ -24,6 +24,8 @@ import { NewIntervalsChatDialog } from "@/components/messages/message-dialogs";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
+import { PullRefreshIndicator } from "@/components/ui/pull-refresh-indicator";
+import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import type {
   ChatMessage,
@@ -107,6 +109,7 @@ export function IntervalsInbox({
 
   const selectedRef = useRef<string | null>(null);
   const seenRequestedRef = useRef<Set<string>>(new Set());
+  const listScrollRef = useRef<HTMLDivElement>(null);
 
   const overviewQuery = useQuery<IntervalsOverview, Error>({
     queryKey: INTERVALS_OVERVIEW_KEY,
@@ -116,6 +119,13 @@ export function IntervalsInbox({
     refetchIntervalInBackground: false,
   });
   const overview = overviewQuery.data ?? null;
+  // Pulling down at the top of the chat list refreshes the list and the open
+  // conversation, the same gesture as the sidebar.
+  const listPull = usePullToRefresh(
+    listScrollRef,
+    handleRefresh,
+    Boolean(overview),
+  );
 
   const threadQuery = useQuery<ChatThread, Error>({
     queryKey: intervalsThreadKey(selectedId ?? "none"),
@@ -400,7 +410,8 @@ export function IntervalsInbox({
         onBack={() => openChat(null)}
         hideBack={!selectedId}
         backLabel="Back to chats"
-        title={selectedId ? (activeChat?.name ?? "Chat") : "Messages"}
+        title={selectedId ? (activeChat?.name ?? "Chat") : null}
+        chatCount={overview ? overview.chats.length : null}
         source="intervals"
         onSwitch={onSwitch}
         refreshing={refreshing}
@@ -449,15 +460,7 @@ export function IntervalsInbox({
               selectedId ? "hidden md:flex" : "flex",
             )}
           >
-            <div className="shrink-0 space-y-3 border-b border-outline px-3.5 pb-3.5 pt-4 sm:px-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-on-surface">Chats</h2>
-                {hasChats ? (
-                  <span className="tnum rounded-full bg-surface-container px-2 py-0.5 text-[0.68rem] font-semibold leading-none text-muted">
-                    {overview.chats.length}
-                  </span>
-                ) : null}
-              </div>
+            <div className="shrink-0 border-b border-outline px-3.5 py-3 sm:px-4">
               <ConversationSearch
                 value={query}
                 onChange={setQuery}
@@ -465,7 +468,17 @@ export function IntervalsInbox({
               />
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5">
+            <div
+              ref={listScrollRef}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5"
+            >
+              <PullRefreshIndicator
+                phase={listPull.phase}
+                distance={listPull.distance}
+              />
+              <span role="status" className="sr-only">
+                {listPull.phase === "refreshing" ? "Refreshing chats" : ""}
+              </span>
               {listNotice ? (
                 <InlineAlert tone="info" className="mb-2.5 text-xs">
                   {listNotice}

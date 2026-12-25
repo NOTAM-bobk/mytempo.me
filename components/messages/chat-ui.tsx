@@ -176,15 +176,18 @@ const SOURCE_OPTIONS: readonly {
 ];
 
 /**
- * Header above the inbox: back button, the Zone2 / intervals.icu switch,
+ * Header above the inbox: the Chats heading with its count tag, the open
+ * conversation's title, the back button, the Zone2 / intervals.icu switch,
  * refresh, and the New chat button. It sits at the top of the messages page
- * so the inbox below keeps the rest of the page height. The page title stays
- * available to screen readers only; an open chat shows its title in the pane.
+ * so the inbox below keeps the rest of the page height. On phones the bar
+ * keeps only the back button, the heading and count, and the actions; the
+ * open chat shows its full title in the pane header below.
  */
 export function MessagesTopBar({
   onBack,
   backLabel,
   title,
+  chatCount = null,
   source,
   onSwitch,
   refreshing,
@@ -198,7 +201,10 @@ export function MessagesTopBar({
 }: {
   onBack: () => void;
   backLabel: string;
-  title: string;
+  /** Open conversation, shown beside the heading on wider screens. */
+  title?: string | null;
+  /** Conversation count for the tag beside the heading. Null or 0 hides it. */
+  chatCount?: number | null;
   source: MessageSource;
   onSwitch: (source: MessageSource) => void;
   refreshing: boolean;
@@ -217,21 +223,45 @@ export function MessagesTopBar({
   );
 
   return (
-    <header className="flex shrink-0 items-center gap-1.5 border-b border-outline bg-surface px-2.5 pb-2.5 pt-2.5 sm:gap-2.5 sm:px-5 sm:pb-3 sm:pt-3.5">
-      <h1 className="sr-only">{title}</h1>
+    <header className="flex shrink-0 items-center gap-1 border-b border-outline bg-surface px-2.5 pb-2.5 pt-2.5 sm:gap-2.5 sm:px-5 sm:pb-3 sm:pt-3.5">
       {hideBack ? null : (
         <button
           type="button"
           onClick={onBack}
           aria-label={backLabel}
           title={backLabel}
-          className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-9"
         >
           <ArrowLeft aria-hidden="true" className="size-[1.1rem]" strokeWidth={1.9} />
         </button>
       )}
 
-      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+        <h1 className="display-title shrink-0 text-[1.25rem] leading-none text-on-surface sm:text-[1.5rem]">
+          Chats
+        </h1>
+        {typeof chatCount === "number" && chatCount > 0 ? (
+          <span className="tnum inline-flex h-[1.15rem] min-w-[1.15rem] shrink-0 items-center justify-center rounded-full bg-surface-container px-1.5 text-[0.66rem] font-semibold leading-none text-muted">
+            <span aria-hidden="true">{chatCount}</span>
+            <span className="sr-only">
+              {chatCount === 1 ? "1 chat" : `${chatCount} chats`}
+            </span>
+          </span>
+        ) : null}
+        {title ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="mx-0.5 hidden h-4 w-px shrink-0 bg-outline sm:block"
+            />
+            <p className="hidden min-w-0 flex-1 truncate text-sm font-medium text-muted sm:block">
+              {title}
+            </p>
+          </>
+        ) : null}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         {switchOptions.length > 1 ? (
           <div
             role="group"
@@ -251,7 +281,7 @@ export function MessagesTopBar({
                   aria-label={option.fullLabel}
                   title={option.fullLabel}
                   className={cn(
-                    "h-7 rounded-full px-2 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-3 sm:text-xs",
+                    "h-7 rounded-full px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-3 sm:text-xs",
                     active
                       ? "bg-surface text-on-surface shadow-sm"
                       : "text-muted hover:text-on-surface",

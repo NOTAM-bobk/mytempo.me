@@ -2,20 +2,19 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
+  CUSTOM_METRICS_CHANGE_EVENT,
   CUSTOM_METRICS_STORAGE_KEY,
   parseStoredCustomMetrics,
   serializeCustomMetrics,
   type CustomMetric,
 } from "@/lib/activity-files/custom-metrics";
 
-const CHANGE_EVENT = "splitline:custom-metrics-changed";
-
 function subscribeCustomMetrics(onChange: () => void): () => void {
   window.addEventListener("storage", onChange);
-  window.addEventListener(CHANGE_EVENT, onChange);
+  window.addEventListener(CUSTOM_METRICS_CHANGE_EVENT, onChange);
   return () => {
     window.removeEventListener("storage", onChange);
-    window.removeEventListener(CHANGE_EVENT, onChange);
+    window.removeEventListener(CUSTOM_METRICS_CHANGE_EVENT, onChange);
   };
 }
 
@@ -27,7 +26,11 @@ function readStoredMetricsRaw(): string {
   }
 }
 
-/** Saved custom metric formulas from this browser's localStorage. */
+/**
+ * Saved custom metric formulas. They live in this browser's localStorage and
+ * sync to the signed-in account, so the server can apply them to new
+ * activities and other devices see the same list.
+ */
 export function useCustomMetrics() {
   const raw = useSyncExternalStore(
     subscribeCustomMetrics,
@@ -45,7 +48,7 @@ export function useCustomMetrics() {
         CUSTOM_METRICS_STORAGE_KEY,
         serializeCustomMetrics(next),
       );
-      window.dispatchEvent(new Event(CHANGE_EVENT));
+      window.dispatchEvent(new Event(CUSTOM_METRICS_CHANGE_EVENT));
       return true;
     } catch {
       return false;

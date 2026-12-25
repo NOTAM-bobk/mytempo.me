@@ -13,6 +13,7 @@ import { clearOfflineSnapshot } from "@/lib/offline-snapshot";
 import {
   DEFAULT_PREFERENCES,
   PREFERENCES_STORAGE_KEY,
+  createDefaultPreferences,
   parsePreferences,
   resolveTheme,
   type AccentPreference,
@@ -24,6 +25,8 @@ import {
 type PreferencesContextValue = {
   preferences: Preferences;
   setPreference: (patch: Partial<Preferences>) => void;
+  /** Put every preference back to its default. */
+  resetPreferences: () => void;
 };
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
@@ -124,6 +127,10 @@ export function PreferencesProvider({
     writePreferences({ ...getSnapshot(), ...patch });
   }, []);
 
+  const resetPreferences = useCallback(() => {
+    writePreferences(createDefaultPreferences());
+  }, []);
+
   // Keep the mode cookie in step with the mode saved on this device, so a
   // returning coach lands on the coach view.
   useEffect(() => {
@@ -159,8 +166,8 @@ export function PreferencesProvider({
   }, [preferences.theme, preferences.accent, preferences.background]);
 
   const value = useMemo(
-    () => ({ preferences, setPreference }),
-    [preferences, setPreference],
+    () => ({ preferences, setPreference, resetPreferences }),
+    [preferences, setPreference, resetPreferences],
   );
 
   return (

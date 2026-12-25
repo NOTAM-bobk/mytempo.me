@@ -5,6 +5,7 @@ import {
   getAccountData,
   type AccountDataSection as StoredSection,
 } from "@/lib/account/supabase";
+import { parseCustomMetricList } from "@/lib/activity-files/custom-metrics";
 import { parseStoredAvatar } from "@/lib/profile-avatar";
 import { parseStoredRules } from "@/lib/automation";
 import { DEFAULT_BRAIN_STATE, parseBrainStateValue } from "@/lib/brain";
@@ -78,6 +79,16 @@ export function normalizeAccountSection(
     }
     return parseStoredRules(JSON.stringify(value));
   }
+  if (section === "customMetrics") {
+    const parsed = parseCustomMetricList(value);
+    if (!parsed) {
+      throw new AccountDataValidationError(
+        "customMetrics",
+        "Custom metrics are not valid. Reload the app and try again.",
+      );
+    }
+    return parsed;
+  }
   throw new AccountDataValidationError(
     "settings",
     "Choose a data section to save.",
@@ -91,6 +102,7 @@ export function defaultAccountData(): Record<AccountDataSection, unknown> {
     progress: defaultProgressState(),
     brain: { ...DEFAULT_BRAIN_STATE },
     automation: [],
+    customMetrics: [],
   };
 }
 
@@ -100,6 +112,7 @@ export function emptyAccountDataSnapshot(): AccountDataSnapshot {
     progress: null,
     brain: null,
     automation: null,
+    customMetrics: null,
     updatedAt: null,
   };
 }
@@ -136,6 +149,10 @@ export async function loadAccountDataSnapshot(
       progress: normalizeStoredSection("progress", row.progress),
       brain: normalizeStoredSection("brain", row.brain),
       automation: normalizeStoredSection("automation", row.automation),
+      customMetrics: normalizeStoredSection(
+        "customMetrics",
+        row.customMetrics,
+      ),
       updatedAt: row.updatedAt,
     };
   } catch {

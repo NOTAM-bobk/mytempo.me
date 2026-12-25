@@ -340,7 +340,7 @@ export function ActivityOverlayPanel({
             id="activity-overlay-heading"
             className="display-title text-[1.35rem] text-on-surface"
           >
-            Overlay
+            Compare
           </h2>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
             Compare this activity with your other activities, saved
@@ -352,7 +352,7 @@ export function ActivityOverlayPanel({
           href="/activities/overlay"
           className={buttonClassName({ variant: "outline", size: "sm" })}
         >
-          Open full overlay
+          Open Compare
         </Link>
       </div>
 
@@ -427,7 +427,7 @@ export function ActivityOverlayPanel({
               <Layers aria-hidden="true" className="size-6 text-muted" />
               <p className="mt-3 text-sm font-semibold text-on-surface">
                 No {metric === "speed" ? "pace or speed" : metric} data to
-                overlay yet
+                compare yet
               </p>
               <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted">
                 Pick another metric, or add another activity or file.
@@ -441,7 +441,7 @@ export function ActivityOverlayPanel({
                     data={chart.rows}
                     margin={{ top: 12, right: 8, bottom: 0, left: -8 }}
                     accessibilityLayer
-                    aria-label={`Overlay chart of ${metric} for ${traces.length} workouts`}
+                    aria-label={`Compare chart of ${metric} for ${traces.length} workouts`}
                   >
                     <CartesianGrid
                       vertical={false}
@@ -497,7 +497,7 @@ export function ActivityOverlayPanel({
                 </ResponsiveContainer>
               </div>
               <ul
-                aria-label="Workouts in this overlay"
+                aria-label="Workouts in this compare"
                 className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted"
               >
                 {traces.map((trace, index) => (

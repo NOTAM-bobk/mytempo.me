@@ -16,6 +16,7 @@ import {
   mergeSyncedSettings,
 } from "@/lib/account/local";
 import type { AccountInfo } from "@/lib/account/rules";
+import { parseStoredCustomMetrics } from "@/lib/activity-files/custom-metrics";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import { parseStoredRules } from "@/lib/automation";
 import { DEFAULT_BRAIN_STATE, parseBrainState } from "@/lib/brain";
@@ -65,6 +66,8 @@ function readSectionValue(section: AccountDataSection, raw: string | null): unkn
       return parseBrainState(raw);
     case "automation":
       return parseStoredRules(raw);
+    case "customMetrics":
+      return parseStoredCustomMetrics(raw);
   }
 }
 
@@ -77,6 +80,8 @@ function defaultSectionValue(section: AccountDataSection): unknown {
     case "brain":
       return { ...DEFAULT_BRAIN_STATE };
     case "automation":
+      return [];
+    case "customMetrics":
       return [];
   }
 }
@@ -98,8 +103,8 @@ function writeLocalSection(section: AccountDataSection, raw: string): void {
 }
 
 /**
- * Keeps settings, Progress, Athlete Brain, and Automation rules in step with
- * the signed-in account's backend copy. On first load the server copy wins,
+ * Keeps settings, Progress, Athlete Brain, Automation rules, and custom
+ * metric formulas in step with the signed-in account's backend copy. On first load the server copy wins,
  * except the account mode, which stays with this device; when a section has
  * no server copy yet, the current local value is uploaded. Each later local
  * change saves after a short debounce.

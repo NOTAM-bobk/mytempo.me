@@ -31,7 +31,7 @@ const TABS = [
   },
   {
     href: "/activities/overlay",
-    label: "Overlay",
+    label: "Compare",
     isActive: (path: string) =>
       path === "/activities/overlay" || path.startsWith("/activities/overlay/"),
   },
@@ -45,7 +45,7 @@ const TABS = [
 
 /**
  * Switch between provider activities, saved activities, the file library,
- * overlay, and custom metrics. On its own pages the bar sticks to the top of
+ * Compare, and custom metrics. On its own pages the bar sticks to the top of
  * the viewport and slides away while scrolling down. `inline` renders just
  * the bar so the Activities page can group it with the filters.
  */
@@ -90,7 +90,9 @@ export function ActivityFilesTabs({ inline = false }: { inline?: boolean } = {})
       aria-hidden={hidden || undefined}
       inert={hidden || undefined}
       className={cn(
-        "sticky top-0 z-30 -mx-4 -mb-2 -mt-3 bg-background px-4 pb-2 pt-3 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none sm:-mx-6 sm:-mt-4 sm:px-6 sm:pt-4 md:-mx-8 md:px-8",
+        // `mb-0` keeps the page column's space-y margin off this wrapper, and
+        // the bottom padding sets the gap to the page content below.
+        "sticky top-0 z-30 -mx-4 -mt-3 mb-0 bg-background px-4 pb-5 pt-3 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none sm:-mx-6 sm:-mt-4 sm:px-6 sm:pb-6 sm:pt-4 md:-mx-8 md:px-8",
         hidden && "pointer-events-none -translate-y-full opacity-0",
       )}
     >

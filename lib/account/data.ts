@@ -5,6 +5,7 @@ export const ACCOUNT_DATA_SECTIONS = [
   "progress",
   "brain",
   "automation",
+  "customMetrics",
 ] as const;
 
 export type AccountDataSection = (typeof ACCOUNT_DATA_SECTIONS)[number];
@@ -14,6 +15,7 @@ export type AccountDataSnapshot = {
   progress: unknown | null;
   brain: unknown | null;
   automation: unknown | null;
+  customMetrics: unknown | null;
   updatedAt?: string | null;
 };
 
@@ -23,6 +25,7 @@ export const ACCOUNT_SECTION_MAX_BYTES: Record<AccountDataSection, number> = {
   progress: 128 * 1024,
   brain: 256 * 1024,
   automation: 192 * 1024,
+  customMetrics: 64 * 1024,
 };
 
 export function isAccountDataSection(value: unknown): value is AccountDataSection {

@@ -307,7 +307,10 @@ export function ActivitiesView({
         aria-hidden={controlsHidden || undefined}
         inert={controlsHidden || undefined}
         className={cn(
-          "sticky top-0 z-30 -mx-4 -mb-3 -mt-3 bg-background px-4 pb-3 pt-3 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none sm:-mx-6 sm:-mb-4 sm:-mt-4 sm:px-6 sm:pb-4 sm:pt-4 md:-mx-8 md:px-8",
+          // `mb-0` cancels the page column's space-y margin under this wrapper,
+          // so the gap below the filter card is only the wrapper's own bottom
+          // padding (12px / 16px). Nothing overlaps the Showing line.
+          "sticky top-0 z-30 -mx-4 -mt-3 mb-0 bg-background px-4 pb-3 pt-3 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none sm:-mx-6 sm:-mt-4 sm:px-6 sm:pb-4 sm:pt-4 md:-mx-8 md:px-8",
           controlsHidden && "pointer-events-none -translate-y-full opacity-0",
         )}
       >

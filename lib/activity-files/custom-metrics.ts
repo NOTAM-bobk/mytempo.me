@@ -1,12 +1,15 @@
 import { z } from "zod";
 
 /**
- * Client-safe types, storage validation, and formula helpers for
- * programmable metrics. User formulas run in a sandboxed iframe served from
- * `/api/activity-files/metric-sandbox`, never on the server.
+ * Client-safe types, storage validation, formula helpers, and examples for
+ * programmable metrics. Formulas run on the server in a restricted JavaScript
+ * evaluator (lib/activity-metrics/evaluator.ts); results are stored per
+ * activity for signed-in accounts.
  */
 
 export const CUSTOM_METRICS_STORAGE_KEY = "splitline:custom-metrics:v1";
+/** Same-tab event dispatched when saved metrics change (used by account sync). */
+export const CUSTOM_METRICS_CHANGE_EVENT = "splitline:custom-metrics-changed";
 export const MAX_CUSTOM_METRICS = 20;
 export const CUSTOM_METRIC_NAME_MAX = 60;
 export const CUSTOM_METRIC_DESCRIPTION_MAX = 160;
@@ -33,6 +36,32 @@ export type CustomMetricResult =
   | { kind: "number"; value: number }
   | { kind: "series"; points: CustomMetricPoint[] };
 
+/** Outcome of one server run: a result or a short, safe error message. */
+export type CustomMetricOutcome =
+  | CustomMetricResult
+  | { kind: "error"; message: string };
+
+/** One metric's saved outcome, tied to the metric definition it came from. */
+export type StoredCustomMetricOutcome = {
+  metricId: string;
+  metricUpdatedAt: string;
+  outcome: CustomMetricOutcome;
+};
+
+/** API reply for running one or more metrics on one activity or file. */
+export type CustomMetricRunResponse = {
+  outcomes: Array<{ metricId: string; outcome: CustomMetricOutcome }>;
+  /** True when the signed-in account stored the outcomes for next time. */
+  saved: boolean;
+};
+
+/** API reply with saved outcomes for one activity or file. */
+export type CustomMetricStoredResponse = {
+  /** False for guests, demo sessions, or when the store is not set up. */
+  saved: boolean;
+  results: StoredCustomMetricOutcome[];
+};
+
 /** Fit stream arrays and file summary passed to a formula. */
 export type CustomMetricInput = {
   fit: {
@@ -50,7 +79,7 @@ export type CustomMetricInput = {
   summary: Record<string, unknown>;
 };
 
-const customMetricSchema = z.object({
+export const customMetricSchema = z.object({
   id: z.string().min(1).max(80),
   name: z.string().trim().min(1).max(CUSTOM_METRIC_NAME_MAX),
   description: z.string().trim().max(CUSTOM_METRIC_DESCRIPTION_MAX),
@@ -59,7 +88,54 @@ const customMetricSchema = z.object({
   updatedAt: z.string().max(40),
 });
 
-const customMetricListSchema = z.array(customMetricSchema).max(MAX_CUSTOM_METRICS);
+export const customMetricListSchema = z.array(customMetricSchema).max(MAX_CUSTOM_METRICS);
+
+/** Strict check for a synced or posted metric list. Null when anything is off. */
+export function parseCustomMetricList(value: unknown): CustomMetric[] | null {
+  const result = customMetricListSchema.safeParse(value);
+  return result.success ? result.data : null;
+}
+
+/** Validate one stored or returned outcome. Null when the shape is wrong. */
+export function parseCustomMetricOutcome(value: unknown): CustomMetricOutcome | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as {
+    kind?: unknown;
+    value?: unknown;
+    points?: unknown;
+    message?: unknown;
+  };
+  if (record.kind === "number") {
+    return typeof record.value === "number" && Number.isFinite(record.value)
+      ? { kind: "number", value: record.value }
+      : null;
+  }
+  if (record.kind === "error") {
+    if (typeof record.message !== "string" || record.message.length === 0) {
+      return null;
+    }
+    return { kind: "error", message: record.message.slice(0, 300) };
+  }
+  if (record.kind === "series") {
+    if (!Array.isArray(record.points)) return null;
+    const points: CustomMetricPoint[] = [];
+    for (const item of record.points) {
+      if (points.length >= CUSTOM_METRIC_SERIES_MAX_POINTS) break;
+      if (!item || typeof item !== "object") continue;
+      const point = item as { x?: unknown; y?: unknown };
+      if (
+        typeof point.x === "number" &&
+        Number.isFinite(point.x) &&
+        typeof point.y === "number" &&
+        Number.isFinite(point.y)
+      ) {
+        points.push({ x: point.x, y: point.y });
+      }
+    }
+    return points.length >= 2 ? { kind: "series", points } : null;
+  }
+  return null;
+}
 
 /** Read saved metrics from localStorage text. Bad data is dropped quietly. */
 export function parseStoredCustomMetrics(raw: string | null): CustomMetric[] {
@@ -209,181 +285,18 @@ export const CUSTOM_METRIC_AI_PROMPT = `You are helping me write a custom metric
 First, ask me what I want the chart to show. Ask short, concrete questions: what the chart is for, the metric or story it should show, what goes on the x-axis (elapsed time in seconds, distance in metres, or sample index), and the unit for the y-axis. If my idea would not make a useful chart, say so and suggest a clearer one. Wait for my answers before you write any code.
 
 Context for the formula you write:
-- The formula is the body of a JavaScript function. Do not wrap it in a function. Do not use imports, require, fetch, DOM APIs, or async code.
+- The formula is the body of a JavaScript function that runs on the zone2.fyi server in a restricted JavaScript engine. Do not wrap it in a function. Do not use imports, require, fetch, DOM APIs, async code, classes, "new", template strings, spread ("..."), or destructuring.
 - It receives two objects:
   - fit: raw second-by-second arrays from an activity file. fit.time (seconds, always numbers), fit.distance (metres), fit.heartrate, fit.watts, fit.speed (m/s), fit.cadence, fit.altitude, fit.temp, fit.latitude, fit.longitude. Every array except fit.time can contain null samples, and arrays may have different lengths.
-  - summary: file stats, as title, sport, format, startedAt, durationSeconds, movingTimeSeconds, distanceMeters, averageHeartRate, maxHeartRate, averagePowerWatts, maxPowerWatts, averageSpeedMps, elevationGainMeters, calories, and trainingLoad.
-- Helpers in scope (they skip nulls): mean(list), sum(list), min(list), max(list), round(value, digits), rollingMean(list, window).
+  - summary: activity stats, as title, sport, format, startedAt, durationSeconds, movingTimeSeconds, distanceMeters, averageHeartRate, maxHeartRate, averagePowerWatts, maxPowerWatts, averageSpeedMps, elevationGainMeters, calories, and trainingLoad.
+- Helpers in scope (they skip nulls): mean(list), sum(list), min(list), max(list), round(value, digits), rollingMean(list, window). Math and Number methods such as Math.round, Math.min, Math.max, and Number.isFinite are available, along with isFinite(value). Plain JavaScript works for const/let, if/else, for, for...of, while, functions, arrow functions, ternary, and the usual array methods (map, filter, reduce, forEach, some, every, find, findIndex, includes, slice, join, sort) and string methods (toLowerCase, toUpperCase, trim, split, includes, startsWith, endsWith, slice, replace).
+- Server limits: each run gets about two seconds of work, arrays can hold up to 150,000 items, and a chart can return at most 10,000 points.
 - For a chart, return an array of at least 2 points shaped { x, y } with finite numbers, sorted by x ascending. For a single number, return a number. Return null when there is not enough data.
 - Use seconds for x when the chart is over time and metres when it is over distance, so the axis labels format correctly. The chart treats x values from 60 to 7 days as time.
 - Keep the code under 4,000 characters. Smooth noisy streams where it helps (for example with rollingMean), and handle nulls and empty arrays safely.
-- Keep the code plain and readable. Add only short comments that explain the steps.
 
 When I answer, reply with:
 1. Name (60 characters or fewer)
 2. Unit (16 characters or fewer, may be empty)
 3. Description (160 characters or fewer, one plain sentence)
 4. JavaScript formula in one fenced code block, ready to paste into the formula field.`;
-
-/**
- * Source for the sandboxed iframe. It runs user formulas with a strict
- * self-CSP: no network, no images, no styles, only scripts and eval. The
- * parent adds `sandbox="allow-scripts"`, so the frame also has an opaque
- * origin and cannot touch the app's cookies or DOM.
- */
-export const METRIC_SANDBOX_HTML = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Metric sandbox</title>
-</head>
-<body>
-<script>
-(function () {
-  "use strict";
-  function numbers(values) {
-    if (!Array.isArray(values)) return [];
-    var list = [];
-    for (var i = 0; i < values.length; i += 1) {
-      var value = values[i];
-      if (typeof value === "number" && Number.isFinite(value)) list.push(value);
-    }
-    return list;
-  }
-  function mean(values) {
-    var list = numbers(values);
-    if (list.length === 0) return null;
-    var total = 0;
-    for (var i = 0; i < list.length; i += 1) total += list[i];
-    return total / list.length;
-  }
-  function sum(values) {
-    var list = numbers(values);
-    var total = 0;
-    for (var i = 0; i < list.length; i += 1) total += list[i];
-    return total;
-  }
-  function max(values) {
-    var list = numbers(values);
-    if (list.length === 0) return null;
-    var best = list[0];
-    for (var i = 1; i < list.length; i += 1) if (list[i] > best) best = list[i];
-    return best;
-  }
-  function min(values) {
-    var list = numbers(values);
-    if (list.length === 0) return null;
-    var best = list[0];
-    for (var i = 1; i < list.length; i += 1) if (list[i] < best) best = list[i];
-    return best;
-  }
-  function round(value, digits) {
-    if (typeof value !== "number" || !Number.isFinite(value)) return null;
-    var factor = Math.pow(10, typeof digits === "number" ? digits : 0);
-    return Math.round(value * factor) / factor;
-  }
-  function rollingMean(values, window) {
-    var size = Math.max(1, Math.floor(typeof window === "number" ? window : 5));
-    var out = [];
-    var queue = [];
-    var total = 0;
-    for (var i = 0; i < values.length; i += 1) {
-      var value = values[i];
-      if (typeof value === "number" && Number.isFinite(value)) {
-        queue.push(value);
-        total += value;
-      } else {
-        queue.push(null);
-      }
-      while (queue.length > size) {
-        var removed = queue.shift();
-        if (typeof removed === "number") total -= removed;
-      }
-      var count = 0;
-      for (var j = 0; j < queue.length; j += 1) {
-        if (typeof queue[j] === "number") count += 1;
-      }
-      out.push(count > 0 ? total / count : null);
-    }
-    return out;
-  }
-  function normalize(result, times) {
-    if (typeof result === "number" && Number.isFinite(result)) {
-      return { kind: "number", value: result };
-    }
-    if (!Array.isArray(result)) {
-      throw new Error("The formula must return a number or an array of points.");
-    }
-    var points = [];
-    for (var i = 0; i < result.length && points.length < ${CUSTOM_METRIC_SERIES_MAX_POINTS}; i += 1) {
-      var item = result[i];
-      if (typeof item === "number" && Number.isFinite(item)) {
-        var x = Array.isArray(times) && typeof times[i] === "number" ? times[i] : i;
-        points.push({ x: x, y: item });
-      } else if (item && typeof item === "object" && typeof item.x === "number" && typeof item.y === "number" && Number.isFinite(item.x) && Number.isFinite(item.y)) {
-        points.push({ x: item.x, y: item.y });
-      }
-    }
-    if (points.length < 2) {
-      throw new Error("A chart formula must return at least 2 points with numeric x and y.");
-    }
-    return { kind: "series", points: points };
-  }
-  window.addEventListener("message", function (event) {
-    var data = event.data;
-    if (!data || data.type !== "run") return;
-    try {
-      if (typeof data.code !== "string" || data.code.length === 0) {
-        throw new Error("Add a formula before running.");
-      }
-      var fn = new Function(
-        "fit",
-        "summary",
-        "mean",
-        "sum",
-        "max",
-        "min",
-        "round",
-        "rollingMean",
-        "fetch",
-        "XMLHttpRequest",
-        "WebSocket",
-        "importScripts",
-        data.code
-      );
-      var result = fn(
-        data.fit,
-        data.summary,
-        mean,
-        sum,
-        max,
-        min,
-        round,
-        rollingMean,
-        undefined,
-        undefined,
-        undefined,
-        undefined
-      );
-      var normalized = normalize(result, data.fit && data.fit.time);
-      parent.postMessage({ type: "result", id: data.id, result: normalized }, "*");
-    } catch (error) {
-      parent.postMessage(
-        {
-          type: "error",
-          id: data.id,
-          message:
-            error && typeof error.message === "string"
-              ? error.message.slice(0, 300)
-              : "The formula failed.",
-        },
-        "*"
-      );
-    }
-  });
-  parent.postMessage({ type: "ready" }, "*");
-})();
-</script>
-</body>
-</html>`;

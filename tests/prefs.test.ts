@@ -5,6 +5,7 @@ import {
   DEFAULT_PREFERENCES,
   NAV_ITEM_IDS,
   PREFERENCES_STORAGE_KEY,
+  createDefaultPreferences,
   getThemeInitScript,
   parsePreferences,
   preferencesPatchSchema,
@@ -310,6 +311,39 @@ describe("preferences", () => {
     first.theme = "dark";
     expect(parsePreferences(null).theme).toBe("system");
     expect(DEFAULT_PREFERENCES.theme).toBe("system");
+  });
+
+  it("creates a fresh deep copy of the defaults for resetting settings", () => {
+    const first = createDefaultPreferences();
+    const second = createDefaultPreferences();
+    expect(first).toEqual(DEFAULT_PREFERENCES);
+    expect(first).not.toBe(DEFAULT_PREFERENCES);
+    expect(first).not.toBe(second);
+
+    // A saved sport zone set gives the copy nested objects to edit.
+    const custom = parsePreferences(
+      JSON.stringify({
+        ...DEFAULT_PREFERENCES,
+        sportHrZones: {
+          run: { maxHr: 190, restingHr: 50, upper: [114, 133, 152, 171] },
+        },
+      }),
+    );
+    first.theme = "dark";
+    first.hiddenNavItems.push("automation");
+    first.sportHrZones = custom.sportHrZones;
+    first.sportHrZones.run!.upper.push(200);
+
+    expect(DEFAULT_PREFERENCES.theme).toBe("system");
+    expect(DEFAULT_PREFERENCES.hiddenNavItems).toEqual([]);
+    expect(DEFAULT_PREFERENCES.sportHrZones).toEqual({});
+    expect(second.theme).toBe("system");
+    expect(second.hiddenNavItems).toEqual([]);
+    expect(second.sportHrZones).toEqual({});
+    // A reset copy round-trips through the parser unchanged.
+    expect(
+      parsePreferences(JSON.stringify(createDefaultPreferences())),
+    ).toEqual(DEFAULT_PREFERENCES);
   });
 
   it("resolves system, light, and dark themes", () => {

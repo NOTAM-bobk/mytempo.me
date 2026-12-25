@@ -179,6 +179,14 @@ export const DEFAULT_PREFERENCES: Preferences = {
   hiddenNavItems: [],
 };
 
+/**
+ * A fresh, independent copy of the default preferences. Used by "Reset all
+ * settings" so later edits to the returned object never touch the defaults.
+ */
+export function createDefaultPreferences(): Preferences {
+  return JSON.parse(JSON.stringify(DEFAULT_PREFERENCES)) as Preferences;
+}
+
 /** Swatch colours shown in the accent picker. */
 export const ACCENT_OPTIONS: readonly {
   value: AccentPreference;

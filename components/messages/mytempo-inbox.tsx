@@ -31,6 +31,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
+import { PullRefreshIndicator } from "@/components/ui/pull-refresh-indicator";
+import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import type {
   ChatMember,
@@ -241,6 +243,7 @@ export function MyTempoInbox({
   const selectedRef = useRef<ChatSelection>(
     initialContact ? { kind: "contact", id: initialContact } : null,
   );
+  const listScrollRef = useRef<HTMLDivElement>(null);
   const activeKey = selectionKey(selected);
 
   useEffect(() => {
@@ -257,6 +260,13 @@ export function MyTempoInbox({
     refetchIntervalInBackground: false,
   });
   const overview = overviewQuery.data ?? null;
+  // Pulling down at the top of the chat list refreshes the list and the open
+  // conversation, the same gesture as the sidebar.
+  const listPull = usePullToRefresh(
+    listScrollRef,
+    handleRefresh,
+    Boolean(overview),
+  );
 
   const threadQuery = useQuery<MyTempoThread, Error>({
     queryKey: mytempoThreadKey(selected),
@@ -592,6 +602,9 @@ export function MyTempoInbox({
   const hasGroups = (overview?.groups.length ?? 0) > 0;
   const hasContacts = (overview?.contacts.length ?? 0) > 0;
   const hasConversations = hasGroups || hasContacts;
+  const chatCount = overview
+    ? overview.groups.length + overview.contacts.length
+    : null;
   const newGroupDisabled = readOnly || !overview;
 
   return (
@@ -600,7 +613,8 @@ export function MyTempoInbox({
         onBack={() => openChat(null)}
         hideBack={!selected}
         backLabel="Back to messages"
-        title={selected ? selectedTitle : "Messages"}
+        title={selected ? selectedTitle : null}
+        chatCount={chatCount}
         source="mytempo"
         onSwitch={onSwitch}
         showIntervalsSwitch={intervalsConnected}
@@ -667,15 +681,7 @@ export function MyTempoInbox({
               selected ? "hidden md:flex" : "flex",
             )}
           >
-            <div className="shrink-0 space-y-3 border-b border-outline px-3.5 pb-3.5 pt-4 sm:px-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-on-surface">Chats</h2>
-                {hasConversations ? (
-                  <span className="tnum rounded-full bg-surface-container px-2 py-0.5 text-[0.68rem] font-semibold leading-none text-muted">
-                    {overview.groups.length + overview.contacts.length}
-                  </span>
-                ) : null}
-              </div>
+            <div className="shrink-0 border-b border-outline px-3.5 py-3 sm:px-4">
               <ConversationSearch
                 value={query}
                 onChange={setQuery}
@@ -683,137 +689,149 @@ export function MyTempoInbox({
               />
             </div>
 
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-2.5">
-              {hasContacts && filteredContacts.length > 0 ? (
-                <section aria-label="Coaches and athletes">
-                  <div className="flex items-center gap-2 px-2 pb-1.5">
-                    <h3 className="text-[0.7rem] font-semibold text-muted">
-                      Coaches and athletes
-                    </h3>
-                    <span className="tnum rounded-full bg-surface-container px-1.5 py-0.5 text-[0.62rem] font-semibold leading-none text-muted">
-                      {filteredContacts.length}
-                    </span>
+            <div
+              ref={listScrollRef}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5"
+            >
+              <PullRefreshIndicator
+                phase={listPull.phase}
+                distance={listPull.distance}
+              />
+              <span role="status" className="sr-only">
+                {listPull.phase === "refreshing" ? "Refreshing chats" : ""}
+              </span>
+              <div className="space-y-4">
+                {hasContacts && filteredContacts.length > 0 ? (
+                  <section aria-label="Coaches and athletes">
+                    <div className="flex items-center gap-2 px-2 pb-1.5">
+                      <h3 className="text-[0.7rem] font-semibold text-muted">
+                        Coaches and athletes
+                      </h3>
+                      <span className="tnum rounded-full bg-surface-container px-1.5 py-0.5 text-[0.62rem] font-semibold leading-none text-muted">
+                        {filteredContacts.length}
+                      </span>
+                    </div>
+                    <ul className="space-y-0.5">
+                      {filteredContacts.map((contact) => {
+                        const active =
+                          selected?.kind === "contact" &&
+                          contact.id === selected.id;
+                        return (
+                          <li key={`contact-${contact.id}`}>
+                            <ConversationRow
+                              avatar={
+                                <ChatAvatar kind="private" name={contact.name} />
+                              }
+                              title={contact.name}
+                              time={formatConversationTime(contact.updatedAt)}
+                              preview={contactPreview(contact)}
+                              active={active}
+                              meta={
+                                <>
+                                  <UserRound
+                                    aria-hidden="true"
+                                    className="size-3 shrink-0"
+                                    strokeWidth={1.8}
+                                  />
+                                  {contact.role === "coach" ? "Coach" : "Athlete"}
+                                </>
+                              }
+                              onClick={() =>
+                                openChat({ kind: "contact", id: contact.id })
+                              }
+                            />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ) : null}
+
+                {hasGroups && filteredGroups.length > 0 ? (
+                  <section aria-label="Groups">
+                    <div className="flex items-center gap-2 px-2 pb-1.5">
+                      <h3 className="text-[0.7rem] font-semibold text-muted">
+                        Groups
+                      </h3>
+                      <span className="tnum rounded-full bg-surface-container px-1.5 py-0.5 text-[0.62rem] font-semibold leading-none text-muted">
+                        {filteredGroups.length}
+                      </span>
+                    </div>
+                    <ul className="space-y-0.5">
+                      {filteredGroups.map((group) => {
+                        const active =
+                          selected?.kind === "group" && group.id === selected.id;
+                        const preview = group.preview
+                          ? `${group.lastSenderName ? `${group.lastSenderName.split(" ")[0]}: ` : ""}${group.preview}`
+                          : "No messages yet";
+                        const countLabel = `${group.members.length} ${
+                          group.members.length === 1 ? "member" : "members"
+                        }`;
+                        return (
+                          <li key={group.id}>
+                            <ConversationRow
+                              avatar={
+                                <ChatAvatar kind="group" name={group.name} />
+                              }
+                              title={group.name}
+                              time={formatConversationTime(group.updatedAt)}
+                              preview={preview}
+                              active={active}
+                              meta={
+                                <>
+                                  <UsersRound
+                                    aria-hidden="true"
+                                    className="size-3 shrink-0"
+                                    strokeWidth={1.8}
+                                  />
+                                  {countLabel}
+                                </>
+                              }
+                              onClick={() =>
+                                openChat({ kind: "group", id: group.id })
+                              }
+                            />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ) : null}
+
+                {!hasConversations ? (
+                  <div className="flex flex-col items-center px-4 py-8 text-center">
+                    <MascotBadge pose="search" size={48} />
+                    <p className="mt-3 text-sm font-semibold text-on-surface">
+                      No groups yet
+                    </p>
+                    <p className="mt-1 max-w-[15rem] text-xs leading-relaxed text-muted">
+                      Create a group for your run crew, a race, or a training
+                      plan.
+                    </p>
+                    <Button
+                      size="sm"
+                      className="mt-3.5"
+                      onClick={() => setDialog("new-group")}
+                      disabled={newGroupDisabled}
+                    >
+                      <Plus
+                        aria-hidden="true"
+                        className="size-4"
+                        strokeWidth={2}
+                      />
+                      New group
+                    </Button>
                   </div>
-                  <ul className="space-y-0.5">
-                    {filteredContacts.map((contact) => {
-                      const active =
-                        selected?.kind === "contact" &&
-                        contact.id === selected.id;
-                      return (
-                        <li key={`contact-${contact.id}`}>
-                          <ConversationRow
-                            avatar={
-                              <ChatAvatar kind="private" name={contact.name} />
-                            }
-                            title={contact.name}
-                            time={formatConversationTime(contact.updatedAt)}
-                            preview={contactPreview(contact)}
-                            active={active}
-                            meta={
-                              <>
-                                <UserRound
-                                  aria-hidden="true"
-                                  className="size-3 shrink-0"
-                                  strokeWidth={1.8}
-                                />
-                                {contact.role === "coach" ? "Coach" : "Athlete"}
-                              </>
-                            }
-                            onClick={() =>
-                              openChat({ kind: "contact", id: contact.id })
-                            }
-                          />
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              ) : null}
+                ) : null}
 
-              {hasGroups && filteredGroups.length > 0 ? (
-                <section aria-label="Groups">
-                  <div className="flex items-center gap-2 px-2 pb-1.5">
-                    <h3 className="text-[0.7rem] font-semibold text-muted">
-                      Groups
-                    </h3>
-                    <span className="tnum rounded-full bg-surface-container px-1.5 py-0.5 text-[0.62rem] font-semibold leading-none text-muted">
-                      {filteredGroups.length}
-                    </span>
-                  </div>
-                  <ul className="space-y-0.5">
-                    {filteredGroups.map((group) => {
-                      const active =
-                        selected?.kind === "group" && group.id === selected.id;
-                      const preview = group.preview
-                        ? `${group.lastSenderName ? `${group.lastSenderName.split(" ")[0]}: ` : ""}${group.preview}`
-                        : "No messages yet";
-                      const countLabel = `${group.members.length} ${
-                        group.members.length === 1 ? "member" : "members"
-                      }`;
-                      return (
-                        <li key={group.id}>
-                          <ConversationRow
-                            avatar={
-                              <ChatAvatar kind="group" name={group.name} />
-                            }
-                            title={group.name}
-                            time={formatConversationTime(group.updatedAt)}
-                            preview={preview}
-                            active={active}
-                            meta={
-                              <>
-                                <UsersRound
-                                  aria-hidden="true"
-                                  className="size-3 shrink-0"
-                                  strokeWidth={1.8}
-                                />
-                                {countLabel}
-                              </>
-                            }
-                            onClick={() =>
-                              openChat({ kind: "group", id: group.id })
-                            }
-                          />
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              ) : null}
-
-              {!hasConversations ? (
-                <div className="flex flex-col items-center px-4 py-8 text-center">
-                  <MascotBadge pose="search" size={48} />
-                  <p className="mt-3 text-sm font-semibold text-on-surface">
-                    No groups yet
+                {hasConversations &&
+                filteredGroups.length === 0 &&
+                filteredContacts.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-outline px-4 py-8 text-center text-xs leading-relaxed text-muted">
+                    No chats match “{query.trim()}”.
                   </p>
-                  <p className="mt-1 max-w-[15rem] text-xs leading-relaxed text-muted">
-                    Create a group for your run crew, a race, or a training
-                    plan.
-                  </p>
-                  <Button
-                    size="sm"
-                    className="mt-3.5"
-                    onClick={() => setDialog("new-group")}
-                    disabled={newGroupDisabled}
-                  >
-                    <Plus
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={2}
-                    />
-                    New group
-                  </Button>
-                </div>
-              ) : null}
-
-              {hasConversations &&
-              filteredGroups.length === 0 &&
-              filteredContacts.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-outline px-4 py-8 text-center text-xs leading-relaxed text-muted">
-                  No chats match “{query.trim()}”.
-                </p>
-              ) : null}
+                ) : null}
+              </div>
             </div>
           </aside>
 

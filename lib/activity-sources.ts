@@ -3,12 +3,16 @@ import type { ActivityFileSummary } from "@/lib/activity-files/types";
 import { getActivityDateKey } from "@/lib/calendar";
 import { formatDayLong } from "@/lib/calendar-format";
 import { isValidDateKey } from "@/lib/date-keys";
-import type { ActivityStreams, ActivitySummary } from "@/lib/intervals/types";
+import type {
+  ActivityDetail,
+  ActivityStreams,
+  ActivitySummary,
+} from "@/lib/intervals/types";
 import { getSportLabel } from "@/lib/sports";
 import { formatDistance, formatDuration, type UnitSystem } from "@/lib/units";
 
 /**
- * Shared helpers for picking workouts on the Overlay and Custom metrics
+ * Shared helpers for picking workouts on the Compare and Custom metrics
  * pages: provider activities, saved activities from this browser, and ready
  * files from the activity file library all become one source shape.
  */
@@ -113,6 +117,52 @@ export function activityMetricSummary(
     elevationGainMeters: activity.elevationGainMeters,
     calories: null,
     trainingLoad: activity.trainingLoad,
+  };
+}
+
+/** Summary object passed to custom metric formulas for an activity detail. */
+export function activityDetailMetricSummary(
+  detail: ActivityDetail,
+): Record<string, unknown> {
+  return {
+    title: detail.name,
+    sport: detail.type,
+    format: "activity",
+    startedAt: detail.startDate,
+    durationSeconds: detail.elapsedTimeSeconds,
+    movingTimeSeconds: detail.movingTimeSeconds,
+    distanceMeters: detail.distanceMeters,
+    averageHeartRate: detail.averageHeartRate,
+    maxHeartRate: detail.maxHeartRate,
+    averagePowerWatts: detail.averageWatts,
+    maxPowerWatts: detail.maxWatts,
+    averageSpeedMps: detail.averageSpeedMps,
+    elevationGainMeters: detail.elevationGainMeters,
+    calories: detail.calories,
+    trainingLoad: detail.trainingLoad,
+  };
+}
+
+/** Summary object passed to custom metric formulas for an uploaded file. */
+export function activityFileMetricSummary(
+  file: ActivityFileSummary,
+): Record<string, unknown> {
+  return {
+    title: file.title,
+    sport: file.sport,
+    format: file.format,
+    startedAt: file.startedAt,
+    durationSeconds: file.durationSeconds,
+    movingTimeSeconds: file.movingTimeSeconds,
+    distanceMeters: file.distanceMeters,
+    averageHeartRate: file.averageHeartRate,
+    maxHeartRate: file.maxHeartRate,
+    averagePowerWatts: file.averagePowerWatts,
+    maxPowerWatts: file.maxPowerWatts,
+    averageSpeedMps: file.averageSpeedMps,
+    elevationGainMeters: file.elevationGainMeters,
+    calories: file.calories,
+    trainingLoad: file.trainingLoad,
   };
 }
 

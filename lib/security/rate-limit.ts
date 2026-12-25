@@ -127,6 +127,12 @@ export const stravaAutomationRateLimiter = new SlidingWindowRateLimiter(
 /** Activity file uploads, deletes, and downloads, per session: 30 per minute. */
 export const activityFileLimiter = new SlidingWindowRateLimiter(30, 60_000);
 
+/** Custom metric result lookups, per session: 60 per minute. */
+export const activityMetricLimiter = new SlidingWindowRateLimiter(60, 60_000);
+
+/** Custom metric runs (server formula compute), per session: 30 per minute. */
+export const activityMetricRunLimiter = new SlidingWindowRateLimiter(30, 60_000);
+
 /** Connection attempts are limited per client IP. */
 export const connectRateLimiter = new SlidingWindowRateLimiter(
   10,

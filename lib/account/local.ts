@@ -2,6 +2,10 @@ import {
   ACCOUNT_DATA_SECTIONS,
   type AccountDataSection,
 } from "@/lib/account/data";
+import {
+  CUSTOM_METRICS_CHANGE_EVENT,
+  CUSTOM_METRICS_STORAGE_KEY,
+} from "@/lib/activity-files/custom-metrics";
 import { AUTOMATION_STORAGE_KEY } from "@/lib/automation";
 import { BRAIN_STORAGE_KEY } from "@/lib/brain";
 import {
@@ -17,6 +21,7 @@ export const ACCOUNT_SYNC_STORAGE_KEYS: Record<AccountDataSection, string> = {
   progress: PROGRESS_STORAGE_KEY,
   brain: BRAIN_STORAGE_KEY,
   automation: AUTOMATION_STORAGE_KEY,
+  customMetrics: CUSTOM_METRICS_STORAGE_KEY,
 };
 
 /** Same-tab events dispatched when each local store changes. */
@@ -25,6 +30,7 @@ export const ACCOUNT_SYNC_EVENTS: Record<AccountDataSection, string> = {
   progress: "splitline:progress-changed",
   brain: "mytempo:athlete-brain-changed",
   automation: "mytempo:automation-changed",
+  customMetrics: CUSTOM_METRICS_CHANGE_EVENT,
 };
 
 /**

@@ -452,13 +452,28 @@ export async function resolvePublicAccountByText(
 /* Synced account data                                                        */
 /* -------------------------------------------------------------------------- */
 
-export type AccountDataSection = "settings" | "progress" | "brain" | "automation";
+export type AccountDataSection =
+  | "settings"
+  | "progress"
+  | "brain"
+  | "automation"
+  | "customMetrics";
+
+/** Column name for each synced section in mytempo_account_data. */
+const ACCOUNT_DATA_COLUMNS: Record<AccountDataSection, string> = {
+  settings: "settings",
+  progress: "progress",
+  brain: "brain",
+  automation: "automation",
+  customMetrics: "custom_metrics",
+};
 
 type AccountDataRow = {
   settings?: unknown;
   progress?: unknown;
   brain?: unknown;
   automation?: unknown;
+  custom_metrics?: unknown;
   updated_at?: unknown;
 };
 
@@ -467,19 +482,39 @@ export type StoredAccountData = {
   progress: unknown | null;
   brain: unknown | null;
   automation: unknown | null;
+  customMetrics: unknown | null;
   updatedAt: string | null;
 };
 
 export async function getAccountData(
   accountId: string,
 ): Promise<StoredAccountData | null> {
-  const rows = await rest<AccountDataRow[]>("mytempo_account_data", {
-    query: {
-      select: "settings,progress,brain,automation,updated_at",
-      account_id: `eq.${accountId}`,
-      limit: "1",
-    },
-  });
+  let rows: AccountDataRow[];
+  try {
+    rows = await rest<AccountDataRow[]>("mytempo_account_data", {
+      query: {
+        select: "settings,progress,brain,automation,custom_metrics,updated_at",
+        account_id: `eq.${accountId}`,
+        limit: "1",
+      },
+    });
+  } catch (error) {
+    // Deployments that have not run the activity metrics migration yet keep
+    // loading the original four sections instead of failing the whole sync.
+    if (
+      !(error instanceof AccountStoreError) ||
+      error.code !== "account_store_not_ready"
+    ) {
+      throw error;
+    }
+    rows = await rest<AccountDataRow[]>("mytempo_account_data", {
+      query: {
+        select: "settings,progress,brain,automation,updated_at",
+        account_id: `eq.${accountId}`,
+        limit: "1",
+      },
+    });
+  }
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row) return null;
   return {
@@ -487,6 +522,7 @@ export async function getAccountData(
     progress: row.progress ?? null,
     brain: row.brain ?? null,
     automation: row.automation ?? null,
+    customMetrics: row.custom_metrics ?? null,
     updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
   };
 }
@@ -502,6 +538,7 @@ export async function ensureAccountData(
     progress: unknown;
     brain: unknown;
     automation: unknown;
+    customMetrics: unknown;
   },
 ): Promise<void> {
   await rest<null>("mytempo_account_data", {
@@ -514,6 +551,7 @@ export async function ensureAccountData(
       progress: data.progress,
       brain: data.brain,
       automation: data.automation,
+      custom_metrics: data.customMetrics,
     },
   });
 }
@@ -531,7 +569,7 @@ export async function saveAccountDataSection(
     prefer: "resolution=merge-duplicates,return=minimal",
     body: {
       account_id: accountId,
-      [section]: value,
+      [ACCOUNT_DATA_COLUMNS[section]]: value,
       updated_at: new Date().toISOString(),
     },
   });

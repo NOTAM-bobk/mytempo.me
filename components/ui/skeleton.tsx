@@ -9,7 +9,7 @@ export function Skeleton({
 }) {
   const radius = {
     full: "rounded-full",
-    "3xl": "rounded-xl",
+    "3xl": "rounded-3xl",
     "2xl": "rounded-2xl",
     xl: "rounded-xl",
     lg: "rounded-lg",

@@ -1084,7 +1084,7 @@ export function ActivityDetailView({
                   onClearHighlight={handleClearHighlight}
                 />
               </section>
-              <ActivityCustomMetricsPanel detail={detail} streams={streams} />
+              <ActivityCustomMetricsPanel detail={detail} />
             </>
           ) : enabled ? (
             <section

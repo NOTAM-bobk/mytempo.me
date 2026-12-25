@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChartLine,
   Check,
@@ -33,15 +27,12 @@ import { ChartTooltipCard } from "@/components/fitness/chart-tooltip";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
-import {
-  useActivityFilesOverview,
-  useActivityFileStreamsMany,
-} from "@/hooks/use-activity-files";
+import { useActivityFilesOverview } from "@/hooks/use-activity-files";
+import { runCustomMetricsOnServer } from "@/hooks/use-activity-metric-results";
 import { useActivitySourceEntries } from "@/hooks/use-activity-sources";
-import { useProviderActivityStreamsMany } from "@/hooks/use-activity-streams";
+import { useCustomMetrics } from "@/hooks/use-custom-metrics";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
-  CUSTOM_METRICS_STORAGE_KEY,
   CUSTOM_METRIC_AI_PROMPT,
   CUSTOM_METRIC_CODE_MAX,
   CUSTOM_METRIC_DESCRIPTION_MAX,
@@ -49,15 +40,9 @@ import {
   CUSTOM_METRIC_NAME_MAX,
   CUSTOM_METRIC_UNIT_MAX,
   MAX_CUSTOM_METRICS,
-  parseStoredCustomMetrics,
-  serializeCustomMetrics,
   type CustomMetric,
   type CustomMetricResult,
 } from "@/lib/activity-files/custom-metrics";
-import {
-  disposeMetricSandbox,
-  runCustomMetric,
-} from "@/lib/activity-files/metric-runner";
 import {
   interpolateAt,
   overlayColorVar,
@@ -65,35 +50,16 @@ import {
 import type { ActivityFileSummary } from "@/lib/activity-files/types";
 import {
   activityFileSourceMeta,
-  activityMetricSummary,
   activitySourceKey,
   toActivitySourceOptions,
   type ActivitySourceChoice,
 } from "@/lib/activity-sources";
-import type { ActivityStreams } from "@/lib/intervals/types";
 import { formatDuration } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 const MAX_RESULT_FILES = 4;
 const SERIES_GRID_POINTS = 200;
-const METRICS_CHANGE_EVENT = "splitline:custom-metrics-changed";
 
-function subscribeMetrics(onChange: () => void): () => void {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(METRICS_CHANGE_EVENT, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(METRICS_CHANGE_EVENT, onChange);
-  };
-}
-
-function readStoredMetricsRaw(): string {
-  try {
-    return localStorage.getItem(CUSTOM_METRICS_STORAGE_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
 const numberFormat = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
@@ -214,26 +180,6 @@ function SeriesTooltip({
   );
 }
 
-function fileMetricSummary(file: ActivityFileSummary): Record<string, unknown> {
-  return {
-    title: file.title,
-    sport: file.sport,
-    format: file.format,
-    startedAt: file.startedAt,
-    durationSeconds: file.durationSeconds,
-    movingTimeSeconds: file.movingTimeSeconds,
-    distanceMeters: file.distanceMeters,
-    averageHeartRate: file.averageHeartRate,
-    maxHeartRate: file.maxHeartRate,
-    averagePowerWatts: file.averagePowerWatts,
-    maxPowerWatts: file.maxPowerWatts,
-    averageSpeedMps: file.averageSpeedMps,
-    elevationGainMeters: file.elevationGainMeters,
-    calories: file.calories,
-    trainingLoad: file.trainingLoad,
-  };
-}
-
 export function ActivityMetricsView({
   activitiesEnabled = false,
 }: {
@@ -250,15 +196,7 @@ export function ActivityMetricsView({
     activitiesRetrying,
     activitiesRefetch,
   } = useActivitySourceEntries(activitiesEnabled);
-  const storedMetricsRaw = useSyncExternalStore(
-    subscribeMetrics,
-    readStoredMetricsRaw,
-    () => "",
-  );
-  const metrics = useMemo<CustomMetric[]>(
-    () => parseStoredCustomMetrics(storedMetricsRaw || null),
-    [storedMetricsRaw],
-  );
+  const { metrics, save: saveMetrics } = useCustomMetrics();
   const [storageError, setStorageError] = useState<string | null>(null);
   const [promptCopied, setPromptCopied] = useState(false);
   const [promptFailed, setPromptFailed] = useState(false);
@@ -284,7 +222,6 @@ export function ActivityMetricsView({
 
   useEffect(() => {
     return () => {
-      disposeMetricSandbox();
       if (promptTimerRef.current) clearTimeout(promptTimerRef.current);
     };
   }, []);
@@ -316,13 +253,11 @@ export function ActivityMetricsView({
   }
 
   function persist(next: CustomMetric[]) {
-    try {
-      localStorage.setItem(CUSTOM_METRICS_STORAGE_KEY, serializeCustomMetrics(next));
+    if (saveMetrics(next)) {
       setStorageError(null);
-      window.dispatchEvent(new Event(METRICS_CHANGE_EVENT));
-    } catch {
-      setStorageError("This browser blocked local storage. The metric cannot be saved.");
+      return;
     }
+    setStorageError("This browser blocked local storage. The metric cannot be saved.");
   }
 
   const readyFiles = useMemo<ActivityFileSummary[]>(
@@ -362,25 +297,6 @@ export function ActivityMetricsView({
   const activeSourceKeys = useMemo(
     () => selectedSources.map((source) => source.key),
     [selectedSources],
-  );
-  const selectedFileIds = useMemo(
-    () =>
-      selectedSources
-        .filter((source) => source.kind === "file" && source.file)
-        .map((source) => source.id),
-    [selectedSources],
-  );
-  const selectedActivityIds = useMemo(
-    () =>
-      selectedSources
-        .filter((source) => source.kind !== "file" && source.activity)
-        .map((source) => source.id),
-    [selectedSources],
-  );
-  const fileStreams = useActivityFileStreamsMany(selectedFileIds, true);
-  const activityStreams = useProviderActivityStreamsMany(
-    selectedActivityIds,
-    activitiesEnabled,
   );
   const activityOptions = useMemo(
     () => toActivitySourceOptions(activityEntries),
@@ -522,72 +438,28 @@ export function ActivityMetricsView({
     }
     setRunning(true);
     try {
-      let fileData = fileStreams.data;
-      let activityData = activityStreams.data;
-      const missingStreams = selectedSources.some((source) =>
-        source.kind === "file"
-          ? !fileData[selectedFileIds.indexOf(source.id)]
-          : !activityData[selectedActivityIds.indexOf(source.id)],
-      );
-      if (missingStreams) {
-        if (selectedFileIds.length > 0) fileData = await fileStreams.refetch();
-        if (selectedActivityIds.length > 0) {
-          activityData = await activityStreams.refetch();
-        }
-      }
+      // The server loads each source's chart-ready streams, runs the formula
+      // in its restricted engine, and stores the outcome for signed-in
+      // accounts. Saved activities run through the activity source kind.
       const next: MetricRunResult[] = [];
-      let fileIndex = 0;
-      let activityIndex = 0;
       for (const source of selectedSources) {
-        let streams: ActivityStreams | null = null;
-        let summary: Record<string, unknown> = {};
-        if (source.kind === "file" && source.file) {
-          const payload = fileData[fileIndex];
-          fileIndex += 1;
-          if (payload) {
-            streams = payload.streams;
-            summary = fileMetricSummary(source.file);
-          }
-        } else {
-          const payload = activityData[activityIndex];
-          activityIndex += 1;
-          if (payload && source.activity) {
-            streams = payload;
-            summary = activityMetricSummary(source.activity);
-          }
+        const response = await runCustomMetricsOnServer(
+          {
+            kind: source.kind === "file" ? "file" : "activity",
+            id: source.id,
+          },
+          [metric],
+        );
+        const outcome = response.outcomes.find(
+          (item) => item.metricId === metric.id,
+        )?.outcome;
+        if (!outcome) {
+          throw new Error(`${source.title}: the server did not return a result.`);
         }
-        if (!streams) {
-          throw new Error(
-            `${source.title}: stream data is not available. Pick another activity or file.`,
-          );
+        if (outcome.kind === "error") {
+          throw new Error(`${source.title}: ${outcome.message}`);
         }
-        let result: CustomMetricResult;
-        try {
-          result = await runCustomMetric({
-            code: metric.code,
-            fit: {
-              time: streams.time,
-              distance: streams.distance,
-              heartrate: streams.heartrate,
-              watts: streams.watts,
-              speed: streams.speed,
-              cadence: streams.cadence,
-              altitude: streams.altitude,
-              temp: streams.temp,
-              latitude: streams.latitude,
-              longitude: streams.longitude,
-            },
-            summary,
-          });
-        } catch (formulaError) {
-          throw new Error(
-            `${source.title}: ${
-              formulaError instanceof Error
-                ? formulaError.message
-                : "The formula failed."
-            }`,
-          );
-        }
+        const result: CustomMetricResult = outcome;
         next.push({ key: source.key, title: source.title, result });
       }
       setResultMetricName(metric.name);
@@ -627,8 +499,9 @@ export function ActivityMetricsView({
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
               Write JavaScript formulas that read the raw arrays from your
               activities and FIT files and return your own numbers or charts.
-              Formulas run in a sandboxed frame in this browser, never on the
-              server.
+              Formulas run on the server. New activities get your saved
+              metrics automatically; older activities have a Run saved
+              metrics button on their page.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
               <Button
@@ -705,7 +578,7 @@ export function ActivityMetricsView({
             </Button>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-muted">
-            Saved in this browser only.
+            Synced to your zone2 account when you are signed in.
           </p>
 
           {metrics.length === 0 ? (
@@ -932,6 +805,15 @@ export function ActivityMetricsView({
                   <code className="font-mono">rollingMean(list, window)</code>.
                   They skip null values.
                 </p>
+                <p>
+                  Formulas run on the server in a restricted JavaScript engine.
+                  Plain JavaScript works: const and let, if/else, for, for...of,
+                  while, functions, arrow functions, and common array and
+                  string methods. Imports, fetch, classes, new, template
+                  strings, spread, and destructuring are not supported. A run
+                  stops after about two seconds; arrays hold up to 150,000
+                  items and a chart returns up to 10,000 points.
+                </p>
               </div>
             </details>
 
@@ -966,8 +848,9 @@ export function ActivityMetricsView({
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted">
               Pick one saved metric and up to {MAX_RESULT_FILES} activities,
-              saved activities, or ready files. Each one runs the formula on
-              its chart-ready streams.
+              saved activities, or ready files. The server runs the formula on
+              each chart-ready stream and saves the result with the activity
+              or file.
             </p>
 
             <div className="mt-4 grid gap-4 xl:grid-cols-2">
@@ -1075,13 +958,8 @@ export function ActivityMetricsView({
                 ) : (
                   <Play aria-hidden="true" className="size-4" />
                 )}
-                {running ? "Running formula..." : "Run metric"}
+                {running ? "Running on the server..." : "Run metric"}
               </Button>
-              {fileStreams.isError || activityStreams.isError ? (
-                <span className="text-xs text-muted">
-                  Some workout streams failed to load. Try again.
-                </span>
-              ) : null}
             </div>
 
             {runError ? (

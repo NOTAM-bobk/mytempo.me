@@ -32,10 +32,6 @@ export function SavedActivitiesView() {
             >
               Saved activities
             </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-              Activities you saved for later. Open one to see its charts,
-              intervals, and overlays. Saved in this browser only.
-            </p>
           </div>
           <MascotBadge
             pose="rest"

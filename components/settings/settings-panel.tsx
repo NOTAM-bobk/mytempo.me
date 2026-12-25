@@ -47,6 +47,7 @@ import { HrZonesSettings } from "@/components/settings/hr-zones-settings";
 import { ImportCalendarSettings } from "@/components/settings/import-calendar-settings";
 import { NotificationSettings } from "@/components/settings/notification-settings";
 import { ProfileIconSettings } from "@/components/settings/profile-icon-settings";
+import { ResetSettingsControl } from "@/components/settings/reset-settings-control";
 import { SettingRow } from "@/components/settings/setting-row";
 import { useSettingsModal } from "@/components/settings/settings-modal";
 import { SettingsGroup } from "@/components/settings/collapsible-section";
@@ -189,7 +190,7 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         label: "Account",
         icon: CircleUserRound,
         keywords:
-          "profile picture icon avatar display name email public id messages backend sync delete sign out",
+          "profile picture icon avatar display name email public id messages backend sync delete sign out reset default defaults restore",
       },
       {
         id: "connections",
@@ -899,6 +900,10 @@ export function SettingsPanel({
             {account ? (
               <SettingsAccountSection account={account} showWelcome={welcome} />
             ) : null}
+
+            <SettingsGroup title="Reset settings">
+              <ResetSettingsControl />
+            </SettingsGroup>
 
             <SettingsGroup title="Sign out">
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
