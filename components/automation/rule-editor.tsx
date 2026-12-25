@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { inputClassName } from "@/components/ui/secret-input";
 import {
@@ -1058,7 +1059,9 @@ export function RuleEditor({
             {AUTOMATION_OUTPUT_OPTIONS.map((option) => {
               const connected = isOutputConnected(option.id, providers);
               const used = usedOutputs.includes(option.id);
+              const enabled = editing.outputs?.[option.id] !== false;
               const Icon = OUTPUT_ICONS[option.id];
+              const labelId = `rule-output-${option.id}`;
               return (
                 <li
                   key={option.id}
@@ -1068,7 +1071,7 @@ export function RuleEditor({
                     aria-hidden="true"
                     className={cn(
                       "mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg",
-                      used && connected
+                      used && connected && enabled
                         ? "bg-primary-container/40 text-primary"
                         : "bg-surface-muted text-muted",
                     )}
@@ -1077,10 +1080,13 @@ export function RuleEditor({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-sm font-medium text-on-surface">
+                      <span
+                        id={labelId}
+                        className="text-sm font-medium text-on-surface"
+                      >
                         {option.label}
                       </span>
-                      {used && connected ? (
+                      {used && connected && enabled ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-secondary-container/60 px-2 py-0.5 text-[0.65rem] font-medium text-on-secondary-container">
                           <Check
                             aria-hidden="true"
@@ -1095,21 +1101,37 @@ export function RuleEditor({
                       {option.description}
                     </span>
                   </span>
-                  <span
-                    className={cn(
-                      "inline-flex shrink-0 items-center gap-1.5 pt-1 text-[0.7rem] font-medium",
-                      connected ? "text-secondary" : "text-muted",
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "size-1.5 rounded-full",
-                        connected ? "bg-secondary" : "bg-outline-strong",
-                      )}
+                  <div className="flex shrink-0 flex-col items-end gap-1.5 pt-1">
+                    <ToggleSwitch
+                      checked={enabled}
+                      disabled={!connected}
+                      labelledBy={labelId}
+                      onChange={(next) =>
+                        onChange({
+                          ...editing,
+                          outputs: {
+                            ...(editing.outputs ?? {}),
+                            [option.id]: next,
+                          },
+                        })
+                      }
                     />
-                    {connected ? "Connected" : "Not connected"}
-                  </span>
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 text-[0.7rem] font-medium",
+                        connected ? "text-secondary" : "text-muted",
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "size-1.5 rounded-full",
+                          connected ? "bg-secondary" : "bg-outline-strong",
+                        )}
+                      />
+                      {connected ? "Connected" : "Not connected"}
+                    </span>
+                  </div>
                 </li>
               );
             })}

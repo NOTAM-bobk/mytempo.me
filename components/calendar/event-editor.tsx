@@ -54,6 +54,7 @@ import {
   type WorkoutLibraryEntry,
 } from "@/lib/workout-library";
 import { cn } from "@/lib/utils";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import type { EventMutations } from "@/hooks/use-planning";
 
 export type EventEditorTarget =
@@ -74,12 +75,16 @@ function SyncTargetRow({
   icon: Icon,
   label,
   connected,
+  checked,
+  onToggle,
   detail,
   missingDetail,
 }: {
   icon: LucideIcon;
   label: string;
   connected: boolean;
+  checked: boolean;
+  onToggle: (next: boolean) => void;
   detail: string;
   missingDetail: string;
 }) {
@@ -98,7 +103,7 @@ function SyncTargetRow({
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-sm font-medium text-on-surface">{label}</span>
+          <span id={`${label}-sync`} className="text-sm font-medium text-on-surface">{label}</span>
           <span
             className={cn(
               "inline-flex items-center gap-1.5 text-[0.68rem] font-medium",
@@ -119,6 +124,12 @@ function SyncTargetRow({
           {connected ? detail : missingDetail}
         </span>
       </span>
+      <ToggleSwitch
+        checked={connected && checked}
+        disabled={!connected}
+        labelledBy={`${label}-sync`}
+        onChange={onToggle}
+      />
     </li>
   );
 }
@@ -251,6 +262,10 @@ export function EventEditor({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryMessage, setLibraryMessage] = useState<string | null>(null);
+  const [syncEnabled, setSyncEnabled] = useState({
+    googleCalendar: syncTargets.googleCalendar,
+    intervals: syncTargets.intervals,
+  });
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -1056,6 +1071,13 @@ export function EventEditor({
                         icon={CalendarCheck}
                         label="Google Calendar"
                         connected={syncTargets.googleCalendar}
+                        checked={syncEnabled.googleCalendar}
+                        onToggle={(next) =>
+                          setSyncEnabled((previous) => ({
+                            ...previous,
+                            googleCalendar: next,
+                          }))
+                        }
                         detail="Planned workouts and races copy to your Google Calendar after you save."
                         missingDetail="Connect Google Calendar in Settings to copy planned workouts and races."
                       />
@@ -1063,6 +1085,13 @@ export function EventEditor({
                         icon={Activity}
                         label="intervals.icu calendar"
                         connected={syncTargets.intervals}
+                        checked={syncEnabled.intervals}
+                        onToggle={(next) =>
+                          setSyncEnabled((previous) => ({
+                            ...previous,
+                            intervals: next,
+                          }))
+                        }
                         detail="New events save to your intervals.icu calendar."
                         missingDetail="New events stay in your zone2 calendar."
                       />

@@ -102,6 +102,7 @@ function cloneRule(rule: AutomationRule): AutomationRule {
     trigger: { ...rule.trigger },
     sports: [...rule.sports],
     actions: { ...rule.actions },
+    outputs: rule.outputs ? { ...rule.outputs } : undefined,
   };
 }
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -112,17 +112,74 @@ export function SidebarNav({
 }) {
   const pathname = usePathname();
   const { tooltip, showTooltip, hideTooltip } = useCollapsedTooltip(collapsed);
+  const listRef = useRef<HTMLUListElement>(null);
+  const itemRefs = useRef<Array<HTMLLIElement | null>>([]);
+  const previousIndexRef = useRef<number | null>(null);
+  const [selector, setSelector] = useState({
+    top: 0,
+    height: 0,
+    visible: false,
+  });
+  const [selectorDuration, setSelectorDuration] = useState(180);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const activeIndex = items.findIndex((item) =>
+        item.exact ? pathname === item.href : isActivePath(pathname, item.href),
+      );
+      if (activeIndex < 0) {
+        setSelector((current) => ({ ...current, visible: false }));
+        previousIndexRef.current = null;
+        return;
+      }
+      const item = itemRefs.current[activeIndex];
+      if (!item) return;
+      const distance =
+        previousIndexRef.current === null
+          ? 0
+          : Math.abs(activeIndex - previousIndexRef.current);
+      setSelectorDuration(Math.min(420, 150 + distance * 55));
+      setSelector({
+        top: item.offsetTop,
+        height: item.offsetHeight,
+        visible: true,
+      });
+      previousIndexRef.current = activeIndex;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pathname, items, collapsed]);
 
   return (
     <nav aria-label="Primary" className={className}>
-      <ul role="list" className="flex list-none flex-col gap-0.5">
-        {items.map((item) => {
+      <ul
+        ref={listRef}
+        role="list"
+        className="relative flex list-none flex-col gap-0.5"
+      >
+        {selector.visible ? (
+          <span
+            aria-hidden="true"
+            className="chip-3d pointer-events-none absolute inset-x-0 rounded-xl transition-[top,height] motion-reduce:transition-none"
+            style={{
+              top: selector.top,
+              height: selector.height,
+              transitionDuration: `${selectorDuration}ms`,
+              transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+            }}
+          />
+        ) : null}
+        {items.map((item, index) => {
           const active = item.exact
             ? pathname === item.href
             : isActivePath(pathname, item.href);
           const Icon = item.icon;
           return (
-            <li key={item.href}>
+            <li
+              key={item.href}
+              ref={(element) => {
+                itemRefs.current[index] = element;
+              }}
+            >
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
@@ -165,9 +222,10 @@ export function SidebarNav({
                     : undefined
                 }
                 className={cn(
-                  "group flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  "group relative z-10 flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-[color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  collapsed && "justify-center gap-0 px-2",
                   active
-                    ? "chip-3d rounded-xl text-on-surface"
+                    ? "text-on-surface"
                     : "text-muted hover:bg-[var(--chip)] hover:text-on-surface",
                 )}
               >
@@ -192,8 +250,8 @@ export function SidebarNav({
                 <span
                   aria-hidden={collapsed || undefined}
                   className={cn(
-                    "min-w-0 flex-1 overflow-hidden whitespace-nowrap text-left transition-opacity duration-200 ease-out motion-reduce:transition-none",
-                    collapsed ? "opacity-0" : "opacity-100",
+                    "min-w-0 overflow-hidden whitespace-nowrap text-left transition-[opacity,width] duration-200 ease-out motion-reduce:transition-none",
+                    collapsed ? "w-0 opacity-0" : "flex-1 opacity-100",
                   )}
                 >
                   {item.label}
@@ -250,7 +308,10 @@ export function SidebarSoonNav({
                     : undefined
                 }
                 onPointerLeave={collapsed ? hideTooltip : undefined}
-                className="group flex h-11 cursor-default items-center gap-3 rounded-xl px-3 text-sm font-medium text-faint"
+                className={cn(
+                  "group flex h-11 cursor-default items-center gap-3 rounded-xl px-3 text-sm font-medium text-faint",
+                  collapsed && "justify-center gap-0 px-2",
+                )}
               >
                 <Icon
                   aria-hidden="true"
@@ -259,8 +320,8 @@ export function SidebarSoonNav({
                 />
                 <span
                   className={cn(
-                    "min-w-0 flex-1 overflow-hidden whitespace-nowrap text-left transition-opacity duration-200 ease-out motion-reduce:transition-none",
-                    collapsed ? "opacity-0" : "opacity-100",
+                    "min-w-0 overflow-hidden whitespace-nowrap text-left transition-[opacity,width] duration-200 ease-out motion-reduce:transition-none",
+                    collapsed ? "w-0 opacity-0" : "flex-1 opacity-100",
                   )}
                 >
                   {item.label}

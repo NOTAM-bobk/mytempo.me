@@ -219,6 +219,17 @@ export const automationRuleSchema = z
       .trim()
       .max(600, "Keep the instruction to 600 characters or fewer."),
     enabled: z.boolean(),
+    // Per-destination toggles. A missing entry means "enabled", so rules
+    // saved before this field keep syncing to every destination they used.
+    outputs: z
+      .object({
+        zone2: z.boolean().optional(),
+        strava: z.boolean().optional(),
+        googleCalendar: z.boolean().optional(),
+        intervals: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .superRefine((rule, ctx) => {
@@ -879,27 +890,34 @@ export function automationOutputOption(id: AutomationOutputId): {
 export function ruleOutputIds(rule: {
   trigger: AutomationTrigger;
   actions: AutomationActions;
+  outputs?: Partial<Record<AutomationOutputId, boolean>>;
 }): AutomationOutputId[] {
   const a = rule.actions;
   const activity = rule.trigger.type === "activity";
   const repeat = rule.trigger.type === "repeat";
+  const outputs = rule.outputs ?? {};
+  const enabled = (id: AutomationOutputId) => outputs[id] !== false;
   const ids: AutomationOutputId[] = [];
-  if (repeat && (a.recap || a.addPlanned)) ids.push("zone2");
+  if (repeat && (a.recap || a.addPlanned) && enabled("zone2"))
+    ids.push("zone2");
   if (
     activity &&
     (hasAiActions(a) ||
       a.autoShoe ||
       a.markCommute ||
       a.markTrainer ||
-      a.changeType)
+      a.changeType) &&
+    enabled("strava")
   ) {
     ids.push("strava");
   }
-  if (repeat && a.addPlanned) ids.push("googleCalendar");
+  if (repeat && a.addPlanned && enabled("googleCalendar"))
+    ids.push("googleCalendar");
   if (
-    (activity &&
+    ((activity &&
       (hasAiActions(a) || a.markCommute || a.markTrainer || a.changeType)) ||
-    (repeat && a.addPlanned)
+      (repeat && a.addPlanned)) &&
+    enabled("intervals")
   ) {
     ids.push("intervals");
   }
