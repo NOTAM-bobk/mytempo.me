@@ -119,7 +119,7 @@ export default function SecurityPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="Backend storage and no tracking">
+      <LegalSection title="Backend storage and analytics">
         <p>
           When configured, Supabase stores zone2 accounts and sign-in records
           (Better Auth users, active sessions, and linked email/password or
@@ -146,9 +146,11 @@ export default function SecurityPage() {
           to the account. Saved activities, custom metrics for activity files,
           imported .ics calendar dates, and the device workout library stay in
           this browser only. If you turn on background automation, an encrypted
-          session copy is stored with your automation rules. There are no
-          analytics, trackers, ads, or third-party scripts. Passwords, API
-          keys, credentials, and health data are not logged.
+          session copy is stored with your automation rules. For site
+          analytics, Datasite counts page views without a visitor ID and
+          respects Do Not Track, and Google Analytics runs through Google Tag
+          Manager. There are no ads or data brokers. Passwords, API keys,
+          credentials, and health data are not logged.
         </p>
       </LegalSection>
 

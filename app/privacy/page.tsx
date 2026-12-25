@@ -310,8 +310,12 @@ export default function PrivacyPage() {
             activity files you choose to upload yourself in Activity files.
           </li>
           <li>
-            No selling of personal data, no analytics, trackers, ads, or
-            third-party scripts.
+            No selling of personal data, no ads, and no data brokers. Datasite
+            counts page views and respects Do Not Track without creating a
+            visitor ID. It receives the page address, page title, referrer,
+            browser language, and screen size. Google Analytics runs through
+            Google Tag Manager and sets{" "}
+            <code className="font-mono text-[0.9em]">_ga</code> cookies.
           </li>
           <li>
             No logging of passwords, API keys, credentials, or health data.

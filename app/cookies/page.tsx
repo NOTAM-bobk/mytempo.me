@@ -22,13 +22,15 @@ export default function CookiesPage() {
       currentPath="/cookies"
       intro={
         <>
-          zone2.fyi keeps browser storage small. It sets only the necessary
-          cookies described below. When configured, Supabase stores zone2
+          zone2.fyi keeps browser storage small. Its own cookies are necessary
+          and described below. When configured, Supabase stores zone2
           accounts and sign-in records, synced app data, activity notes,
           calendar event copies, Google Calendar sync history, Zone2 Group
           chat, coaching links and messages, and any activity files you upload
-          in Activity files. There are no analytics, advertising, or tracking
-          cookies.
+          in Activity files. For analytics, zone2.fyi loads Datasite and
+          Google Tag Manager (with Google Analytics). Datasite counts page
+          views without a visitor ID and respects Do Not Track. zone2.fyi does
+          not use advertising cookies.
         </>
       }
     >
@@ -101,6 +103,20 @@ export default function CookiesPage() {
           holds the pending OAuth request state, PKCE verifier, and client
           registration; the Strava cookie holds the pending Strava sign-in
           state.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Analytics cookies">
+        <p>
+          Datasite counts page views without creating a visitor ID or a
+          Datasite cookie, and it respects Do Not Track. It sends the page
+          address, page title, referrer, browser language, and screen size to
+          app.datasite.sh. Google Tag Manager loads Google Analytics, which
+          sets first-party{" "}
+          <code className="font-mono text-[0.9em]">_ga</code> and{" "}
+          <code className="font-mono text-[0.9em]">_ga_...</code> cookies for up
+          to 400 days to measure site use. These cookies do not hold account or
+          training data.
         </p>
       </LegalSection>
 

@@ -426,8 +426,8 @@ const SIGNUP_STEPS = [
 
 const PRIVACY_POINTS = [
   {
-    title: "No trackers or ads",
-    body: "No analytics scripts, third-party pixels, or ad slots. Display preferences stay in your browser.",
+    title: "No ads, no data brokers",
+    body: "Datasite counts page views without a visitor ID and respects Do Not Track. Google Analytics runs through Google Tag Manager. No ad slots, and display preferences stay in your browser.",
   },
   {
     title: "Keys stay encrypted",
@@ -915,9 +915,10 @@ export function LandingPage() {
               Your data stays yours.
             </h2>
             <p className="lp-privacy-lead">
-              No analytics, no ads, no data brokers. Your account keeps only
-              what the app needs to save your setup, progress, notes, and
-              events.
+              No ads, no data brokers. Datasite counts page views without a
+              visitor ID and respects Do Not Track; Google Analytics runs
+              through Google Tag Manager. Your account keeps only what the app
+              needs to save your setup, progress, notes, and events.
             </p>
 
             <div className="lp-privacy-grid">
