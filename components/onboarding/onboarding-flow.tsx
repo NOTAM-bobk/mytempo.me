@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -14,12 +14,16 @@ import {
   Users,
 } from "lucide-react";
 import { CopyPublicIdButton } from "@/components/account/copy-public-id";
+import {
+  CoachFirstAthleteStep,
+  type FirstAthleteRequest,
+} from "@/components/onboarding/coach-first-athlete-step";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { AddConnectionForm } from "@/components/settings/connection-forms";
 import { AccentPicker } from "@/components/ui/accent-picker";
-import { BrandMark } from "@/components/ui/brand";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { Mascot } from "@/components/ui/mascot";
 import { inputClassName } from "@/components/ui/secret-input";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import {
@@ -45,33 +49,18 @@ import type { UnitSystem } from "@/lib/units";
 
 type WearableProvider = "intervals" | "garmin";
 
-const STEPS = [
-  {
-    id: "profile",
-    label: "Add your name",
-    description: "Your account name and who can find you.",
-  },
-  {
-    id: "mode",
-    label: "Choose your mode",
-    description: "Athlete trains and plans. Coach manages athletes.",
-  },
-  {
-    id: "wearable",
-    label: "Connect a wearable",
-    description: "Bring in activities, calendar, sleep, and HRV.",
-  },
-  {
-    id: "settings",
-    label: "Pick your basics",
-    description: "Units, look, and how your calendar opens.",
-  },
-  {
-    id: "finish",
-    label: "Open your dashboard",
-    description: "Check your setup and start training.",
-  },
-] as const;
+type StepId =
+  | "profile"
+  | "mode"
+  | "athlete"
+  | "wearable"
+  | "settings"
+  | "finish";
+
+type OnboardingStep = {
+  id: StepId;
+  label: string;
+};
 
 const ACCOUNT_MODE_OPTIONS: readonly {
   value: AccountMode;
@@ -146,6 +135,10 @@ const VIEW_OPTIONS: readonly SegmentedOption<CalendarView>[] = [
   { value: "agenda", label: "Agenda" },
 ];
 
+function summaryChangeClass(): string {
+  return "w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+}
+
 export function OnboardingFlow({
   account,
   providers,
@@ -158,6 +151,8 @@ export function OnboardingFlow({
   const nameId = useId();
   const nameErrorId = useId();
   const publicLabelId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const didMountRef = useRef(false);
   const [savedProfile, setSavedProfile] = useState({
     displayName: account.displayName,
     namePublic: account.namePublic,
@@ -167,14 +162,14 @@ export function OnboardingFlow({
   const [nameError, setNameError] = useState<string | undefined>();
   const [profileError, setProfileError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [firstAthlete, setFirstAthlete] =
+    useState<FirstAthleteRequest | null>(null);
   const [activeWearable, setActiveWearable] = useState<WearableProvider>(
     providers.garmin && !providers.intervals ? "garmin" : "intervals",
   );
   const [connectedNow, setConnectedNow] = useState<
     Partial<Record<WearableProvider, boolean>>
   >({});
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const didMountRef = useRef(false);
 
   const connected = {
     intervals: providers.intervals || Boolean(connectedNow.intervals),
@@ -183,6 +178,33 @@ export function OnboardingFlow({
   const unitSystem = useUnitSystem(connected.intervals);
   const hasWearable = connected.intervals || connected.garmin;
   const isCoachMode = preferences.accountMode === "coach";
+
+  const steps = useMemo<OnboardingStep[]>(() => {
+    const list: OnboardingStep[] = [
+      { id: "profile", label: "Name" },
+      { id: "mode", label: "Mode" },
+    ];
+    if (preferences.accountMode === "coach") {
+      list.push({ id: "athlete", label: "First athlete" });
+    }
+    list.push(
+      { id: "wearable", label: "Wearable" },
+      { id: "settings", label: "Basics" },
+      { id: "finish", label: "Finish" },
+    );
+    return list;
+  }, [preferences.accountMode]);
+
+  const safeStepIndex = Math.min(stepIndex, steps.length - 1);
+  const currentStep = steps[safeStepIndex]!;
+
+  const destinationLabel = isCoachMode
+    ? "Coach home"
+    : connected.intervals
+      ? "your calendar"
+      : connected.garmin
+        ? "Recovery"
+        : "Settings";
   const homeHref = isCoachMode
     ? "/coach"
     : connected.intervals
@@ -190,18 +212,11 @@ export function OnboardingFlow({
       : connected.garmin
         ? "/fitness"
         : "/settings";
-  const homeLabel = isCoachMode
-    ? "Open Coach home"
-    : connected.intervals
-      ? "Open calendar"
-      : connected.garmin
-        ? "Open Recovery"
-        : "Open Settings";
-  const modeLabel = isCoachMode ? "Coach" : "Athlete";
 
+  const modeLabel = isCoachMode ? "Coach" : "Athlete";
   const accentLabel =
     ACCENT_OPTIONS.find((option) => option.value === preferences.accent)
-      ?.label ?? "Papaya";
+      ?.label ?? "Neutral";
   const themeLabel =
     preferences.theme === "light"
       ? "Light"
@@ -233,10 +248,15 @@ export function OnboardingFlow({
       return;
     }
     headingRef.current?.focus({ preventScroll: true });
-  }, [stepIndex]);
+  }, [safeStepIndex]);
 
   function goToStep(next: number) {
-    setStepIndex(next);
+    setStepIndex(Math.max(0, Math.min(next, steps.length - 1)));
+  }
+
+  function goTo(id: StepId) {
+    const next = steps.findIndex((step) => step.id === id);
+    if (next >= 0) setStepIndex(next);
   }
 
   async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
@@ -257,7 +277,7 @@ export function OnboardingFlow({
       cleaned === savedProfile.displayName &&
       namePublic === savedProfile.namePublic
     ) {
-      goToStep(1);
+      goTo("mode");
       return;
     }
     setSavingProfile(true);
@@ -275,7 +295,7 @@ export function OnboardingFlow({
       });
       setNameInput(data.account.displayName);
       setNamePublic(data.account.namePublic);
-      goToStep(1);
+      goTo("mode");
     } catch (caught) {
       if (caught instanceof ApiClientError) {
         if (caught.field === "displayName") setNameError(caught.message);
@@ -298,128 +318,67 @@ export function OnboardingFlow({
   const activeWearableMeta =
     WEARABLES.find((item) => item.id === activeWearable) ?? WEARABLES[0]!;
 
+  const headingClass =
+    "display-title text-[1.55rem] leading-tight text-on-surface focus:outline-none sm:text-[1.85rem]";
+  const introClass = "mt-2 max-w-xl text-sm leading-relaxed text-muted";
+  const footerClass =
+    "mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5";
+  const backIcon = (
+    <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.9} />
+  );
+  const nextIcon = (
+    <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.9} />
+  );
+
   return (
-    <main className="min-h-dvh bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pt-[calc(1.5rem+env(safe-area-inset-top))] lg:grid lg:place-items-center lg:px-8">
-      <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-[1.75rem] bg-surface shadow-panel lg:grid-cols-[19rem_minmax(0,1fr)]">
-        <aside className="relative flex flex-col justify-between overflow-hidden bg-[#0b2428] px-5 py-5 text-[#eef5f2] sm:px-7 sm:py-7 lg:min-h-[42rem] lg:px-8 lg:py-9">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <BrandMark size={30} />
-              <span className="wordmark text-[1.1rem] leading-none text-[#eef5f2]">
-                zone2.fyi
-              </span>
-            </div>
-
-            <div className="mt-8 hidden lg:block">
-              <p className="text-xs font-semibold tracking-wide text-[#5fe0cc]">
-                Account setup
-              </p>
-              <h2 className="display-title mt-2.5 text-[1.85rem] leading-[1.08] text-[#eef5f2]">
-                Your first week starts here.
-              </h2>
-              <p className="mt-3 max-w-[16.5rem] text-sm leading-relaxed text-[#b9cfcb]">
-                Connect your training data, choose the basics, and head to
-                your dashboard.
-              </p>
-            </div>
+    <main className="stage-glow min-h-dvh px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6 sm:pb-10 sm:pt-4 md:px-8">
+      <div className="mx-auto w-full max-w-2xl">
+        <header className="flex items-center justify-between gap-3 py-2">
+          <div className="flex items-center gap-2">
+            <Mascot
+              bare
+              pose="run"
+              size={36}
+              className="-rotate-6 opacity-90"
+            />
+            <span className="wordmark text-[1.1rem] leading-none text-on-surface">
+              zone2.fyi
+            </span>
           </div>
+          <p className="tnum text-xs text-muted">
+            Step {safeStepIndex + 1} of {steps.length}
+          </p>
+        </header>
 
-          <ol className="mt-7 hidden lg:block" aria-label="Setup steps">
-            {STEPS.map((step, index) => {
-              const done = index < stepIndex;
-              const current = index === stepIndex;
-              return (
-                <li
-                  key={step.id}
-                  aria-current={current ? "step" : undefined}
-                  className="relative flex gap-3 pb-6 last:pb-0"
-                >
-                  {index < STEPS.length - 1 ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-4 top-8 h-[calc(100%-1.5rem)] w-px bg-white/15"
-                    />
-                  ) : null}
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "relative z-10 grid size-8 shrink-0 place-items-center rounded-full border text-xs font-semibold",
-                      done &&
-                        "border-[#5fe0cc] bg-[#5fe0cc] text-[#003731]",
-                      current &&
-                        "border-[#ff9a70] bg-[#ff9a70] text-[#3b1200]",
-                      !done &&
-                        !current &&
-                        "border-white/20 text-[#b9cfcb]",
-                    )}
-                  >
-                    {done ? (
-                      <Check className="size-4" strokeWidth={2.4} />
-                    ) : (
-                      index + 1
-                    )}
-                  </span>
-                  <div className="min-w-0">
-                    <p
-                      className={cn(
-                        "text-sm font-semibold",
-                        current
-                          ? "text-[#eef5f2]"
-                          : done
-                            ? "text-[#d8e8e4]"
-                            : "text-[#9db5b1]",
-                      )}
-                    >
-                      {step.label}
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#8aa3a0]">
-                      {step.description}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+        <div
+          role="progressbar"
+          aria-label="Setup progress"
+          aria-valuemin={1}
+          aria-valuemax={steps.length}
+          aria-valuenow={safeStepIndex + 1}
+          className="mt-3 flex gap-1.5"
+        >
+          {steps.map((item, index) => (
+            <span
+              key={item.id}
+              aria-hidden="true"
+              className={cn(
+                "h-1 flex-1 rounded-full transition-colors duration-200 motion-reduce:transition-none",
+                index <= safeStepIndex ? "bg-primary" : "bg-surface-container",
+              )}
+            />
+          ))}
+        </div>
 
-          <div className="mt-5 lg:mt-8">
-            <div className="lg:hidden">
-              <p className="text-xs font-medium text-[#5fe0cc]">
-                Step {stepIndex + 1} of {STEPS.length}
-              </p>
-              <p className="mt-1 text-base font-semibold text-[#eef5f2]">
-                {STEPS[stepIndex]!.label}
-              </p>
-              <div className="mt-3 flex gap-1.5" aria-hidden="true">
-                {STEPS.map((step, index) => (
-                  <span
-                    key={step.id}
-                    className={cn(
-                      "h-1 flex-1 rounded-full",
-                      index <= stepIndex ? "bg-[#ff9a70]" : "bg-white/15",
-                    )}
-                  />
-                ))}
-              </div>
-            </div>
-            <p className="hidden text-xs leading-relaxed text-[#8aa3a0] lg:block">
-              Wearable keys stay in this browser&apos;s encrypted session.
-            </p>
-          </div>
-        </aside>
-
-        <section className="min-w-0 bg-surface px-5 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
-          {stepIndex === 0 ? (
+        <section className="mt-5 rounded-2xl surface-3d p-5 shadow-panel sm:p-7">
+          {currentStep.id === "profile" ? (
             <form onSubmit={handleProfileSubmit} noValidate>
-              <h1
-                ref={headingRef}
-                tabIndex={-1}
-                className="display-title text-[1.7rem] leading-[1.08] text-on-surface focus:outline-none sm:text-[2.05rem]"
-              >
-                What should we call you?
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
+                What&apos;s your name?
               </h1>
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted">
-                This is your account name. It shows in the app and beside
-                your messages. You can change it later in Settings.
+              <p className={introClass}>
+                This is how you show up in zone2.fyi. You can change it later in
+                Settings.
               </p>
 
               <div className="mt-6 divide-y divide-outline rounded-xl border border-outline">
@@ -447,10 +406,7 @@ export function OnboardingFlow({
                     disabled={savingProfile}
                     aria-invalid={nameError ? true : undefined}
                     aria-describedby={nameError ? nameErrorId : undefined}
-                    className={inputClassName(
-                      Boolean(nameError),
-                      "mt-1.5 sm:max-w-md",
-                    )}
+                    className={inputClassName(Boolean(nameError), "mt-1.5")}
                   />
                   {nameError ? (
                     <p
@@ -495,8 +451,16 @@ export function OnboardingFlow({
                 </div>
               ) : null}
 
-              <div className="mt-7 flex flex-wrap items-center justify-end gap-3 border-t border-outline pt-5">
-                <Button type="submit" size="lg" disabled={savingProfile}>
+              <div className={footerClass}>
+                <p className="hidden text-xs text-muted sm:block">
+                  Your name and public setting save together.
+                </p>
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={savingProfile}
+                  className="ml-auto"
+                >
                   {savingProfile ? (
                     <LoaderCircle
                       aria-hidden="true"
@@ -504,30 +468,20 @@ export function OnboardingFlow({
                     />
                   ) : null}
                   {savingProfile ? "Saving..." : "Continue"}
-                  {savingProfile ? null : (
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={1.9}
-                    />
-                  )}
+                  {savingProfile ? null : nextIcon}
                 </Button>
               </div>
             </form>
           ) : null}
 
-          {stepIndex === 1 ? (
+          {currentStep.id === "mode" ? (
             <>
-              <h1
-                ref={headingRef}
-                tabIndex={-1}
-                className="display-title text-[1.7rem] leading-[1.08] text-on-surface focus:outline-none sm:text-[2.05rem]"
-              >
-                Will you use zone2.fyi as an athlete or a coach?
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
+                Athlete or coach?
               </h1>
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted">
-                This sets your sidebar and home page. You can switch modes any
-                time from the account menu.
+              <p className={introClass}>
+                This sets your navigation and home page. You can switch modes
+                any time from the account menu.
               </p>
 
               <div
@@ -539,22 +493,26 @@ export function OnboardingFlow({
                   const Icon = option.icon;
                   const selected = preferences.accountMode === option.value;
                   return (
-                    <button
+                    <label
                       key={option.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() =>
-                        setPreference({ accountMode: option.value })
-                      }
                       className={cn(
-                        "flex flex-col rounded-xl border p-4 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        "flex cursor-pointer flex-col rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                         selected
                           ? "border-primary bg-primary-container/45"
-                          : "border-outline bg-surface-muted/35 hover:bg-surface-muted",
+                          : "border-outline bg-surface hover:bg-surface-muted/60",
                       )}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <input
+                        type="radio"
+                        name="onboarding-account-mode"
+                        value={option.value}
+                        checked={selected}
+                        onChange={() =>
+                          setPreference({ accountMode: option.value })
+                        }
+                        className="sr-only"
+                      />
+                      <span className="flex items-start justify-between gap-2">
                         <span
                           aria-hidden="true"
                           className={cn(
@@ -573,16 +531,16 @@ export function OnboardingFlow({
                             strokeWidth={2}
                           />
                         ) : null}
-                      </div>
-                      <p className="mt-3 text-sm font-semibold text-on-surface">
+                      </span>
+                      <span className="mt-3 block text-sm font-semibold text-on-surface">
                         {option.label}
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-muted">
+                      </span>
+                      <span className="mt-1 block text-xs leading-relaxed text-muted">
                         {option.summary}
-                      </p>
-                      <ul className="mt-3 space-y-1">
+                      </span>
+                      <span className="mt-3 block space-y-1">
                         {option.points.map((point) => (
-                          <li
+                          <span
                             key={point}
                             className="flex items-start gap-1.5 text-xs leading-relaxed text-muted"
                           >
@@ -592,54 +550,91 @@ export function OnboardingFlow({
                               strokeWidth={2.4}
                             />
                             {point}
-                          </li>
+                          </span>
                         ))}
-                      </ul>
-                    </button>
+                      </span>
+                    </label>
                   );
                 })}
               </div>
 
-              <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5">
-                <Button variant="outline" size="lg" onClick={() => goToStep(0)}>
-                  <ArrowLeft
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={1.9}
-                  />
+              <div className={footerClass}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => goTo("profile")}
+                >
+                  {backIcon}
                   Back
                 </Button>
                 <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
-                  You picked {modeLabel.toLowerCase()} mode.
+                  {isCoachMode
+                    ? "Next: add your first athlete."
+                    : "Athlete mode picks Calendar as your home."}
                 </p>
                 <Button size="lg" onClick={() => goToStep(2)}>
-                  Continue
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={1.9}
-                  />
+                  {isCoachMode ? "Add your first athlete" : "Continue"}
+                  {nextIcon}
                 </Button>
               </div>
             </>
           ) : null}
 
-          {stepIndex === 2 ? (
+          {currentStep.id === "athlete" ? (
             <>
-              <h1
-                ref={headingRef}
-                tabIndex={-1}
-                className="display-title text-[1.7rem] leading-[1.08] text-on-surface focus:outline-none sm:text-[2.05rem]"
-              >
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
+                Add your first athlete
+              </h1>
+              <p className={introClass}>
+                Search by public name or public ID. They get a request to
+                accept, then their training shows up in your Athletes list.
+              </p>
+
+              <CoachFirstAthleteStep
+                requested={firstAthlete}
+                onRequested={setFirstAthlete}
+              />
+
+              <div className={footerClass}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => goTo("mode")}
+                >
+                  {backIcon}
+                  Back
+                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {firstAthlete ? null : (
+                    <Button
+                      variant="ghost"
+                      size="lg"
+                      onClick={() => goTo("wearable")}
+                    >
+                      Skip for now
+                    </Button>
+                  )}
+                  <Button size="lg" onClick={() => goTo("wearable")}>
+                    Continue
+                    {nextIcon}
+                  </Button>
+                </div>
+              </div>
+            </>
+          ) : null}
+
+          {currentStep.id === "wearable" ? (
+            <>
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
                 Connect your wearable
               </h1>
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted">
+              <p className={introClass}>
                 Pick where your training data comes from. You can add another
                 source or change this later in Settings.
               </p>
 
               <div
-                role="tablist"
+                role="radiogroup"
                 aria-label="Wearable connection"
                 className="mt-5 grid gap-3 sm:grid-cols-2"
               >
@@ -648,22 +643,24 @@ export function OnboardingFlow({
                   const selected = activeWearable === wearable.id;
                   const isConnected = connected[wearable.id];
                   return (
-                    <button
+                    <label
                       key={wearable.id}
-                      id={`wearable-tab-${wearable.id}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      aria-controls="wearable-panel"
-                      onClick={() => setActiveWearable(wearable.id)}
                       className={cn(
-                        "rounded-xl border p-4 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        "cursor-pointer rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                         selected
                           ? "border-primary bg-primary-container/45"
-                          : "border-outline bg-surface-muted/35 hover:bg-surface-muted",
+                          : "border-outline bg-surface hover:bg-surface-muted/60",
                       )}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <input
+                        type="radio"
+                        name="onboarding-wearable"
+                        value={wearable.id}
+                        checked={selected}
+                        onChange={() => setActiveWearable(wearable.id)}
+                        className="sr-only"
+                      />
+                      <span className="flex items-start justify-between gap-2">
                         <span
                           aria-hidden="true"
                           className={cn(
@@ -685,26 +682,26 @@ export function OnboardingFlow({
                             Connected
                           </span>
                         ) : wearable.id === "intervals" ? (
-                          <span className="rounded-full bg-surface px-2 py-0.5 text-[0.68rem] font-medium text-muted">
+                          <span className="rounded-full bg-surface-container px-2 py-0.5 text-[0.68rem] font-medium text-muted">
                             Recommended
                           </span>
                         ) : null}
-                      </div>
-                      <p className="mt-3 text-sm font-semibold text-on-surface">
+                      </span>
+                      <span className="mt-3 block text-sm font-semibold text-on-surface">
                         {wearable.name}
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-muted">
+                      </span>
+                      <span className="mt-1 block text-xs leading-relaxed text-muted">
                         {wearable.summary}
-                      </p>
-                    </button>
+                      </span>
+                    </label>
                   );
                 })}
               </div>
 
               <div
                 id="wearable-panel"
-                role="tabpanel"
-                aria-labelledby={`wearable-tab-${activeWearable}`}
+                role="region"
+                aria-label={`${activeWearableMeta.name} connection`}
                 className="mt-4"
               >
                 {connected[activeWearable] ? (
@@ -730,7 +727,7 @@ export function OnboardingFlow({
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-outline bg-surface-muted/25 px-4 pb-4 pt-3 sm:px-5">
+                  <div className="rounded-xl border border-outline bg-surface-muted/30 px-4 pb-4 pt-1 sm:px-5">
                     <AddConnectionForm
                       provider={activeWearable}
                       onConnected={handleConnected}
@@ -739,50 +736,42 @@ export function OnboardingFlow({
                 )}
               </div>
 
-              <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5">
-                <div className="flex flex-wrap items-center gap-4">
-                  <Button variant="outline" size="lg" onClick={() => goToStep(1)}>
-                    <ArrowLeft
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={1.9}
-                    />
-                    Back
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => goToStep(3)}
-                    className="rounded-md text-sm font-medium text-muted underline-offset-4 transition-colors hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    I&apos;ll connect later
-                  </button>
-                </div>
+              <div className={footerClass}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => goToStep(safeStepIndex - 1)}
+                >
+                  {backIcon}
+                  Back
+                </Button>
                 <Button
                   size="lg"
                   disabled={!hasWearable}
-                  onClick={() => goToStep(3)}
+                  onClick={() => goTo("settings")}
                 >
                   Continue
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={1.9}
-                  />
+                  {nextIcon}
                 </Button>
               </div>
+              <p className="mt-3 text-right text-xs text-muted">
+                <button
+                  type="button"
+                  onClick={() => goTo("settings")}
+                  className="rounded-md font-medium text-muted underline-offset-4 transition-colors hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  I&apos;ll connect later
+                </button>
+              </p>
             </>
           ) : null}
 
-          {stepIndex === 3 ? (
+          {currentStep.id === "settings" ? (
             <>
-              <h1
-                ref={headingRef}
-                tabIndex={-1}
-                className="display-title text-[1.7rem] leading-[1.08] text-on-surface focus:outline-none sm:text-[2.05rem]"
-              >
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
                 Set up your main settings
               </h1>
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted">
+              <p className={introClass}>
                 These apply right away. You can change them any time from
                 Settings.
               </p>
@@ -905,42 +894,34 @@ export function OnboardingFlow({
                 </div>
               </div>
 
-              <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5">
-                <Button variant="outline" size="lg" onClick={() => goToStep(2)}>
-                  <ArrowLeft
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={1.9}
-                  />
+              <div className={footerClass}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => goTo("wearable")}
+                >
+                  {backIcon}
                   Back
                 </Button>
                 <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
                   Changes save automatically.
                 </p>
-                <Button size="lg" onClick={() => goToStep(4)}>
+                <Button size="lg" onClick={() => goTo("finish")}>
                   Continue
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={1.9}
-                  />
+                  {nextIcon}
                 </Button>
               </div>
             </>
           ) : null}
 
-          {stepIndex === 4 ? (
+          {currentStep.id === "finish" ? (
             <>
-              <h1
-                ref={headingRef}
-                tabIndex={-1}
-                className="display-title text-[1.7rem] leading-[1.08] text-on-surface focus:outline-none sm:text-[2.05rem]"
-              >
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
                 Your training home is ready
               </h1>
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted">
-                Check your setup, then open your dashboard. You can change
-                any of this in Settings.
+              <p className={introClass}>
+                Check your setup, then take a short tour of the app. You can
+                change any of this later in Settings.
               </p>
 
               <div className="mt-6 overflow-hidden rounded-xl border border-outline">
@@ -973,13 +954,44 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(1)}
+                      onClick={() => goTo("mode")}
                       aria-label="Change account mode"
-                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className={summaryChangeClass()}
                     >
                       Change
                     </button>
                   </div>
+                  {isCoachMode ? (
+                    <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                      <dt className="text-xs font-medium text-muted">
+                        First athlete
+                      </dt>
+                      <dd className="min-w-0 break-words text-sm font-medium text-on-surface">
+                        {firstAthlete ? (
+                          <>
+                            {firstAthlete.name}
+                            <span className="font-normal text-muted">
+                              {firstAthlete.status === "accepted"
+                                ? " · Already connected"
+                                : " · Request sent"}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="font-normal text-muted">
+                            Skipped for now
+                          </span>
+                        )}
+                      </dd>
+                      <button
+                        type="button"
+                        onClick={() => goTo("athlete")}
+                        aria-label="Change first athlete"
+                        className={summaryChangeClass()}
+                      >
+                        Change
+                      </button>
+                    </div>
+                  ) : null}
                   <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
                     <dt className="text-xs font-medium text-muted">Wearable</dt>
                     <dd className="text-sm font-medium text-on-surface">
@@ -987,9 +999,9 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(2)}
+                      onClick={() => goTo("wearable")}
                       aria-label="Change wearable"
-                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className={summaryChangeClass()}
                     >
                       Change
                     </button>
@@ -1001,9 +1013,9 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(3)}
+                      onClick={() => goTo("settings")}
                       aria-label="Change units and appearance"
-                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className={summaryChangeClass()}
                     >
                       Change
                     </button>
@@ -1017,9 +1029,9 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(3)}
+                      onClick={() => goTo("settings")}
                       aria-label="Change appearance"
-                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className={summaryChangeClass()}
                     >
                       Change
                     </button>
@@ -1031,9 +1043,9 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(3)}
+                      onClick={() => goTo("settings")}
                       aria-label="Change calendar settings"
-                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className={summaryChangeClass()}
                     >
                       Change
                     </button>
@@ -1050,17 +1062,15 @@ export function OnboardingFlow({
                     </dd>
                     <button
                       type="button"
-                      onClick={() => goToStep(0)}
+                      onClick={() => goTo("profile")}
                       aria-label="Change name and public account"
-                      className="w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className={summaryChangeClass()}
                     >
                       Change
                     </button>
                   </div>
                   <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">
-                      Account
-                    </dt>
+                    <dt className="text-xs font-medium text-muted">Account</dt>
                     <dd className="min-w-0 break-words text-sm font-medium text-on-surface">
                       {account.email}
                     </dd>
@@ -1075,33 +1085,39 @@ export function OnboardingFlow({
                 </p>
               ) : null}
 
-              <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-outline pt-5">
-                <Link
-                  href={homeHref}
-                  className={buttonClassName({ size: "lg" })}
-                >
-                  {homeLabel}
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={1.9}
-                  />
-                </Link>
-                {homeHref !== "/settings" ? (
+              <div className="mt-7 border-t border-outline pt-5">
+                <div className="flex flex-wrap items-center gap-3">
                   <Link
-                    href="/settings"
-                    className={buttonClassName({
-                      variant: "outline",
-                      size: "lg",
-                    })}
+                    href={`${homeHref}?tour=1`}
+                    className={buttonClassName({ size: "lg" })}
                   >
-                    Open Settings
+                    Start the tour
+                    {nextIcon}
                   </Link>
-                ) : null}
+                  {homeHref !== "/settings" ? (
+                    <Link
+                      href="/settings"
+                      className={buttonClassName({
+                        variant: "outline",
+                        size: "lg",
+                      })}
+                    >
+                      Open Settings
+                    </Link>
+                  ) : null}
+                </div>
+                <p className="mt-3 text-xs leading-relaxed text-muted">
+                  Opens {destinationLabel} and shows you around the app. You
+                  can skip the tour at any time.
+                </p>
               </div>
             </>
           ) : null}
         </section>
+
+        <p className="mt-4 text-center text-xs leading-relaxed text-muted">
+          Wearable keys stay in this browser&apos;s encrypted session.
+        </p>
       </div>
     </main>
   );
