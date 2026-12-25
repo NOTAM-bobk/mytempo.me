@@ -8,7 +8,10 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiJson, ApiClientError } from "@/lib/api-client";
 import type { DateRange } from "@/lib/calendar";
-import { browserTimeZone } from "@/lib/google/shared";
+import {
+  browserTimeZone,
+  type GoogleCalendarOption,
+} from "@/lib/google/shared";
 import type { GoogleSyncCounts } from "@/lib/google/sync-state";
 import {
   toGoogleTaskCalendarEvent,
@@ -50,9 +53,40 @@ export function useGoogleTasks(range: DateRange | null, enabled: boolean) {
   });
 }
 
+export type GoogleCalendarListData = {
+  calendars: GoogleCalendarOption[];
+  selectedId: string;
+  needsReconnect: boolean;
+};
+
+/** Google calendars the athlete can overlay, for the calendar settings menu. */
+export function useGoogleCalendarList(enabled: boolean) {
+  return useQuery<GoogleCalendarListData, Error>({
+    queryKey: ["google-calendar", "calendars"] as const,
+    queryFn: async () => {
+      const data = await apiJson<{
+        ok: true;
+        calendars: GoogleCalendarOption[];
+        selectedId: string;
+        needsReconnect?: boolean;
+      }>("/api/google/calendar/calendars");
+      return {
+        calendars: data.calendars,
+        selectedId: data.selectedId,
+        needsReconnect: data.needsReconnect === true,
+      };
+    },
+    enabled,
+    staleTime: 5 * 60 * 1_000,
+    retry: shouldRetryApiQuery,
+    retryDelay: apiRetryDelay,
+  });
+}
+
 export function googleCalendarEventsQueryKey(
   range: DateRange,
   timeZone: string | null = null,
+  calendarIds: readonly string[] | null = null,
 ) {
   return [
     "google-calendar",
@@ -60,33 +94,44 @@ export function googleCalendarEventsQueryKey(
     range.from,
     range.to,
     timeZone ?? "",
+    calendarIds === null ? "default" : calendarIds.join(","),
   ] as const;
 }
 
 /**
- * Events from the chosen Google Calendar in the calendar window, mapped to
- * read-only entries. Timed events are requested in the viewer's time zone.
+ * Events from the chosen Google Calendar, or from the chosen overlay
+ * calendars when `calendarIds` is set, in the calendar window mapped to
+ * read-only entries. Timed events use the viewer's time zone. An empty
+ * `calendarIds` list shows no Google Calendar events.
  */
 export function useGoogleCalendarEvents(
   range: DateRange | null,
   enabled: boolean,
+  calendarIds: readonly string[] | null = null,
 ) {
   const timeZone = browserTimeZone();
+  const hasCalendars = calendarIds === null || calendarIds.length > 0;
   return useQuery<CalendarEventSummary[], Error>({
     queryKey: range
-      ? googleCalendarEventsQueryKey(range, timeZone)
+      ? googleCalendarEventsQueryKey(range, timeZone, calendarIds)
       : (["google-calendar", "events", "idle"] as const),
     queryFn: async () => {
       if (!range) return [];
       const tz = timeZone ? `&tz=${encodeURIComponent(timeZone)}` : "";
+      const calendars =
+        calendarIds === null
+          ? ""
+          : calendarIds
+              .map((id) => `&calendar=${encodeURIComponent(id)}`)
+              .join("");
       const data = await apiJson<{ events: CalendarEventSummary[] }>(
         `/api/google/calendar/events?oldest=${encodeURIComponent(
           range.from,
-        )}&newest=${encodeURIComponent(range.to)}${tz}`,
+        )}&newest=${encodeURIComponent(range.to)}${tz}${calendars}`,
       );
       return data.events;
     },
-    enabled: enabled && range !== null,
+    enabled: enabled && range !== null && hasCalendars,
     staleTime: 5 * 60 * 1_000,
     placeholderData: keepPreviousData,
     retry: shouldRetryApiQuery,

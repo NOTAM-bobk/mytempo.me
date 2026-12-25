@@ -24,6 +24,7 @@ const MAX_TASK_LISTS = 5;
 const MAX_TASK_LISTS_LISTED = 100;
 const MAX_TASK_PAGES_PER_LIST = 4;
 const MAX_GOOGLE_ITEMS = 500;
+const MAX_OVERLAY_EVENTS = 1_500;
 const MAX_CALENDAR_PAGES = 4;
 
 export type GoogleFailureKind =
@@ -533,6 +534,67 @@ export async function listGoogleCalendarEvents(
     (raw) => parseGoogleCalendarEvent(raw, { timeZone }),
     requestOptions,
   );
+}
+
+/**
+ * Read Google Calendar events for one or more overlay calendars. When more
+ * than one calendar is read, event IDs include the calendar ID so equal
+ * Google event IDs in two calendars do not collide. A calendar that was
+ * deleted or is no longer readable is skipped while the others still load.
+ */
+export async function listGoogleCalendarEventsForCalendars(
+  accessToken: string,
+  range: { from: DateKey; to: DateKey },
+  calendarIds: readonly string[],
+  options: GoogleRequestOptions & { timeZone?: string | null } = {},
+): Promise<CalendarEventSummary[]> {
+  const ids = [...new Set(calendarIds)];
+  if (ids.length === 0) {
+    return listGoogleCalendarEvents(accessToken, range, options);
+  }
+  if (ids.length === 1) {
+    return listGoogleCalendarEvents(accessToken, range, {
+      ...options,
+      calendarId: ids[0],
+    });
+  }
+  const { timeZone, ...requestOptions } = options;
+  const events: CalendarEventSummary[] = [];
+  const seen = new Set<string>();
+  let loaded = 0;
+  let firstError: unknown = null;
+  for (const calendarId of ids) {
+    if (events.length >= MAX_OVERLAY_EVENTS) break;
+    try {
+      const list = await listGoogleCalendarEvents(accessToken, range, {
+        ...requestOptions,
+        calendarId,
+        timeZone,
+      });
+      loaded += 1;
+      for (const event of list) {
+        const rawId = event.id.startsWith("google-calendar:")
+          ? event.id.slice("google-calendar:".length)
+          : event.id;
+        const id = `google-calendar:${calendarId}:${rawId}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        events.push({ ...event, id });
+        if (events.length >= MAX_OVERLAY_EVENTS) break;
+      }
+    } catch (error) {
+      if (
+        error instanceof GoogleApiError &&
+        (error.kind === "not_found" || error.kind === "forbidden")
+      ) {
+        firstError ??= error;
+        continue;
+      }
+      throw error;
+    }
+  }
+  if (loaded === 0 && firstError) throw firstError;
+  return events;
 }
 
 /** Google Calendar events that zone2.fyi copied from planned training. */

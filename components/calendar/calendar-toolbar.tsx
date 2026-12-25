@@ -5,6 +5,7 @@ import {
   useId,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -19,7 +20,11 @@ import {
   SlidersHorizontal,
   Upload,
 } from "lucide-react";
-import { CalendarDisplayMenu } from "@/components/calendar/calendar-display-menu";
+import {
+  CalendarDisplayMenu,
+  DEFAULT_CALENDAR_SOURCES,
+  type CalendarSources,
+} from "@/components/calendar/calendar-display-menu";
 import { CalendarMobileMenu } from "@/components/calendar/calendar-mobile-menu";
 import {
   SegmentedControl,
@@ -54,6 +59,15 @@ const MONTHS = [
 
 const MIN_YEAR = Number(MIN_DATE_KEY.slice(0, 4));
 const MAX_YEAR = Number(MAX_DATE_KEY.slice(0, 4));
+const YEARS_PER_PAGE = 12;
+
+/** First year in the 12-year page that contains `year`. */
+function yearPageStart(year: number): number {
+  const clamped = Math.min(Math.max(year, MIN_YEAR), MAX_YEAR);
+  return (
+    MIN_YEAR + Math.floor((clamped - MIN_YEAR) / YEARS_PER_PAGE) * YEARS_PER_PAGE
+  );
+}
 
 const ICON_CHIP_CLASS =
   "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-medium text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-on-surface active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
@@ -77,9 +91,15 @@ const MOBILE_ADD_CLASS =
 const MOBILE_MENU_CLASS =
   "inline-flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface transition-colors duration-150 hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
+type PickerMode = "months" | "years";
+
+const YEAR_LABEL_CLASS =
+  "tnum inline-flex h-10 min-w-0 items-center gap-1 rounded-lg px-2.5 text-sm font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-8 md:text-[13px]";
+
 /**
- * Month name button for the calendar toolbar. It has no arrows: click the
- * month name to open a month picker for any year from 2000 to 2100.
+ * Month name button for the calendar toolbar. Click the month name to open a
+ * month picker for any year from 2000 to 2100. Click the year inside the
+ * picker to switch the grid from months to years and jump years fast.
  */
 function MonthSwitcher({
   monthLabel,
@@ -95,16 +115,24 @@ function MonthSwitcher({
   onToday: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<PickerMode>("months");
   const selectedYear = Number(anchorKey.slice(0, 4));
   const selectedMonth = Number(anchorKey.slice(5, 7)) - 1;
   const [viewYear, setViewYear] = useState(selectedYear);
+  const [yearStart, setYearStart] = useState(() =>
+    yearPageStart(selectedYear),
+  );
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const selectedRef = useRef<HTMLButtonElement>(null);
   const monthRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const yearRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const pendingFocusRef = useRef<"month" | "year" | null>(null);
   const panelId = useId();
   const todayYear = Number(todayKey.slice(0, 4));
   const todayMonth = Number(todayKey.slice(5, 7)) - 1;
+  const lastYearOnPage = Math.min(yearStart + YEARS_PER_PAGE - 1, MAX_YEAR);
+  const yearCount = lastYearOnPage - yearStart + 1;
 
   useEffect(() => {
     if (!open) return;
@@ -125,9 +153,65 @@ function MonthSwitcher({
     };
   }, [open]);
 
+  // Move keyboard focus after the grid switches between months and years.
+  useEffect(() => {
+    if (!open || !pendingFocusRef.current) return;
+    const target = pendingFocusRef.current;
+    pendingFocusRef.current = null;
+    let node: HTMLButtonElement | null | undefined;
+    if (target === "year") {
+      const index = viewYear - yearStart;
+      node =
+        index >= 0 && index < yearCount
+          ? yearRefs.current[index]
+          : yearRefs.current.find((item) => item && !item.disabled);
+    } else {
+      node =
+        viewYear === selectedYear
+          ? monthRefs.current[selectedMonth]
+          : monthRefs.current[viewYear === todayYear ? todayMonth : 0];
+    }
+    node?.focus({ preventScroll: true });
+  }, [
+    open,
+    mode,
+    viewYear,
+    yearStart,
+    yearCount,
+    selectedYear,
+    selectedMonth,
+    todayYear,
+    todayMonth,
+  ]);
+
   function toggle() {
-    if (!open) setViewYear(selectedYear);
+    if (!open) {
+      setViewYear(selectedYear);
+      setYearStart(yearPageStart(selectedYear));
+      setMode("months");
+      pendingFocusRef.current = null;
+    }
     setOpen((value) => !value);
+  }
+
+  function showYears() {
+    setYearStart(yearPageStart(viewYear));
+    setMode("years");
+    pendingFocusRef.current = "year";
+  }
+
+  function showMonths() {
+    setMode("months");
+    pendingFocusRef.current = "month";
+  }
+
+  function shiftYearPage(direction: -1 | 1) {
+    setYearStart((start) =>
+      Math.min(
+        Math.max(start + direction * YEARS_PER_PAGE, MIN_YEAR),
+        yearPageStart(MAX_YEAR),
+      ),
+    );
   }
 
   function pickMonth(monthIndex: number) {
@@ -136,11 +220,39 @@ function MonthSwitcher({
     buttonRef.current?.focus();
   }
 
+  function pickYear(year: number) {
+    setViewYear(year);
+    setMode("months");
+    pendingFocusRef.current = "month";
+  }
+
   function pickToday() {
     onToday();
     setOpen(false);
     buttonRef.current?.focus();
   }
+
+  function handleYearKeyDown(
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    const step =
+      event.key === "ArrowRight"
+        ? 1
+        : event.key === "ArrowLeft"
+          ? -1
+          : event.key === "ArrowDown"
+            ? 3
+            : event.key === "ArrowUp"
+              ? -3
+              : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const next = index + step;
+    if (next >= 0 && next < yearCount) yearRefs.current[next]?.focus();
+  }
+
+  const showingYears = mode === "years";
 
   return (
     <div ref={rootRef} className="relative min-w-0">
@@ -173,16 +285,24 @@ function MonthSwitcher({
         <div
           id={panelId}
           role="dialog"
-          aria-label="Switch month"
+          aria-label={showingYears ? "Switch year" : "Switch month"}
           className="menu-enter absolute left-0 top-[calc(100%+0.375rem)] z-50 w-[18.5rem] max-w-[calc(100vw-3.5rem)] rounded-xl border border-outline bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-2.5 shadow-panel backdrop-blur-xl md:w-[16.5rem] md:max-w-[calc(100vw-4rem)] md:p-2"
         >
           <div className="flex items-center justify-between gap-1 pb-1">
             <button
               type="button"
-              onClick={() => setViewYear((year) => Math.max(MIN_YEAR, year - 1))}
-              disabled={viewYear <= MIN_YEAR}
-              aria-label="Previous year"
-              title="Previous year"
+              onClick={() =>
+                showingYears
+                  ? shiftYearPage(-1)
+                  : setViewYear((year) => Math.max(MIN_YEAR, year - 1))
+              }
+              disabled={
+                showingYears ? yearStart <= MIN_YEAR : viewYear <= MIN_YEAR
+              }
+              aria-label={
+                showingYears ? "Previous 12 years" : "Previous year"
+              }
+              title={showingYears ? "Previous 12 years" : "Previous year"}
               className={YEAR_BUTTON_CLASS}
             >
               <ChevronLeft
@@ -191,18 +311,53 @@ function MonthSwitcher({
                 strokeWidth={1.75}
               />
             </button>
-            <span
-              aria-live="polite"
-              className="tnum text-sm font-semibold text-on-surface"
-            >
-              {viewYear}
-            </span>
+            {showingYears ? (
+              <button
+                type="button"
+                onClick={showMonths}
+                aria-label={`Years ${yearStart} to ${lastYearOnPage}, back to months for ${viewYear}`}
+                title="Back to months"
+                className={YEAR_LABEL_CLASS}
+              >
+                <span aria-live="polite">
+                  {yearStart}–{lastYearOnPage}
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 rotate-180 text-muted"
+                  strokeWidth={1.75}
+                />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={showYears}
+                aria-label={`Choose a year, ${viewYear}`}
+                title="Switch to years"
+                className={YEAR_LABEL_CLASS}
+              >
+                <span aria-live="polite">{viewYear}</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-muted"
+                  strokeWidth={1.75}
+                />
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setViewYear((year) => Math.min(MAX_YEAR, year + 1))}
-              disabled={viewYear >= MAX_YEAR}
-              aria-label="Next year"
-              title="Next year"
+              onClick={() =>
+                showingYears
+                  ? shiftYearPage(1)
+                  : setViewYear((year) => Math.min(MAX_YEAR, year + 1))
+              }
+              disabled={
+                showingYears
+                  ? yearStart + YEARS_PER_PAGE > MAX_YEAR
+                  : viewYear >= MAX_YEAR
+              }
+              aria-label={showingYears ? "Next 12 years" : "Next year"}
+              title={showingYears ? "Next 12 years" : "Next year"}
               className={YEAR_BUTTON_CLASS}
             >
               <ChevronRight
@@ -213,54 +368,90 @@ function MonthSwitcher({
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-1">
-            {MONTHS.map((month, index) => {
-              const isSelected =
-                viewYear === selectedYear && index === selectedMonth;
-              const isThisMonth =
-                viewYear === todayYear && index === todayMonth;
-              return (
-                <button
-                  key={month.short}
-                  ref={(node) => {
-                    monthRefs.current[index] = node;
-                    if (node && isSelected) selectedRef.current = node;
-                  }}
-                  type="button"
-                  onClick={() => pickMonth(index)}
-                  onKeyDown={(event) => {
-                    const step =
-                      event.key === "ArrowRight"
-                        ? 1
-                        : event.key === "ArrowLeft"
-                          ? -1
-                          : event.key === "ArrowDown"
-                            ? 3
-                            : event.key === "ArrowUp"
-                              ? -3
-                              : 0;
-                    if (step === 0) return;
-                    event.preventDefault();
-                    const next = (index + step + 12) % 12;
-                    monthRefs.current[next]?.focus();
-                  }}
-                  aria-label={`${month.long} ${viewYear}`}
-                  aria-pressed={isSelected}
-                  aria-current={isThisMonth ? "date" : undefined}
-                  className={cn(
-                    "tnum h-11 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9 md:text-[13px]",
-                    isSelected
-                      ? "bg-primary text-on-primary hover:bg-primary-hover"
-                      : isThisMonth
-                        ? "bg-surface-muted text-primary hover:bg-surface-muted/75"
-                        : "text-on-surface hover:bg-surface-muted",
-                  )}
-                >
-                  {month.short}
-                </button>
-              );
-            })}
-          </div>
+          {showingYears ? (
+            <div className="grid grid-cols-3 gap-1">
+              {Array.from(
+                { length: yearCount },
+                (_, index) => yearStart + index,
+              ).map((year, index) => {
+                const isSelected = year === selectedYear;
+                const isThisYear = year === todayYear;
+                return (
+                  <button
+                    key={year}
+                    ref={(node) => {
+                      yearRefs.current[index] = node;
+                    }}
+                    type="button"
+                    onClick={() => pickYear(year)}
+                    onKeyDown={(event) => handleYearKeyDown(event, index)}
+                    aria-label={String(year)}
+                    aria-pressed={isSelected}
+                    aria-current={isThisYear ? "date" : undefined}
+                    className={cn(
+                      "tnum h-11 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9 md:text-[13px]",
+                      isSelected
+                        ? "bg-primary text-on-primary hover:bg-primary-hover"
+                        : isThisYear
+                          ? "bg-surface-muted text-primary hover:bg-surface-muted/75"
+                          : "text-on-surface hover:bg-surface-muted",
+                    )}
+                  >
+                    {year}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-1">
+              {MONTHS.map((month, index) => {
+                const isSelected =
+                  viewYear === selectedYear && index === selectedMonth;
+                const isThisMonth =
+                  viewYear === todayYear && index === todayMonth;
+                return (
+                  <button
+                    key={month.short}
+                    ref={(node) => {
+                      monthRefs.current[index] = node;
+                      if (node && isSelected) selectedRef.current = node;
+                    }}
+                    type="button"
+                    onClick={() => pickMonth(index)}
+                    onKeyDown={(event) => {
+                      const step =
+                        event.key === "ArrowRight"
+                          ? 1
+                          : event.key === "ArrowLeft"
+                            ? -1
+                            : event.key === "ArrowDown"
+                              ? 3
+                              : event.key === "ArrowUp"
+                                ? -3
+                                : 0;
+                      if (step === 0) return;
+                      event.preventDefault();
+                      const next = (index + step + 12) % 12;
+                      monthRefs.current[next]?.focus();
+                    }}
+                    aria-label={`${month.long} ${viewYear}`}
+                    aria-pressed={isSelected}
+                    aria-current={isThisMonth ? "date" : undefined}
+                    className={cn(
+                      "tnum h-11 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9 md:text-[13px]",
+                      isSelected
+                        ? "bg-primary text-on-primary hover:bg-primary-hover"
+                        : isThisMonth
+                          ? "bg-surface-muted text-primary hover:bg-surface-muted/75"
+                          : "text-on-surface hover:bg-surface-muted",
+                    )}
+                  >
+                    {month.short}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div className="mt-1.5 border-t border-outline pt-1.5">
             <button
@@ -305,6 +496,7 @@ export function CalendarToolbar({
   sportGroups,
   selectedSports,
   onSportsChange,
+  sources = DEFAULT_CALENDAR_SOURCES,
   children,
 }: {
   periodTitle: string;
@@ -330,6 +522,8 @@ export function CalendarToolbar({
   sportGroups: readonly SportGroupId[];
   selectedSports: ReadonlySet<SportGroupId>;
   onSportsChange: (next: Set<SportGroupId>) => void;
+  /** Connected task and Google Calendar sources for the display settings. */
+  sources?: CalendarSources;
   /** Extra right-side items, such as the optional progress week pill. */
   children?: ReactNode;
 }) {
@@ -552,6 +746,7 @@ export function CalendarToolbar({
             sportGroups={sportGroups}
             selectedSports={selectedSports}
             onSportsChange={onSportsChange}
+            sources={sources}
           />
         </div>
       </div>
@@ -571,6 +766,7 @@ export function CalendarToolbar({
           sportGroups={sportGroups}
           selectedSports={selectedSports}
           onSportsChange={onSportsChange}
+          sources={sources}
           onClose={() => setMenuOpen(false)}
         />
       ) : null}

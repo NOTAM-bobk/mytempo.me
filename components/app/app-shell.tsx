@@ -403,49 +403,60 @@ export function AppShell({
         inert={moreOpen || undefined}
         className={cn(
           "surface-3d fixed inset-y-2 left-2 z-40 hidden flex-col overflow-visible rounded-3xl transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex",
-          collapsed ? "w-14" : "w-56",
+          collapsed ? "w-16" : "w-56",
         )}
       >
-        <div className="flex shrink-0 items-center gap-2 pb-2 pl-3 pr-3.5 pt-3">
-          {!collapsed && !isCoachMode ? (
-            <Mascot
-              bare
-              pose="run"
-              size={44}
-              className="pointer-events-none shrink-0 -rotate-6 opacity-90"
-            />
-          ) : null}
-          <div className="relative z-10 flex min-w-0 flex-1 items-center justify-end gap-2">
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-2 pb-2 pt-3",
+            collapsed ? "flex-col justify-center px-2" : "pl-3 pr-3.5",
+          )}
+        >
+          {collapsed ? (
             <Link
               href={homeHref}
               aria-label="zone2.fyi home"
-              className={cn(
-                "inline-flex shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
-                collapsed && "pointer-events-none",
-              )}
+              title="zone2.fyi home"
+              className="inline-flex shrink-0 items-center rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span
-                aria-hidden={collapsed || undefined}
-                className={cn(
-                  "wordmark whitespace-nowrap text-[1.15rem] leading-none text-on-surface transition-opacity duration-200 ease-out motion-reduce:transition-none",
-                  collapsed ? "opacity-0" : "opacity-100",
-                )}
-              >
-                zone2.fyi
-              </span>
+              <Mascot
+                bare
+                pose="run"
+                size={48}
+                className="pointer-events-none shrink-0 -rotate-3 opacity-95"
+              />
             </Link>
-            {isCoachMode ? (
-              <span
-                title="Coach mode"
-                className={cn(
-                  "inline-flex h-6 shrink-0 items-center rounded-full bg-primary-container px-2.5 text-[0.7rem] font-semibold leading-none text-on-primary-container transition-opacity duration-200 ease-out motion-reduce:transition-none",
-                  collapsed ? "opacity-0" : "opacity-100",
-                )}
-              >
-                Coach
-              </span>
-            ) : null}
-          </div>
+          ) : (
+            <>
+              {!isCoachMode ? (
+                <Mascot
+                  bare
+                  pose="run"
+                  size={48}
+                  className="pointer-events-none shrink-0 -rotate-6 opacity-90"
+                />
+              ) : null}
+              <div className="relative z-10 flex min-w-0 flex-1 items-center justify-end gap-2">
+                <Link
+                  href={homeHref}
+                  aria-label="zone2.fyi home"
+                  className="inline-flex shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                >
+                  <span className="wordmark whitespace-nowrap text-[1.15rem] leading-none text-on-surface">
+                    zone2.fyi
+                  </span>
+                </Link>
+                {isCoachMode ? (
+                  <span
+                    title="Coach mode"
+                    className="inline-flex h-6 shrink-0 items-center rounded-full bg-primary-container px-2.5 text-[0.7rem] font-semibold leading-none text-on-primary-container"
+                  >
+                    Coach
+                  </span>
+                ) : null}
+              </div>
+            </>
+          )}
         </div>
 
         <div
@@ -480,7 +491,10 @@ export function AppShell({
               aria-expanded={!collapsed}
               aria-controls="app-sidebar"
               title={collapsed ? "Open sidebar" : "Close sidebar"}
-              className="flex h-11 w-full items-center gap-2 overflow-hidden rounded-xl px-3.5 text-sm font-medium text-muted transition-colors duration-150 hover:bg-[var(--chip)] hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className={cn(
+                "flex h-11 w-full items-center gap-2 overflow-hidden rounded-xl text-sm font-medium text-muted transition-colors duration-150 hover:bg-[var(--chip)] hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                collapsed ? "justify-center px-0" : "px-3.5",
+              )}
             >
               {collapsed ? (
                 <PanelLeftOpen
@@ -513,7 +527,7 @@ export function AppShell({
         inert={moreOpen || undefined}
         className={cn(
           "flex min-h-dvh flex-col transition-[padding-left] duration-200 ease-out",
-          collapsed ? "md:pl-[4.5rem]" : "md:pl-[15rem]",
+          collapsed ? "md:pl-[5rem]" : "md:pl-[15rem]",
         )}
       >
         <main

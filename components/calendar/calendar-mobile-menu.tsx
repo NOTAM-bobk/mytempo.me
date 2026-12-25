@@ -10,7 +10,11 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { CalendarDisplayControls } from "@/components/calendar/calendar-display-menu";
+import {
+  CalendarDisplayControls,
+  DEFAULT_CALENDAR_SOURCES,
+  type CalendarSources,
+} from "@/components/calendar/calendar-display-menu";
 import {
   SegmentedControl,
   type SegmentedOption,
@@ -55,6 +59,7 @@ export function CalendarMobileMenu({
   sportGroups,
   selectedSports,
   onSportsChange,
+  sources = DEFAULT_CALENDAR_SOURCES,
   onClose,
 }: {
   view: CalendarViewMode;
@@ -70,6 +75,7 @@ export function CalendarMobileMenu({
   sportGroups: readonly SportGroupId[];
   selectedSports: ReadonlySet<SportGroupId>;
   onSportsChange: (next: Set<SportGroupId>) => void;
+  sources?: CalendarSources;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -248,7 +254,7 @@ export function CalendarMobileMenu({
               >
                 Display
               </h3>
-              <CalendarDisplayControls />
+              <CalendarDisplayControls sources={sources} />
             </section>
           </div>
 

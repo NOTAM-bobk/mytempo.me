@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  GOOGLE_CALENDAR_ID_PATTERN,
+  MAX_GOOGLE_OVERLAY_CALENDARS,
+} from "@/lib/google/shared";
 import { hrZoneSettingsSchema, sportHrZonesSchema } from "@/lib/hr-zones";
 import { DEFAULT_CHAT_MASCOT_POSE, MASCOT_POSES } from "@/lib/mascot";
 
@@ -54,6 +58,13 @@ export const preferencesSchema = z.object({
   calendarShowTodoist: z.boolean().default(true),
   calendarShowGoogleTasks: z.boolean().default(true),
   calendarShowGoogleCalendar: z.boolean().default(true),
+  /** Google calendars to overlay. null shows the chosen Google calendar. */
+  googleCalendarOverlayIds: z
+    .array(z.string().regex(GOOGLE_CALENDAR_ID_PATTERN))
+    .max(MAX_GOOGLE_OVERLAY_CALENDARS)
+    .transform((ids) => [...new Set(ids)])
+    .nullable()
+    .default(null),
   calendarInverted: z.boolean().default(false),
   offlineSnapshot: z.boolean().default(false),
   progressEnabled: z.boolean().default(false),
@@ -103,6 +114,12 @@ export const preferencesPatchSchema = z
     calendarShowTodoist: z.boolean().optional(),
     calendarShowGoogleTasks: z.boolean().optional(),
     calendarShowGoogleCalendar: z.boolean().optional(),
+    googleCalendarOverlayIds: z
+      .array(z.string().regex(GOOGLE_CALENDAR_ID_PATTERN))
+      .max(MAX_GOOGLE_OVERLAY_CALENDARS)
+      .transform((ids) => [...new Set(ids)])
+      .nullable()
+      .optional(),
     offlineSnapshot: z.boolean().optional(),
     progressEnabled: z.boolean().optional(),
     progressInlineBadges: z.boolean().optional(),
@@ -145,6 +162,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   calendarShowTodoist: true,
   calendarShowGoogleTasks: true,
   calendarShowGoogleCalendar: true,
+  googleCalendarOverlayIds: null,
   calendarInverted: false,
   offlineSnapshot: false,
   progressEnabled: false,

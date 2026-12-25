@@ -18,6 +18,7 @@ import { DataError } from "@/components/app/data-error";
 import { ActivityUploadDialog } from "@/components/calendar/activity-upload-dialog";
 import { AgendaView } from "@/components/calendar/agenda-view";
 import { CalendarSearchDialog } from "@/components/calendar/calendar-search-dialog";
+import type { CalendarSources } from "@/components/calendar/calendar-display-menu";
 import { CalendarToolbar } from "@/components/calendar/calendar-toolbar";
 import { EventDragPreview } from "@/components/calendar/calendar-dnd";
 import { DaySheet } from "@/components/calendar/day-sheet";
@@ -37,6 +38,7 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { useCalendarState } from "@/hooks/use-calendar-state";
 import {
   useGoogleCalendarEvents,
+  useGoogleCalendarList,
   useGoogleCalendarSync,
   useGoogleTasks,
 } from "@/hooks/use-google-calendar";
@@ -83,7 +85,9 @@ import {
 import {
   GOOGLE_CALENDAR_EVENT_CATEGORY,
   GOOGLE_TASK_EVENT_CATEGORY,
+  TODOIST_EVENT_CATEGORY,
 } from "@/lib/external-calendar";
+import { GOOGLE_PRIMARY_CALENDAR_ID } from "@/lib/google/shared";
 import { formatGoogleSyncResult } from "@/lib/google/sync-state";
 import {
   parseGoogleTaskEventId,
@@ -316,6 +320,25 @@ export function CalendarView({
     providers.googleTasks && preferences.calendarShowGoogleTasks;
   const googleCalendarEnabled =
     providers.googleCalendar && preferences.calendarShowGoogleCalendar;
+  const { data: googleCalendarList } = useGoogleCalendarList(
+    providers.googleCalendar,
+  );
+  const calendarSources = useMemo<CalendarSources>(
+    () => ({
+      googleTasks: providers.googleTasks,
+      todoist: providers.todoist,
+      googleCalendar: providers.googleCalendar,
+      googleCalendars: googleCalendarList?.calendars ?? [],
+      googleCalendarDefaultId:
+        googleCalendarList?.selectedId ?? GOOGLE_PRIMARY_CALENDAR_ID,
+    }),
+    [
+      providers.googleTasks,
+      providers.todoist,
+      providers.googleCalendar,
+      googleCalendarList,
+    ],
+  );
   const {
     data: googleTaskEvents,
     isError: googleTasksFailed,
@@ -329,7 +352,11 @@ export function CalendarView({
     error: googleCalendarError,
     refetch: refetchGoogleCalendar,
     isFetching: googleCalendarFetching,
-  } = useGoogleCalendarEvents(range, googleCalendarEnabled);
+  } = useGoogleCalendarEvents(
+    range,
+    googleCalendarEnabled,
+    preferences.googleCalendarOverlayIds,
+  );
   // Planned training is copied to Google Calendar for the visible range and
   // again after each calendar edit.
   const { syncNow: syncGoogleCalendar, error: googleSyncError } =
@@ -490,6 +517,9 @@ export function CalendarView({
         if (event.category === GOOGLE_TASK_EVENT_CATEGORY) {
           return preferences.calendarShowGoogleTasks;
         }
+        if (event.category === TODOIST_EVENT_CATEGORY) {
+          return preferences.calendarShowTodoist;
+        }
         if (event.category === GOOGLE_CALENDAR_EVENT_CATEGORY) {
           return preferences.calendarShowGoogleCalendar;
         }
@@ -499,6 +529,7 @@ export function CalendarView({
       events,
       preferences.calendarShowGoogleCalendar,
       preferences.calendarShowGoogleTasks,
+      preferences.calendarShowTodoist,
       showNotes,
       showPlanned,
     ],
@@ -976,6 +1007,7 @@ export function CalendarView({
                 sportGroups={sportGroups}
                 selectedSports={selectedSports}
                 onSportsChange={setSelectedSports}
+                sources={calendarSources}
               >
                 {preferences.progressEnabled ? (
                   <span className="hidden sm:inline-flex">

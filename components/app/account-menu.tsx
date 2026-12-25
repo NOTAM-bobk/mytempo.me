@@ -358,7 +358,7 @@ export function AccountMenu({
         onClick={toggleOpen}
         className={cn(
           "flex w-full items-center gap-2.5 overflow-hidden rounded-xl px-2 text-left transition-colors duration-150 hover:bg-[var(--chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-          iconOnly ? "h-11" : inSheet ? "py-2" : "min-h-11 py-1.5",
+          iconOnly ? "h-11 justify-center px-0" : inSheet ? "py-2" : "min-h-11 py-1.5",
           open && "bg-[var(--chip)]",
         )}
       >

@@ -1,14 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isValidDateKey } from "@/lib/date-keys";
 import { googleProxyFailure } from "@/lib/google/errors";
-import { listGoogleCalendarEvents } from "@/lib/google/server";
+import { listGoogleCalendarEventsForCalendars } from "@/lib/google/server";
 import {
   ensureGoogleAccessToken,
   getGoogleCalendarId,
   getGoogleTimeZone,
   setRefreshedGoogleSession,
 } from "@/lib/google/session";
-import { normalizeGoogleTimeZone } from "@/lib/google/shared";
+import {
+  MAX_GOOGLE_OVERLAY_CALENDARS,
+  normalizeGoogleCalendarId,
+  normalizeGoogleTimeZone,
+} from "@/lib/google/shared";
 import { jsonError } from "@/lib/http";
 import { proxyRateLimiter } from "@/lib/security/rate-limit";
 import { readSessionFromCookies } from "@/lib/session-server";
@@ -40,6 +44,31 @@ export async function GET(request: NextRequest) {
     return jsonError(400, "invalid_query", "Provide a valid date range.");
   }
 
+  // Optional overlay calendars. With none, events come from the chosen
+  // Google calendar, as before.
+  const requestedCalendars = params
+    .getAll("calendar")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (requestedCalendars.length > MAX_GOOGLE_OVERLAY_CALENDARS) {
+    return jsonError(
+      400,
+      "invalid_query",
+      "Choose fewer Google calendars to overlay.",
+      { field: "calendar" },
+    );
+  }
+  const overlayCalendarIds: string[] = [];
+  for (const value of requestedCalendars) {
+    const id = normalizeGoogleCalendarId(value);
+    if (!id) {
+      return jsonError(400, "invalid_query", "Provide valid calendars.", {
+        field: "calendar",
+      });
+    }
+    if (!overlayCalendarIds.includes(id)) overlayCalendarIds.push(id);
+  }
+
   const limit = proxyRateLimiter.check(session.sid);
   if (!limit.allowed) {
     return jsonError(
@@ -57,11 +86,13 @@ export async function GET(request: NextRequest) {
     );
     const timeZone =
       normalizeGoogleTimeZone(params.get("tz")) ?? getGoogleTimeZone(session);
-    const events = await listGoogleCalendarEvents(
+    const events = await listGoogleCalendarEventsForCalendars(
       accessToken,
       { from: oldest, to: newest },
+      overlayCalendarIds.length > 0
+        ? overlayCalendarIds
+        : [getGoogleCalendarId(session)],
       {
-        calendarId: getGoogleCalendarId(session),
         timeZone,
         signal: request.signal,
       },
