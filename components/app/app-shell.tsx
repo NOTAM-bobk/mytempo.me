@@ -410,7 +410,7 @@ export function AppShell({
         <div
           className={cn(
             "flex shrink-0 items-center gap-2 pb-2 pt-3",
-            collapsed ? "flex-col justify-center px-2" : "pl-3 pr-3.5",
+            collapsed ? "flex-col items-center justify-center px-0" : "pl-3 pr-3.5",
           )}
         >
           {collapsed ? (
@@ -418,13 +418,13 @@ export function AppShell({
               href={homeHref}
               aria-label="zone2.fyi home"
               title="zone2.fyi home"
-              className="inline-flex shrink-0 items-center rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="mx-auto inline-flex size-12 shrink-0 items-center justify-center rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Mascot
                 bare
                 pose="run"
                 size={48}
-                className="pointer-events-none shrink-0 -rotate-3 opacity-95"
+                className="pointer-events-none block shrink-0 opacity-95"
               />
             </Link>
           ) : (
@@ -510,15 +510,11 @@ export function AppShell({
                   strokeWidth={1.75}
                 />
               )}
-              <span
-                aria-hidden={collapsed || undefined}
-                className={cn(
-                  "min-w-0 whitespace-nowrap text-left transition-opacity duration-200 ease-out motion-reduce:transition-none",
-                  collapsed ? "opacity-0" : "opacity-100",
-                )}
-              >
-                Close sidebar
-              </span>
+              {collapsed ? null : (
+                <span className="min-w-0 whitespace-nowrap text-left">
+                  Close sidebar
+                </span>
+              )}
             </button>
           </div>
         </div>

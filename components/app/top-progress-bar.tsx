@@ -93,9 +93,12 @@ export function TopProgressBar() {
     };
   }, []);
 
-  // Grow toward 92 percent while loading. State updates run in timers.
+  // Grow toward 92 percent while loading. The bar waits a moment before it
+  // shows, so fast page switches finish without a flash. State updates run
+  // in timers.
   useEffect(() => {
     if (!active) return;
+    let timer: number | null = null;
     function tick() {
       const current = progressRef.current;
       progressRef.current =
@@ -104,11 +107,13 @@ export function TopProgressBar() {
           : Math.min(92, current + Math.max(1.5, (92 - current) * 0.12));
       setDisplay({ visible: true, progress: progressRef.current });
     }
-    const startTimer = window.setTimeout(tick, 0);
-    const timer = window.setInterval(tick, 160);
+    const startTimer = window.setTimeout(() => {
+      tick();
+      timer = window.setInterval(tick, 160);
+    }, 140);
     return () => {
       window.clearTimeout(startTimer);
-      window.clearInterval(timer);
+      if (timer !== null) window.clearInterval(timer);
     };
   }, [active]);
 

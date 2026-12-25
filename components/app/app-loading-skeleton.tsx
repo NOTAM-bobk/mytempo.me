@@ -713,7 +713,10 @@ export function AppLoadingSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading page"
-      className={cn(fullHeight && "flex h-full min-h-0 flex-1 flex-col")}
+      className={cn(
+        "page-loading-enter",
+        fullHeight && "flex h-full min-h-0 flex-1 flex-col",
+      )}
     >
       <span role="status" className="sr-only">
         Loading page

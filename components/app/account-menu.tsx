@@ -374,15 +374,10 @@ export function AccountMenu({
             />
           )}
         </span>
-        <>
-          <span
-            aria-hidden={iconOnly || undefined}
-            className={cn(
-              "min-w-0 flex-1 overflow-hidden whitespace-nowrap transition-opacity duration-200 ease-out motion-reduce:transition-none",
-              iconOnly ? "opacity-0" : "opacity-100",
-            )}
-          >
-            {pending ? (
+        {iconOnly ? null : (
+          <>
+            <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
+              {pending ? (
                 <>
                   <span className="skeleton block h-3.5 w-24 rounded-full" />
                   <span className="skeleton mt-1.5 block h-2.5 w-14 rounded-full" />
@@ -407,26 +402,27 @@ export function AccountMenu({
                 </>
               )}
             </span>
-          {iconOnly ? null : inSheet ? (
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                "size-4 shrink-0 text-muted transition-transform duration-150",
-                open && "rotate-180",
-              )}
-              strokeWidth={1.75}
-            />
-          ) : (
-            <ChevronUp
-              aria-hidden="true"
-              className={cn(
-                "size-4 shrink-0 text-muted transition-transform duration-150",
-                open && "rotate-180",
-              )}
-              strokeWidth={1.75}
-            />
-          )}
-        </>
+            {inSheet ? (
+              <ChevronDown
+                aria-hidden="true"
+                className={cn(
+                  "size-4 shrink-0 text-muted transition-transform duration-150",
+                  open && "rotate-180",
+                )}
+                strokeWidth={1.75}
+              />
+            ) : (
+              <ChevronUp
+                aria-hidden="true"
+                className={cn(
+                  "size-4 shrink-0 text-muted transition-transform duration-150",
+                  open && "rotate-180",
+                )}
+                strokeWidth={1.75}
+              />
+            )}
+          </>
+        )}
       </button>
 
       {open ? (

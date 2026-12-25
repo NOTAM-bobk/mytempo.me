@@ -880,7 +880,13 @@
   }
 
   .page-enter {
-    animation: page-enter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: page-enter 0.16s ease-out both;
+  }
+
+  /* The route loading skeleton fades in after a short pause. Fast page
+     switches finish before the pause and never show a skeleton flash. */
+  .page-loading-enter {
+    animation: page-loading-enter 0.2s ease-out 0.12s both;
   }
 
   .row-enter {
@@ -1216,11 +1222,18 @@
 @keyframes page-enter {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+  }
+}
+
+@keyframes page-loading-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
@@ -1411,6 +1424,7 @@
   }
 
   .page-enter,
+  .page-loading-enter,
   .row-enter,
   .stagger > *,
   .menu-enter,

@@ -68,6 +68,12 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: {
     agentUpgrade: false,
+    // Keep visited pages in the client router cache for a short time so
+    // switching between tabs is instant and does not refetch the shell.
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
   },
   ...(process.env.NODE_ENV === "development" && devOrigins.length > 0
     ? { allowedDevOrigins: devOrigins }
