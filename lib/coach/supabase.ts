@@ -536,6 +536,48 @@ export async function removeCoachAthlete(input: {
   });
 }
 
+/**
+ * Remove a coach as the athlete. Planned activities that coach added for this
+ * athlete are removed with the link, so they leave the athlete's calendar.
+ */
+export async function removeCoachFromAthlete(input: {
+  athleteAccountId: string;
+  linkId: string;
+}): Promise<void> {
+  if (!isUuid(input.linkId)) {
+    throw new CoachStoreError(404, "not_found", "That coach was not found.");
+  }
+  const rows = await rest<LinkRow[]>("mytempo_coach_athletes", {
+    query: {
+      select: "id,coach_account_id",
+      id: `eq.${input.linkId}`,
+      athlete_account_id: `eq.${input.athleteAccountId}`,
+      limit: "1",
+    },
+  });
+  const row = Array.isArray(rows) ? rows[0] : null;
+  const coachId = asString(row?.coach_account_id, 40);
+  if (!row || !isUuid(coachId)) {
+    throw new CoachStoreError(404, "not_found", "That coach was not found.");
+  }
+  await rest<null>("mytempo_coach_events", {
+    method: "DELETE",
+    query: {
+      coach_account_id: `eq.${coachId}`,
+      athlete_account_id: `eq.${input.athleteAccountId}`,
+    },
+    prefer: "return=minimal",
+  });
+  await rest<null>("mytempo_coach_athletes", {
+    method: "DELETE",
+    query: {
+      id: `eq.${input.linkId}`,
+      athlete_account_id: `eq.${input.athleteAccountId}`,
+    },
+    prefer: "return=minimal",
+  });
+}
+
 async function requireAcceptedLink(
   coachAccountId: string,
   athleteAccountId: string,

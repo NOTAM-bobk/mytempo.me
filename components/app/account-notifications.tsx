@@ -1,17 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Check,
   ChevronRight,
+  Clock,
   Footprints,
   MessageCircle,
   RefreshCw,
+  UsersRound,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useActivitiesRange } from "@/hooks/use-activities";
+import {
+  useCoachOverview,
+  useCoachRemoveAthlete,
+  useCoachRemoveCoach,
+  useCoachRespondRequest,
+} from "@/hooks/use-coach";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
@@ -72,10 +81,13 @@ function activityLine(
  */
 export function AccountNotifications({
   intervalsConnected,
+  coachEnabled = false,
   onBack,
   onNavigate,
 }: {
   intervalsConnected: boolean;
+  /** True for signed-in zone2 accounts: show coach requests and coaches. */
+  coachEnabled?: boolean;
   onBack: () => void;
   onNavigate: () => void;
 }) {
@@ -169,6 +181,77 @@ export function AccountNotifications({
   });
   const updateStatus = updateQuery.data;
 
+  const coachQuery = useCoachOverview(coachEnabled);
+  const respondCoach = useCoachRespondRequest();
+  const removeCoach = useCoachRemoveCoach();
+  const cancelCoachRequest = useCoachRemoveAthlete();
+  const [coachError, setCoachError] = useState<string | null>(null);
+  const [coachConfirmKey, setCoachConfirmKey] = useState<string | null>(null);
+  const coachOverview = coachEnabled ? (coachQuery.data ?? null) : null;
+  const pendingCoachRequests = coachOverview?.incomingRequests ?? [];
+  const myCoaches = coachOverview?.coaches ?? [];
+  const sentCoachRequests = (coachOverview?.athletes ?? []).filter(
+    (athlete) => athlete.status === "pending",
+  );
+  const coachBusy =
+    respondCoach.isPending ||
+    removeCoach.isPending ||
+    cancelCoachRequest.isPending;
+  const coachLoading = coachEnabled && coachQuery.isPending && !coachQuery.data;
+  const coachFailed = coachEnabled && coachQuery.isError && !coachQuery.data;
+  const showCoaching =
+    coachEnabled &&
+    (coachLoading ||
+      coachFailed ||
+      pendingCoachRequests.length > 0 ||
+      myCoaches.length > 0 ||
+      sentCoachRequests.length > 0);
+
+  async function handleCoachRespond(id: string, action: "accept" | "decline") {
+    if (coachBusy) return;
+    setCoachError(null);
+    setCoachConfirmKey(null);
+    try {
+      await respondCoach.mutateAsync({ id, action });
+    } catch (caught) {
+      setCoachError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not answer the coach request. Try again.",
+      );
+    }
+  }
+
+  async function handleRemoveCoach(id: string) {
+    if (coachBusy) return;
+    setCoachError(null);
+    try {
+      await removeCoach.mutateAsync({ id });
+      setCoachConfirmKey(null);
+    } catch (caught) {
+      setCoachError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not remove the coach. Try again.",
+      );
+    }
+  }
+
+  async function handleCancelCoachRequest(id: string) {
+    if (coachBusy) return;
+    setCoachError(null);
+    try {
+      await cancelCoachRequest.mutateAsync({ id });
+      setCoachConfirmKey(null);
+    } catch (caught) {
+      setCoachError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not cancel the coach request. Try again.",
+      );
+    }
+  }
+
   return (
     <div>
       <div className="flex items-center gap-2 border-b border-outline px-3.5 py-3">
@@ -256,6 +339,236 @@ export function AccountNotifications({
           </ul>
         )}
       </section>
+
+      {showCoaching ? (
+        <section
+          aria-labelledby="account-notif-coaching"
+          className="border-t border-outline px-2 py-3"
+        >
+          <div className="flex items-center justify-between gap-2 px-2 pb-1">
+            <h3
+              id="account-notif-coaching"
+              className="flex items-center gap-1.5 text-xs font-semibold text-on-surface"
+            >
+              <UsersRound
+                aria-hidden="true"
+                className="size-3.5 text-muted"
+                strokeWidth={1.8}
+              />
+              Coaching
+            </h3>
+            {coachQuery.isFetching && coachOverview && !coachBusy ? (
+              <span className="text-[0.68rem] text-muted">Updating...</span>
+            ) : null}
+          </div>
+
+          {coachError ? (
+            <p
+              role="alert"
+              className="mx-2 mb-2 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-xs leading-relaxed text-error"
+            >
+              {coachError}
+            </p>
+          ) : null}
+
+          {coachLoading ? (
+            <div aria-hidden="true" className="space-y-2.5 px-2 py-2">
+              <div>
+                <span className="skeleton block h-3.5 w-2/3 rounded-full" />
+                <span className="skeleton mt-1.5 block h-2.5 w-1/2 rounded-full" />
+              </div>
+            </div>
+          ) : coachFailed ? (
+            <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+              <p className="text-xs leading-relaxed text-muted">
+                Could not load coach requests.
+              </p>
+              <button
+                type="button"
+                onClick={() => void coachQuery.refetch()}
+                className="shrink-0 rounded text-xs font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                Try again
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {pendingCoachRequests.map((request) => (
+                <div
+                  key={request.id}
+                  className="rounded-lg border border-outline bg-surface-muted/40 px-2.5 py-2.5"
+                >
+                  <p className="text-[0.8125rem] font-medium text-on-surface">
+                    <span className="break-words">{request.coachName}</span>{" "}
+                    <span className="font-normal text-muted">
+                      wants to be your coach
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[0.7rem] leading-relaxed text-muted">
+                    Accept to get planned activities and direct messages.
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={coachBusy}
+                      onClick={() =>
+                        void handleCoachRespond(request.id, "accept")
+                      }
+                    >
+                      Accept
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={coachBusy}
+                      onClick={() =>
+                        void handleCoachRespond(request.id, "decline")
+                      }
+                    >
+                      Decline
+                    </Button>
+                  </div>
+                </div>
+              ))}
+
+              {myCoaches.map((coach) => {
+                const key = `coach:${coach.id}`;
+                const confirming = coachConfirmKey === key;
+                return (
+                  <div key={coach.id}>
+                    <div className="flex items-center gap-2 rounded-lg px-2 py-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[0.8125rem] font-medium text-on-surface">
+                          {coach.coachName}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[0.7rem] text-muted">
+                          Your coach
+                        </span>
+                      </span>
+                      {confirming ? (
+                        <span className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            disabled={coachBusy}
+                            onClick={() => void handleRemoveCoach(coach.id)}
+                          >
+                            Remove
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={coachBusy}
+                            onClick={() => setCoachConfirmKey(null)}
+                          >
+                            Keep
+                          </Button>
+                        </span>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 shrink-0"
+                          onClick={() => {
+                            setCoachError(null);
+                            setCoachConfirmKey(key);
+                          }}
+                        >
+                          Remove
+                        </Button>
+                      )}
+                    </div>
+                    {confirming ? (
+                      <p
+                        role="status"
+                        className="mx-2 mb-1.5 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-[0.7rem] leading-relaxed text-muted"
+                      >
+                        Remove {coach.coachName}? Planned activities they added
+                        leave your calendar.
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              })}
+
+              {sentCoachRequests.map((athlete) => {
+                const key = `request:${athlete.id}`;
+                const confirming = coachConfirmKey === key;
+                return (
+                  <div key={athlete.id}>
+                    <div className="flex items-center gap-2 rounded-lg px-2 py-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[0.8125rem] font-medium text-on-surface">
+                          {athlete.name}
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-1 text-[0.7rem] text-muted">
+                          <Clock
+                            aria-hidden="true"
+                            className="size-3 shrink-0"
+                            strokeWidth={1.8}
+                          />
+                          Request sent. Waiting to accept.
+                        </span>
+                      </span>
+                      {confirming ? (
+                        <span className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            disabled={coachBusy}
+                            onClick={() =>
+                              void handleCancelCoachRequest(athlete.id)
+                            }
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={coachBusy}
+                            onClick={() => setCoachConfirmKey(null)}
+                          >
+                            Keep
+                          </Button>
+                        </span>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 shrink-0"
+                          onClick={() => {
+                            setCoachError(null);
+                            setCoachConfirmKey(key);
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                    </div>
+                    {confirming ? (
+                      <p
+                        role="status"
+                        className="mx-2 mb-1.5 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-[0.7rem] leading-relaxed text-muted"
+                      >
+                        Cancel the coach request to {athlete.name}? They will no
+                        longer see it.
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : null}
 
       <section
         aria-labelledby="account-notif-messages"

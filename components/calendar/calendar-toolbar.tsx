@@ -101,7 +101,7 @@ const YEAR_LABEL_CLASS =
  * month picker for any year from 2000 to 2100. Click the year inside the
  * picker to switch the grid from months to years and jump years fast.
  */
-function MonthSwitcher({
+export function MonthSwitcher({
   monthLabel,
   anchorKey,
   todayKey,

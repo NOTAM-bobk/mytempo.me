@@ -272,6 +272,24 @@ export function useCoachRemoveAthlete() {
   });
 }
 
+/** Remove an accepted coach (or cancel a link) as the athlete. */
+export function useCoachRemoveCoach() {
+  const queryClient = useQueryClient();
+  return useMutation<{ ok: true }, Error, { id: string }>({
+    mutationFn: ({ id }) =>
+      apiJson("/api/coach", {
+        method: "POST",
+        body: JSON.stringify({ action: "remove_coach", id }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: coachKeys.all });
+      void queryClient.invalidateQueries({
+        queryKey: ["messages", "mytempo", "overview"],
+      });
+    },
+  });
+}
+
 export type SaveCoachEventInput = {
   athlete: string;
   eventId?: string;

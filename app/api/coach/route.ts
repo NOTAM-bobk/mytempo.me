@@ -16,6 +16,7 @@ import {
   listCoachAthletes,
   listIncomingCoachRequests,
   removeCoachAthlete,
+  removeCoachFromAthlete,
   requestCoachAthlete,
   respondCoachRequest,
 } from "@/lib/coach/supabase";
@@ -68,6 +69,7 @@ export async function GET() {
  * - request: add an athlete by public ID or public name (creates a pending link)
  * - accept / decline: answer a pending coach request on the athlete's side
  * - remove_athlete: remove an athlete link (and planned activities) as the coach
+ * - remove_coach: remove an accepted coach (and their planned activities) as the athlete
  */
 export async function POST(request: NextRequest) {
   const auth = await authorizeCoachRequest(request, { write: true });
@@ -127,6 +129,14 @@ export async function POST(request: NextRequest) {
         action: action.action,
       });
       return noStoreJson({ ok: true, status: result.status, id: action.id });
+    }
+
+    if (action.action === "remove_coach") {
+      await removeCoachFromAthlete({
+        athleteAccountId: account.id,
+        linkId: action.id,
+      });
+      return noStoreJson({ ok: true });
     }
 
     await removeCoachAthlete({

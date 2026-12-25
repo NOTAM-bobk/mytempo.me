@@ -550,11 +550,11 @@ export function WorkoutBuilder({
                 id="workout-builder-heading"
                 className="display-title text-[1.3rem] text-on-surface"
               >
-                {libraryMode ? "Build a workout" : "Workout builder"}
+                Workout builder
               </h2>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
                 {libraryMode
-                  ? "Build one structured workout and save it to your library. Pick it later when you plan an activity for an athlete."
+                  ? "Build one structured workout, then save it to your workout library. Pick it later when you plan an activity for an athlete."
                   : "Build one structured workout, then export it or send it to intervals.icu or Garmin Connect."}
               </p>
             </div>

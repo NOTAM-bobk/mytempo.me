@@ -30,7 +30,6 @@ import { AccountMenu } from "@/components/app/account-menu";
 import { AppWalkthrough } from "@/components/app/app-walkthrough";
 import { NotificationWatcher } from "@/components/app/notification-watcher";
 import { ScrollEdgeBlur } from "@/components/app/scroll-edge-blur";
-import { CoachRequestBanner } from "@/components/coach/coach-request-banner";
 import { PlannedAutomationWatcher } from "@/components/automation/planned-automation-watcher";
 import { StravaAutomationWatcher } from "@/components/automation/strava-automation-watcher";
 import { TopProgressBar } from "@/components/app/top-progress-bar";
@@ -370,7 +369,7 @@ export function AppShell({
     setMoreOpen(false);
   }
 
-  const isCalendar = pathname === "/calendar";
+  const isCalendar = pathname === "/calendar" || pathname === "/coach/calendar";
   const isAi = pathname === "/ai";
   const isMessages = pathname === "/messages";
   const isBrain = pathname === "/brain";
@@ -538,7 +537,6 @@ export function AppShell({
               "flex min-h-0 flex-col",
           )}
         >
-          <CoachRequestBanner enabled={Boolean(account) && !demo} />
           {isCalendar ? (
             <div
               key={pathname}

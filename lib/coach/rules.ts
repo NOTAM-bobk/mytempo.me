@@ -58,10 +58,19 @@ export const coachRemoveActionSchema = z
   })
   .strict();
 
+/** Athlete removes an accepted coach (or an old pending link). */
+export const coachRemoveCoachActionSchema = z
+  .object({
+    action: z.literal("remove_coach"),
+    id: coachLinkIdSchema,
+  })
+  .strict();
+
 export const coachActionSchema = z.discriminatedUnion("action", [
   coachRequestActionSchema,
   coachRespondActionSchema,
   coachRemoveActionSchema,
+  coachRemoveCoachActionSchema,
 ]);
 
 export const COACH_EVENT_ATHLETE_LIMIT = 50;

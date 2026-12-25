@@ -19,6 +19,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
+import { useCoachOverview } from "@/hooks/use-coach";
 import { useEquippedBadge } from "@/hooks/use-progress-state";
 import {
   useUnreadActivityNotes,
@@ -88,7 +89,11 @@ export function AccountMenu({
   const { count: unreadNotes } = useUnreadActivityNotes(
     Boolean(account) && !demo,
   );
-  const notificationCount = unreadMessages + unreadNotes;
+  const coachEnabled = Boolean(account) && !demo;
+  const coachOverview = useCoachOverview(coachEnabled);
+  const pendingCoachRequests = coachOverview.data?.incomingRequests.length ?? 0;
+  const notificationCount =
+    unreadMessages + unreadNotes + pendingCoachRequests;
   const inSheet = placement === "sheet";
   const iconOnly = collapsed && !inSheet;
 
@@ -437,6 +442,7 @@ export function AccountMenu({
           >
             <AccountNotifications
               intervalsConnected={Boolean(providers.intervals)}
+              coachEnabled={coachEnabled}
               onBack={handleBackToMenu}
               onNavigate={closeAndNavigate}
             />

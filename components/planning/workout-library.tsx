@@ -218,12 +218,15 @@ function WorkoutLibraryCard({
 export function WorkoutLibrary({
   workouts,
   canUseCalendar,
+  description = "Saved workouts on this device. Open one in the builder to change it, or add a dated copy to your intervals.icu calendar.",
   onLoad,
   onDelete,
   onOpenBuilder,
 }: {
   workouts: readonly WorkoutLibraryEntry[];
   canUseCalendar: boolean;
+  /** Header copy. Defaults to the athlete library text. */
+  description?: string;
   onLoad: (entry: WorkoutLibraryEntry) => void;
   onDelete: (id: string) => void;
   onOpenBuilder: () => void;
@@ -242,8 +245,7 @@ export function WorkoutLibrary({
             Workout library
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            Saved workouts on this device. Open one in the builder to change
-            it, or add a dated copy to your intervals.icu calendar.
+            {description}
           </p>
         </div>
         <MascotBadge
