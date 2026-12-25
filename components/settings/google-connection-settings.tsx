@@ -709,6 +709,8 @@ export function GoogleCalendarConnectionSettings({
               Google Calendar still works for events and planned training.
               Connect Google Calendar again to allow choosing a calendar.
             </p>
+            {/* OAuth start is a server redirect, so it needs a full page load. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a
               href="/api/google/oauth/start?kind=calendar&returnTo=/settings"
               className={buttonClassName({

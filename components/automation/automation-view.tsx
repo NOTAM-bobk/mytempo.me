@@ -739,6 +739,8 @@ export function AutomationView({
             </Button>
           </>
         ) : stravaConfigured ? (
+          // OAuth start is a server redirect, so it needs a full page load.
+          // eslint-disable-next-line @next/next/no-html-link-for-pages
           <a
             href="/api/strava/oauth/start?returnTo=/automation"
             className={buttonClassName({ size: "md" })}

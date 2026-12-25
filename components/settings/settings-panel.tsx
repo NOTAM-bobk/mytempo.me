@@ -565,6 +565,8 @@ export function SettingsPanel({
             {!account ? (
               accountGate
             ) : stravaConfigured ? (
+              // OAuth start is a server redirect, so it needs a full page load.
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
               <a
                 href="/api/strava/oauth/start?returnTo=/settings"
                 className={buttonClassName({ className: "mt-4" })}
@@ -687,6 +689,8 @@ export function SettingsPanel({
             {!account ? (
               accountGate
             ) : googleConfigured ? (
+              // OAuth start is a server redirect, so it needs a full page load.
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
               <a
                 href="/api/google/oauth/start?kind=tasks&returnTo=/settings"
                 className={buttonClassName({ className: "mt-4" })}
@@ -742,6 +746,8 @@ export function SettingsPanel({
             {!account ? (
               accountGate
             ) : googleConfigured ? (
+              // OAuth start is a server redirect, so it needs a full page load.
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
               <a
                 href="/api/google/oauth/start?kind=calendar&returnTo=/settings"
                 className={buttonClassName({ className: "mt-4" })}

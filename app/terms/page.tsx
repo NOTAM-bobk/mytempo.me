@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { shareMetadata } from "@/lib/content/site";
 import { LegalPage, LegalSection } from "@/components/legal/legal-page";
 
@@ -69,7 +70,7 @@ export default function TermsPage() {
           <code className="font-mono text-[0.9em]">splitline_session</code>{" "}
           cookie, and the synced local copy from your browser. Deleting your
           account in Settings removes the data saved with it. The{" "}
-          <a href="/privacy">Privacy policy</a> describes what is stored.
+          <Link href="/privacy">Privacy policy</Link> describes what is stored.
         </p>
       </LegalSection>
 
@@ -108,7 +109,7 @@ export default function TermsPage() {
           separate services with their own terms and privacy practices.
           zone2.fyi sends requests to them only as needed to provide the
           features you use, as described on the{" "}
-          <a href="/privacy">Privacy page</a>. Your use of those services is
+          <Link href="/privacy">Privacy page</Link>. Your use of those services is
           between you and them.
         </p>
       </LegalSection>
