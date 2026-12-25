@@ -21,7 +21,7 @@ export default function FeaturesPage() {
       label="Features"
       eyebrow="Features"
       title="Everything the training week asks for."
-      lede="zone2.fyi is a private training dashboard for endurance athletes. It brings intervals.icu, Garmin Connect, and Strava together so you can plan sessions, read every activity, follow fitness and recovery, and use automation, messages, and Coach mode in one quiet place."
+      lede="zone2.fyi is a clean, data-heavy, private training dashboard for endurance athletes. It brings intervals.icu, Garmin Connect, and Strava together so you can plan sessions, read every activity, follow fitness and recovery, and use automation, messages, and Coach mode, where coaches can add athletes and plan their training."
       metaTitle={title}
       metaDescription={description}
       groups={[

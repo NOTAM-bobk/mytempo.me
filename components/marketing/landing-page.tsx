@@ -354,7 +354,7 @@ const EXTRAS: readonly ExtraFeature[] = [
     kicker: "Coach mode",
     icon: Users,
     title: "Plan the week for the athletes you coach",
-    body: "Add athletes by public ID, plan sessions on their calendar after they accept, keep a shared workout library, and message them from Contacts.",
+    body: "Add athletes by public ID, plan their training on the calendar after they accept, keep a shared workout library, and message them from Contacts.",
     href: "/features/coach-mode",
     more: "Coach mode",
   },
@@ -539,10 +539,11 @@ export function LandingPage() {
                 Your training week, at your own tempo.
               </h1>
               <p className="lp-hero-lead">
-                A private training dashboard for runners, riders, and
+                A clean, data-heavy training dashboard for runners, riders, and
                 triathletes. It brings intervals.icu and Garmin Connect into one
                 place, so you can plan sessions, read every activity, and see
-                fitness and recovery together.
+                fitness and recovery together. Coach mode lets coaches add
+                athletes and plan their training.
               </p>
               <div className="lp-actions">
                 <Link href="/signup" className="lp-btn lp-btn-primary">
@@ -643,7 +644,7 @@ export function LandingPage() {
               <div className="lp-section-aside">
                 <p className="lp-section-lead">
                   Planning, session analysis, fitness and recovery trends, and
-                  the tools around them share one quiet workspace for endurance
+                  the tools around them share one clean workspace for endurance
                   athletes.
                 </p>
                 <Link href="/features" className="lp-more lp-section-more">
@@ -787,7 +788,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Connect: one calm sign-up card beside the plain-English facts. */}
+        {/* Connect: one clean sign-up card beside the plain-English facts. */}
         <section
           id="connect-section"
           className="lp-connect"
@@ -1010,7 +1011,7 @@ export function LandingPage() {
                 />
                 <span>zone2.fyi</span>
               </Link>
-              <p>A calm, private home for the week behind every finish line.</p>
+              <p>A clean, data-heavy home for your training week.</p>
               <OwnerDetails className="lp-owner" />
             </div>
 

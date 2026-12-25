@@ -330,8 +330,10 @@ export default function PrivacyPage() {
 
       <LegalSection title="How data moves">
         <p>
-          Your browser calls only zone2.fyi&apos;s own API routes. The server
-          decrypts your session cookie and sends the matching key to
+          Your browser calls zone2.fyi&apos;s own API routes for account and
+          training data, plus the analytics described above and map tiles from
+          OpenStreetMap. The server decrypts your session cookie and sends the
+          matching key to
           intervals.icu or Garmin Connect for the requested data, or sends
           your Strava access token to Strava to read gear and activities and
           to update the activities that match your rules. It also sends your

@@ -146,7 +146,7 @@ const appEntity = {
   name: SITE_NAME,
   url: SITE_URL,
   description:
-    "A private training dashboard for endurance athletes that brings intervals.icu, Garmin Connect, and Strava together to plan the week, review activities, and follow fitness, fatigue, form, and recovery.",
+    "A clean, data-heavy, private training dashboard for endurance athletes that brings intervals.icu, Garmin Connect, and Strava together to plan the week, review activities, and follow fitness, fatigue, form, and recovery.",
   applicationCategory: "HealthApplication",
   applicationSubCategory: "Endurance training dashboard",
   operatingSystem: "Web browser, iOS, Android",
@@ -162,7 +162,7 @@ const appEntity = {
     "Garmin sleep, HRV, resting heart rate, body battery, and stress",
     "Optional AI Coach with your own AI provider key",
     "Strava and intervals.icu automation rules",
-    "Coach mode for planning athletes' calendars",
+    "Coach mode for adding athletes and planning their training",
     "Zone2 Group messages and intervals.icu chats",
     "Activity notes, saved activities, and custom metrics for activity files",
     "Google Calendar, Google Tasks, Todoist, and .ics calendar connections",
@@ -236,7 +236,7 @@ export const siteGraphSchema = {
       name: SITE_NAME,
       url: SITE_URL,
       description:
-        "A calm, private training dashboard for endurance athletes. Plan your week, review activities, and follow fitness and recovery.",
+        "A clean, data-heavy, private training dashboard for endurance athletes. Plan your week, review activities, and follow fitness and recovery.",
       inLanguage: "en",
       publisher: { "@id": `${SITE_URL}/#organization` },
     },

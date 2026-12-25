@@ -5,13 +5,13 @@ export const COMPARISONS: readonly Comparison[] = [
     slug: "intervals-icu",
     competitor: "intervals.icu",
     shortName: "intervals.icu",
-    title: "zone2.fyi vs intervals.icu: calm dashboard or deep analysis?",
+    title: "zone2.fyi vs intervals.icu: clean, data-heavy dashboard or deep analysis?",
     description:
       "Compare zone2.fyi and intervals.icu on calendar planning, activity analysis, fitness tracking, coaching tools, privacy, and cost.",
     answer:
-      "intervals.icu is a deep, mostly free analysis platform for endurance athletes and coaches. zone2.fyi is a calmer training dashboard that connects to intervals.icu or Garmin Connect and turns the same data into a focused week: calendar, activities, fitness, recovery, and optional AI help. Many athletes use both: intervals.icu for deep charts and zone2.fyi for the daily view.",
+      "intervals.icu is a deep, mostly free analysis platform for endurance athletes and coaches. zone2.fyi is a clean, data-heavy training dashboard that connects to intervals.icu or Garmin Connect and turns the same data into a focused week: calendar, activities, fitness, recovery, optional AI help, and Coach mode for adding athletes and planning their training. Many athletes use both: intervals.icu for deep charts and zone2.fyi for the daily view.",
     intro: [
-      "intervals.icu has earned a strong following among self-coached cyclists, runners, and triathletes. It packs detailed charts, automatic interval detection, power curves, and a workout builder into a free core product. zone2.fyi takes a different approach: it reads your intervals.icu data and presents the week in a calm, mobile-friendly dashboard.",
+      "intervals.icu has earned a strong following among self-coached cyclists, runners, and triathletes. It packs detailed charts, automatic interval detection, power curves, and a workout builder into a free core product. zone2.fyi takes a different approach: it reads your intervals.icu data and presents the week in a clean, data-heavy, mobile-friendly dashboard.",
       "This comparison is for athletes who already use intervals.icu, or who are choosing a training home. It covers where each tool is strongest, where they overlap, and why using both can make sense. zone2.fyi is an independent app and is not affiliated with intervals.icu.",
     ],
     publishedAt: "2026-12-22",
@@ -21,7 +21,7 @@ export const COMPARISONS: readonly Comparison[] = [
       "Pricing and features were checked in December 2026. intervals.icu lists a free core plan and an optional Supporter plan of about $4 per month. Check intervals.icu for current details.",
     bestFor: {
       zone2: [
-        "Athletes who want a calm weekly calendar and a quick activity review",
+        "Athletes who want a clean, data-heavy weekly calendar and a quick activity review",
         "Riders and runners who connect intervals.icu or Garmin Connect",
         "People who want optional AI help while keeping keys private",
       ],
@@ -92,7 +92,8 @@ export const COMPARISONS: readonly Comparison[] = [
         rows: [
           {
             feature: "Coaching and teams",
-            zone2: "Built for the individual athlete; no coach roster or team tools",
+            zone2:
+              "Coach mode to add athletes, plan their training on the calendar after they accept, share a workout library, and message them; no team groups or compliance reports",
             competitor:
               "Follow and coach other athletes, athlete tagging, plans, and compliance overviews",
           },
@@ -113,7 +114,7 @@ export const COMPARISONS: readonly Comparison[] = [
           {
             feature: "Privacy",
             zone2:
-              "Email account, encrypted session cookie for keys, no ads, and no third-party trackers",
+              "Email account, encrypted session cookie for keys, no ads, and page analytics from Datasite (no visitor ID, respects Do Not Track) and Google Analytics via Google Tag Manager",
             competitor:
               "Private-by-default athlete data with opt-in follow and coach requests",
           },
@@ -128,10 +129,10 @@ export const COMPARISONS: readonly Comparison[] = [
       },
     ],
     zone2Strengths: [
-      "A calm, focused weekly view built for phones and desktops",
+      "A clean, data-heavy weekly view built for phones and desktops",
       "One place for calendar, activities, fitness, Garmin recovery, messages, and Automation",
       "Optional AI chat that can read training data and propose changes",
-      "No ads or third-party trackers; wearable keys stay encrypted on the server",
+      "No ads; Datasite counts page views without a visitor ID and Google Analytics runs through Google Tag Manager; wearable keys stay encrypted on the server",
     ],
     competitorStrengths: [
       "Very deep free analytics, especially for cycling power data",
@@ -180,9 +181,9 @@ export const COMPARISONS: readonly Comparison[] = [
     description:
       "Compare zone2.fyi and TrainingPeaks on price, planning, workout sync, fitness analysis, coaching tools, and recovery data.",
     answer:
-      "TrainingPeaks is a mature performance management and coaching platform with a large coach network, a plan marketplace, and deep analysis. zone2.fyi is a simpler, private training dashboard for the individual athlete. TrainingPeaks fits coached athletes and data-heavy programs; zone2.fyi fits self-coached athletes who want a clean week, clear activity review, and optional AI help at no subscription cost.",
+      "TrainingPeaks is a mature performance management and coaching platform with a large coach network, a plan marketplace, and deep analysis. zone2.fyi is a clean, data-heavy, private training dashboard with Coach mode for adding athletes and planning their training. TrainingPeaks fits athletes who work with a coach on its shared calendar; zone2.fyi fits athletes and coaches who want a clean week, clear activity review, and optional AI help at no subscription cost.",
     intro: [
-      "TrainingPeaks helped popularize training load metrics such as TSS, CTL, ATL, and TSB. Its ecosystem includes structured plans, device sync, coach tools, and a marketplace with plans from many coaches. zone2.fyi follows the same training science but wraps it in a calmer interface with a smaller feature set.",
+      "TrainingPeaks helped popularize training load metrics such as TSS, CTL, ATL, and TSB. Its ecosystem includes structured plans, device sync, coach tools, and a marketplace with plans from many coaches. zone2.fyi follows the same training science but wraps it in a clean, data-heavy interface with a smaller feature set.",
       "This page compares the two for athletes who train on their own or with a coach. Features and prices change, so treat the table as a December 2026 snapshot and check TrainingPeaks for its current offer.",
     ],
     publishedAt: "2026-12-22",
@@ -192,7 +193,7 @@ export const COMPARISONS: readonly Comparison[] = [
       "Pricing was checked in December 2026. TrainingPeaks lists a free Basic athlete account and Premium at about $19.95 per month or $134.99 per year (about $11.25 per month). Coach plans cost extra. Check TrainingPeaks for current prices.",
     bestFor: {
       zone2: [
-        "Self-coached athletes who want a calm weekly plan and clear analysis",
+        "Self-coached athletes who want a clean, data-heavy weekly plan and clear analysis",
         "Athletes who connect intervals.icu, Garmin Connect, or Strava",
         "People who want optional AI help with no subscription fee",
       ],
@@ -216,7 +217,8 @@ export const COMPARISONS: readonly Comparison[] = [
           },
           {
             feature: "Coaching plans",
-            zone2: "No coach marketplace or coach dashboard",
+            zone2:
+              "Free Coach mode for adding athletes and planning their training; no coach marketplace or coach matching",
             competitor:
               "Coach Edition plans, Coach Match packages, and a large coach directory",
           },
@@ -290,7 +292,7 @@ export const COMPARISONS: readonly Comparison[] = [
           {
             feature: "Privacy",
             zone2:
-              "Email account, encrypted session cookie for keys, no ads, and no third-party trackers",
+              "Email account, encrypted session cookie for keys, no ads, and page analytics from Datasite (no visitor ID, respects Do Not Track) and Google Analytics via Google Tag Manager",
             competitor:
               "Established platform with its own account, privacy, and data policies",
           },
@@ -299,7 +301,7 @@ export const COMPARISONS: readonly Comparison[] = [
     ],
     zone2Strengths: [
       "No subscription fee for the core training dashboard",
-      "A calm interface that shows the week, load, and recovery without dense tables",
+      "A clean, data-heavy view of the week, load, and recovery without dense tables",
       "Optional AI chat that uses your own key and asks before it changes the calendar",
       "Messages, Automation, Progress, and Athlete Brain in the same account",
     ],
@@ -311,7 +313,7 @@ export const COMPARISONS: readonly Comparison[] = [
     ],
     verdict: [
       "Choose TrainingPeaks if you work with a coach, want access to its plan marketplace, or need its full analysis ecosystem. It is a proven platform with deep roots in endurance coaching.",
-      "Choose zone2.fyi if you coach yourself, want a simpler weekly home, and prefer to avoid another subscription. You still get fitness, fatigue, form, activity charts, Garmin recovery, and optional AI guidance in one private place.",
+      "Choose zone2.fyi if you want a clean, data-heavy weekly home and prefer to avoid another subscription, whether you plan your own training or coach a small group with Coach mode. You still get fitness, fatigue, form, activity charts, Garmin recovery, and optional AI guidance in one private place.",
     ],
     faqs: [
       {
@@ -455,7 +457,7 @@ export const COMPARISONS: readonly Comparison[] = [
           {
             feature: "Privacy",
             zone2:
-              "Private by default, no ads or third-party trackers, encrypted session cookie for keys",
+              "Private by default, no ads, page analytics from Datasite (no visitor ID, respects Do Not Track) and Google Analytics via Google Tag Manager, and an encrypted session cookie for keys",
             competitor:
               "Privacy and visibility controls for activities, profile, and followers",
           },
@@ -627,7 +629,7 @@ export const COMPARISONS: readonly Comparison[] = [
           {
             feature: "Privacy",
             zone2:
-              "Email account, encrypted session cookie for keys, no ads, and no third-party trackers",
+              "Email account, encrypted session cookie for keys, no ads, and page analytics from Datasite (no visitor ID, respects Do Not Track) and Google Analytics via Google Tag Manager",
             competitor:
               "Garmin account, device data settings, and Garmin privacy policy",
           },
@@ -635,10 +637,10 @@ export const COMPARISONS: readonly Comparison[] = [
       },
     ],
     zone2Strengths: [
-      "A calm weekly calendar that Garmin Connect does not try to be",
+      "A clean, data-heavy weekly calendar that Garmin Connect does not try to be",
       "Combines Garmin recovery with intervals.icu activities in one view",
       "Optional AI planning that asks before it writes to the calendar",
-      "No ads and no trackers; keys stay encrypted on the server",
+      "No ads; Datasite counts page views without a visitor ID and Google Analytics runs through Google Tag Manager; keys stay encrypted on the server",
     ],
     competitorStrengths: [
       "Native sync and deepest access to Garmin watch features",
@@ -681,10 +683,10 @@ export const COMPARISONS: readonly Comparison[] = [
     description:
       "Compare zone2.fyi and Final Surge on athlete pricing, coaching tools, workout planning, injury tracking, device sync, and analysis.",
     answer:
-      "Final Surge is a free athlete training log with strong coaching and team tools, including workout plans, coach rosters, and a Pain and Injury Report. zone2.fyi is a calmer individual training dashboard with planning, activity analysis, fitness tracking, Garmin recovery, and optional AI help. Final Surge fits coached athletes and teams; zone2.fyi fits self-coached athletes who want a private weekly view.",
+      "Final Surge is a free athlete training log with strong coaching and team tools, including workout plans, coach rosters, and a Pain and Injury Report. zone2.fyi is a clean, data-heavy training dashboard with planning, activity analysis, fitness tracking, Garmin recovery, optional AI help, and Coach mode for adding athletes and planning their training. Final Surge fits coaches who need team rosters and injury reports; zone2.fyi fits athletes and coaches who want a private weekly view.",
     intro: [
-      "Final Surge has deep roots in running and coaching. Athlete accounts are free, coaches pay to manage groups, and the platform includes structured workouts, plan libraries, team features, and injury tracking. zone2.fyi comes from the individual athlete side: a calm dashboard for the week, training load, recovery, and optional AI guidance.",
-      "This comparison helps you decide which home fits your situation. If a coach assigns your training, Final Surge is built for that relationship. If you plan your own training, zone2.fyi may feel simpler and more focused.",
+      "Final Surge has deep roots in running and coaching. Athlete accounts are free, coaches pay to manage groups, and the platform includes structured workouts, plan libraries, team features, and injury tracking. zone2.fyi is a clean, data-heavy dashboard for the week, training load, recovery, optional AI guidance, and Coach mode for adding athletes and planning their training.",
+      "This comparison helps you decide which home fits your situation. If a coach assigns your training, Final Surge is built for that relationship. If you plan your own training or coach athletes with a smaller roster, zone2.fyi may feel cleaner and more focused.",
     ],
     publishedAt: "2026-12-22",
     updatedAt: "2026-12-22",
@@ -693,7 +695,7 @@ export const COMPARISONS: readonly Comparison[] = [
       "Pricing was checked in December 2026. Final Surge lists free athlete accounts, an optional Athlete Premium at about $6.58 per month billed annually, and coach plans at about $19 per month for 1 to 5 athletes or $39 per month for up to 100. Check Final Surge for current details.",
     bestFor: {
       zone2: [
-        "Self-coached athletes who want a calm weekly plan and clear analysis",
+        "Self-coached athletes who want a clean, data-heavy weekly plan and clear analysis",
         "Athletes who combine intervals.icu or Garmin recovery with one dashboard",
         "People who want optional AI planning without a subscription",
       ],
@@ -717,7 +719,8 @@ export const COMPARISONS: readonly Comparison[] = [
           },
           {
             feature: "Coach plans",
-            zone2: "No coach dashboard or team management",
+            zone2:
+              "Free Coach mode for adding athletes and planning their training; no team groups or reports",
             competitor:
               "Coach plans about $19 per month for 1 to 5 athletes or $39 per month for up to 100 (December 2026)",
           },
@@ -743,7 +746,8 @@ export const COMPARISONS: readonly Comparison[] = [
           },
           {
             feature: "Coaching tools",
-            zone2: "Built for the individual athlete; no coach roster",
+            zone2:
+              "Coach mode lets coaches add athletes by public ID or public name, plan training on their calendars, keep a workout library, and message them; no team groups or athlete reports",
             competitor:
               "Coach rosters, team groups, comments, plan assignment, and athlete reports",
           },
@@ -794,17 +798,17 @@ export const COMPARISONS: readonly Comparison[] = [
           {
             feature: "Privacy",
             zone2:
-              "Email account, encrypted session cookie for keys, no ads, and no third-party trackers",
+              "Email account, encrypted session cookie for keys, no ads, and page analytics from Datasite (no visitor ID, respects Do Not Track) and Google Analytics via Google Tag Manager",
             competitor: "Final Surge account with its own privacy and data policies",
           },
         ],
       },
     ],
     zone2Strengths: [
-      "A focused weekly dashboard for athletes who plan their own training",
+      "A clean, data-heavy weekly dashboard for athletes and coaches",
       "Fitness, fatigue, form, activity review, and Garmin recovery in one place",
       "Optional AI chat and plan builder with a confirmation step",
-      "No ads or trackers; wearable keys stay encrypted on the server",
+      "No ads; Datasite counts page views without a visitor ID and Google Analytics runs through Google Tag Manager; wearable keys stay encrypted on the server",
     ],
     competitorStrengths: [
       "Free athlete accounts with strong value for coached athletes",
@@ -814,7 +818,7 @@ export const COMPARISONS: readonly Comparison[] = [
     ],
     verdict: [
       "Choose Final Surge if you work with a coach or team, need injury tracking, or want native mobile apps and a broad device ecosystem. Its free athlete account is a strong deal.",
-      "Choose zone2.fyi if you coach yourself and want a calm, private home for planning, training load, Garmin recovery, and optional AI help. If you already use intervals.icu for deep analysis, zone2.fyi adds the weekly layer above it.",
+      "Choose zone2.fyi if you want a clean, data-heavy, private home for planning, training load, Garmin recovery, and optional AI help, with Coach mode for adding athletes and planning their training. If you already use intervals.icu for deep analysis, zone2.fyi adds the weekly layer above it.",
     ],
     faqs: [
       {
@@ -825,7 +829,7 @@ export const COMPARISONS: readonly Comparison[] = [
       {
         question: "Can I use zone2.fyi with a coach?",
         answer:
-          "zone2.fyi is designed for the individual athlete and has no coach dashboard. If your coach assigns workouts in Final Surge or TrainingPeaks, you can keep that workflow and use zone2.fyi as your personal training view.",
+          "Yes. Coach mode lets coaches add athletes by public ID or public name, plan training on their calendars after they accept, keep a workout library, and message them. If your coach assigns workouts in Final Surge or TrainingPeaks, you can keep that workflow and use zone2.fyi as your training view.",
       },
       {
         question: "Does zone2.fyi have injury tracking?",

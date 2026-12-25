@@ -21,7 +21,7 @@ const SITE_NAME = "zone2.fyi";
 const SITE_URL = "https://zone2.fyi";
 const SITE_TITLE = "zone2.fyi — Training dashboard";
 const SITE_DESCRIPTION =
-  "zone2.fyi is a calm training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, fitness, and recovery in one place.";
+  "zone2.fyi is a clean, data-heavy training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, fitness, and recovery in one place, with Coach mode for adding athletes and planning their training.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

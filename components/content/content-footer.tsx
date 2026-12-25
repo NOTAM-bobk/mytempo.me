@@ -87,7 +87,7 @@ export function ContentFooter() {
               />
               <span>zone2.fyi</span>
             </Link>
-            <p>A calm, private home for the week behind every finish line.</p>
+            <p>A clean, data-heavy home for your training week.</p>
             <OwnerDetails className="lp-owner" />
           </div>
 

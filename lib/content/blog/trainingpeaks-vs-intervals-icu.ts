@@ -14,7 +14,7 @@ export const trainingPeaksVsIntervalsIcuArticle: Article = {
   keyTakeaways: [
     "TrainingPeaks is stronger for coaching, plans, and a mature analysis ecosystem.",
     "intervals.icu is stronger for low-cost, deep, customizable data analysis.",
-    "zone2.fyi is not a replacement for either; it adds a calmer weekly dashboard above them.",
+    "zone2.fyi is not a replacement for either; it adds a clean, data-heavy weekly dashboard above them.",
   ],
   sections: [
     {
@@ -151,7 +151,7 @@ export const trainingPeaksVsIntervalsIcuArticle: Article = {
       blocks: [
         {
           type: "paragraph",
-          text: "zone2.fyi is not a direct replacement for either platform. It is a calmer front end for the training week. Connect intervals.icu or Garmin Connect, then use zone2.fyi to plan sessions, review activities, check fitness and recovery, and ask an optional AI assistant for help.",
+          text: "zone2.fyi is not a direct replacement for either platform. It is a clean, data-heavy front end for the training week. Connect intervals.icu or Garmin Connect, then use zone2.fyi to plan sessions, review activities, check fitness and recovery, and ask an optional AI assistant for help.",
         },
         {
           type: "paragraph",

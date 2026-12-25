@@ -17,7 +17,7 @@ export function GET() {
   const lines: string[] = [
     `# ${SITE_URL.replace("https://", "")}`,
     "",
-    "> zone2.fyi is a calm, private training dashboard for endurance athletes. It connects to intervals.icu, Garmin Connect, and Strava to help athletes plan the week, review activities, follow fitness, fatigue, and form (CTL, ATL, TSB), read recovery trends, and optionally use an AI Coach.",
+    "> zone2.fyi is a clean, data-heavy, private training dashboard for endurance athletes with Coach mode for adding athletes and planning their training. It connects to intervals.icu, Garmin Connect, and Strava to help athletes plan the week, review activities, follow fitness, fatigue, and form (CTL, ATL, TSB), read recovery trends, and optionally use an AI Coach.",
     "",
     "zone2.fyi is an independent product. It is not affiliated with or endorsed by intervals.icu, TrainingPeaks, Strava, Garmin, or Final Surge.",
     `Content and product details were last reviewed on ${CONTENT_UPDATED}. Features and competitor prices change; check vendor sites for current details.`,

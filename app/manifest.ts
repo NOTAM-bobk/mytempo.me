@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "zone2.fyi — Training dashboard",
     short_name: "zone2.fyi",
     description:
-      "zone2.fyi is a calm training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, fitness, and recovery in one place.",
+      "zone2.fyi is a clean, data-heavy training dashboard for intervals.icu and Garmin Connect. See your calendar, activities, fitness, and recovery in one place.",
     start_url: "/",
     scope: "/",
     display: "standalone",

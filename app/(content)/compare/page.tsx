@@ -48,8 +48,8 @@ const QUICK_PICKS = [
 
 const CHOOSE_GUIDE = [
   {
-    title: "Pick zone2.fyi for a calm week",
-    body: "You coach yourself, want a clear calendar and activity review, and like seeing fitness, fatigue, form, and Garmin recovery in one private place.",
+    title: "Pick zone2.fyi for a clean, data-heavy week",
+    body: "You plan your own training or coach athletes with Coach mode: add athletes, plan their training, and keep the calendar, activity review, fitness, fatigue, form, and Garmin recovery in one private place.",
   },
   {
     title: "Keep your deep analysis tool",
