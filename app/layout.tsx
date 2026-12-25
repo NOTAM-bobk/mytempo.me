@@ -125,6 +125,14 @@ export default async function RootLayout({
 `,
           }}
         />
+        <script
+          defer
+          nonce={nonce}
+          src="https://app.datasite.sh/script.js"
+          data-website-id="043ea88b-e820-4438-94ae-b3d14fb3be4b"
+          data-do-not-track="true"
+          data-no-visitor-id="true"
+        />
       </head>
       <body className="min-h-dvh bg-background font-sans text-on-surface antialiased">
         {children}

@@ -56,7 +56,7 @@ describe("buildCsp", () => {
     expect(csp).toContain("'unsafe-eval'");
     expect(csp).toContain("style-src 'self' 'unsafe-inline'");
     expect(csp).toContain(
-      "connect-src 'self' https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com ws: wss:",
+      "connect-src 'self' https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://app.datasite.sh ws: wss:",
     );
     expect(csp).not.toContain("upgrade-insecure-requests");
   });

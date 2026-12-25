@@ -17,6 +17,7 @@ export function createNonce(): string {
 
 const GOOGLE_TAG_SOURCES =
   "https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com";
+const DATASITE_SOURCE = "https://app.datasite.sh";
 
 export function buildCsp(nonce: string, options: CspOptions): string {
   const styleSource = options.isDev
@@ -30,7 +31,7 @@ export function buildCsp(nonce: string, options: CspOptions): string {
     "style-src-attr 'unsafe-inline'",
     `img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org ${GOOGLE_TAG_SOURCES}`,
     "font-src 'self'",
-    `connect-src 'self' ${GOOGLE_TAG_SOURCES}${options.isDev ? " ws: wss:" : ""}`,
+    `connect-src 'self' ${GOOGLE_TAG_SOURCES} ${DATASITE_SOURCE}${options.isDev ? " ws: wss:" : ""}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",
