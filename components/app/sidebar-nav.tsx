@@ -19,6 +19,8 @@ export type SidebarNavItem = {
   count?: number;
   /** Match the path exactly, for section home routes like /coach. */
   exact?: boolean;
+  /** Stable id used by the in-app walkthrough to spotlight this row. */
+  tourId?: string;
 };
 
 /** Short badge label: numbers above 99 read as "99+". */
@@ -182,6 +184,7 @@ export function SidebarNav({
             >
               <Link
                 href={item.href}
+                data-tour={item.tourId ? `nav-${item.tourId}` : undefined}
                 aria-current={active ? "page" : undefined}
                 aria-label={
                   collapsed

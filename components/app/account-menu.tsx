@@ -350,6 +350,7 @@ export function AccountMenu({
       <button
         ref={buttonRef}
         type="button"
+        data-tour="account-menu"
         aria-expanded={open}
         aria-controls={panelId}
         aria-haspopup="true"

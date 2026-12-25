@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AccountMenu } from "@/components/app/account-menu";
+import { AppWalkthrough } from "@/components/app/app-walkthrough";
 import { NotificationWatcher } from "@/components/app/notification-watcher";
 import { ScrollEdgeBlur } from "@/components/app/scroll-edge-blur";
 import { CoachRequestBanner } from "@/components/coach/coach-request-banner";
@@ -287,6 +288,7 @@ export function AppShell({
     .filter((item) => isShellNavAvailable(item) && showNavItem(item.id))
     .map((item) => ({
       ...item,
+      tourId: item.id,
       count:
         item.id === "messages"
           ? unreadMessages
@@ -583,6 +585,7 @@ export function AppShell({
                 <li key={item.href} className="min-w-0 flex-1">
                   <Link
                     href={item.href}
+                    data-tour={`phone-nav-${item.id}`}
                     aria-current={active ? "page" : undefined}
                     className="group relative flex h-16 w-full min-w-0 flex-col items-center justify-center gap-1 px-0 text-center focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
                   >
@@ -633,6 +636,7 @@ export function AppShell({
                 <button
                   ref={moreButtonRef}
                   type="button"
+                  data-tour="phone-more"
                   onClick={() => setMoreOpen(true)}
                   aria-haspopup="dialog"
                   aria-expanded={moreOpen}
@@ -794,6 +798,8 @@ export function AppShell({
           </div>
         </div>
       ) : null}
+
+      <AppWalkthrough />
     </div>
   );
 }
