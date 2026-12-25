@@ -1,17 +1,19 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  Bookmark,
   CalendarPlus,
   Check,
   CheckCircle2,
   CircleSlash,
   FlaskConical,
   Footprints,
+  History,
   Link2,
   LoaderCircle,
   Pencil,
@@ -21,7 +23,9 @@ import {
   Tag,
   Trash2,
   Unlink,
+  Workflow,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import {
   RuleEditor,
   type RuleEditorGearState,
@@ -78,6 +82,19 @@ import {
   stravaActivityLocalDate,
 } from "@/lib/strava/automation-client";
 import { cn } from "@/lib/utils";
+
+type AutomationTab = "rules" | "runs" | "saved" | "examples";
+
+const AUTOMATION_TABS: readonly {
+  id: AutomationTab;
+  label: string;
+  icon: LucideIcon;
+}[] = [
+  { id: "rules", label: "Rules", icon: Workflow },
+  { id: "runs", label: "Runs", icon: History },
+  { id: "saved", label: "Saved", icon: Bookmark },
+  { id: "examples", label: "Examples", icon: Sparkles },
+];
 
 type TestState = {
   ruleId: string;
@@ -237,6 +254,13 @@ export function AutomationView({
     enabled: providers.strava || providers.intervals,
   });
 
+  const [tab, setTab] = useState<AutomationTab>("rules");
+  const tabRefs = useRef<Record<AutomationTab, HTMLButtonElement | null>>({
+    rules: null,
+    runs: null,
+    saved: null,
+    examples: null,
+  });
   const [editing, setEditing] = useState<AutomationRule | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -355,14 +379,36 @@ export function AutomationView({
     setStatusMessage(message);
   }
 
+  function selectTab(next: AutomationTab) {
+    setTab(next);
+  }
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const order = AUTOMATION_TABS.map((item) => item.id);
+    const current = order.indexOf(tab);
+    let next = current;
+    if (event.key === "ArrowRight") next = (current + 1) % order.length;
+    else if (event.key === "ArrowLeft")
+      next = (current - 1 + order.length) % order.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = order.length - 1;
+    else return;
+    event.preventDefault();
+    const nextTab = order[next]!;
+    setTab(nextTab);
+    tabRefs.current[nextTab]?.focus();
+  }
+
   function startCreate() {
     setEditorError(null);
+    setTab("rules");
     setEditing(createBlankRule(createRuleId()));
   }
 
   function startEdit(rule: AutomationRule) {
     setEditorError(null);
     setStatusMessage(null);
+    setTab("rules");
     setEditing(cloneRule(rule));
   }
 
@@ -370,6 +416,7 @@ export function AutomationView({
     setEditorError(null);
     setStatusMessage(null);
     setTestState(null);
+    setTab("rules");
     setEditing(createRuleFromTemplate(template, createRuleId()));
     window.setTimeout(() => {
       document
@@ -692,12 +739,51 @@ export function AutomationView({
   ).length;
 
   return (
-    <div className="space-y-6">
-      <header className="flex items-center justify-between gap-4">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div
+          role="tablist"
+          aria-label="Automation"
+          className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible"
+        >
+          {AUTOMATION_TABS.map((item) => {
+            const active = item.id === tab;
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                ref={(node) => {
+                  tabRefs.current[item.id] = node;
+                }}
+                id={`automation-tab-${item.id}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`automation-panel-${item.id}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => selectTab(item.id)}
+                onKeyDown={handleTabKeyDown}
+                className={cn(
+                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8",
+                  active
+                    ? "bg-on-surface font-semibold text-surface"
+                    : "text-muted hover:bg-surface-muted hover:text-on-surface",
+                )}
+              >
+                <Icon
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0"
+                  strokeWidth={1.9}
+                />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {stravaConnected ? (
-          <>
-            <span className="inline-flex h-9 max-w-full items-center gap-2 rounded-lg border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-3 text-[0.8125rem] font-medium text-on-surface">
+          {stravaConnected ? (
+            <span className="inline-flex h-9 max-w-full min-w-0 items-center gap-2 rounded-full border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-3 text-[0.8125rem] font-medium text-on-surface">
               <span
                 aria-hidden="true"
                 className="size-2 shrink-0 rounded-full bg-secondary"
@@ -707,85 +793,51 @@ export function AutomationView({
                 {stravaAthleteName ? ` · ${stravaAthleteName}` : ""}
               </span>
             </span>
-            <Button
-              variant="outline"
-              size="md"
-              onClick={() => void handleCheckNow()}
-              disabled={stravaChecking}
+          ) : stravaConfigured ? (
+            // OAuth start is a server redirect, so it needs a full page load.
+            // eslint-disable-next-line @next/next/no-html-link-for-pages
+            <a
+              href="/api/strava/oauth/start?returnTo=/automation"
+              className={buttonClassName({ variant: "outline", size: "md" })}
             >
-              <RefreshCw
-                aria-hidden="true"
-                className={cn("size-4", stravaChecking && "animate-spin")}
-                strokeWidth={1.9}
-              />
-              {stravaChecking ? "Checking..." : "Check now"}
-            </Button>
-            <Button
-              variant="outline"
-              size="md"
-              onClick={() => void handleDisconnectStrava()}
-              disabled={disconnecting}
+              <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+              Connect with Strava
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              title="Strava is not set up on this server yet"
+              className={buttonClassName({
+                variant: "outline",
+                size: "md",
+                className: "cursor-not-allowed opacity-60",
+              })}
             >
-              {disconnecting ? (
-                <LoaderCircle
-                  aria-hidden="true"
-                  className="size-4 animate-spin"
-                />
-              ) : (
-                <Unlink
-                  aria-hidden="true"
-                  className="size-4"
-                  strokeWidth={1.9}
-                />
-              )}
-              {disconnecting ? "Disconnecting..." : "Disconnect Strava"}
-            </Button>
-          </>
-        ) : stravaConfigured ? (
-          // OAuth start is a server redirect, so it needs a full page load.
-          // eslint-disable-next-line @next/next/no-html-link-for-pages
-          <a
-            href="/api/strava/oauth/start?returnTo=/automation"
-            className={buttonClassName({ size: "md" })}
+              <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+              Connect with Strava
+              <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.65rem] font-medium text-muted">
+                Setup needed
+              </span>
+            </button>
+          )}
+          <Button
+            size="md"
+            variant={stravaConnected ? "primary" : "outline"}
+            onClick={startCreate}
+            disabled={editing !== null}
           >
-            <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
-            Connect with Strava
-          </a>
-        ) : (
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            title="Strava is not set up on this server yet"
-            className={buttonClassName({
-              variant: "outline",
-              size: "md",
-              className: "cursor-not-allowed opacity-60",
-            })}
-          >
-            <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
-            Connect with Strava
-            <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.65rem] font-medium text-muted">
-              Setup needed
-            </span>
-          </button>
-        )}
-        <Button
-          size="md"
-          variant={stravaConnected ? "primary" : "outline"}
-          onClick={startCreate}
-          disabled={editing !== null}
-        >
-          <Plus aria-hidden="true" className="size-4" strokeWidth={1.9} />
-          New rule
-        </Button>
+            <Plus aria-hidden="true" className="size-4" strokeWidth={1.9} />
+            New rule
+          </Button>
+          <MascotBadge
+            pose="plan"
+            size={48}
+            className="hidden shrink-0 sm:inline-grid"
+          />
         </div>
-        <MascotBadge
-          pose="plan"
-          size={52}
-          className="hidden shrink-0 sm:inline-grid"
-        />
-      </header>
+      </div>
 
       {stravaNotice ? (
         <InlineAlert tone={stravaNotice.tone}>
@@ -822,6 +874,13 @@ export function AutomationView({
         </p>
       ) : null}
 
+      <div
+        id="automation-panel-runs"
+        role="tabpanel"
+        aria-labelledby="automation-tab-runs"
+        hidden={tab !== "runs"}
+        className="focus-visible:outline-none"
+      >
       {stravaConnected || providers.intervals ? (
         <section
           aria-labelledby="strava-run-heading"
@@ -831,11 +890,11 @@ export function AutomationView({
             <div className="min-w-0">
               <h2
                 id="strava-run-heading"
-                className="text-sm font-semibold text-on-surface"
+                className="text-base font-semibold text-on-surface"
               >
                 Automation runs
               </h2>
-              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+              <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
                 {serverActive
                   ? stravaConnected &&
                     hasEnabledStravaActivityRule &&
@@ -849,7 +908,47 @@ export function AutomationView({
                       : "Rules run right after you upload an activity to intervals.icu. Rules only change activities that arrive after a rule is active."}
               </p>
             </div>
-            <div className="flex flex-col items-start gap-1 sm:items-end">
+            <div className="flex flex-col items-start gap-2 sm:items-end">
+              {stravaConnected ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleCheckNow()}
+                    disabled={stravaChecking}
+                  >
+                    <RefreshCw
+                      aria-hidden="true"
+                      className={cn(
+                        "size-3.5",
+                        stravaChecking && "animate-spin motion-reduce:animate-none",
+                      )}
+                      strokeWidth={1.9}
+                    />
+                    {stravaChecking ? "Checking..." : "Check now"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleDisconnectStrava()}
+                    disabled={disconnecting}
+                  >
+                    {disconnecting ? (
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-3.5 animate-spin motion-reduce:animate-none"
+                      />
+                    ) : (
+                      <Unlink
+                        aria-hidden="true"
+                        className="size-3.5"
+                        strokeWidth={1.9}
+                      />
+                    )}
+                    {disconnecting ? "Disconnecting..." : "Disconnect Strava"}
+                  </Button>
+                </div>
+              ) : null}
               <span className="text-xs font-medium text-muted">
                 {latestRunLabel ? `Last run: ${latestRunLabel}` : "Not run yet"}
               </span>
@@ -1001,6 +1100,51 @@ export function AutomationView({
           )}
 
         </section>
+      ) : (
+        <section className="rounded-2xl border border-dashed border-outline-strong bg-surface px-5 py-8 text-center shadow-panel">
+          <MascotBadge pose="sleep" size={52} className="mx-auto" />
+          <h2 className="display-title mt-3 text-[1.15rem] text-on-surface">
+            No runs yet
+          </h2>
+          <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-muted">
+            Connect Strava or intervals.icu to run rules on new activities
+            and planned workouts automatically.
+          </p>
+        </section>
+      )}
+      </div>
+
+      <div
+        id="automation-panel-saved"
+        role="tabpanel"
+        aria-labelledby="automation-tab-saved"
+        hidden={tab !== "saved"}
+        className="space-y-5 focus-visible:outline-none"
+      >
+      {savedRecaps.length === 0 && savedPlanned.length === 0 ? (
+        <section className="rounded-2xl border border-dashed border-outline-strong bg-surface px-5 py-8 text-center shadow-panel">
+          <MascotBadge pose="rest" size={52} className="mx-auto" />
+          <h2 className="display-title mt-3 text-[1.15rem] text-on-surface">
+            Nothing saved yet
+          </h2>
+          <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-muted">
+            Recaps and planned activities from your rules show here after a
+            rule runs.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Button size="sm" onClick={startCreate}>
+              <Plus aria-hidden="true" className="size-3.5" />
+              New rule
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => selectTab("examples")}
+            >
+              Browse examples
+            </Button>
+          </div>
+        </section>
       ) : null}
 
       {savedRecaps.length > 0 ? (
@@ -1011,7 +1155,7 @@ export function AutomationView({
           <div className="flex items-baseline justify-between gap-3">
             <h2
               id="automation-recaps-heading"
-              className="display-title text-[1.35rem] text-on-surface"
+              className="text-base font-semibold text-on-surface"
             >
               Saved recaps
             </h2>
@@ -1053,7 +1197,7 @@ export function AutomationView({
           <div className="flex items-baseline justify-between gap-3">
             <h2
               id="automation-planned-heading"
-              className="display-title text-[1.35rem] text-on-surface"
+              className="text-base font-semibold text-on-surface"
             >
               Planned activities added
             </h2>
@@ -1097,7 +1241,15 @@ export function AutomationView({
           </ul>
         </section>
       ) : null}
+      </div>
 
+      <div
+        id="automation-panel-rules"
+        role="tabpanel"
+        aria-labelledby="automation-tab-rules"
+        hidden={tab !== "rules"}
+        className="space-y-5 focus-visible:outline-none"
+      >
       {editing ? (
         <RuleEditor
           key={editing.id}
@@ -1123,7 +1275,7 @@ export function AutomationView({
         <div className="flex items-baseline justify-between gap-3">
           <h2
             id="automation-rules-heading"
-            className="display-title text-[1.35rem] text-on-surface"
+            className="text-base font-semibold text-on-surface"
           >
             Your rules
           </h2>
@@ -1560,12 +1712,20 @@ export function AutomationView({
           </ul>
         )}
       </section>
+      </div>
 
+      <div
+        id="automation-panel-examples"
+        role="tabpanel"
+        aria-labelledby="automation-tab-examples"
+        hidden={tab !== "examples"}
+        className="focus-visible:outline-none"
+      >
       <section aria-labelledby="automation-examples-heading" className="space-y-3">
         <div>
           <h2
             id="automation-examples-heading"
-            className="display-title text-[1.35rem] text-on-surface"
+            className="text-base font-semibold text-on-surface"
           >
             Examples
           </h2>
@@ -1634,6 +1794,7 @@ export function AutomationView({
           })}
         </div>
       </section>
+      </div>
     </div>
   );
 }
