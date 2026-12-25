@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { COMMUNITY_GROUP_ID } from "@/lib/messages/rules";
 import {
   MytempoForbiddenError,
   MytempoStoreError,
   addMyTempoMember,
   createMyTempoGroup,
+  deleteMyTempoGroup,
+  ensureCommunityGroup,
   isMyTempoChatConfigured,
   listMyTempoGroups,
   listMyTempoMessages,
+  renameMyTempoGroup,
   sendMyTempoMessage,
 } from "@/lib/messages/supabase";
 
@@ -142,6 +146,124 @@ describe("Mytempo chat store", () => {
     const headers = new Headers(init.headers);
     expect(headers.get("apikey")).toBe(SERVICE_KEY);
     expect(headers.get("authorization")).toBe(`Bearer ${SERVICE_KEY}`);
+  });
+
+  it("joins the default Zone2 Community group once and then skips writes", async () => {
+    const posts: Array<{
+      table: string;
+      body: unknown;
+      onConflict: string | null;
+    }> = [];
+    let joined = false;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input));
+        const method = (init?.method ?? "GET").toUpperCase();
+        const table = url.pathname.split("/").pop() ?? "";
+        if (table === "mytempo_chat_members" && method === "GET") {
+          expect(url.searchParams.get("group_id")).toBe(
+            `eq.${COMMUNITY_GROUP_ID}`,
+          );
+          expect(url.searchParams.get("athlete_id")).toBe(`eq.${ME}`);
+          return json(joined ? [{ athlete_id: ME }] : []);
+        }
+        if (method === "POST") {
+          posts.push({
+            table,
+            body: JSON.parse(String(init?.body)),
+            onConflict: url.searchParams.get("on_conflict"),
+          });
+          if (table === "mytempo_chat_members") joined = true;
+          return new Response(null, { status: 201 });
+        }
+        throw new Error(`Unexpected request: ${method} ${url}`);
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await ensureCommunityGroup({ id: ME, name: "Alex Morgan" });
+    await ensureCommunityGroup({ id: ME, name: "Alex Morgan" });
+
+    expect(posts).toEqual([
+      {
+        table: "mytempo_chat_groups",
+        body: {
+          id: COMMUNITY_GROUP_ID,
+          name: "Zone2 Community",
+          created_by: "zone2",
+        },
+        onConflict: "id",
+      },
+      {
+        table: "mytempo_chat_members",
+        body: {
+          group_id: COMMUNITY_GROUP_ID,
+          athlete_id: ME,
+          athlete_name: "Alex Morgan",
+        },
+        onConflict: "group_id,athlete_id",
+      },
+    ]);
+  });
+
+  it("pins Zone2 Community first and protects it from rename and delete", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const table = url.pathname.split("/").pop();
+      const query = url.searchParams;
+      if (
+        table === "mytempo_chat_members" &&
+        query.get("select") === "group_id"
+      ) {
+        return json([
+          { group_id: GROUP_ID },
+          { group_id: COMMUNITY_GROUP_ID },
+        ]);
+      }
+      if (table === "mytempo_chat_groups") {
+        return json([
+          {
+            id: GROUP_ID,
+            name: "Weekend crew",
+            created_by: ME,
+            created_at: "2026-12-18T10:00:00Z",
+          },
+          {
+            id: COMMUNITY_GROUP_ID,
+            name: "Zone2 Community",
+            created_by: "zone2",
+            created_at: "2026-01-01T00:00:00Z",
+          },
+        ]);
+      }
+      if (table === "mytempo_chat_members") return json([]);
+      if (table === "mytempo_chat_messages") return json([]);
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const groups = await listMyTempoGroups(ME);
+    expect(groups.map((group) => group.name)).toEqual([
+      "Zone2 Community",
+      "Weekend crew",
+    ]);
+
+    fetchMock.mockClear();
+    await expect(
+      renameMyTempoGroup({
+        groupId: COMMUNITY_GROUP_ID,
+        actorId: ME,
+        name: "New name",
+      }),
+    ).rejects.toMatchObject({
+      message: "The Zone2 Community group cannot be renamed.",
+    });
+    await expect(
+      deleteMyTempoGroup({ groupId: COMMUNITY_GROUP_ID, actorId: ME }),
+    ).rejects.toMatchObject({
+      message: "The Zone2 Community group cannot be deleted.",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("returns no groups without extra queries when the athlete has none", async () => {

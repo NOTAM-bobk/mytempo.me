@@ -1,4 +1,7 @@
 import {
+  COMMUNITY_GROUP_CREATOR,
+  COMMUNITY_GROUP_ID,
+  COMMUNITY_GROUP_NAME,
   cleanDisplayName,
   cleanMessageContent,
   groupIdSchema,
@@ -271,6 +274,54 @@ async function requireMember(groupId: string, athleteId: string): Promise<void> 
   }
 }
 
+/** True for the default Zone2 Community group every account belongs to. */
+export function isCommunityGroupId(groupId: string): boolean {
+  return groupId === COMMUNITY_GROUP_ID;
+}
+
+/**
+ * Make sure the default Zone2 Community group exists and the member is in it.
+ * One membership read on the normal path; the group and membership rows are
+ * created only when they are missing. Safe when two accounts load at once
+ * because both writes are idempotent upserts on the primary key.
+ */
+export async function ensureCommunityGroup(member: {
+  id: string;
+  name: string;
+}): Promise<void> {
+  const athleteId = member.id.trim().slice(0, 40);
+  if (!athleteId) return;
+  const existing = await rest<MemberRow[]>("mytempo_chat_members", {
+    query: {
+      select: "athlete_id",
+      group_id: `eq.${COMMUNITY_GROUP_ID}`,
+      athlete_id: `eq.${athleteId}`,
+      limit: "1",
+    },
+  });
+  if (Array.isArray(existing) && existing.length > 0) return;
+  await rest<null>("mytempo_chat_groups", {
+    method: "POST",
+    query: { on_conflict: "id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: {
+      id: COMMUNITY_GROUP_ID,
+      name: COMMUNITY_GROUP_NAME,
+      created_by: COMMUNITY_GROUP_CREATOR,
+    },
+  });
+  await rest<null>("mytempo_chat_members", {
+    method: "POST",
+    query: { on_conflict: "group_id,athlete_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: {
+      group_id: COMMUNITY_GROUP_ID,
+      athlete_id: athleteId,
+      athlete_name: cleanDisplayName(member.name, `Athlete ${athleteId}`),
+    },
+  });
+}
+
 /** Groups the athlete belongs to, newest activity first. */
 export async function listMyTempoGroups(
   athleteId: string,
@@ -338,7 +389,14 @@ export async function listMyTempoGroups(
       ),
     )
     .filter((chat): chat is ChatSummary => chat !== null)
-    .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+    .sort((a, b) => {
+      // The default community group stays at the top of the list.
+      const pinned =
+        Number(b.id === COMMUNITY_GROUP_ID) -
+        Number(a.id === COMMUNITY_GROUP_ID);
+      if (pinned !== 0) return pinned;
+      return (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
+    });
 }
 
 /**
@@ -471,6 +529,11 @@ export async function renameMyTempoGroup(input: {
   name: string;
 }): Promise<ChatSummary> {
   const groupId = groupIdSchema.parse(input.groupId);
+  if (isCommunityGroupId(groupId)) {
+    throw new MytempoForbiddenError(
+      "The Zone2 Community group cannot be renamed.",
+    );
+  }
   const name = groupNameSchema.parse(input.name);
   const existing = await requireGroupCreator(groupId, input.actorId);
   const updated = await rest<GroupRow[]>("mytempo_chat_groups", {
@@ -523,6 +586,11 @@ export async function deleteMyTempoGroup(input: {
   actorId: string;
 }): Promise<void> {
   const groupId = groupIdSchema.parse(input.groupId);
+  if (isCommunityGroupId(groupId)) {
+    throw new MytempoForbiddenError(
+      "The Zone2 Community group cannot be deleted.",
+    );
+  }
   await requireGroupCreator(groupId, input.actorId);
   await rest<null>("mytempo_chat_messages", {
     method: "DELETE",

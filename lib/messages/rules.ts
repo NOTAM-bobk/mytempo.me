@@ -9,6 +9,13 @@ import type {
 
 export const MESSAGE_MAX_CHARS = 2000;
 export const GROUP_NAME_MAX_CHARS = 60;
+
+/** The default group every account joins when it opens Zone2 Group. */
+export const COMMUNITY_GROUP_NAME = "Zone2 Community";
+export const COMMUNITY_GROUP_ID = "3f6d1c2a-5b7e-4a90-8c21-9d4e6f7a8b90";
+/** System creator, so no member owns the group or can rename or delete it. */
+export const COMMUNITY_GROUP_CREATOR = "zone2";
+
 export const GROUP_MEMBER_LIMIT = 40;
 export const PEOPLE_LIMIT = 100;
 

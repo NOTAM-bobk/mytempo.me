@@ -29,6 +29,7 @@ import {
   searchPublicAccounts,
   AccountStoreError,
 } from "@/lib/account/supabase";
+import { COMMUNITY_GROUP_ID } from "@/lib/messages/rules";
 import { DEFAULT_PREFERENCES } from "@/lib/prefs";
 import { providersFromSession, sessionHomePath } from "@/lib/providers";
 import { readSessionToken, createSessionToken, SESSION_COOKIE_NAME, type SessionPayload } from "@/lib/session";
@@ -634,6 +635,7 @@ describe("account profile, sync data, and sessions", () => {
 describe("Zone2 Group with account-only users", () => {
   it("uses the account public ID and display name without intervals.icu", async () => {
     const cookie = await accountCookie({ account: ACCOUNT });
+    let joinedCommunity = false;
     const { calls } = installFetch((call) => {
       if (call.url.hostname !== "db.example.test") {
         throw new Error(`Should not call intervals.icu: ${call.url}`);
@@ -643,7 +645,58 @@ describe("Zone2 Group with account-only users", () => {
         return json([accountRow()]);
       }
       if (call.method === "GET" && call.url.pathname.endsWith("/mytempo_chat_members")) {
-        expect(call.url.searchParams.get("athlete_id")).toBe(`eq.${PUBLIC_ID}`);
+        if (call.url.searchParams.get("athlete_id") === `eq.${PUBLIC_ID}`) {
+          if (call.url.searchParams.get("select") === "group_id") {
+            return json(joinedCommunity ? [{ group_id: COMMUNITY_GROUP_ID }] : []);
+          }
+          if (call.url.searchParams.get("limit") === "1") {
+            return json(joinedCommunity ? [{ athlete_id: PUBLIC_ID }] : []);
+          }
+        }
+        expect(call.url.searchParams.get("group_id")).toBe(
+          `in.(${COMMUNITY_GROUP_ID})`,
+        );
+        return json(
+          joinedCommunity
+            ? [
+                {
+                  group_id: COMMUNITY_GROUP_ID,
+                  athlete_id: PUBLIC_ID,
+                  athlete_name: "Sam Lee",
+                  joined_at: NOW_ISO,
+                },
+              ]
+            : [],
+        );
+      }
+      if (call.method === "POST" && call.url.pathname.endsWith("/mytempo_chat_groups")) {
+        expect(call.body).toEqual({
+          id: COMMUNITY_GROUP_ID,
+          name: "Zone2 Community",
+          created_by: "zone2",
+        });
+        return new Response(null, { status: 201 });
+      }
+      if (call.method === "POST" && call.url.pathname.endsWith("/mytempo_chat_members")) {
+        expect(call.body).toEqual({
+          group_id: COMMUNITY_GROUP_ID,
+          athlete_id: PUBLIC_ID,
+          athlete_name: "Sam Lee",
+        });
+        joinedCommunity = true;
+        return new Response(null, { status: 201 });
+      }
+      if (call.method === "GET" && call.url.pathname.endsWith("/mytempo_chat_groups")) {
+        return json([
+          {
+            id: COMMUNITY_GROUP_ID,
+            name: "Zone2 Community",
+            created_by: "zone2",
+            created_at: NOW_ISO,
+          },
+        ]);
+      }
+      if (call.method === "GET" && call.url.pathname.endsWith("/mytempo_chat_messages")) {
         return json([]);
       }
       throw new Error(`Unexpected ${call.method} ${call.url}`);
@@ -655,13 +708,19 @@ describe("Zone2 Group with account-only users", () => {
     expect(response.status).toBe(200);
     const text = await response.text();
     expect(text).not.toMatch(/@|scrypt|password/i);
-    expect(JSON.parse(text)).toMatchObject({
+    const payload = JSON.parse(text);
+    expect(payload).toMatchObject({
       source: "mytempo",
       configured: true,
       demo: false,
       me: { id: PUBLIC_ID, name: "Sam Lee" },
-      groups: [],
       people: [],
+    });
+    expect(payload.groups).toHaveLength(1);
+    expect(payload.groups[0]).toMatchObject({
+      id: COMMUNITY_GROUP_ID,
+      name: "Zone2 Community",
+      createdBy: "zone2",
     });
     expect(calls.some((call) => call.url.hostname === "intervals.test")).toBe(false);
     // The signed session cookie carries the profile, so polling reads no account row.

@@ -34,6 +34,7 @@ import { MascotBadge } from "@/components/ui/mascot";
 import { PullRefreshIndicator } from "@/components/ui/pull-refresh-indicator";
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { ApiClientError, apiJson } from "@/lib/api-client";
+import { COMMUNITY_GROUP_ID } from "@/lib/messages/rules";
 import type {
   ChatMember,
   ChatMessage,
@@ -438,9 +439,13 @@ export function MyTempoInbox({
                   }
                 : group,
             )
-            .sort((a, b) =>
-              (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
-            );
+            .sort((a, b) => {
+              const pinned =
+                Number(b.id === COMMUNITY_GROUP_ID) -
+                Number(a.id === COMMUNITY_GROUP_ID);
+              if (pinned !== 0) return pinned;
+              return (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
+            });
           return { ...previous, groups };
         },
       );

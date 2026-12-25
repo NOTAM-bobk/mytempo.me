@@ -13,6 +13,7 @@ import {
   GET as getMytempo,
   POST as postMytempo,
 } from "@/app/api/messages/mytempo/route";
+import { COMMUNITY_GROUP_ID } from "@/lib/messages/rules";
 import {
   SESSION_COOKIE_NAME,
   createSessionToken,
@@ -487,19 +488,75 @@ describe("Mytempo Group messaging routes", () => {
   it("loads configured overview data from Supabase and intervals.icu", async () => {
     vi.stubEnv("SUPABASE_URL", SUPABASE_URL);
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key");
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
-      if (url.hostname === "intervals.test") {
-        if (url.pathname.endsWith(`/athlete/${ME}`)) return json(PROFILE);
-        if (url.pathname.endsWith("/athletes")) return json(RAW_PEOPLE);
-        throw new Error(`Unexpected intervals request: ${url}`);
-      }
-      if (url.hostname === "db.example.test") {
-        expect(url.searchParams.get("athlete_id")).toBe(`eq.${ME}`);
-        return json([]);
-      }
-      throw new Error(`Unexpected request: ${url}`);
-    });
+    let joinedCommunity = false;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input));
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (url.hostname === "intervals.test") {
+          if (url.pathname.endsWith(`/athlete/${ME}`)) return json(PROFILE);
+          if (url.pathname.endsWith("/athletes")) return json(RAW_PEOPLE);
+          throw new Error(`Unexpected intervals request: ${url}`);
+        }
+        if (url.hostname === "db.example.test") {
+          const table = url.pathname.split("/").pop();
+          if (table === "mytempo_chat_members" && method === "GET") {
+            if (url.searchParams.get("athlete_id") === `eq.${ME}`) {
+              if (url.searchParams.get("group_id") === `eq.${COMMUNITY_GROUP_ID}`) {
+                return json(joinedCommunity ? [{ athlete_id: ME }] : []);
+              }
+              return json(joinedCommunity ? [{ group_id: COMMUNITY_GROUP_ID }] : []);
+            }
+            return json(
+              joinedCommunity
+                ? [
+                    {
+                      group_id: COMMUNITY_GROUP_ID,
+                      athlete_id: ME,
+                      athlete_name: "Alex Morgan",
+                      joined_at: "2026-12-20T09:00:00Z",
+                    },
+                  ]
+                : [],
+            );
+          }
+          if (table === "mytempo_chat_groups" && method === "POST") {
+            const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+            expect(body).toEqual({
+              id: COMMUNITY_GROUP_ID,
+              name: "Zone2 Community",
+              created_by: "zone2",
+            });
+            return new Response(null, { status: 201 });
+          }
+          if (table === "mytempo_chat_members" && method === "POST") {
+            const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+            expect(body).toEqual({
+              group_id: COMMUNITY_GROUP_ID,
+              athlete_id: ME,
+              athlete_name: "Alex Morgan",
+            });
+            joinedCommunity = true;
+            return new Response(null, { status: 201 });
+          }
+          if (table === "mytempo_chat_groups") {
+            expect(url.searchParams.get("id")).toBe(
+              `in.(${COMMUNITY_GROUP_ID})`,
+            );
+            return json([
+              {
+                id: COMMUNITY_GROUP_ID,
+                name: "Zone2 Community",
+                created_by: "zone2",
+                created_at: "2026-12-20T09:00:00Z",
+              },
+            ]);
+          }
+          if (table === "mytempo_chat_messages") return json([]);
+        }
+        throw new Error(`Unexpected request: ${method} ${url}`);
+      },
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     const response = await getMytempo(
@@ -512,11 +569,18 @@ describe("Mytempo Group messaging routes", () => {
       configured: true,
       demo: false,
       me: { id: ME, name: "Alex Morgan" },
-      groups: [],
       people: [
         { id: "i40021", name: "Maya Chen", detail: "Boulder, United States" },
       ],
     });
+    expect(payload.groups).toHaveLength(1);
+    expect(payload.groups[0]).toMatchObject({
+      id: COMMUNITY_GROUP_ID,
+      name: "Zone2 Community",
+      createdBy: "zone2",
+      members: [{ id: ME, name: "Alex Morgan" }],
+    });
+    expect(joinedCommunity).toBe(true);
     expect(JSON.stringify(payload)).not.toContain("secret.test");
   });
 

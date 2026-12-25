@@ -31,6 +31,7 @@ import {
   addMyTempoMember,
   createMyTempoGroup,
   deleteMyTempoGroup,
+  ensureCommunityGroup,
   isMyTempoChatConfigured,
   listMyTempoGroups,
   listMyTempoMessages,
@@ -228,6 +229,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const me = await resolveMe(session);
+    // Every account has the default Zone2 Community group. A failure here
+    // never blocks the rest of the inbox.
+    await ensureCommunityGroup(me).catch(() => undefined);
     const groups = await listMyTempoGroups(me.id);
     let people: MessagePerson[] = [];
     // Legacy sessions without a zone2 account keep the intervals follow list.

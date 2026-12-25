@@ -1,4 +1,5 @@
 import { addDays, type DateKey } from "@/lib/date-keys";
+import { COMMUNITY_GROUP_ID } from "@/lib/messages/rules";
 import type {
   ChatMessage,
   ChatSummary,
@@ -71,6 +72,33 @@ const GROUP_FIXTURES: Array<{
   members: Array<{ id: string; name: string }>;
   entries: DemoEntry[];
 }> = [
+  {
+    id: COMMUNITY_GROUP_ID,
+    name: "Zone2 Community",
+    members: [
+      { id: "i40021", name: "Maya Chen" },
+      { id: "i40055", name: "Jonas Weber" },
+      { id: "i40088", name: "Priya Nair" },
+      { id: "i40121", name: "Tomás Silva" },
+    ],
+    entries: [
+      {
+        senderId: "i40021",
+        senderName: "Maya Chen",
+        content:
+          "Welcome to Zone2 Community. Share your easy days, race plans, and questions here.",
+        dayOffset: -1,
+        time: "09:00",
+      },
+      {
+        senderId: "i40055",
+        senderName: "Jonas Weber",
+        content: "Sunday long run check-in: who is heading out?",
+        dayOffset: 0,
+        time: "07:30",
+      },
+    ],
+  },
   {
     id: "7c1f5e4a-2b1d-4f0a-9d63-6a1b2c3d4e5f",
     name: "Weekend long run crew",
@@ -313,7 +341,12 @@ export function demoMyTempoOverview(today: DateKey): MyTempoOverview {
       },
       buildMessages(today, fixture.entries, fixture.id),
     ),
-  ).sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  ).sort((a, b) => {
+    const pinned =
+      Number(b.id === COMMUNITY_GROUP_ID) - Number(a.id === COMMUNITY_GROUP_ID);
+    if (pinned !== 0) return pinned;
+    return (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
+  });
 
   return {
     source: "mytempo",
