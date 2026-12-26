@@ -23,12 +23,16 @@ import {
   MAX_DATE_KEY,
   MIN_DATE_KEY,
   dateKeyFromLocalDate,
+  isValidDateKey,
   type DateKey,
 } from "@/lib/date-keys";
 import { cn } from "@/lib/utils";
 import {
   EVENT_CATEGORY_OPTIONS,
+  WEEKDAY_REPEAT_OPTIONS,
   buildEventWriteInput,
+  buildWeekdayRepeatedEventInputs,
+  buildWeekdayRepeatDates,
   defaultEventForm,
   eventCategorySupportsSport,
   eventCategorySupportsTargets,
@@ -38,9 +42,19 @@ import {
   type EventFormErrors,
   type EventFormField,
   type EventFormValues,
+  type EventWriteInput,
   type PlannedEventCategory,
 } from "@/lib/planning";
 import { distanceUnitLabel } from "@/lib/units";
+
+function partialRepeatError(
+  created: number,
+  total: number,
+  caught: unknown,
+): string {
+  const detail = caught instanceof ApiClientError ? ` ${caught.message}` : "";
+  return `Added ${created} of ${total} sessions, then stopped.${detail}`;
+}
 
 /**
  * Coach form for one planned activity. It reuses the athlete event editor
@@ -98,11 +112,45 @@ export function PlannedActivityForm({
       ),
   );
   const [athleteError, setAthleteError] = useState<string | null>(null);
+  const [repeatDays, setRepeatDays] = useState<number[]>([]);
+  const [repeatWeeks, setRepeatWeeks] = useState("4");
+  const [repeatErrors, setRepeatErrors] = useState<{
+    repeatDays?: string;
+    repeatWeeks?: string;
+  }>({});
+  const [submitting, setSubmitting] = useState(false);
 
   const marker = isAllDayEventCategory(form.category);
   const supportsSport = eventCategorySupportsSport(form.category);
   const supportsTargets = eventCategorySupportsTargets(form.category);
-  const busy = saveEvent.isPending || saveEvents.isPending;
+  const busy = submitting || saveEvent.isPending || saveEvents.isPending;
+
+  let repeatHint: string | undefined;
+  if (!editing && repeatDays.length > 0 && isValidDateKey(form.startDate)) {
+    const preview = buildWeekdayRepeatDates(
+      form.startDate,
+      repeatDays,
+      repeatWeeks,
+    );
+    if (preview.ok) {
+      repeatHint =
+        preview.dates.length === 1
+          ? "Adds 1 session for each chosen athlete."
+          : `Adds ${preview.dates.length} sessions for each chosen athlete.`;
+    } else {
+      repeatHint = preview.errors.repeatWeeks ?? preview.errors.repeatDays;
+    }
+  }
+
+  function toggleRepeatDay(day: number) {
+    setFormError(null);
+    setRepeatErrors({});
+    setRepeatDays((previous) =>
+      previous.includes(day)
+        ? previous.filter((item) => item !== day)
+        : [...previous, day],
+    );
+  }
 
   function fieldId(field: string): string {
     return `${formId}-${field}`;
@@ -202,8 +250,26 @@ export function PlannedActivityForm({
       setFormError("Check the highlighted fields and try again.");
       return;
     }
+    let inputs: EventWriteInput[] = [built.input];
+    if (!editing && repeatDays.length > 0) {
+      const repeated = buildWeekdayRepeatedEventInputs(
+        built.input,
+        repeatDays,
+        repeatWeeks,
+      );
+      if (!repeated.ok) {
+        setRepeatErrors(repeated.errors);
+        setFormError("Check the highlighted fields and try again.");
+        return;
+      }
+      inputs = repeated.inputs;
+    }
+    const count = inputs.length;
+    const repeated = count > 1;
     setErrors({});
     setAthleteError(null);
+    setRepeatErrors({});
+    setSubmitting(true);
     try {
       if (editing) {
         if (!athletePublicId) {
@@ -224,10 +290,30 @@ export function PlannedActivityForm({
         const chosen = athletes.filter((item) =>
           selectedAthletes.has(item.publicId),
         );
-        await saveEvents.mutateAsync({
-          athletes: chosen.map((item) => item.publicId),
-          event: built.input,
-        });
+        const ids = chosen.map((item) => item.publicId);
+        let created = 0;
+        try {
+          for (const input of inputs) {
+            await saveEvents.mutateAsync({ athletes: ids, event: input });
+            created += 1;
+          }
+        } catch (caught) {
+          if (created > 0) {
+            setFormError(partialRepeatError(created, count, caught));
+            return;
+          }
+          throw caught;
+        }
+        if (repeated) {
+          const who =
+            chosen.length === 1
+              ? chosen[0]?.name ?? "your athlete"
+              : `${chosen.length} athletes`;
+          onDone(
+            `Planned "${built.input.name}" on ${count} days for ${who}. It is on their calendars now.`,
+          );
+          return;
+        }
         onDone(
           chosen.length === 1
             ? `Planned "${built.input.name}" for ${chosen[0]?.name ?? "your athlete"}. It is on their calendar now.`
@@ -239,12 +325,26 @@ export function PlannedActivityForm({
         setFormError("Choose an athlete.");
         return;
       }
-      await saveEvent.mutateAsync({
-        athlete: athletePublicId,
-        event: built.input,
-      });
+      let created = 0;
+      try {
+        for (const input of inputs) {
+          await saveEvent.mutateAsync({
+            athlete: athletePublicId,
+            event: input,
+          });
+          created += 1;
+        }
+      } catch (caught) {
+        if (created > 0) {
+          setFormError(partialRepeatError(created, count, caught));
+          return;
+        }
+        throw caught;
+      }
       onDone(
-        `Planned "${built.input.name}" for ${singleAthleteName}. It is on their calendar now.`,
+        repeated
+          ? `Planned "${built.input.name}" on ${count} days for ${singleAthleteName}. It is on their calendar now.`
+          : `Planned "${built.input.name}" for ${singleAthleteName}. It is on their calendar now.`,
       );
     } catch (caught) {
       setFormError(
@@ -252,6 +352,8 @@ export function PlannedActivityForm({
           ? caught.message
           : "Could not save the planned activity. Try again.",
       );
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -525,6 +627,97 @@ export function PlannedActivityForm({
           </div>
         )}
 
+        {editing ? null : (
+          <>
+            <div className="sm:col-span-2">
+              <span
+                id={`${formId}-repeatDays-label`}
+                className="flex items-baseline justify-between gap-2 text-xs font-semibold text-on-surface"
+              >
+                <span>Repeat on days</span>
+                <span className="text-[0.68rem] font-normal text-muted">
+                  Optional
+                </span>
+              </span>
+              <div
+                role="group"
+                aria-labelledby={`${formId}-repeatDays-label`}
+                className="mt-1.5 flex flex-wrap gap-1.5"
+              >
+                {WEEKDAY_REPEAT_OPTIONS.map((option) => {
+                  const active = repeatDays.includes(option.value);
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleRepeatDay(option.value)}
+                      disabled={busy}
+                      className={cn(
+                        "h-9 min-w-11 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
+                        active
+                          ? "border-primary bg-primary text-on-primary"
+                          : "border-outline-strong bg-surface text-on-surface hover:bg-surface-muted",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {repeatErrors.repeatDays ? (
+                <p
+                  id={`${formId}-repeatDays-error`}
+                  role="alert"
+                  className="mt-1.5 text-xs font-medium text-error"
+                >
+                  {repeatErrors.repeatDays}
+                </p>
+              ) : (
+                <p className="mt-1.5 text-[0.68rem] leading-relaxed text-muted">
+                  The date above starts the repeat. Leave all days off to add
+                  one session.
+                </p>
+              )}
+            </div>
+
+            {repeatDays.length > 0 ? (
+              <PlanningField
+                label="Repeat for weeks"
+                htmlFor={fieldId("repeatWeeks")}
+                error={repeatErrors.repeatWeeks}
+                errorId={`${formId}-repeatWeeks-error`}
+                hint={repeatErrors.repeatWeeks ? undefined : repeatHint}
+                className="sm:col-span-2"
+              >
+                <input
+                  id={fieldId("repeatWeeks")}
+                  name="repeatWeeks"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  max="12"
+                  step="1"
+                  value={repeatWeeks}
+                  onChange={(event) => {
+                    setRepeatWeeks(event.target.value);
+                    setRepeatErrors({});
+                    setFormError(null);
+                  }}
+                  disabled={busy}
+                  placeholder="4"
+                  aria-invalid={repeatErrors.repeatWeeks ? true : undefined}
+                  aria-describedby={`${formId}-repeatWeeks-error`}
+                  className={inputClassName(
+                    Boolean(repeatErrors.repeatWeeks),
+                    "tnum",
+                  )}
+                />
+              </PlanningField>
+            ) : null}
+          </>
+        )}
+
         {supportsTargets ? (
           <>
             <PlanningField
@@ -661,7 +854,9 @@ export function PlannedActivityForm({
             ? "Saving..."
             : editing
               ? "Save changes"
-              : "Add planned activity"}
+              : !editing && repeatDays.length > 0
+                ? "Add repeated activity"
+                : "Add planned activity"}
         </Button>
       </div>
     </form>

@@ -13,6 +13,8 @@ import {
   isValidDateKey,
   MAX_DATE_KEY,
   MIN_DATE_KEY,
+  startOfWeekKey,
+  weekdayOfKey,
   type DateKey,
 } from "@/lib/date-keys";
 import type {
@@ -165,6 +167,17 @@ export type EventRepeatFrequency =
 
 /** The calendar API allows 30 writes a minute, so one repeat adds at most 20 events. */
 export const MAX_REPEAT_EVENTS = 20;
+
+/** Weekday choices for repeat scheduling, in Monday-first order. */
+export const WEEKDAY_REPEAT_OPTIONS = [
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+  { value: 0, label: "Sun" },
+] as const;
 
 export function isWritableEventCategory(
   category: string,
@@ -1251,6 +1264,94 @@ export function buildRepeatedEventInputs(
         repeatUntil: `Repeat can add up to ${MAX_REPEAT_EVENTS} events. Choose a shorter range.`,
       },
     };
+  }
+  return { ok: true, inputs };
+}
+
+export type WeekdayRepeatResult =
+  | { ok: true; dates: DateKey[] }
+  | { ok: false; errors: { repeatDays?: string; repeatWeeks?: string } };
+
+/**
+ * Dates for a session that repeats on chosen weekdays for a number of weeks.
+ * The first week is the week of the start date, and days before the start
+ * date are skipped. Weekdays use 0 = Sunday, 1 = Monday, ... 6 = Saturday.
+ */
+export function buildWeekdayRepeatDates(
+  startDate: DateKey,
+  weekdays: readonly number[],
+  weeksValue: string | number,
+): WeekdayRepeatResult {
+  const validDays = weekdays.every(
+    (day) => Number.isInteger(day) && day >= 0 && day <= 6,
+  );
+  if (!validDays) {
+    return {
+      ok: false,
+      errors: { repeatDays: "Choose days from Monday to Sunday." },
+    };
+  }
+  const selected = new Set(weekdays);
+  const weeksText = String(weeksValue).trim();
+  const weeks = Number(weeksText);
+  if (!weeksText || !Number.isInteger(weeks) || weeks < 1 || weeks > 12) {
+    return { ok: false, errors: { repeatWeeks: "Enter 1 to 12 weeks." } };
+  }
+  const weekStart = startOfWeekKey(startDate, 1);
+  const lastDay = addDays(weekStart, weeks * 7 - 1);
+  const dates: DateKey[] = [];
+
+  for (let offset = 0; offset < weeks * 7; offset += 1) {
+    const day = addDays(weekStart, offset);
+    if (day < startDate || day > lastDay) continue;
+    if (!selected.has(weekdayOfKey(day))) continue;
+    if (dates.length >= MAX_REPEAT_EVENTS) {
+      return {
+        ok: false,
+        errors: {
+          repeatWeeks: `Repeat can add up to ${MAX_REPEAT_EVENTS} planned activities. Choose fewer days or weeks.`,
+        },
+      };
+    }
+    dates.push(day);
+  }
+
+  if (dates.length === 0) {
+    return {
+      ok: false,
+      errors: {
+        repeatDays:
+          "No chosen weekday falls in this date range. Add a day or move the date earlier.",
+      },
+    };
+  }
+  return { ok: true, dates };
+}
+
+export type WeekdayEventRepeatResult =
+  | { ok: true; inputs: EventWriteInput[] }
+  | { ok: false; errors: { repeatDays?: string; repeatWeeks?: string } };
+
+/** Expand a validated event on chosen weekdays for a number of weeks. */
+export function buildWeekdayRepeatedEventInputs(
+  first: EventWriteInput,
+  weekdays: readonly number[],
+  weeksValue: string | number,
+): WeekdayEventRepeatResult {
+  if (weekdays.length === 0) return { ok: true, inputs: [first] };
+  const startDate = dateKeyFromDateTime(first.startDateLocal);
+  if (!startDate) {
+    return { ok: false, errors: { repeatDays: "Choose a valid date." } };
+  }
+  const repeated = buildWeekdayRepeatDates(startDate, weekdays, weeksValue);
+  if (!repeated.ok) return repeated;
+  const inputs: EventWriteInput[] = [];
+  for (const day of repeated.dates) {
+    const startDateLocal = replaceDatePart(first.startDateLocal, day);
+    if (!startDateLocal) {
+      return { ok: false, errors: { repeatDays: "Choose a valid date." } };
+    }
+    inputs.push({ ...first, startDateLocal, endDateLocal: null });
   }
   return { ok: true, inputs };
 }

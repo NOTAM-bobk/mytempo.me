@@ -15,6 +15,7 @@ import {
 } from "@/lib/date-keys";
 import {
   MAX_REPEAT_EVENTS,
+  WEEKDAY_REPEAT_OPTIONS,
   eventWriteSchema,
   type EventWriteInput,
 } from "@/lib/planning";
@@ -414,15 +415,7 @@ export function buildWorkoutEventInput(
 }
 
 /** Weekday choices for repeat scheduling, in Monday-first order. */
-export const WORKOUT_REPEAT_WEEKDAY_OPTIONS = [
-  { value: 1, label: "Mon" },
-  { value: 2, label: "Tue" },
-  { value: 3, label: "Wed" },
-  { value: 4, label: "Thu" },
-  { value: 5, label: "Fri" },
-  { value: 6, label: "Sat" },
-  { value: 0, label: "Sun" },
-] as const;
+export const WORKOUT_REPEAT_WEEKDAY_OPTIONS = WEEKDAY_REPEAT_OPTIONS;
 
 export type WorkoutRepeatErrorField =
   | "name"
