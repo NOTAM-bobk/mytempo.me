@@ -15,8 +15,7 @@ import {
   Ellipsis,
   Footprints,
   MessagesSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
+  PanelLeft,
   TrendingUp,
   Trophy,
   Users,
@@ -408,57 +407,40 @@ export function AppShell({
           collapsed ? "w-16" : "w-56",
         )}
       >
+        {/* The mascot stays at the same spot in both states; only the wordmark
+            and the sidebar width change. */}
         <div
           className={cn(
-            "flex shrink-0 items-center gap-2 pb-2 pt-3",
-            collapsed ? "flex-col items-center justify-center px-0" : "pl-3 pr-3.5",
+            "flex shrink-0 items-center overflow-hidden pb-2 pt-3 pl-2",
+            collapsed ? "gap-0 pr-0" : "gap-2 pr-3.5",
           )}
         >
-          {collapsed ? (
-            <Link
-              href={homeHref}
-              aria-label="zone2.fyi home"
-              title="zone2.fyi home"
-              className="mx-auto inline-flex size-12 shrink-0 items-center justify-center rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          <Link
+            href={homeHref}
+            aria-label="zone2.fyi home"
+            title="zone2.fyi home"
+            className="inline-flex min-w-0 shrink items-center gap-2 overflow-hidden rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Mascot
+              bare
+              pose="run"
+              size={48}
+              className="pointer-events-none block shrink-0 -rotate-6 opacity-90"
+            />
+            {collapsed ? null : (
+              <span className="wordmark whitespace-nowrap text-[1.15rem] leading-none text-on-surface">
+                zone2.fyi
+              </span>
+            )}
+          </Link>
+          {isCoachMode && !collapsed ? (
+            <span
+              title="Coach mode"
+              className="inline-flex h-6 shrink-0 items-center rounded-full bg-primary-container px-2.5 text-[0.7rem] font-semibold leading-none text-on-primary-container"
             >
-              <Mascot
-                bare
-                pose="run"
-                size={48}
-                className="pointer-events-none block shrink-0 opacity-95"
-              />
-            </Link>
-          ) : (
-            <>
-              {!isCoachMode ? (
-                <Mascot
-                  bare
-                  pose="run"
-                  size={48}
-                  className="pointer-events-none shrink-0 -rotate-6 opacity-90"
-                />
-              ) : null}
-              <div className="relative z-10 flex min-w-0 flex-1 items-center justify-end gap-2">
-                <Link
-                  href={homeHref}
-                  aria-label="zone2.fyi home"
-                  className="inline-flex shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-                >
-                  <span className="wordmark whitespace-nowrap text-[1.15rem] leading-none text-on-surface">
-                    zone2.fyi
-                  </span>
-                </Link>
-                {isCoachMode ? (
-                  <span
-                    title="Coach mode"
-                    className="inline-flex h-6 shrink-0 items-center rounded-full bg-primary-container px-2.5 text-[0.7rem] font-semibold leading-none text-on-primary-container"
-                  >
-                    Coach
-                  </span>
-                ) : null}
-              </div>
-            </>
-          )}
+              Coach
+            </span>
+          ) : null}
         </div>
 
         <div
@@ -476,7 +458,7 @@ export function AppShell({
           <SidebarNav items={sidebarItems} collapsed={collapsed} />
         </div>
 
-        <div className="shrink-0 border-t border-[var(--bevel-ring)] p-1">
+        <div className="shrink-0 border-t border-[var(--bevel-ring)] px-1.5 py-1">
           <div className="flex flex-col gap-1">
             <AccountMenu
               providers={providers}
@@ -494,23 +476,15 @@ export function AppShell({
               aria-controls="app-sidebar"
               title={collapsed ? "Open sidebar" : "Close sidebar"}
               className={cn(
-                "flex h-11 w-full items-center gap-2 overflow-hidden rounded-xl text-sm font-medium text-muted transition-colors duration-150 hover:bg-[var(--chip)] hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                collapsed ? "justify-center px-0" : "px-3.5",
+                "flex h-11 w-full items-center overflow-hidden rounded-xl px-4 text-sm font-medium text-muted transition-colors duration-150 hover:bg-[var(--chip)] hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                collapsed ? "gap-0" : "gap-3",
               )}
             >
-              {collapsed ? (
-                <PanelLeftOpen
-                  aria-hidden="true"
-                  className="size-5 shrink-0"
-                  strokeWidth={1.75}
-                />
-              ) : (
-                <PanelLeftClose
-                  aria-hidden="true"
-                  className="size-5 shrink-0"
-                  strokeWidth={1.75}
-                />
-              )}
+              <PanelLeft
+                aria-hidden="true"
+                className="size-5 shrink-0"
+                strokeWidth={1.75}
+              />
               {collapsed ? null : (
                 <span className="min-w-0 whitespace-nowrap text-left">
                   Close sidebar

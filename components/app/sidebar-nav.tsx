@@ -225,8 +225,10 @@ export function SidebarNav({
                     : undefined
                 }
                 className={cn(
-                  "group relative z-10 flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-[color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  collapsed && "justify-center gap-0 px-2",
+                  // Same px-4 in both states keeps every icon on one vertical
+                  // line: the sidebar narrows and hides the text, nothing moves.
+                  "group relative z-10 flex h-11 items-center rounded-xl px-4 text-sm font-medium transition-[color,transform] duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  collapsed ? "gap-0" : "gap-3",
                   active
                     ? "text-on-surface"
                     : "text-muted hover:bg-[var(--chip)] hover:text-on-surface",
@@ -312,8 +314,8 @@ export function SidebarSoonNav({
                 }
                 onPointerLeave={collapsed ? hideTooltip : undefined}
                 className={cn(
-                  "group flex h-11 cursor-default items-center gap-3 rounded-xl px-3 text-sm font-medium text-faint",
-                  collapsed && "justify-center gap-0 px-2",
+                  "group flex h-11 cursor-default items-center rounded-xl px-4 text-sm font-medium text-faint",
+                  collapsed ? "gap-0" : "gap-3",
                 )}
               >
                 <Icon
