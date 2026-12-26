@@ -10,6 +10,11 @@ import {
 } from "lucide-react";
 import { ActivityZones } from "@/components/activities/activity-zones";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
+import {
+  FitnessTabs,
+  type FitnessTabId,
+} from "@/components/fitness/fitness-tabs";
+import { HealthSection } from "@/components/fitness/health-view";
 import { LifetimeTotals } from "@/components/fitness/lifetime-totals";
 import { PersonalRecordsSection } from "@/components/fitness/personal-records";
 import { PmcChart } from "@/components/fitness/pmc-chart";
@@ -282,6 +287,7 @@ export function FitnessView({
   const today = useTodayKey();
   const unitSystem = useUnitSystem();
   const { preferences } = usePreferences();
+  const [tab, setTab] = useState<FitnessTabId>("fitness");
   const [rangeId, setRangeId] = useState<FitnessRangeId>("3m");
   const [garminRangeId, setGarminRangeId] = useState<GarminRangeId>("14d");
   const [volumeMetric, setVolumeMetric] = useState<VolumeMetric>("time");
@@ -457,20 +463,27 @@ export function FitnessView({
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <header className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-2">
-          <span id="fitness-range-label" className="sr-only">
-            Date range
-          </span>
-          <SegmentedControl
-            name="fitness-range"
-            value={rangeId}
-            options={FITNESS_RANGE_OPTIONS}
-            onChange={setRangeId}
-            labelledBy="fitness-range-label"
-          />
-        </div>
-        <MascotBadge pose="run" size={52} className="hidden sm:inline-grid" />
+      <header className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <FitnessTabs tab={tab} onTabChange={setTab} />
+        {tab !== "health" ? (
+          <div className="flex min-w-0 items-center">
+            <span id="fitness-range-label" className="sr-only">
+              Date range
+            </span>
+            <SegmentedControl
+              name="fitness-range"
+              value={rangeId}
+              options={FITNESS_RANGE_OPTIONS}
+              onChange={setRangeId}
+              labelledBy="fitness-range-label"
+            />
+          </div>
+        ) : null}
+        <MascotBadge
+          pose="run"
+          size={52}
+          className="ml-auto hidden shrink-0 lg:inline-grid"
+        />
       </header>
 
       {wellnessQuery.isPending ? (
@@ -488,8 +501,17 @@ export function FitnessView({
           />
         </section>
       ) : (
-        <>
-          {!hasFitnessData ? (
+        <div
+          key={tab}
+          id={`fitness-panel-${tab}`}
+          role="tabpanel"
+          aria-labelledby={`fitness-tab-${tab}`}
+          tabIndex={0}
+          className="row-enter space-y-6 focus-visible:outline-none sm:space-y-8"
+        >
+          {tab === "fitness" ? (
+            <>
+            {!hasFitnessData ? (
             <>
               <section
                 aria-label="No fitness data"
@@ -756,18 +778,12 @@ export function FitnessView({
           {insights.length > 0 ? (
             <FitnessInsights insights={insights} />
           ) : null}
-
-          {hasWellnessSeries ? (
-            <WellnessSection
-              series={wellnessSeries}
-              range={range}
-              unitSystem={unitSystem}
-            />
+            </>
           ) : null}
-        </>
-      )}
 
-      <LifetimeTotals
+          {tab === "volume" ? (
+            <>
+              <LifetimeTotals
         totals={lifetime}
         pending={lifetimePending}
         error={lifetimeError}
@@ -776,7 +792,7 @@ export function FitnessView({
         unitSystem={unitSystem}
       />
 
-      <ProgressionSection
+              <ProgressionSection
         wellness={wellnessQuery.data ?? []}
         activities={activitiesQuery.data ?? []}
         activitiesPending={activitiesQuery.isPending}
@@ -969,22 +985,76 @@ export function FitnessView({
       </section>
       </Reveal>
 
-      <PersonalRecordsSection
-        sports={personalRecords}
-        unitSystem={unitSystem}
-      />
+              <PersonalRecordsSection
+                sports={personalRecords}
+                unitSystem={unitSystem}
+              />
+            </>
+          ) : null}
 
-      {garminConnected ? (
-        <GarminRecoverySection
-          intervalsConnected={intervalsConnected}
-          rangeId={garminRangeId}
-          onRangeChange={setGarminRangeId}
-        />
-      ) : null}
+          {tab === "wellness" ? (
+            <>
+              {hasWellnessSeries ? (
+                <WellnessSection
+                  series={wellnessSeries}
+                  range={range}
+                  unitSystem={unitSystem}
+                />
+              ) : !garminConnected ? (
+                <section
+                  aria-label="No wellness data"
+                  className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+                >
+                  <EmptyPanel
+                    pose="sleep"
+                    icon={HeartPulse}
+                    title="No wellness data yet"
+                    body={
+                      intervalsConnected
+                        ? "Sync sleep, HRV, resting heart rate, or steps from intervals.icu to see wellness trends."
+                        : "Connect a wearable that syncs sleep, HRV, resting heart rate, or steps to see wellness trends."
+                    }
+                  >
+                    {intervalsConnected ? (
+                      <a
+                        href="https://intervals.icu"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonClassName({
+                          variant: "outline",
+                          size: "sm",
+                        })}
+                      >
+                        Open intervals.icu
+                        <ArrowUpRight aria-hidden="true" className="size-4" />
+                      </a>
+                    ) : null}
+                  </EmptyPanel>
+                </section>
+              ) : null}
 
-      {garminConnected ? (
-        <GarminRecentActivities rangeId={garminRangeId} />
-      ) : null}
+              {garminConnected ? (
+                <GarminRecoverySection
+                  intervalsConnected={intervalsConnected}
+                  rangeId={garminRangeId}
+                  onRangeChange={setGarminRangeId}
+                />
+              ) : null}
+
+              {garminConnected ? (
+                <GarminRecentActivities rangeId={garminRangeId} />
+              ) : null}
+            </>
+          ) : null}
+
+          {tab === "health" ? (
+            <HealthSection
+              wellness={wellnessQuery.data ?? []}
+              today={today}
+            />
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
