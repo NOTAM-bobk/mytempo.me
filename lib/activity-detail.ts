@@ -197,6 +197,69 @@ export function buildHeroStats(
   return items.slice(0, 4);
 }
 
+/**
+ * Headline numbers for the activity header strip: up to eight of the
+ * summary values the activity actually has, in a fixed order.
+ */
+export function buildHeaderStats(
+  detail: ActivityDetail,
+  unitSystem: UnitSystem,
+): DetailStat[] {
+  const group = getSportGroup(detail.type);
+  const items: DetailStat[] = [];
+  addIfPresent(
+    items,
+    "Distance",
+    detail.distanceMeters !== null
+      ? formatDistance(detail.distanceMeters, unitSystem)
+      : null,
+  );
+  addIfPresent(
+    items,
+    "Moving time",
+    detail.movingTimeSeconds !== null
+      ? formatDuration(detail.movingTimeSeconds)
+      : null,
+  );
+  addIfPresent(
+    items,
+    group === "run" || group === "walk" || group === "swim" ? "Pace" : "Speed",
+    formatSpeedMetric(detail.averageSpeedMps, group, unitSystem),
+  );
+  addIfPresent(
+    items,
+    "Avg HR",
+    detail.averageHeartRate !== null
+      ? `${Math.round(detail.averageHeartRate)} bpm`
+      : null,
+  );
+  addIfPresent(
+    items,
+    "Avg power",
+    detail.averageWatts !== null ? `${Math.round(detail.averageWatts)} W` : null,
+  );
+  addIfPresent(
+    items,
+    "Climbing",
+    detail.elevationGainMeters !== null
+      ? formatElevation(detail.elevationGainMeters, unitSystem)
+      : null,
+  );
+  addIfPresent(
+    items,
+    "Intensity",
+    detail.intensityPercent !== null && detail.intensityPercent > 0
+      ? `${Math.round(
+          detail.intensityPercent > 3
+            ? detail.intensityPercent
+            : detail.intensityPercent * 100,
+        )}%`
+      : null,
+  );
+  addIfPresent(items, "Load", formatRounded(detail.trainingLoad));
+  return items.slice(0, 8);
+}
+
 export function buildStatGroups(
   detail: ActivityDetail,
   unitSystem: UnitSystem,
