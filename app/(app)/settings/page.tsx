@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { SettingsRedirect } from "@/components/app/settings-redirect";
 import {
   ACCOUNT_MODE_COOKIE,
   parseAccountModeCookie,
@@ -15,7 +15,8 @@ import {
 /**
  * Settings has no page of its own. A direct visit, refresh, or OAuth return
  * sends the person to their home page with a marker, and the app shell opens
- * the Settings popup there.
+ * the Settings popup there. The browser adds the section hash on the way out
+ * because a server redirect would drop it (the app shell streams first).
  */
 export default async function SettingsRedirectPage({
   searchParams,
@@ -46,5 +47,5 @@ export default async function SettingsRedirectPage({
       query.append(key, value);
     }
   }
-  redirect(`${home}?${query.toString()}`);
+  return <SettingsRedirect destination={`${home}?${query.toString()}`} />;
 }
