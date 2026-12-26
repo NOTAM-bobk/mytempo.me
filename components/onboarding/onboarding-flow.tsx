@@ -204,14 +204,14 @@ export function OnboardingFlow({
       ? "your calendar"
       : connected.garmin
         ? "Recovery"
-        : "Settings";
+        : "your calendar";
   const homeHref = isCoachMode
     ? "/coach"
     : connected.intervals
       ? "/calendar"
       : connected.garmin
         ? "/fitness"
-        : "/settings";
+        : "/calendar";
 
   const modeLabel = isCoachMode ? "Coach" : "Athlete";
   const accentLabel =
@@ -1094,17 +1094,15 @@ export function OnboardingFlow({
                     Start the tour
                     {nextIcon}
                   </Link>
-                  {homeHref !== "/settings" ? (
-                    <Link
-                      href="/settings"
-                      className={buttonClassName({
-                        variant: "outline",
-                        size: "lg",
-                      })}
-                    >
-                      Open Settings
-                    </Link>
-                  ) : null}
+                  <Link
+                    href="/settings"
+                    className={buttonClassName({
+                      variant: "outline",
+                      size: "lg",
+                    })}
+                  >
+                    Open Settings
+                  </Link>
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-muted">
                   Opens {destinationLabel} and shows you around the app. You

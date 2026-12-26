@@ -58,6 +58,7 @@ function buildMcpNotice(
 }
 
 export type SettingsSearchParams = {
+  direct?: string | string[];
   garminMcp?: string | string[];
   reason?: string | string[];
   strava?: string | string[];
@@ -67,7 +68,7 @@ export type SettingsSearchParams = {
   welcome?: string | string[];
 };
 
-/** Server data for the settings panel, shared by the page and the popup. */
+/** Server data for the settings popup. */
 export async function loadSettingsPanelProps(
   params: SettingsSearchParams,
 ): Promise<ComponentProps<typeof SettingsPanel>> {

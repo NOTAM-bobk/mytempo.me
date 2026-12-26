@@ -623,7 +623,7 @@ describe("account profile, sync data, and sessions", () => {
       googleCalendar: false,
       ai: false,
     });
-    expect(sessionHomePath(providersFromSession(session ?? {}), true)).toBe("/settings");
+    expect(sessionHomePath(providersFromSession(session ?? {}), true)).toBe("/calendar");
     expect(sessionHomePath(providersFromSession(session ?? {}))).toBe("/");
 
     await expect(

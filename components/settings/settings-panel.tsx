@@ -270,6 +270,7 @@ const ALL_NAV: readonly NavEntry[] = NAV_GROUPS.flatMap((group) => group.items);
 const HASH_SECTIONS: Record<string, SectionId> = {
   "connections-heading": "connections",
   "account-heading": "account",
+  "hr-zones-heading": "zones",
 };
 
 function matchesQuery(entry: NavEntry, query: string) {
@@ -355,15 +356,26 @@ export function SettingsPanel({
   const [query, setQuery] = useState("");
   const contentRef = useRef<HTMLDivElement>(null);
 
-  // Links like /settings#connections-heading open the matching page.
+  // Links like /settings#connections-heading open the matching section. The
+  // address hash can land just after the popup mounts, so check again on the
+  // next frame, shortly after, and whenever the hash changes.
   useEffect(() => {
-    const hash = window.location.hash.replace(/^#/, "");
-    if (!hash) return;
-    const target =
-      HASH_SECTIONS[hash] ?? ALL_NAV.find((entry) => entry.id === hash)?.id;
-    if (!target) return;
-    const timer = window.setTimeout(() => setSection(target), 0);
-    return () => window.clearTimeout(timer);
+    function applyHash() {
+      const hash = window.location.hash.replace(/^#/, "");
+      if (!hash) return;
+      const target =
+        HASH_SECTIONS[hash] ?? ALL_NAV.find((entry) => entry.id === hash)?.id;
+      if (target) setSection(target);
+    }
+    applyHash();
+    const frame = window.requestAnimationFrame(applyHash);
+    const timer = window.setTimeout(applyHash, 150);
+    window.addEventListener("hashchange", applyHash);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", applyHash);
+    };
   }, []);
 
   function selectSection(id: SectionId) {
@@ -1422,17 +1434,8 @@ export function SettingsPanel({
     ...group,
     items: group.items.filter((entry) => matchesQuery(entry, query)),
   })).filter((group) => group.items.length > 0);
-  const inDialog = Boolean(modal);
-
   return (
-    <div
-      className={cn(
-        "relative flex min-h-0 w-full flex-col text-on-surface md:flex-row",
-        inDialog
-          ? "h-full bg-surface"
-          : "overflow-hidden rounded-[1.75rem] surface-3d shadow-panel md:h-[min(52rem,calc(100dvh-8rem))]",
-      )}
-    >
+    <div className="relative flex h-full min-h-0 w-full flex-col bg-surface text-on-surface md:flex-row">
       {modal ? (
         <button
           type="button"

@@ -29,6 +29,7 @@ import { AccountMenu } from "@/components/app/account-menu";
 import { AppWalkthrough } from "@/components/app/app-walkthrough";
 import { NotificationWatcher } from "@/components/app/notification-watcher";
 import { ScrollEdgeBlur } from "@/components/app/scroll-edge-blur";
+import { SettingsLauncher } from "@/components/app/settings-launcher";
 import { PlannedAutomationWatcher } from "@/components/automation/planned-automation-watcher";
 import { StravaAutomationWatcher } from "@/components/automation/strava-automation-watcher";
 import { TopProgressBar } from "@/components/app/top-progress-bar";
@@ -376,6 +377,7 @@ export function AppShell({
   return (
     <div className="stage-glow min-h-dvh">
       <TopProgressBar />
+      <SettingsLauncher />
       <NotificationWatcher
         enabled={providers.intervals || providers.garmin}
       />

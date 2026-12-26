@@ -15,17 +15,25 @@ type SettingsModalValue = { close: () => void };
 
 const SettingsModalContext = createContext<SettingsModalValue | null>(null);
 
-/** Set when the settings panel is shown in the popup, null on the page. */
+/** Set when the settings panel is shown in the popup. */
 export function useSettingsModal() {
   return useContext(SettingsModalContext);
 }
 
 /**
- * Popup that holds Settings when it opens from inside the app. It sits over
- * the current page; Escape, the close button, or a backdrop click go back to
- * that page. A direct visit to /settings renders the page version instead.
+ * Popup that holds Settings over the current page. Escape, the close button,
+ * or a backdrop click go back to that page. When Settings opened after a full
+ * page load (a direct visit, refresh, or OAuth return), closing goes to the
+ * home page instead.
  */
-export function SettingsModal({ children }: { children: ReactNode }) {
+export function SettingsModal({
+  children,
+  direct = false,
+}: {
+  children: ReactNode;
+  /** True when there is no in-app page behind the popup to go back to. */
+  direct?: boolean;
+}) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -41,9 +49,13 @@ export function SettingsModal({ children }: { children: ReactNode }) {
   }, []);
 
   const close = useCallback(() => {
+    if (direct) {
+      router.replace("/");
+      return;
+    }
     if (window.history.length > 1) router.back();
     else router.push("/");
-  }, [router]);
+  }, [direct, router]);
 
   const value = useMemo(() => ({ close }), [close]);
 

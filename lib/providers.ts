@@ -75,6 +75,8 @@ export function sessionHomePath(
   if (providers.intervals) return "/calendar";
   if (providers.garmin) return "/fitness";
   if (providers.strava) return "/automation";
-  if (hasAccount) return "/settings";
+  // An account with no wearable yet lands on its calendar, where planned
+  // sessions from coaches can show and Settings opens as a popup.
+  if (hasAccount) return "/calendar";
   return "/";
 }
