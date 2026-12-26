@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Dumbbell, Library, Plus } from "lucide-react";
 import { PageHeading } from "@/components/app/page-heading";
 import { WorkoutBuilder } from "@/components/planning/workout-builder";
@@ -8,6 +8,8 @@ import { WorkoutLibrary } from "@/components/planning/workout-library";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
+import { ScrollEdgeMask } from "@/components/ui/scroll-edge-mask";
+import { useScrollEdges } from "@/hooks/use-scroll-edges";
 import {
   useCoachWorkouts,
   useDeleteCoachWorkout,
@@ -54,6 +56,15 @@ export function CoachWorkoutLibrary({
     library: null,
   });
   const [mode, setMode] = useState<CoachLibraryMode>("library");
+  const {
+    ref: tabsScrollerRef,
+    edges: tabEdges,
+    onScroll: onTabsScroll,
+    revealActive: revealActiveTab,
+  } = useScrollEdges<HTMLDivElement>(mode);
+  useEffect(() => {
+    revealActiveTab('[role="tab"][aria-selected="true"]');
+  }, [revealActiveTab, mode]);
   const [visited, setVisited] = useState<ReadonlySet<CoachLibraryMode>>(
     () => new Set<CoachLibraryMode>(["library"]),
   );
@@ -225,11 +236,14 @@ export function CoachWorkoutLibrary({
   return (
     <div className="space-y-5 sm:space-y-6">
       <div className="flex flex-wrap items-center gap-2">
-        <div
-          role="tablist"
-          aria-label="Workout tools"
-          className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible"
-        >
+        <div className="relative min-w-0 max-w-full">
+          <div
+            ref={tabsScrollerRef}
+            role="tablist"
+            aria-label="Workout tools"
+            onScroll={onTabsScroll}
+            className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible"
+          >
           {MODES.map((item) => {
             const active = item.id === mode;
             const Icon = item.icon;
@@ -263,6 +277,13 @@ export function CoachWorkoutLibrary({
               </button>
             );
           })}
+          </div>
+          <ScrollEdgeMask
+            edges={tabEdges}
+            tone="surface"
+            radius="2xl"
+            className="sm:hidden"
+          />
         </div>
         {mode === "workout" && editing ? (
           <Button variant="outline" className="sm:ml-auto" onClick={startNew}>

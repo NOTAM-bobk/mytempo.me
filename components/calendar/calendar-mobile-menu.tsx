@@ -196,7 +196,7 @@ export function CalendarMobileMenu({
                 options={VIEW_OPTIONS}
                 onChange={(next) => runAndClose(() => onViewChange(next))}
                 size="md"
-                className="grid w-full grid-cols-3"
+                fill
               />
             </section>
 

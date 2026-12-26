@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -29,7 +30,9 @@ import { XpHistoryPanel } from "@/components/progress/xp-history-panel";
 import { XpRulesCard } from "@/components/progress/xp-rules-card";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { ScrollEdgeMask } from "@/components/ui/scroll-edge-mask";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useScrollEdges } from "@/hooks/use-scroll-edges";
 import { useProgressData } from "@/hooks/use-progress-data";
 import { useProgressLedger } from "@/hooks/use-progress-state";
 import { useTodayKey } from "@/hooks/use-today-key";
@@ -218,6 +221,15 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
   const [selectedWeekOverride, setSelectedWeekOverride] =
     useState<DateKey | null>(null);
   const [activeTab, setActiveTab] = useState<ProgressTab>("achievements");
+  const {
+    ref: tabsScrollerRef,
+    edges: tabEdges,
+    onScroll: onTabsScroll,
+    revealActive: revealActiveTab,
+  } = useScrollEdges<HTMLDivElement>(activeTab);
+  useEffect(() => {
+    revealActiveTab('[role="tab"][aria-selected="true"]');
+  }, [revealActiveTab, activeTab]);
   const [questDialogOpen, setQuestDialogOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [ranksOpen, setRanksOpen] = useState(false);
@@ -610,12 +622,15 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
         aria-label="Progress details"
         className="scroll-mt-20 overflow-hidden rounded-2xl surface-3d shadow-panel"
       >
-        <div
-          role="tablist"
-          aria-label="Progress sections"
-          onKeyDown={handleTabKeyDown}
-          className="flex gap-0.5 overflow-x-auto border-b border-outline px-1 pt-2 sm:gap-1 sm:px-3"
-        >
+        <div className="relative">
+          <div
+            ref={tabsScrollerRef}
+            role="tablist"
+            aria-label="Progress sections"
+            onKeyDown={handleTabKeyDown}
+            onScroll={onTabsScroll}
+            className="scrollbar-none flex gap-0.5 overflow-x-auto border-b border-outline px-1 pt-2 sm:gap-1 sm:px-3"
+          >
           {TABS.map((tab) => {
             const selected = activeTab === tab.id;
             const count =
@@ -657,6 +672,8 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
               </button>
             );
           })}
+          </div>
+          <ScrollEdgeMask edges={tabEdges} tone="surface" radius="none" />
         </div>
         <div
           role="tabpanel"

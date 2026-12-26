@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import dynamic from "next/dynamic";
 import {
   CalendarClock,
@@ -10,7 +10,9 @@ import {
   WandSparkles,
   type LucideIcon,
 } from "lucide-react";
+import { ScrollEdgeMask } from "@/components/ui/scroll-edge-mask";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useScrollEdges } from "@/hooks/use-scroll-edges";
 import type { WorkoutBuilderLoadRequest } from "@/components/planning/workout-builder";
 import { useWorkoutLibrary } from "@/hooks/use-workout-library";
 import type { ProviderStatus } from "@/lib/providers";
@@ -99,6 +101,15 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
     workout: null,
     library: null,
   });
+  const {
+    ref: tabsScrollerRef,
+    edges: tabEdges,
+    onScroll: onTabsScroll,
+    revealActive: revealActiveTab,
+  } = useScrollEdges<HTMLDivElement>(mode);
+  useEffect(() => {
+    revealActiveTab('[role="tab"][aria-selected="true"]');
+  }, [revealActiveTab, mode]);
 
   function selectMode(next: PlanningMode) {
     setMode(next);
@@ -137,11 +148,14 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
   return (
     <div className="space-y-5 sm:space-y-6">
       <div className="flex flex-wrap items-center gap-2">
-        <div
-          role="tablist"
-          aria-label="Planning tools"
-          className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible"
-        >
+        <div className="relative min-w-0 max-w-full">
+          <div
+            ref={tabsScrollerRef}
+            role="tablist"
+            aria-label="Planning tools"
+            onScroll={onTabsScroll}
+            className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible"
+          >
           {PLANNING_MODES.map((item) => {
             const active = item.id === mode;
             const Icon = item.icon;
@@ -175,6 +189,13 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
               </button>
             );
           })}
+          </div>
+          <ScrollEdgeMask
+            edges={tabEdges}
+            tone="surface"
+            radius="2xl"
+            className="sm:hidden"
+          />
         </div>
         <button
           type="button"

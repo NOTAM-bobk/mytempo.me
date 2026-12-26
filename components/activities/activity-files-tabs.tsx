@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { ScrollEdgeMask } from "@/components/ui/scroll-edge-mask";
 import { useHideOnScrollDown } from "@/hooks/use-hide-on-scroll";
+import { useScrollEdges } from "@/hooks/use-scroll-edges";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -57,10 +60,24 @@ export function ActivityFilesTabs({ inline = false }: { inline?: boolean } = {})
       : pathname;
 
   const hidden = useHideOnScrollDown();
+  const {
+    ref: scrollerRef,
+    edges,
+    onScroll,
+    revealActive,
+  } = useScrollEdges<HTMLDivElement>(path);
+  useEffect(() => {
+    revealActive('[aria-current="page"]');
+  }, [path, revealActive]);
 
   const nav = (
     <nav aria-label="Activity views">
-      <div className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible">
+      <div className="relative min-w-0 max-w-full">
+        <div
+          ref={scrollerRef}
+          onScroll={onScroll}
+          className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible"
+        >
         {TABS.map((tab) => {
           const active = tab.isActive(path);
           return (
@@ -79,6 +96,13 @@ export function ActivityFilesTabs({ inline = false }: { inline?: boolean } = {})
             </Link>
           );
         })}
+        </div>
+        <ScrollEdgeMask
+          edges={edges}
+          tone="surface"
+          radius="2xl"
+          className="sm:hidden"
+        />
       </div>
     </nav>
   );

@@ -1,6 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,7 +39,9 @@ import {
 } from "@/components/automation/rule-editor";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { ScrollEdgeMask } from "@/components/ui/scroll-edge-mask";
 import { inputClassName } from "@/components/ui/secret-input";
+import { useScrollEdges } from "@/hooks/use-scroll-edges";
 import { useActivitiesRange } from "@/hooks/use-activities";
 import { useAutomationRules } from "@/hooks/use-automation";
 import { useAutomationServer } from "@/hooks/use-automation-server";
@@ -261,6 +270,15 @@ export function AutomationView({
     saved: null,
     examples: null,
   });
+  const {
+    ref: tabsScrollerRef,
+    edges: tabEdges,
+    onScroll: onTabsScroll,
+    revealActive: revealActiveTab,
+  } = useScrollEdges<HTMLDivElement>(tab);
+  useEffect(() => {
+    revealActiveTab('[role="tab"][aria-selected="true"]');
+  }, [revealActiveTab, tab]);
   const [editing, setEditing] = useState<AutomationRule | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -741,11 +759,14 @@ export function AutomationView({
   return (
     <div className="space-y-5 sm:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-        <div
-          role="tablist"
-          aria-label="Automation"
-          className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible"
-        >
+        <div className="relative min-w-0 max-w-full">
+          <div
+            ref={tabsScrollerRef}
+            role="tablist"
+            aria-label="Automation"
+            onScroll={onTabsScroll}
+            className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible"
+          >
           {AUTOMATION_TABS.map((item) => {
             const active = item.id === tab;
             const Icon = item.icon;
@@ -779,6 +800,13 @@ export function AutomationView({
               </button>
             );
           })}
+          </div>
+          <ScrollEdgeMask
+            edges={tabEdges}
+            tone="surface"
+            radius="2xl"
+            className="sm:hidden"
+          />
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center gap-2">
