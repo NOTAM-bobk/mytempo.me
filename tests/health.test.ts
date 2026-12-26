@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { WellnessDay } from "@/lib/intervals/types";
-import { addDays } from "@/lib/date-keys";
+import { addDays, MIN_DATE_KEY } from "@/lib/date-keys";
 import {
   buildHealthAssessment,
+  buildHealthHistory,
   gradeForHealthScore,
   HEALTH_DIMENSION_IDS,
+  HEALTH_GRADE_BANDS,
 } from "@/lib/health";
 
 function wellness(
@@ -187,5 +189,137 @@ describe("gradeForHealthScore", () => {
     expect(gradeForHealthScore(65).letter).toBe("C");
     expect(gradeForHealthScore(50).letter).toBe("D");
     expect(gradeForHealthScore(30).letter).toBe("F");
+  });
+
+  it("matches the shared grade bands at every threshold", () => {
+    for (const band of HEALTH_GRADE_BANDS) {
+      expect(gradeForHealthScore(band.min).letter).toBe(band.letter);
+    }
+    expect(gradeForHealthScore(100).letter).toBe("A");
+    expect(gradeForHealthScore(84).letter).toBe("B");
+  });
+});
+
+describe("buildHealthHistory", () => {
+  it("returns an empty history when the range has no readings", () => {
+    const history = buildHealthHistory(
+      [wellness("2026-12-26", { steps: 9000 })],
+      { from: "2026-11-01", to: "2026-11-30" },
+      "2026-12-26",
+    );
+    expect(history.points).toEqual([]);
+    expect(history.first).toBeNull();
+    expect(history.last).toBeNull();
+    expect(history.change).toBeNull();
+    expect(history.gradeChanges).toEqual([]);
+  });
+
+  it("returns an empty history when readings exist only before the range", () => {
+    const history = buildHealthHistory(
+      [wellness("2026-12-01", { steps: 9000 })],
+      { from: "2026-12-10", to: "2026-12-15" },
+      "2026-12-15",
+    );
+    expect(history.points).toEqual([]);
+  });
+
+  it("scores each day in the range and records grade changes", () => {
+    const records: WellnessDay[] = [];
+    for (let day = 1; day <= 12; day += 1) {
+      records.push(
+        wellness(`2026-12-${String(day).padStart(2, "0")}`, {
+          steps: day <= 5 ? 6000 : 10000,
+        }),
+      );
+    }
+    const history = buildHealthHistory(
+      records,
+      { from: "2026-12-01", to: "2026-12-12" },
+      "2026-12-12",
+    );
+    expect(history.points).toHaveLength(12);
+    expect(history.first?.date).toBe("2026-12-01");
+    expect(history.first?.score).toBe(72);
+    expect(history.first?.grade.letter).toBe("B");
+    expect(history.last?.date).toBe("2026-12-12");
+    expect(history.last?.score).toBe(100);
+    expect(history.last?.grade.letter).toBe("A");
+    expect(history.change).toBe(28);
+    expect(history.gradeChanges).toEqual([
+      { date: "2026-12-08", from: "B", to: "A" },
+    ]);
+  });
+
+  it("uses readings before the range as the HRV and resting HR baseline", () => {
+    const records = history(
+      "2026-12-26",
+      {
+        sleepSeconds: 7.5 * 3600,
+        sleepScore: 82,
+        hrv: 68,
+        restingHeartRate: 50,
+        steps: 9500,
+        readiness: 82,
+      },
+      {
+        hrv: 64,
+        restingHeartRate: 52,
+        sleepSeconds: 7.5 * 3600,
+        sleepScore: 82,
+        steps: 9000,
+        readiness: 80,
+      },
+    );
+    const range = { from: "2026-12-20", to: "2026-12-26" };
+    const historyData = buildHealthHistory(records, range, "2026-12-26");
+    expect(historyData.points).toHaveLength(7);
+    const expected = buildHealthAssessment(records, "2026-12-20");
+    expect(expected).not.toBeNull();
+    expect(historyData.first?.score).toBe(expected?.score);
+    expect(historyData.first?.grade.letter).toBe(expected?.grade.letter);
+    const hrv = expected?.dimensions.find((item) => item.id === "hrv");
+    expect(hrv?.score).not.toBeNull();
+  });
+
+  it("carries the score through gap days and stops at the last reading", () => {
+    const records = [
+      wellness("2026-12-02", { steps: 6000 }),
+      wellness("2026-12-04", { steps: 6000 }),
+      wellness("2026-12-06", { weightKg: 70 }),
+    ];
+    const historyData = buildHealthHistory(
+      records,
+      { from: "2026-12-01", to: "2026-12-08" },
+      "2026-12-08",
+    );
+    expect(historyData.points.map((point) => point.date)).toEqual([
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+    ]);
+    expect(historyData.points.map((point) => point.score)).toEqual([72, 72, 72]);
+    expect(historyData.first?.date).toBe("2026-12-02");
+    expect(historyData.last?.date).toBe("2026-12-04");
+    expect(historyData.change).toBe(0);
+  });
+
+  it("covers an all-time range from the first reading and ignores days after today", () => {
+    const records = [
+      wellness("2026-12-01", { steps: 6000 }),
+      wellness("2026-12-02", { steps: 6000 }),
+      wellness("2026-12-03", { steps: 6000 }),
+      wellness("2026-12-04", { steps: 2000 }),
+    ];
+    const historyData = buildHealthHistory(
+      records,
+      { from: MIN_DATE_KEY, to: "2026-12-10" },
+      "2026-12-03",
+    );
+    expect(historyData.points.map((point) => point.date)).toEqual([
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+    ]);
+    expect(historyData.last?.date).toBe("2026-12-03");
   });
 });

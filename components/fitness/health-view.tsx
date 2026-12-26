@@ -1,16 +1,27 @@
 "use client";
 
 import { useMemo } from "react";
-import { HeartPulse } from "lucide-react";
+import {
+  ArrowRight,
+  HeartPulse,
+  Minus,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
+import { HealthHistoryChart } from "@/components/fitness/health-history-chart";
 import { HealthShape } from "@/components/fitness/health-shape";
 import { AnimatedValue } from "@/components/ui/animated-value";
 import { Reveal } from "@/components/ui/reveal";
+import type { DateRange } from "@/lib/calendar";
 import { formatDayShort } from "@/lib/calendar-format";
-import type { DateKey } from "@/lib/date-keys";
+import { dateKeyToUtcMs, MIN_DATE_KEY, type DateKey } from "@/lib/date-keys";
 import {
   buildHealthAssessment,
+  buildHealthHistory,
   type HealthDimension,
+  type HealthGrade,
+  type HealthHistory,
   type HealthReasonTone,
   type HealthTone,
 } from "@/lib/health";
@@ -28,6 +39,86 @@ const REASON_DOT: Record<HealthReasonTone, string> = {
   neutral: "bg-outline-strong",
   watch: "bg-[var(--chart-form-negative)]",
 };
+
+const CHANGE_TONE: Record<"up" | "down" | "flat", string> = {
+  up: "bg-secondary-container text-on-secondary-container",
+  down: "bg-error-container text-on-error-container",
+  flat: "bg-surface-container text-muted",
+};
+
+function GradeChip({ grade }: { grade: HealthGrade }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-baseline gap-1 rounded-md px-1.5 py-1 text-[0.68rem] font-medium leading-none",
+        GRADE_TONE[grade.tone],
+      )}
+    >
+      <span className="text-xs font-semibold">{grade.letter}</span>
+      <span>{grade.label}</span>
+    </span>
+  );
+}
+
+function ScoreChangeBadge({ change }: { change: number }) {
+  const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
+  const Icon =
+    direction === "up"
+      ? TrendingUp
+      : direction === "down"
+        ? TrendingDown
+        : Minus;
+  const amount = Math.abs(change);
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold leading-none",
+        CHANGE_TONE[direction],
+      )}
+    >
+      <Icon aria-hidden="true" className="size-3.5" strokeWidth={2} />
+      {change > 0 ? "+" : change < 0 ? "−" : ""}
+      {amount} {amount === 1 ? "point" : "points"}
+    </span>
+  );
+}
+
+function summarizeHealthHistory(history: HealthHistory): string {
+  const { first, last, gradeChanges } = history;
+  if (!first || !last) {
+    return "Health history. No health readings in the selected range.";
+  }
+  if (first.date === last.date) {
+    return `Health history. One scored day in the selected range: score ${first.score}, grade ${first.grade.letter}, on ${formatDayShort(first.date, true)}.`;
+  }
+  const movement = last.score - first.score;
+  const movementText =
+    movement === 0
+      ? "no change"
+      : `${movement > 0 ? "up" : "down"} ${Math.abs(movement)} ${
+          Math.abs(movement) === 1 ? "point" : "points"
+        }`;
+  const parts = [
+    `Health score history from ${formatDayShort(first.date, true)} to ${formatDayShort(last.date, true)}.`,
+    `Score went from ${first.score} to ${last.score}, ${movementText}.`,
+  ];
+  if (gradeChanges.length === 0) {
+    parts.push(`Grade stayed at ${last.grade.letter}.`);
+  } else {
+    const changes = gradeChanges
+      .map(
+        (item) =>
+          `${item.from} to ${item.to} on ${formatDayShort(item.date, true)}`,
+      )
+      .join("; ");
+    parts.push(
+      first.grade.letter === last.grade.letter
+        ? `Grade started and ended at ${last.grade.letter}, with changes along the way: ${changes}.`
+        : `Grade went from ${first.grade.letter} to ${last.grade.letter}. Grade changes: ${changes}.`,
+    );
+  }
+  return parts.join(" ");
+}
 
 function SignalTile({ item }: { item: HealthDimension }) {
   const score = item.score;
@@ -80,13 +171,19 @@ function SignalTile({ item }: { item: HealthDimension }) {
 export function HealthSection({
   wellness,
   today,
+  range,
 }: {
   wellness: readonly WellnessDay[];
   today: DateKey;
+  range: DateRange;
 }) {
   const health = useMemo(
     () => buildHealthAssessment(wellness, today),
     [today, wellness],
+  );
+  const history = useMemo(
+    () => buildHealthHistory(wellness, range, today),
+    [range, today, wellness],
   );
 
   if (!health) {
@@ -107,6 +204,9 @@ export function HealthSection({
 
   const { score, grade, dimensions, reasons, missing, availableCount, latestDate } =
     health;
+  const visibleGradeChanges = history.gradeChanges.slice(-4);
+  const earlierGradeChanges = Math.max(0, history.gradeChanges.length - 4);
+  const historyEnd = range.to < today ? range.to : today;
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -202,6 +302,135 @@ export function HealthSection({
               </div>
             </div>
           </div>
+        </section>
+      </Reveal>
+
+      <Reveal>
+        <section
+          aria-labelledby="health-history-heading"
+          className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+        >
+          <div className="min-w-0">
+            <h2
+              id="health-history-heading"
+              className="display-title text-[1.2rem] text-on-surface"
+            >
+              Health history
+            </h2>
+            <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted">
+              Your overall score and grade for each day in the selected range,
+              from the same signals and weights.
+            </p>
+          </div>
+
+          {history.first && history.last ? (
+            <>
+              {history.first.date === history.last.date ? (
+                <p className="mt-4 text-xs leading-relaxed text-muted">
+                  One scored day in this range (
+                  {formatDayShort(history.first.date, true)} ·{" "}
+                  <span className="font-semibold text-on-surface">
+                    {history.first.score}
+                  </span>{" "}
+                  / 100). Choose a longer range to see a trend.
+                </p>
+              ) : (
+                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[0.68rem] font-medium uppercase tracking-wide text-muted">
+                      Start
+                    </span>
+                    <span className="tnum text-sm font-semibold text-on-surface">
+                      {history.first.score}
+                    </span>
+                    <GradeChip grade={history.first.grade} />
+                    <span className="text-[0.68rem] text-muted">
+                      {formatDayShort(history.first.date, true)}
+                    </span>
+                  </div>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted"
+                  />
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[0.68rem] font-medium uppercase tracking-wide text-muted">
+                      End
+                    </span>
+                    <span className="tnum text-sm font-semibold text-on-surface">
+                      {history.last.score}
+                    </span>
+                    <GradeChip grade={history.last.grade} />
+                    <span className="text-[0.68rem] text-muted">
+                      {formatDayShort(history.last.date, true)}
+                    </span>
+                  </div>
+                  {history.change !== null ? (
+                    <div className="ml-auto">
+                      <ScoreChangeBadge change={history.change} />
+                    </div>
+                  ) : null}
+                </div>
+              )}
+
+              <div className="mt-2">
+                <HealthHistoryChart
+                  history={history}
+                  rangeStartMs={
+                    range.from === MIN_DATE_KEY
+                      ? history.first.timeMs
+                      : dateKeyToUtcMs(range.from)
+                  }
+                  rangeEndMs={dateKeyToUtcMs(historyEnd)}
+                />
+                <p className="sr-only">{summarizeHealthHistory(history)}</p>
+              </div>
+
+              <div className="mt-3 border-t border-outline pt-3">
+                {history.gradeChanges.length === 0 ? (
+                  <p className="text-xs text-muted">
+                    Grade stayed at{" "}
+                    <span className="font-medium text-on-surface">
+                      {history.last.grade.letter} · {history.last.grade.label}
+                    </span>{" "}
+                    across this range.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                    <span className="text-xs font-medium text-on-surface">
+                      Grade changes
+                    </span>
+                    {visibleGradeChanges.map((change) => (
+                      <span
+                        key={change.date}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-surface-container px-2 py-1 text-[0.68rem] font-medium leading-none text-muted"
+                      >
+                        <span className="font-semibold text-on-surface">
+                          {change.from} → {change.to}
+                        </span>
+                        <span className="tnum">
+                          {formatDayShort(change.date)}
+                        </span>
+                      </span>
+                    ))}
+                    {earlierGradeChanges > 0 ? (
+                      <span className="text-[0.68rem] text-muted">
+                        +{earlierGradeChanges} earlier
+                      </span>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="mt-4">
+              <EmptyPanel
+                pose="sleep"
+                icon={HeartPulse}
+                title="No health readings in this range"
+                body="Choose a longer range or sync new readings to see how your score and grade changed."
+              />
+            </div>
+          )}
         </section>
       </Reveal>
 

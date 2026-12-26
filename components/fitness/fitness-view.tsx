@@ -89,6 +89,7 @@ import {
   getTrainingFetchRange,
 } from "@/lib/insights";
 import { buildPersonalRecords } from "@/lib/fitness-prs";
+import { HEALTH_LOOKBACK_DAYS } from "@/lib/health";
 import { buildLifetimeTotals } from "@/lib/lifetime";
 import { SPORT_GROUPS } from "@/lib/sports";
 import type { UnitSystem } from "@/lib/units";
@@ -298,12 +299,16 @@ export function FitnessView({
     () => (today ? getFitnessRange(rangeId, today) : null),
     [rangeId, today],
   );
-  // The fetch covers the selected charts and the fixed 5-week insight
-  // windows, so tips stay stable when the range changes.
-  const trainingFetchRange = useMemo(
-    () => (today && range ? getTrainingFetchRange(range, today) : null),
-    [range, today],
-  );
+  // The fetch covers the selected charts, the fixed 5-week insight windows,
+  // and enough history before the range start for the Health history's 4-week
+  // baseline, so tips and grades stay accurate across the whole range.
+  const trainingFetchRange = useMemo(() => {
+    if (!today || !range) return null;
+    const base = getTrainingFetchRange(range, today);
+    const healthFrom = addDays(range.from, -HEALTH_LOOKBACK_DAYS);
+    const from = healthFrom < base.from ? healthFrom : base.from;
+    return { from: from < MIN_DATE_KEY ? MIN_DATE_KEY : from, to: base.to };
+  }, [range, today]);
   // Activities reach 27 days before the range so the load balance ratio has
   // a full 4-week window from the first visible day.
   const activityFetchRange = useMemo<DateRange | null>(() => {
@@ -465,20 +470,18 @@ export function FitnessView({
     <div className="space-y-6 sm:space-y-8">
       <header className="flex flex-wrap items-center gap-2 sm:gap-3">
         <FitnessTabs tab={tab} onTabChange={setTab} />
-        {tab !== "health" ? (
-          <div className="flex min-w-0 items-center">
-            <span id="fitness-range-label" className="sr-only">
-              Date range
-            </span>
-            <SegmentedControl
-              name="fitness-range"
-              value={rangeId}
-              options={FITNESS_RANGE_OPTIONS}
-              onChange={setRangeId}
-              labelledBy="fitness-range-label"
-            />
-          </div>
-        ) : null}
+        <div className="flex min-w-0 items-center">
+          <span id="fitness-range-label" className="sr-only">
+            Date range
+          </span>
+          <SegmentedControl
+            name="fitness-range"
+            value={rangeId}
+            options={FITNESS_RANGE_OPTIONS}
+            onChange={setRangeId}
+            labelledBy="fitness-range-label"
+          />
+        </div>
         <MascotBadge
           pose="run"
           size={52}
@@ -1051,6 +1054,7 @@ export function FitnessView({
             <HealthSection
               wellness={wellnessQuery.data ?? []}
               today={today}
+              range={range}
             />
           ) : null}
         </div>

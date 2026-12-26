@@ -1,4 +1,10 @@
-import { addDays, isValidDateKey, type DateKey } from "@/lib/date-keys";
+import type { DateRange } from "@/lib/calendar";
+import {
+  addDays,
+  dateKeyToUtcMs,
+  isValidDateKey,
+  type DateKey,
+} from "@/lib/date-keys";
 import type { WellnessDay } from "@/lib/intervals/types";
 import { formatDurationShort } from "@/lib/units";
 
@@ -179,6 +185,12 @@ const LOAD_RATIO_CURVE: readonly [number, number][] = [
 
 export const HEALTH_LOAD_TARGET = { min: 0.8, max: 1.3 } as const;
 
+/**
+ * Days before a scoring day needed for the 7-day window and the 4-week
+ * baseline. History charts also load this many days before the range start.
+ */
+export const HEALTH_LOOKBACK_DAYS = 34;
+
 const integerFormat = new Intl.NumberFormat("en-US");
 
 function clampScore(value: number): number {
@@ -215,6 +227,33 @@ function scoreFromCurve(
 
 type WindowStat = { mean: number; count: number };
 
+/** First index whose record date is on or after `date`. Records are sorted. */
+function lowerBoundDate(records: readonly WellnessDay[], date: DateKey): number {
+  let low = 0;
+  let high = records.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    const record = records[middle];
+    if (record && record.date < date) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/** First index whose record date is after `date`. Records are sorted. */
+function upperBoundDate(records: readonly WellnessDay[], date: DateKey): number {
+  let low = 0;
+  let high = records.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    const record = records[middle];
+    if (record && record.date <= date) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/** `records` must be sorted by date. Only records inside the window count. */
 function windowMean(
   records: readonly WellnessDay[],
   from: DateKey,
@@ -223,8 +262,10 @@ function windowMean(
 ): WindowStat | null {
   let sum = 0;
   let count = 0;
-  for (const record of records) {
-    if (record.date < from || record.date > to) continue;
+  for (let index = lowerBoundDate(records, from); index < records.length; index += 1) {
+    const record = records[index];
+    if (!record) break;
+    if (record.date > to) break;
     const value = pick(record);
     if (value !== null && Number.isFinite(value)) {
       sum += value;
@@ -458,9 +499,13 @@ function buildLoadDimension(
   to: DateKey,
 ): HealthDimension {
   let sample: WellnessDay | null = null;
-  for (let index = records.length - 1; index >= 0; index -= 1) {
+  for (
+    let index = upperBoundDate(records, to) - 1;
+    index >= 0;
+    index -= 1
+  ) {
     const record = records[index];
-    if (!record || record.date > to) continue;
+    if (!record) continue;
     if (record.date < recentFrom) break;
     if (
       record.ctl !== null &&
@@ -492,44 +537,67 @@ function buildLoadDimension(
   });
 }
 
-export function gradeForHealthScore(score: number): HealthGrade {
-  if (score >= 85) {
-    return {
-      letter: "A",
-      label: "Excellent",
-      tone: "strong",
-      summary: "Most signals are strong. Keep the habits that hold this up.",
-    };
-  }
-  if (score >= 72) {
-    return {
-      letter: "B",
-      label: "Good",
-      tone: "strong",
-      summary: "Health looks good, with one or two signals to watch.",
-    };
-  }
-  if (score >= 58) {
-    return {
-      letter: "C",
-      label: "Fair",
-      tone: "steady",
-      summary: "A few signals need attention this period.",
-    };
-  }
-  if (score >= 44) {
-    return {
-      letter: "D",
-      label: "Low",
-      tone: "watch",
-      summary: "Several signals are low. Protect sleep and add easy days.",
-    };
-  }
-  return {
-    letter: "F",
-    label: "Needs attention",
+export type HealthGradeBand = HealthGrade & {
+  /** Lowest score in the band, inclusive. */
+  min: number;
+  /** Upper edge of the band. Only the top band includes its upper edge. */
+  max: number;
+};
+
+const GRADE_FALLBACK: HealthGrade = {
+  letter: "F",
+  label: "Needs attention",
+  tone: "watch",
+  summary: "Most signals are low. Rest up, and talk to a doctor if this lasts.",
+};
+
+/** Score bands, strongest first, shared by the grade and the history chart. */
+export const HEALTH_GRADE_BANDS: readonly HealthGradeBand[] = [
+  {
+    letter: "A",
+    label: "Excellent",
+    tone: "strong",
+    min: 85,
+    max: 100,
+    summary: "Most signals are strong. Keep the habits that hold this up.",
+  },
+  {
+    letter: "B",
+    label: "Good",
+    tone: "strong",
+    min: 72,
+    max: 85,
+    summary: "Health looks good, with one or two signals to watch.",
+  },
+  {
+    letter: "C",
+    label: "Fair",
+    tone: "steady",
+    min: 58,
+    max: 72,
+    summary: "A few signals need attention this period.",
+  },
+  {
+    letter: "D",
+    label: "Low",
     tone: "watch",
-    summary: "Most signals are low. Rest up, and talk to a doctor if this lasts.",
+    min: 44,
+    max: 58,
+    summary: "Several signals are low. Protect sleep and add easy days.",
+  },
+  { ...GRADE_FALLBACK, min: 0, max: 44 },
+];
+
+export function gradeForHealthScore(score: number): HealthGrade {
+  const band =
+    HEALTH_GRADE_BANDS.find((item) => score >= item.min) ??
+    HEALTH_GRADE_BANDS[HEALTH_GRADE_BANDS.length - 1] ??
+    GRADE_FALLBACK;
+  return {
+    letter: band.letter,
+    label: band.label,
+    tone: band.tone,
+    summary: band.summary,
   };
 }
 
@@ -574,33 +642,31 @@ function buildReasons(
   return reasons;
 }
 
-/**
- * Grade overall health from the wellness records in the loaded period. The
- * newest reading anchors the windows: the last 7 days set the current level
- * and the 4 weeks before that set the personal baseline. Missing signals are
- * left out of the weighted average and listed in `missing`.
- */
-export function buildHealthAssessment(
+function normalizeWellnessRecords(
   records: readonly WellnessDay[],
   today: DateKey,
-): HealthAssessment | null {
-  const valid = records
+): WellnessDay[] {
+  return records
     .filter((record) => isValidDateKey(record.date) && record.date <= today)
     .sort((a, b) => a.date.localeCompare(b.date));
+}
 
-  let latestDate: DateKey | null = null;
-  for (let index = valid.length - 1; index >= 0; index -= 1) {
-    const record = valid[index];
-    if (record && hasReading(record)) {
-      latestDate = record.date;
-      break;
-    }
+function latestReadingDate(records: readonly WellnessDay[]): DateKey | null {
+  for (let index = records.length - 1; index >= 0; index -= 1) {
+    const record = records[index];
+    if (record && hasReading(record)) return record.date;
   }
-  if (!latestDate) return null;
+  return null;
+}
 
+/** `valid` must be sorted by date and end on or before `latestDate`. */
+function buildAssessmentFromSorted(
+  valid: readonly WellnessDay[],
+  latestDate: DateKey,
+): HealthAssessment | null {
   const recentFrom = addDays(latestDate, -6);
   const baselineTo = addDays(latestDate, -7);
-  const baselineFrom = addDays(latestDate, -34);
+  const baselineFrom = addDays(latestDate, -HEALTH_LOOKBACK_DAYS);
 
   const built: Record<HealthDimensionId, HealthDimension> = {
     sleep: buildSleepDimension(valid, recentFrom, latestDate),
@@ -644,5 +710,133 @@ export function buildHealthAssessment(
     missing,
     availableCount: available.length,
     latestDate,
+  };
+}
+
+/**
+ * Grade overall health from the wellness records in the loaded period. The
+ * newest reading anchors the windows: the last 7 days set the current level
+ * and the 4 weeks before that set the personal baseline. Missing signals are
+ * left out of the weighted average and listed in `missing`.
+ */
+export function buildHealthAssessment(
+  records: readonly WellnessDay[],
+  today: DateKey,
+): HealthAssessment | null {
+  const valid = normalizeWellnessRecords(records, today);
+  const latestDate = latestReadingDate(valid);
+  if (!latestDate) return null;
+  return buildAssessmentFromSorted(valid, latestDate);
+}
+
+export type HealthHistoryPoint = {
+  date: DateKey;
+  timeMs: number;
+  /** Overall score on this day, using readings up to and including it. */
+  score: number;
+  grade: HealthGrade;
+};
+
+export type HealthGradeChange = {
+  /** First day the new grade shows. */
+  date: DateKey;
+  from: HealthGrade["letter"];
+  to: HealthGrade["letter"];
+};
+
+export type HealthHistory = {
+  /** One point per day from the first to the last reading day in the range. */
+  points: HealthHistoryPoint[];
+  first: HealthHistoryPoint | null;
+  last: HealthHistoryPoint | null;
+  /** Last score minus first score in the range. */
+  change: number | null;
+  /** Days where the letter grade changed, oldest first. */
+  gradeChanges: HealthGradeChange[];
+};
+
+/**
+ * Score each day in the selected range with the same model as the current
+ * grade. The score is recalculated when a new reading lands and carried
+ * forward through gap days, so the line stays flat between syncs. Readings
+ * before the range still feed the windows and 4-week baseline.
+ */
+export function buildHealthHistory(
+  records: readonly WellnessDay[],
+  range: DateRange,
+  today: DateKey,
+): HealthHistory {
+  const empty: HealthHistory = {
+    points: [],
+    first: null,
+    last: null,
+    change: null,
+    gradeChanges: [],
+  };
+  const end = range.to < today ? range.to : today;
+  if (range.from > end) return empty;
+  const valid = normalizeWellnessRecords(records, end);
+
+  let firstReading: DateKey | null = null;
+  let lastReading: DateKey | null = null;
+  for (const record of valid) {
+    if (!hasReading(record) || record.date < range.from) continue;
+    if (firstReading === null) firstReading = record.date;
+    lastReading = record.date;
+  }
+  if (firstReading === null || lastReading === null) return empty;
+
+  const points: HealthHistoryPoint[] = [];
+  let cursor = 0;
+  let latestDate: DateKey | null = null;
+  let current: HealthAssessment | null = null;
+  for (let day = firstReading; day <= lastReading; day = addDays(day, 1)) {
+    let newReading = false;
+    while (cursor < valid.length) {
+      const record = valid[cursor];
+      if (!record || record.date > day) break;
+      cursor += 1;
+      if (hasReading(record)) {
+        latestDate = record.date;
+        newReading = true;
+      }
+    }
+    if (newReading && latestDate) {
+      current = buildAssessmentFromSorted(valid, latestDate);
+    }
+    if (!current) continue;
+    points.push({
+      date: day,
+      timeMs: dateKeyToUtcMs(day),
+      score: current.score,
+      grade: current.grade,
+    });
+  }
+
+  const first = points[0] ?? null;
+  const last = points[points.length - 1] ?? null;
+  if (!first || !last) return empty;
+
+  const gradeChanges: HealthGradeChange[] = [];
+  let previous = first.grade.letter;
+  for (let index = 1; index < points.length; index += 1) {
+    const point = points[index];
+    if (!point) continue;
+    if (point.grade.letter !== previous) {
+      gradeChanges.push({
+        date: point.date,
+        from: previous,
+        to: point.grade.letter,
+      });
+      previous = point.grade.letter;
+    }
+  }
+
+  return {
+    points,
+    first,
+    last,
+    change: last.score - first.score,
+    gradeChanges,
   };
 }
