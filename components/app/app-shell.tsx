@@ -421,7 +421,12 @@ export function AppShell({
             href={homeHref}
             aria-label="zone2.fyi home"
             title="zone2.fyi home"
-            className="inline-flex min-w-0 shrink items-center gap-2 overflow-hidden rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className={cn(
+              "inline-flex min-w-0 shrink items-center overflow-hidden rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              // Coach mode tucks the wordmark closer to the mascot so the
+              // name and the Coach tag both sit on the left of the header.
+              isCoachMode && !collapsed ? "gap-0" : "gap-2",
+            )}
           >
             <Mascot
               bare
