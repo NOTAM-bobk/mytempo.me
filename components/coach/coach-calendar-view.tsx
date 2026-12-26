@@ -29,6 +29,7 @@ import {
   useCoachCalendarPlan,
   useCoachOverview,
 } from "@/hooks/use-coach";
+import { useCalendarState } from "@/hooks/use-calendar-state";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
@@ -445,11 +446,12 @@ export function CoachCalendarView() {
     (item) => item.status === "pending",
   ).length;
 
-  const [view, setView] = useState<CalendarViewMode>(
-    () => preferences.defaultCalendarView,
-  );
-  const [anchorKey, setAnchorKey] = useState<DateKey | null>(null);
-  const anchor = anchorKey ?? todayKey;
+  // The coach calendar remembers its own month, day, and view. Missing
+  // values fall back to today's date and the default calendar view setting.
+  const { state: savedCalendarState, setState: setCalendarState } =
+    useCalendarState("coach");
+  const view = savedCalendarState.view ?? preferences.defaultCalendarView;
+  const anchor = savedCalendarState.anchor ?? todayKey;
   const [athleteFilter, setAthleteFilter] = useState(COACH_ALL_ATHLETES);
   const [selectedDay, setSelectedDay] = useState<DateKey | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -531,10 +533,18 @@ export function CoachCalendarView() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  function clampAnchor(next: DateKey): DateKey {
+    if (next < MIN_DATE_KEY) return MIN_DATE_KEY;
+    if (next > MAX_DATE_KEY) return MAX_DATE_KEY;
+    return next;
+  }
+
   function setAnchorClamped(next: DateKey) {
-    if (next < MIN_DATE_KEY) setAnchorKey(MIN_DATE_KEY);
-    else if (next > MAX_DATE_KEY) setAnchorKey(MAX_DATE_KEY);
-    else setAnchorKey(next);
+    setCalendarState({ anchor: clampAnchor(next) });
+  }
+
+  function changeView(next: CalendarViewMode) {
+    if (next !== view) setCalendarState({ view: next });
   }
 
   function shiftPeriod(direction: -1 | 1) {
@@ -562,8 +572,7 @@ export function CoachCalendarView() {
   }
 
   function handleOpenWeek(weekStart: DateKey) {
-    setView("week");
-    setAnchorClamped(weekStart);
+    setCalendarState({ view: "week", anchor: clampAnchor(weekStart) });
   }
 
   if (overviewQuery.isPending && !overview) {
@@ -693,7 +702,7 @@ export function CoachCalendarView() {
       >
         <CoachCalendarToolbar
           view={view}
-          onViewChange={setView}
+          onViewChange={changeView}
           anchorKey={anchor}
           todayKey={todayKey}
           periodTitle={periodTitle}

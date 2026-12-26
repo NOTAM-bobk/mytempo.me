@@ -2,7 +2,18 @@ import { z } from "zod";
 import { isValidDateKey, type DateKey } from "@/lib/date-keys";
 import { CALENDAR_VIEWS, type CalendarView } from "@/lib/prefs";
 
+export type CalendarStateScope = "athlete" | "coach";
+
 export const CALENDAR_STATE_STORAGE_KEY = "splitline:calendar-state:v1";
+/** The coach calendar keeps its own month and view. */
+export const COACH_CALENDAR_STATE_STORAGE_KEY =
+  "splitline:coach-calendar-state:v1";
+
+export function calendarStateStorageKey(scope: CalendarStateScope): string {
+  return scope === "coach"
+    ? COACH_CALENDAR_STATE_STORAGE_KEY
+    : CALENDAR_STATE_STORAGE_KEY;
+}
 
 export type CalendarState = {
   /** Saved anchor day. Null falls back to today. */
